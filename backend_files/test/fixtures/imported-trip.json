@@ -1245,7 +1245,18 @@
   {
    "id": "ix-76",
    "itineraryId": "itinerary-imported-japan-korea",
-   "type": "One-Way",
+   "type": "Round Trip",
+   "isExcursion": true,
+   "customFields": [
+    {
+     "key": "legId",
+     "value": "daytrip-transport-07"
+    },
+    {
+     "key": "legTitle",
+     "value": "Day trip to Gyeongju"
+    }
+   ],
    "mode": "Train",
    "provider": "",
    "identifier": "",

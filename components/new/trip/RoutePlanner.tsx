@@ -1,12 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import type { LocationEntry, Transport, TransportMode, Trip } from '../../../types';
 import {
-    compileRoute, dayNumber, dayTripTitle, estimateSegment, formatDuration, loadRoute, mirrorReturn, newDayTrip, nextSegment, returnsSameWay,
+    addDayTripStop, chainDayTrip, compileRoute, dayNumber, dayTripStops, dayTripTitle, estimateSegment, formatDuration, loadRoute, newDayTrip, nextSegment, setDayTripReturn,
     type RouteSector, type RouteSegment,
 } from '../../../utils/tripRoute';
 import { shiftDate } from '../../../utils/tripItinerary';
-import { formatDate } from '../../../utils/formatters';
-import { ArrowDown, ArrowRight, ArrowUp, CalendarBlank, MapPin, Moon, Path, Plus, Trash } from '../../ui/hugeicons';
+import { ArrowDown, ArrowUp, CalendarBlank, MapPin, Moon, Path, Plus, Trash } from '../../ui/hugeicons';
 import { RpField } from '../fields';
 import { PlaceField } from '../PlaceField';
 import { RpEmpty } from '../ui';
@@ -53,49 +52,38 @@ const ModePicker: React.FC<{ value: TransportMode; onChange: (m: TransportMode) 
     </div>
 );
 
-const Places: React.FC<{ seg: RouteSegment; onChange: (p: Partial<RouteSegment>) => void; originLabel?: string }> = ({ seg, onChange, originLabel = 'From' }) => {
+/** One end of a leg, looked up the way its mode suggests (stations for trains, ports for ferries). */
+const PlaceInput: React.FC<{ seg: RouteSegment; end: 'origin' | 'destination'; label: string; onChange: (p: Partial<RouteSegment>) => void }> = ({ seg, end, label, onChange }) => {
     const places = LEG_PLACES[seg.mode];
-    const format = legText(seg.mode);
-    const tint = modeLook(seg.mode).tint;
+    const from = end === 'origin';
     return (
-        <div className="grid gap-x-3 sm:grid-cols-2">
-            <RpField label={originLabel}>
-                {id => (
-                    <PlaceField
-                        id={id}
-                        value={seg.origin}
-                        located={seg.originLat != null}
-                        placeholder="City or place"
-                        mode={places.mode === 'airport' ? 'auto' : places.mode}
-                        prefer={places.prefer}
-                        format={format}
-                        pillClassName={tint}
-                        onChange={text => onChange({ origin: text, originLat: undefined, originLng: undefined })}
-                        onPick={(text, c) => onChange({ origin: text, originLat: c.lat, originLng: c.lng })}
-                    />
-                )}
-            </RpField>
-            <RpField label="To">
-                {id => (
-                    <PlaceField
-                        id={id}
-                        value={seg.destination}
-                        located={seg.destLat != null}
-                        placeholder="City or place"
-                        mode={places.mode === 'airport' ? 'auto' : places.mode}
-                        prefer={places.prefer}
-                        align="end"
-                        bias={seg.originLat != null && seg.originLng != null ? { lat: seg.originLat, lon: seg.originLng } : undefined}
-                        format={format}
-                        pillClassName={tint}
-                        onChange={text => onChange({ destination: text, destLat: undefined, destLng: undefined })}
-                        onPick={(text, c) => onChange({ destination: text, destLat: c.lat, destLng: c.lng })}
-                    />
-                )}
-            </RpField>
-        </div>
+        <RpField label={label}>
+            {id => (
+                <PlaceField
+                    id={id}
+                    value={from ? seg.origin : seg.destination}
+                    located={(from ? seg.originLat : seg.destLat) != null}
+                    placeholder="City or place"
+                    mode={places.mode === 'airport' ? 'auto' : places.mode}
+                    prefer={places.prefer}
+                    align={from ? undefined : 'end'}
+                    bias={!from && seg.originLat != null && seg.originLng != null ? { lat: seg.originLat, lon: seg.originLng } : undefined}
+                    format={legText(seg.mode)}
+                    pillClassName={modeLook(seg.mode).tint}
+                    onChange={text => onChange(from ? { origin: text, originLat: undefined, originLng: undefined } : { destination: text, destLat: undefined, destLng: undefined })}
+                    onPick={(text, c) => onChange(from ? { origin: text, originLat: c.lat, originLng: c.lng } : { destination: text, destLat: c.lat, destLng: c.lng })}
+                />
+            )}
+        </RpField>
     );
 };
+
+const Places: React.FC<{ seg: RouteSegment; onChange: (p: Partial<RouteSegment>) => void }> = ({ seg, onChange }) => (
+    <div className="grid gap-x-3 sm:grid-cols-2">
+        <PlaceInput seg={seg} end="origin" label="From" onChange={onChange} />
+        <PlaceInput seg={seg} end="destination" label="To" onChange={onChange} />
+    </div>
+);
 
 const Estimate: React.FC<{ seg: RouteSegment }> = ({ seg }) => {
     const est = estimateSegment(seg);
@@ -126,13 +114,12 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
             segments = segments.map((s, i) => (i === idx + 1 ? { ...s, origin: segments[idx].destination, originLat: segments[idx].destLat, originLng: segments[idx].destLng } : s));
         }
         let out: RouteSector = { ...sector, segments };
-        if (sector.kind === 'daytrip') {
-            const wasReturn = returnsSameWay(sector) || sector.segments.length === 2;
-            if (idx === 0 && wasReturn) out = mirrorReturn(out);
-            if (idx === 0 && (!sector.title || sector.title === 'Day trip' || sector.title === dayTripTitle(sector))) out = { ...out, title: dayTripTitle(out) };
-        }
+        if (sector.kind === 'daytrip') out = retitle(sector, chainDayTrip(out));
         return out;
     });
+    /** A day trip keeps a title it was given, and otherwise names where it goes. */
+    const retitle = (before: RouteSector, after: RouteSector): RouteSector =>
+        (!before.title || before.title === 'Day trip' || before.title === dayTripTitle(before) ? { ...after, title: dayTripTitle(after) } : after);
     const move = (sectorId: string, i: number, by: number) => setSector(sectorId, s => {
         const to = i + by;
         if (to < 0 || to >= s.segments.length) return s;
@@ -144,9 +131,7 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
     const addLeg = (sectorId: string) => setSector(sectorId, s => ({ ...s, segments: [...s.segments, nextSegment(s, fallbackDate, trip.coordinates ? { name: trip.location, lat: trip.coordinates.lat, lng: trip.coordinates.lng } : { name: trip.location })] }));
     const addDayTrip = (base: { name: string; lat?: number; lng?: number }, date: string) => setSectors(list => [...list, newDayTrip(base, date)]);
     const removeSector = (id: string) => setSectors(list => list.filter(s => s.id !== id));
-    const toggleReturn = (sector: RouteSector, on: boolean) => setSector(sector.id, s => (on
-        ? mirrorReturn({ ...s, segments: [s.segments[0], { ...s.segments[0], id: s.segments[1]?.id ?? `${s.segments[0].id}-back`, original: s.segments[1]?.original }] })
-        : { ...s, segments: s.segments.slice(0, 1) }));
+    const removeStop = (sectorId: string, segId: string) => setSector(sectorId, s => retitle(s, chainDayTrip({ ...s, segments: s.segments.filter(x => x.id !== segId) })));
 
     const save = async () => {
         const { transports, locations } = compileRoute(trip, sectors);
@@ -230,15 +215,22 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
 
             {/* Day trips */}
             <section className={CARD}>
-                <h2 className="mb-1 flex items-center gap-2 text-base font-medium text-rp-ink"><CalendarBlank size={18} className="text-rp-green" aria-hidden /> Day trips <span className="rp-tabular text-sm text-rp-muted">{dayTrips.length}</span></h2>
-                <p className="mb-4 text-xs text-rp-muted">A drive or ride out from a stop on the journey, like Amsterdam to Delft and back. Add one from a stop above.</p>
-                {dayTrips.length === 0 ? <RpEmpty title="No day trips yet">Use "Day trip from …" under a stop to plan one.</RpEmpty> : (
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="flex items-center gap-2 text-base font-medium text-rp-ink"><CalendarBlank size={18} className="text-rp-green" aria-hidden /> Day trips <span className="rp-tabular text-sm text-rp-muted">{dayTrips.length}</span></h2>
+                    <button type="button" onClick={() => addDayTrip(trip.location ? { name: trip.location, lat: trip.coordinates?.lat, lng: trip.coordinates?.lng } : { name: '' }, fallbackDate)} className={GHOST}>
+                        <Plus size={16} aria-hidden /> Add a day trip
+                    </button>
+                </div>
+                <p className="mb-4 text-xs text-rp-muted">A day out and back, like San Sebastián to Zumaia, then Getaria, and back. Add one here or from a stop on the journey.</p>
+                {dayTrips.length === 0 ? <RpEmpty title="No day trips yet">Add a day trip, or use "Day trip from …" under a stop.</RpEmpty> : (
                     <ul className="flex flex-col gap-3">
                         {dayTrips.map(sector => {
-                            const out = sector.segments[0];
-                            if (!out) return null;
-                            const generic = sector.segments.length > 2 || (sector.segments.length === 2 && !returnsSameWay(sector));
-                            const round = sector.segments.length === 2;
+                            const stops = dayTripStops(sector);
+                            const first = stops[0];
+                            if (!first) return null;
+                            const back = sector.returns ? sector.segments[sector.segments.length - 1] : null;
+                            const estimates = sector.segments.map(estimateSegment);
+                            const total = estimates.every(Boolean) ? estimates.reduce((sum, e) => sum + e!.km, 0) : null;
                             return (
                                 <li key={sector.id} className="rounded-rp-inset bg-rp-inset p-3">
                                     <div className="flex items-center justify-between gap-2">
@@ -248,25 +240,41 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
                                         </p>
                                         <button type="button" aria-label={`Remove ${sector.title}`} onClick={() => removeSector(sector.id)} className={cn(ICON_BTN, 'hover:text-rp-rust')}><Trash size={16} aria-hidden /></button>
                                     </div>
-                                    <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1">
-                                        <div className="w-40"><RpField label="Date">{id => <RpDatePicker label="Date" id={id} value={out.date} min={trip.startDate || undefined} max={trip.endDate || undefined} onChange={v => patchSegment(sector.id, out.id, { date: v })} clearable />}</RpField></div>
-                                        <div className="pb-1.5"><ModePicker value={out.mode} onChange={mode => patchSegment(sector.id, out.id, { mode })} /></div>
+                                    <div className="mt-1 grid gap-x-3 sm:grid-cols-[10rem_1fr]">
+                                        <RpField label="Date">{id => <RpDatePicker label="Date" id={id} value={first.date} min={trip.startDate || undefined} max={trip.endDate || undefined} onChange={v => patchSegment(sector.id, first.id, { date: v })} clearable />}</RpField>
+                                        <PlaceInput seg={first} end="origin" label="Starting from" onChange={p => patchSegment(sector.id, first.id, p)} />
                                     </div>
-                                    <Places seg={out} originLabel="Starting from" onChange={p => patchSegment(sector.id, out.id, p)} />
-                                    {generic ? (
-                                        <ul className="mb-2 mt-1 flex flex-col gap-1 text-xs text-rp-muted">
-                                            {sector.segments.slice(1).map(s => <li key={s.id} className="flex items-center gap-1.5">{s.origin} <ArrowRight size={12} aria-hidden /> {s.destination} · {formatDate(s.date, 'short')}</li>)}
-                                        </ul>
-                                    ) : (
+                                    <ol className="flex flex-col gap-2">
+                                        {stops.map((seg, i) => (
+                                            <li key={seg.id} className="rounded-rp-inset bg-rp-surface p-3">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                                    <span className="flex items-center gap-2 text-sm font-medium text-rp-ink">
+                                                        <span className="flex size-6 items-center justify-center rounded-full bg-rp-ink text-2xs font-semibold text-rp-on-ink">{i + 1}</span>
+                                                        Stop {i + 1}
+                                                    </span>
+                                                    <div className="flex items-center">
+                                                        <ModePicker value={seg.mode} onChange={mode => patchSegment(sector.id, seg.id, { mode })} />
+                                                        {stops.length > 1 ? <button type="button" aria-label={`Remove stop ${i + 1}`} onClick={() => removeStop(sector.id, seg.id)} className={cn(ICON_BTN, 'hover:text-rp-rust')}><Trash size={16} aria-hidden /></button> : null}
+                                                    </div>
+                                                </div>
+                                                <PlaceInput seg={seg} end="destination" label={i === 0 ? 'Go to' : `Then on to (from ${seg.origin || 'the last stop'})`} onChange={p => patchSegment(sector.id, seg.id, p)} />
+                                                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                                                    <Estimate seg={seg} />
+                                                    <WeatherChip lat={seg.destLat} lng={seg.destLng} date={seg.date} />
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ol>
+                                    <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                                        <button type="button" onClick={() => setSector(sector.id, addDayTripStop)} className={GHOST}><Plus size={16} aria-hidden /> Add a stop</button>
                                         <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-rp-ink">
-                                            <input type="checkbox" checked={round} onChange={e => toggleReturn(sector, e.target.checked)} className="size-5 accent-rp-ink" />
-                                            Come back the same day
+                                            <input type="checkbox" checked={Boolean(back)} onChange={e => setSector(sector.id, s => setDayTripReturn(s, e.target.checked))} className="size-5 accent-rp-ink" />
+                                            Come back to {first.origin || 'the start'} the same day
                                         </label>
-                                    )}
-                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
-                                        <Estimate seg={out} />
-                                        {round && !generic && estimateSegment(out) ? <span className="text-xs text-rp-muted">{(estimateSegment(out)!.km * 2).toLocaleString()} km there and back</span> : null}
-                                        <WeatherChip lat={out.destLat} lng={out.destLng} date={out.date} />
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-rp-muted">
+                                        {back && estimateSegment(back) ? <span>Back from {back.origin}: <Estimate seg={back} /></span> : null}
+                                        {total != null && sector.segments.length > 1 ? <span className="rp-tabular">{total.toLocaleString()} km in all</span> : null}
                                     </div>
                                 </li>
                             );
