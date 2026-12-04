@@ -55,7 +55,7 @@ const PRIORITY: Record<string, PlanPriority> = {
     alternative: 'alternative', alternate: 'alternative', backup: 'alternative',
 };
 const BOOKING: Record<string, PlanBookingStatus> = {
-    unbooked: 'unbooked', 'not booked': 'unbooked', proposed: 'unbooked', planned: 'unbooked', tbd: 'unbooked', pending: 'unbooked',
+    unbooked: 'unbooked', 'not booked': 'unbooked', proposed: 'unbooked', planned: 'unbooked', tbd: 'unbooked', pending: 'unbooked', unconfirmed: 'unbooked', 'not confirmed': 'unbooked', 'to book': 'unbooked',
     candidate: 'candidate', shortlisted: 'candidate', shortlist: 'candidate',
     booked: 'booked', confirmed: 'booked', reserved: 'booked', ticketed: 'booked',
     paid: 'paid',

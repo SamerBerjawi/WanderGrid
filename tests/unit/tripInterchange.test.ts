@@ -374,3 +374,16 @@ describe('the backend test fixture', () => {
         expect(readFileSync(path, 'utf8')).toBe(text);
     });
 });
+
+describe('booking statuses', () => {
+    it('reads "unconfirmed" and "not confirmed" as not booked, without a warning', () => {
+        const day = fixtureJson.days.findIndex(d => d.activities.length > 0);
+        const a = adapt(mutate(f => {
+            f.days[day].activities[0].booking_status = 'unconfirmed';
+            f.transport[0].status = 'Not confirmed';
+        }));
+        expect(a.warnings.some(w => /isn't one WanderGrid knows/.test(w.message))).toBe(false);
+        expect(a.activities.find(x => x.plan?.externalId === fixtureJson.days[day].activities[0].id)?.plan?.bookingStatus).toBe('unbooked');
+        expect(a.transports.find(t => t.plan?.externalId === fixtureJson.transport[0].id)?.plan?.bookingStatus).toBe('unbooked');
+    });
+});
