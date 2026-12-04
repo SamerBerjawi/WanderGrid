@@ -3,6 +3,9 @@
 // CRUD handlers behind /api/<collection>. Moved out of server.js unchanged (decision D-07).
 const TRANSPORT_MODES = ['Flight', 'Train', 'Bus', 'Car Rental', 'Personal Car', 'Cruise', 'Ferry'];
 const { LEAVE_STATES } = require('./leaveEntries');
+// Hike, Bike, Run (D-09): where an activity came from, and the bounds a stored activity must stay inside.
+const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'manual'];
+const ACTIVITY_LIMITS = { trackChars: 600000, cells: 40000, distanceM: 2e6, durationS: 30 * 86400, elevationM: 30000, heartRate: 300, calories: 100000 };
 
 module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_PATTERN }) {
   // --- Generic CRUD Handlers & Transactions ---
@@ -43,12 +46,15 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
   // break readers (calendar feed, trip page) and clients can't smuggle oversized documents.
   const RECORD_ID_PATTERN = /^[^\s/\\?#]{1,200}$/;
   const ISO_DAY_OR_EMPTY = /^(\d{4}-\d{2}-\d{2}([T ].*)?)?$/;
-  const MAX_RECORD_BYTES = { users: 2 * 1024 * 1024, default: 1024 * 1024 };
+  const MAX_RECORD_BYTES = { users: 2 * 1024 * 1024, activities: 2 * 1024 * 1024, default: 1024 * 1024 };
   const MAX_AVATAR_CHARS = Math.ceil((1024 * 1024 * 4) / 3) + 64; // ~1 MB decoded
   const AVATAR_PATTERN = /^(data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+|https:\/\/\S+)?$/;
 
   const isValidDayOrEmpty = (v) => v === undefined || v === null || (typeof v === 'string' && ISO_DAY_OR_EMPTY.test(v) && (v === '' || !isNaN(new Date(v.slice(0, 10)).getTime())));
   const isArrayOrMissing = (v) => v === undefined || v === null || Array.isArray(v);
+  const isNumberInRange = (v, min, max) => v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max);
+  const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
+  const H3_CELL = /^[0-9a-f]{15}$/;
   const isStringOrMissing = (v, max = 2000) => v === undefined || v === null || (typeof v === 'string' && v.length <= max);
 
   // Keys that would change an object's prototype when a reader merges the record (an imported plan is the main source).
@@ -104,6 +110,31 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           for (const field of ['allocations', 'excludedDates']) if (!isArrayOrMissing(r[field])) return `${field} must be a list`;
           if (!isStringOrMissing(r.name, 500) || !isStringOrMissing(r.note, 5000)) return 'name/note must be text';
           if (!isStringOrMissing(r.tripId, 200) || !isStringOrMissing(r.entitlementId, 200)) return 'tripId/entitlementId must be text';
+          return null;
+      },
+      // Hike, Bike, Run (D-09). The track is an encoded polyline; cells are the H3 cells the activity passed through.
+      activities: (r) => {
+          if (typeof r.sport !== 'string' || !r.sport || r.sport.length > 50) return 'sport is required (max 50 characters)';
+          if (typeof r.startTime !== 'string' || !ISO_DATE_TIME.test(r.startTime) || isNaN(new Date(r.startTime).getTime())) return 'startTime must be an ISO date-time';
+          if (!isStringOrMissing(r.name, 500) || !isStringOrMissing(r.externalId, 200) || !isStringOrMissing(r.timezone, 100)) return 'name/externalId/timezone must be text';
+          if (r.source !== undefined && r.source !== null && !ACTIVITY_SOURCES.includes(r.source)) return `source must be one of ${ACTIVITY_SOURCES.join(', ')}`;
+          const L = ACTIVITY_LIMITS;
+          if (!isNumberInRange(r.distanceM, 0, L.distanceM)) return 'distanceM must be a number of metres';
+          for (const field of ['movingTimeS', 'elapsedTimeS']) if (!isNumberInRange(r[field], 0, L.durationS)) return `${field} must be a number of seconds`;
+          if (!isNumberInRange(r.elevationGainM, 0, L.elevationM)) return 'elevationGainM must be a number of metres';
+          for (const field of ['avgHeartRate', 'maxHeartRate']) if (!isNumberInRange(r[field], 0, L.heartRate)) return `${field} must be beats per minute`;
+          if (!isNumberInRange(r.calories, 0, L.calories)) return 'calories must be a number';
+          if (!isStringOrMissing(r.track, L.trackChars)) return `track must be an encoded polyline (max ${L.trackChars} characters)`;
+          if (r.bbox !== undefined && r.bbox !== null) {
+              const b = r.bbox;
+              if (!Array.isArray(b) || b.length !== 4 || !b.every(n => typeof n === 'number' && Number.isFinite(n))
+                  || b[0] < -180 || b[2] > 180 || b[1] < -90 || b[3] > 90 || b[0] > b[2] || b[1] > b[3]) return 'bbox must be [west, south, east, north]';
+          }
+          if (r.cells !== undefined && r.cells !== null) {
+              if (!Array.isArray(r.cells) || r.cells.length > L.cells || !r.cells.every(c => typeof c === 'string' && H3_CELL.test(c))) return `cells must be a list of H3 cell ids (max ${L.cells})`;
+          }
+          if (r.shared !== undefined && r.shared !== null && typeof r.shared !== 'boolean') return 'shared must be true or false';
+          if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
       },
       users: (r) => {
@@ -200,6 +231,21 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       },
   };
 
+  // Activities (D-09) are personal: only their owner reads them, unless the owner marks one shared. Admins are not
+  // exempt, because a route traces where someone lives and moves. Only the owner changes or deletes an activity.
+  const activityOwner = (rec, user) => !!user && !!rec.ownerId && rec.ownerId === user.id;
+  OWNERSHIP.activities = {
+      canRead: (rec, user) => activityOwner(rec, user) || rec.shared === true,
+      canWrite: activityOwner,
+      prepareNew: (rec, user) => ({ ...rec, ownerId: user.id }),
+      prepareUpdate: (incoming, existing) => ({ ...incoming, ownerId: existing.ownerId }),
+  };
+  // A list view needs the summary, not every track and cell list (an activity can be over a megabyte).
+  const activitySummary = (rec) => {
+      const { track, cells, ...rest } = rec;
+      return { ...rest, hasTrack: typeof track === 'string' && track.length > 0, cellCount: Array.isArray(cells) ? cells.length : 0 };
+  };
+
   const forbidden = () => new HttpError(403, 'You do not have permission to change this record');
 
   // --- Optimistic concurrency (REL-005) ---
@@ -253,7 +299,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
 
   const getResources = (table) => async (req, res) => {
     try {
-      const { limit, offset, status, tripId, after, before, privacy, sort } = req.query;
+      const { limit, offset, status, tripId, after, before, privacy, sort, fields } = req.query;
       const conditions = [];
       const params = [];
 
@@ -273,6 +319,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         params.push(after);
         if (table === 'flights') {
           conditions.push(`(data->>'departureDate') >= $${params.length}`);
+        } else if (table === 'activities') {
+          conditions.push(`(data->>'startTime') >= $${params.length}`);
         } else {
           conditions.push(`(data->>'startDate') >= $${params.length}`);
         }
@@ -281,6 +329,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         params.push(before);
         if (table === 'flights') {
           conditions.push(`(data->>'departureDate') <= $${params.length}`);
+        } else if (table === 'activities') {
+          conditions.push(`(data->>'startTime') <= $${params.length}`);
         } else {
           conditions.push(`(data->>'endDate') <= $${params.length}`);
         }
@@ -298,6 +348,12 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         }
       }
 
+      // Activities: read only the caller's own and the shared ones; canRead below still decides.
+      if (table === 'activities') {
+        params.push(req.user ? req.user.id : '');
+        conditions.push(`((data->>'ownerId') = $${params.length} OR (data->>'shared') = 'true')`);
+      }
+
       let query = `SELECT data FROM ${table}`;
       if (conditions.length > 0) {
         query += ` WHERE ${conditions.join(' AND ')}`;
@@ -306,12 +362,16 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       if (sort === 'desc') {
         if (table === 'flights') {
           query += ` ORDER BY (data->>'departureDate') DESC`;
+        } else if (table === 'activities') {
+          query += ` ORDER BY (data->>'startTime') DESC`;
         } else if (table === 'trips' || table === 'events' || table === 'leave') {
           query += ` ORDER BY (data->>'startDate') DESC`;
         }
       } else if (sort === 'asc') {
         if (table === 'flights') {
           query += ` ORDER BY (data->>'departureDate') ASC`;
+        } else if (table === 'activities') {
+          query += ` ORDER BY (data->>'startTime') ASC`;
         } else if (table === 'trips' || table === 'events' || table === 'leave') {
           query += ` ORDER BY (data->>'startDate') ASC`;
         }
@@ -337,6 +397,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         const start = hasOffset ? parsedOffset : 0;
         if (hasOffset || hasLimit) records = records.slice(start, hasLimit ? start + parsedLimit : undefined);
       }
+      if (table === 'activities' && fields === 'summary') records = records.map(activitySummary);
       res.json(records);
     } catch (err) {
       sendError(res, err, 500, `Failed to retrieve ${table}`);

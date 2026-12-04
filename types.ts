@@ -625,6 +625,47 @@ export interface WorkspaceSettings {
     keySources?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey', 'workspace' | 'env' | 'none'>>;
 }
 
+/** Where a sport activity came from: a Strava bulk export, the Strava API, a single FIT/GPX/TCX file, or typed in. */
+export type SportActivitySource = 'export' | 'strava' | 'file' | 'manual';
+
+/**
+ * Hike, Bike, Run (D-09): one recorded activity. Personal: only the owner reads it unless `shared` is true, and only
+ * the owner changes it. The server sets `ownerId` and `version`.
+ */
+export interface SportActivity {
+  id: string;
+  ownerId?: string;
+  /** Sport as the source names it, e.g. Run, Ride, Hike, Walk, Swim. */
+  sport: string;
+  name?: string;
+  /** ISO date-time with a zone (e.g. 2026-05-02T07:30:00Z). */
+  startTime: string;
+  /** IANA zone where it happened, for showing local times. */
+  timezone?: string;
+  source?: SportActivitySource;
+  /** The source's own id, so a re-import updates instead of duplicating. */
+  externalId?: string;
+  distanceM?: number;
+  movingTimeS?: number;
+  elapsedTimeS?: number;
+  elevationGainM?: number;
+  avgHeartRate?: number;
+  maxHeartRate?: number;
+  calories?: number;
+  /** Google encoded polyline (precision 5) of the route. */
+  track?: string;
+  /** [west, south, east, north] in degrees. */
+  bbox?: [number, number, number, number];
+  /** H3 cells the route passed through (exploration). */
+  cells?: string[];
+  shared?: boolean;
+  version?: number;
+  updatedAt?: string;
+}
+
+/** List-view form of an activity (`?fields=summary`): no track or cells. */
+export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells'> & { hasTrack: boolean; cellCount: number };
+
 export type CountryResidenceStatus = 'lived_past' | 'lived_current' | 'visited' | 'layover' | 'wishlist';
 
 export interface VisitedItem {

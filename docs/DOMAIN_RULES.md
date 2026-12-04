@@ -12,6 +12,7 @@
 | Leave entry | `leave` | `memberId` (the member or an admin writes; everyone reads) | Time off for one member: dates, day length, days worked, a leave type or a split, a state (draft, planned, requested, approved, rejected, cancelled), an optional `tripId` and a note |
 | Transport (leg) | embedded in `trip.transports[]` **or** a row in `flights` with `tripId` | `ownerId` on `flights` rows | One flight, train, ferry, bus, car leg. The `flights` table holds every mode, not only flights |
 | Visited item | `visited` | `ownerId` | Atlas entry: a country or city with a residence status |
+| Sport activity | `activities` | `ownerId` (only the owner reads and writes; others read it only when `shared`) | One recorded hike, ride, run, walk or swim (Hike, Bike, Run, D-09): sport, start time, distance, times, elevation, heart rate, an encoded track, its bounding box and the H3 cells it passed through |
 | Entitlement type | `entitlements` | admin-managed | A leave category with accrual and carry-over policy |
 | Config | `configs` | admin-managed | A saved public-holiday calendar |
 | Event | `events` | admin-managed | A custom workspace day (offsite, working Saturday) |
@@ -67,6 +68,9 @@
     an adjustment (`legacyLeaveConverted`), and nothing reads them. A balance is the type's allowance for the leave year
     (its `yearStartMonth`), plus the policy's opening balance, the member's `leaveAdjustments`, carry-over and days in
     lieu; monthly allowances report what has accrued so far. A member's own `workingDays` replace the workspace's.
+15a. Sport activities are personal (D-09). Only the owner reads one unless they mark it `shared`; admins are not
+    exempt, because a route shows where someone lives and moves. Only the owner changes or deletes one, and the server
+    keeps `ownerId`. Admin backups and restores still carry every activity, like every other table.
 
 ### Data hygiene
 16. Every write is shape-checked by `validateRecord` (ids, dates, list fields, sizes). Rules are thin: unknown
