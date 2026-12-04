@@ -1,5 +1,5 @@
 import type { LocationEntry, Transport, TransportMode, Trip } from '../types';
-import { calculateDistance, formatProperLocationName } from '../services/geocoding';
+import { calculateDistance } from '../services/geocoding';
 import { shiftDate } from './tripItinerary';
 
 /**
@@ -28,10 +28,13 @@ export interface RouteSector {
     title: string;
     kind: 'journey' | 'daytrip';
     segments: RouteSegment[];
+    /** Day trips: the last leg goes back to where the day started. */
+    returns?: boolean;
 }
 
-const LEG_ID = 'legId';
-const LEG_TITLE = 'legTitle';
+/** Custom fields that tie a transport to its journey or day trip, and name it. */
+export const LEG_ID = 'legId';
+export const LEG_TITLE = 'legTitle';
 export const ROUTE_LOCATION_PREFIX = 'route-';
 const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `r-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 
@@ -87,7 +90,9 @@ export const loadRoute = (trip: Trip): RouteSector[] => {
     });
     const sectors: RouteSector[] = Array.from(groups.entries()).map(([id, g]) => {
         const sorted = [...g.legs].sort((a, b) => `${a.departureDate}${a.departureTime}`.localeCompare(`${b.departureDate}${b.departureTime}`));
-        return { id, title: g.title, kind: sorted.every(t => t.isExcursion) ? 'daytrip' : 'journey', segments: sorted.map(segmentOf) };
+        const kind = sorted.every(t => t.isExcursion) ? 'daytrip' : 'journey';
+        const returns = kind === 'daytrip' && sorted.length >= 2 && same(sorted[sorted.length - 1].destination, sorted[0].origin);
+        return { id, title: g.title, kind, segments: sorted.map(segmentOf), ...(kind === 'daytrip' ? { returns } : {}) };
     });
     const first = (s: RouteSector) => s.segments[0]?.date || '';
     return sectors.sort((a, b) => (a.kind === b.kind ? first(a).localeCompare(first(b)) : a.kind === 'journey' ? -1 : 1));
@@ -141,35 +146,60 @@ export const nextSegment = (sector: RouteSector, fallbackDate: string, fallbackO
     };
 };
 
-/** A day trip from a place: out in the morning, and the same way back. */
+/** A day trip from a place: out in the morning to one stop, and back to the start. */
 export const newDayTrip = (base: { name: string; lat?: number; lng?: number }, date: string, mode: TransportMode = 'Personal Car'): RouteSector => ({
     id: `daytrip-${uid()}`,
     title: 'Day trip',
     kind: 'daytrip',
+    returns: true,
     segments: [
         { id: uid(), mode, date, origin: base.name, originLat: base.lat, originLng: base.lng, destination: '' },
         { id: uid(), mode, date, origin: '', destination: base.name, destLat: base.lat, destLng: base.lng },
     ],
 });
 
-/** Whether a day trip's second leg is just the first one in reverse. */
-export const returnsSameWay = (sector: RouteSector): boolean => {
-    const [a, b] = sector.segments;
-    return sector.segments.length === 2 && same(a.destination, b.origin) && same(a.origin, b.destination);
-};
+/** A day trip's stops: every leg but the way back. */
+export const dayTripStops = (sector: RouteSector): RouteSegment[] => (sector.returns ? sector.segments.slice(0, -1) : sector.segments);
 
-/** Keeps a day trip's return leg the mirror of its first leg (place, mode, day). */
-export const mirrorReturn = (sector: RouteSector): RouteSector => {
-    if (sector.segments.length !== 2) return sector;
-    const [a, b] = sector.segments;
+/** Keeps a day trip joined up: one day, each stop reached from the one before, and the way back from the last stop to the start. */
+export const chainDayTrip = (sector: RouteSector): RouteSector => {
+    const stops = dayTripStops(sector);
+    const first = stops[0];
+    if (!first) return sector;
+    const chained = stops.map((s, i) => (i === 0 ? s : { ...s, date: first.date, origin: stops[i - 1].destination, originLat: stops[i - 1].destLat, originLng: stops[i - 1].destLng }));
+    if (!sector.returns) return { ...sector, segments: chained };
+    const last = chained[chained.length - 1];
+    const back = sector.segments[sector.segments.length - 1];
     return {
         ...sector,
-        segments: [a, { ...b, mode: a.mode, date: a.date, origin: a.destination, originLat: a.destLat, originLng: a.destLng, destination: a.origin, destLat: a.originLat, destLng: a.originLng }],
+        segments: [...chained, { ...back, mode: last.mode, date: first.date, origin: last.destination, originLat: last.destLat, originLng: last.destLng, destination: first.origin, destLat: first.originLat, destLng: first.originLng }],
     };
 };
 
-/** The title a day trip gets from where it goes. */
-export const dayTripTitle = (sector: RouteSector): string => (sector.segments[0]?.destination ? `Day trip to ${formatProperLocationName(sector.segments[0].destination)}` : 'Day trip');
+/** Adds an empty stop after the last one (before the way back). */
+export const addDayTripStop = (sector: RouteSector): RouteSector => {
+    const stops = dayTripStops(sector);
+    const last = stops[stops.length - 1];
+    const stop: RouteSegment = { id: uid(), mode: last?.mode ?? 'Personal Car', date: last?.date ?? '', origin: '', destination: '' };
+    return chainDayTrip({ ...sector, segments: sector.returns ? [...stops, stop, sector.segments[sector.segments.length - 1]] : [...stops, stop] });
+};
+
+/** Turns the way back to the start on or off. */
+export const setDayTripReturn = (sector: RouteSector, on: boolean): RouteSector => {
+    if (on === Boolean(sector.returns)) return sector;
+    if (!on) return { ...sector, returns: false, segments: sector.segments.slice(0, -1) };
+    const last = sector.segments[sector.segments.length - 1];
+    return chainDayTrip({ ...sector, returns: true, segments: [...sector.segments, { ...last, id: uid(), original: undefined }] });
+};
+
+/** The title a day trip gets from where it goes: "Day trip to Zumaia and Getaria". */
+export const dayTripTitle = (sector: RouteSector): string => dayTripName(dayTripStops(sector).map(s => s.destination));
+
+export const dayTripName = (places: string[]): string => {
+    const names = places.map(s => s.split(',')[0].trim()).filter(Boolean);
+    if (names.length === 0) return 'Day trip';
+    return `Day trip to ${names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`}`;
+};
 
 /* ------------------------------------------------------------------ */
 /* Saving */
@@ -187,7 +217,9 @@ export const compileRoute = (trip: Trip, sectors: RouteSector[]): { transports: 
 
     sectors.forEach(sector => {
         const itineraryId = sector.kind === 'daytrip' ? uid() : undefined;
-        sector.segments.forEach(seg => {
+        // Day trips leave at 9, move on every few hours, and head back at 6.
+        const dayTripTime = (i: number) => (i === 0 ? '09:00' : sector.returns && i === sector.segments.length - 1 ? '18:00' : `${String(Math.min(9 + 3 * i, 17)).padStart(2, '0')}:00`);
+        sector.segments.forEach((seg, i) => {
             if (!seg.origin.trim() || !seg.destination.trim() || !seg.date) return;
             const base: Transport = seg.original ?? {
                 id: seg.id,
@@ -200,7 +232,7 @@ export const compileRoute = (trip: Trip, sectors: RouteSector[]): { transports: 
                 origin: '',
                 destination: '',
                 departureDate: seg.date,
-                departureTime: sector.kind === 'daytrip' ? (seg === sector.segments[0] ? '09:00' : '18:00') : '09:00',
+                departureTime: sector.kind === 'daytrip' ? dayTripTime(i) : '09:00',
                 arrivalDate: seg.date,
                 arrivalTime: '12:00',
                 reason: 'Personal',
@@ -240,11 +272,10 @@ export const compileRoute = (trip: Trip, sectors: RouteSector[]): { transports: 
             locations.push({ id: `${ROUTE_LOCATION_PREFIX}${seg.id}-end`, name: seg.destination.trim(), startDate: seg.date, endDate: end, coordinates: seg.destLat != null && seg.destLng != null ? { lat: seg.destLat, lng: seg.destLng } : undefined });
         });
     });
-    sectors.filter(s => s.kind === 'daytrip').forEach(sector => {
-        const out = sector.segments[0];
-        if (!out?.destination.trim() || !out.date) return;
+    sectors.filter(s => s.kind === 'daytrip').forEach(sector => dayTripStops(sector).forEach(out => {
+        if (!out.destination.trim() || !out.date) return;
         locations.push({ id: `${ROUTE_LOCATION_PREFIX}${out.id}-end`, name: out.destination.trim(), startDate: out.date, endDate: out.date, description: 'Day trip', coordinates: out.destLat != null && out.destLng != null ? { lat: out.destLat, lng: out.destLng } : undefined });
-    });
+    }));
 
     return { transports: [...kept, ...route], locations };
 };

@@ -6,6 +6,7 @@ import { adaptInterchange, addedTotal, exportTrip, mapMode, planImport, previous
 import { bookingStatusOf, isProposed, planBadges } from '../../utils/tripPlan';
 import { buildDays, tripStats } from '../../utils/tripItinerary';
 import { costSplit } from '../../utils/tripItinerary';
+import { loadRoute } from '../../utils/tripRoute';
 
 const FIXTURE = JSON.stringify(fixtureJson);
 let n = 0;
@@ -372,5 +373,25 @@ describe('the backend test fixture', () => {
         const text = `${JSON.stringify(trip, null, 1)}\n`;
         if (process.env.UPDATE_FIXTURES) writeFileSync(path, text);
         expect(readFileSync(path, 'utf8')).toBe(text);
+    });
+});
+
+describe('legs through several places', () => {
+    it('imports a loop written "A / B / start" as a multi-stop day trip, and other "/" legs as separate legs', () => {
+        const a = adapt(mutate(f => {
+            f.transport.push(
+                { id: 'loop', date: '2027-10-21', mode: 'car', origin: 'San Sebastián', destination: 'Zumaia / Getaria / San Sebastián', status: 'planned' },
+                { id: 'chain', date: '2027-10-22', mode: 'car', origin: 'San Sebastián', destination: 'Bilbao / Bilbao Airport', status: 'planned' },
+            );
+        }));
+        const trip = planImport(a, undefined, { tripId: 't' }).trip;
+        const [day] = loadRoute(trip).filter(s => s.id === 'daytrip-loop');
+        expect(day).toMatchObject({ kind: 'daytrip', returns: true, title: 'Day trip to Zumaia and Getaria' });
+        expect(day.segments.map(s => `${s.origin}>${s.destination}`)).toEqual(['San Sebastián>Zumaia', 'Zumaia>Getaria', 'Getaria>San Sebastián']);
+        const chain = trip.transports!.filter(t => t.plan?.externalId?.startsWith('chain'));
+        expect(chain.map(t => [t.origin, t.destination, t.isExcursion])).toEqual([['San Sebastián', 'Bilbao', undefined], ['Bilbao', 'Bilbao Airport', undefined]]);
+        // Leaving the file's leg out leaves out every leg it was split into.
+        const skipped = planImport(a, undefined, { tripId: 't', excluded: new Set(['transport:loop']) }).trip;
+        expect(skipped.transports!.some(t => t.plan?.externalId?.startsWith('loop'))).toBe(false);
     });
 });
