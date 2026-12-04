@@ -7,7 +7,7 @@ import { tripKind } from '../utils/tripKind';
 import { isProposed } from '../utils/tripPlan';
 // Geocoding (~100 KB with its place-search tables) is only needed when trips are saved; load it on first
 // use so it isn't part of the app's startup bundle (PERF-001).
-const getCoordinates = async (query: string) => (await import('./geocoding')).getCoordinates(query);
+const getCoordinates = async (query: string, bias?: { lat: number; lon: number }) => (await import('./geocoding')).getCoordinates(query, bias);
 
 const GEO_CACHE_KEY = 'wandergrid_geo_cache_v2';
 
@@ -1179,16 +1179,29 @@ class DataService {
           }));
       }
       if (updatedTrip.transports) {
+          // Ground and sea legs are looked up near the trip, so "San Sebastián" or "Airport hotel" isn't a namesake abroad.
+          const { farFromTrip } = await import('./geocoding');
+          const near = updatedTrip.coordinates;
+          const bias = near ? { lat: near.lat, lon: near.lng } : undefined;
           const updatedTransports = await Promise.all(updatedTrip.transports.map(async (t) => {
               const u = { ...t };
+              const ground = u.mode !== 'Flight';
               // Coordinates found for this exact text (picked from the place search, or looked up on an earlier
               // save) are kept: every save used to look up every leg again, and could replace a picked airport.
-              if (u.origin && !(u.originLat != null && u.originLng != null && u.originGeoKey === u.origin)) {
-                  const c = await getCoordinates(u.origin);
+              // A ground leg's end far from the trip may be a namesake found before: it is replaced only by a match near the trip.
+              const resolveEnd = async (name: string, lat?: number, lng?: number, key?: string) => {
+                  const same = lat != null && lng != null && key === name;
+                  const suspect = ground && same && farFromTrip(lat, lng, near);
+                  if (same && !suspect) return null;
+                  const c = await getCoordinates(name, ground ? bias : undefined);
+                  return c && !(suspect && farFromTrip(c.lat, c.lng, near)) ? c : null;
+              };
+              if (u.origin) {
+                  const c = await resolveEnd(u.origin, u.originLat, u.originLng, u.originGeoKey);
                   if (c) { u.originLat = c.lat; u.originLng = c.lng; u.originGeoKey = u.origin; }
               }
-              if (u.destination && !(u.destLat != null && u.destLng != null && u.destGeoKey === u.destination)) {
-                  const c = await getCoordinates(u.destination);
+              if (u.destination) {
+                  const c = await resolveEnd(u.destination, u.destLat, u.destLng, u.destGeoKey);
                   if (c) { u.destLat = c.lat; u.destLng = c.lng; u.destGeoKey = u.destination; }
               }
               if (u.waypoints && u.waypoints.length > 0) {

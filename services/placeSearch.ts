@@ -1236,14 +1236,23 @@ export async function resolveAirportByIata(rawCode: string, bias?: { lat?: numbe
 
 /** The single best place for a free-text query (used when a typed, never-picked string must be resolved). */
 export async function resolveBestPlace(query: string, opts: Omit<SearchOptions, 'onUpdate'> = {}): Promise<Place | undefined> {
-    const key = cleanLabel(query);
-    const picked = lookupPlaceByLabel(key);
-    if (picked) return picked;
+    const label = cleanLabel(query);
+    const bias = opts.bias && Number.isFinite(opts.bias.lat) && Number.isFinite(opts.bias.lon) ? opts.bias as { lat: number; lon: number } : undefined;
+    const picked = lookupPlaceByLabel(label);
+    // A place picked under this name elsewhere doesn't count near a trip far from it (see NAMESAKE_KM in geocoding.ts).
+    if (picked && (!bias || distanceKm(bias.lat, bias.lon, picked.lat, picked.lng) <= 1500)) return picked;
+    const key = bias ? `${label}@${bias.lat.toFixed(1)},${bias.lon.toFixed(1)}` : label;
     if (INFLIGHT.has(key)) return (await INFLIGHT.get(key)!)[0];
-    const p = searchPlaces(key, { ...opts, limit: 5 });
+    const p = searchPlaces(label, { ...opts, limit: bias ? 10 : 5 });
     INFLIGHT.set(key, p);
     try {
-        return (await p)[0];
+        const list = await p;
+        if (!bias) return list[0];
+        // Near a trip: the best match within reach, else only a major place (a long train leg), never a far namesake.
+        const near = list.find(c => distanceKm(bias.lat, bias.lon, c.lat, c.lng) <= 1500);
+        const top = list[0];
+        const major = top && ((top.population ?? 0) >= 100_000 || top.kind === 'country' || top.kind === 'region');
+        return near || (major ? top : undefined);
     } finally {
         INFLIGHT.delete(key);
     }
