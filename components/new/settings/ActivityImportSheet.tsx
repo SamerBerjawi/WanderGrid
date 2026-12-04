@@ -1,0 +1,93 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { RpSheet } from '../ui';
+import { errorMessage } from '../../../services/toast';
+import { UploadSimple } from '../../ui/hugeicons';
+import type { ImportProgress, ImportReport } from '../../../services/activityImport';
+import { CANCEL_BTN } from './SettingsParts';
+
+const PHASE: Record<ImportProgress['phase'], string> = { reading: 'Opening the archive', parsing: 'Reading activities', saving: 'Saving' };
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const importSummary = (r: ImportReport): string => {
+    const parts = [`Added ${plural(r.added, 'activity', 'activities')}.`];
+    if (r.alreadyThere) parts.push(`${plural(r.alreadyThere, 'was', 'were')} already here.`);
+    if (r.withoutRoute) parts.push(`${plural(r.withoutRoute, 'has', 'have')} no route (indoor or entered by hand).`);
+    if (r.failed.length) parts.push(`${plural(r.failed.length, 'file', 'files')} couldn't be read.`);
+    return parts.join(' ');
+};
+
+/**
+ * Hike, Bike, Run (D-09): imports a Strava bulk export or single FIT, GPX and TCX files. Files are read in this
+ * browser; only the finished activities are saved, privately, to this workspace.
+ */
+export const ActivityImportSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+    const zipRef = useRef<HTMLInputElement>(null);
+    const filesRef = useRef<HTMLInputElement>(null);
+    const [progress, setProgress] = useState<ImportProgress | null>(null);
+    const [report, setReport] = useState<ImportReport | null>(null);
+    const [error, setError] = useState('');
+    const busy = progress !== null && report === null && !error;
+    useEffect(() => { if (open) { setProgress(null); setReport(null); setError(''); } }, [open]);
+
+    const run = async (work: (mod: typeof import('../../../services/activityImport')) => Promise<ImportReport>) => {
+        setReport(null); setError(''); setProgress({ phase: 'reading', done: 0, total: 1 });
+        try {
+            // The readers (fflate and the file parsers) load only when an import starts.
+            const mod = await import('../../../services/activityImport');
+            setReport(await work(mod));
+        } catch (e) {
+            setError(errorMessage(e, "The import didn't finish. Activities saved before the error were kept."));
+        }
+    };
+    const pickZip = (file?: File) => { if (file) void run(m => m.importStravaExport(file, setProgress)); };
+    // Copy the list now: resetting the input right after empties the live FileList.
+    const pickFiles = (list: FileList | null) => { const files = Array.from(list || []); if (files.length) void run(m => m.importActivityFiles(files, setProgress)); };
+
+    const percent = progress ? (progress.total ? (progress.done / progress.total) * 100 : 0) : 0;
+    return (
+        <RpSheet
+            open={open}
+            onClose={busy ? () => undefined : onClose}
+            title="Import activities"
+            subtitle="Hikes, rides, runs and walks from a Strava export or from FIT, GPX and TCX files. They are read in this browser and saved privately: only you see them unless you share one."
+            footer={<button type="button" onClick={onClose} disabled={busy} className={CANCEL_BTN}>{report ? 'Done' : 'Close'}</button>}
+        >
+            <div className="flex flex-col gap-3">
+                <button type="button" disabled={busy} onClick={() => zipRef.current?.click()} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
+                    <UploadSimple aria-hidden size={20} />
+                    <span className="flex flex-col">
+                        <span>Strava export (.zip)</span>
+                        <span className="text-xs font-normal text-rp-muted">On strava.com: Settings, My Account, Download or Delete Your Account, then Request Your Archive.</span>
+                    </span>
+                </button>
+                <button type="button" disabled={busy} onClick={() => filesRef.current?.click()} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
+                    <UploadSimple aria-hidden size={20} />
+                    <span className="flex flex-col">
+                        <span>Activity files</span>
+                        <span className="text-xs font-normal text-rp-muted">FIT, GPX or TCX from a watch, bike computer or app. Several at once is fine.</span>
+                    </span>
+                </button>
+                {busy && progress ? (
+                    <div role="progressbar" aria-label={PHASE[progress.phase]} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} className="flex flex-col gap-1.5">
+                        <div className="h-2 overflow-hidden rounded-full bg-rp-inset">
+                            <div className="h-full rounded-full bg-rp-green transition-[width] duration-300" style={{ width: `${Math.max(4, Math.min(100, percent))}%` }} />
+                        </div>
+                        <span className="rp-tabular text-xs text-rp-muted">{PHASE[progress.phase]}{progress.total > 1 ? ` · ${progress.done} of ${progress.total}` : ''}</span>
+                    </div>
+                ) : null}
+                {report ? <p role="status" className="text-sm break-words text-rp-green">{importSummary(report)}</p> : null}
+                {report?.failed.length ? (
+                    <ul className="flex flex-col gap-1 text-xs text-rp-muted">
+                        {report.failed.slice(0, 8).map((f, i) => <li key={i} className="break-words">{f.name}: {f.reason}</li>)}
+                        {report.failed.length > 8 ? <li>And {report.failed.length - 8} more.</li> : null}
+                    </ul>
+                ) : null}
+                {error ? <p role="alert" className="text-sm break-words text-rp-rust">{error}</p> : null}
+            </div>
+            <input ref={zipRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-label="Strava export archive" onChange={e => { pickZip(e.target.files?.[0]); e.target.value = ''; }} />
+            <input ref={filesRef} type="file" multiple accept=".fit,.gpx,.tcx,.gz" className="sr-only" tabIndex={-1} aria-label="Activity files" onChange={e => { pickFiles(e.target.files); e.target.value = ''; }} />
+        </RpSheet>
+    );
+};
+
+export default ActivityImportSheet;
