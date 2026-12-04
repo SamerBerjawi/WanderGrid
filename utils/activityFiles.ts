@@ -64,8 +64,27 @@ export const normalizeSport = (raw: unknown): string => {
 
 const parseXml = (text: string): Document => {
     const doc = new DOMParser().parseFromString(text.replace(/^﻿/, '').trim(), 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length) throw new Error('The file is not valid XML');
+    if (doc.getElementsByTagName('parsererror').length) {
+        const repaired = new DOMParser().parseFromString(declareMissingPrefixes(text.replace(/^﻿/, '').trim()), 'application/xml');
+        if (repaired.getElementsByTagName('parsererror').length) throw new Error('The file is not valid XML');
+        return repaired;
+    }
     return doc;
+};
+
+/**
+ * Some devices write prefixes they never declare (Cowboy e-bike TCX files use `xsi:type` without `xmlns:xsi`), which
+ * strict XML refuses. Declares each missing prefix on the root element so the file can be read.
+ */
+export const declareMissingPrefixes = (xml: string): string => {
+    const root = /<(?![?!])([A-Za-z_][\w.:-]*)/.exec(xml);
+    if (!root) return xml;
+    const declared = new Set(['xml', 'xmlns', ...Array.from(xml.matchAll(/xmlns:([A-Za-z_][\w.-]*)\s*=/g), m => m[1])]);
+    const used = new Set(Array.from(xml.matchAll(/[<\s/]([A-Za-z_][\w.-]*):[A-Za-z_][\w.-]*/g), m => m[1]));
+    const missing = [...used].filter(p => !declared.has(p));
+    if (!missing.length) return xml;
+    const at = root.index + root[0].length;
+    return xml.slice(0, at) + missing.map(p => ` xmlns:${p}="urn:wandergrid:undeclared:${p}"`).join('') + xml.slice(at);
 };
 // Namespaces vary (GPX 1.0/1.1, Garmin extensions), so elements are matched by local name.
 const all = (root: Document | Element, name: string): Element[] => Array.from(root.getElementsByTagNameNS('*', name));
@@ -135,7 +154,7 @@ export const parseTcx = (text: string): ParsedActivity => {
     const lapStart = laps[0]?.getAttribute('StartTime') || textOf(activity, 'Id');
     const valid = points.filter(isValidPoint);
     return {
-        sport: normalizeSport(activity.getAttribute('Sport')),
+        sport: normalizeSport(activity.getAttribute('Sport') || activity.getAttribute('sport')),
         name: textOf(activity, 'Notes'),
         startTime: time(lapStart || undefined) !== undefined ? new Date(time(lapStart || undefined)!).toISOString() : startOf(valid),
         points: valid,

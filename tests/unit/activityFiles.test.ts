@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { gzipSync, strToU8 } from 'fflate';
 import { compactTrack, decodePolyline, encodePolyline, haversineM, summarizeTrack, type TrackPoint } from '../../utils/activityTrack';
 import { T0, buildFit, gpx, line, tcx } from './activityFixtures';
-import { normalizeSport, parseActivityFile, parseFit, parseGpx, parseTcx, toSportActivity, withinLimits } from '../../utils/activityFiles';
+import { declareMissingPrefixes, normalizeSport, parseActivityFile, parseFit, parseGpx, parseTcx, toSportActivity, withinLimits } from '../../utils/activityFiles';
 
 describe('activityTrack', () => {
     it('encodes and decodes polylines (the reference example)', () => {
@@ -69,6 +69,18 @@ describe('activityFiles', () => {
         expect(a.points).toHaveLength(11);
         expect(a.totals).toEqual({ distanceM: 340, movingTimeS: 95, calories: 20 });
         expect(a.startTime).toBe('2026-05-02T07:30:00.000Z');
+    });
+
+    it('reads TCX files that use a prefix they never declare (as Cowboy e-bikes write them)', () => {
+        const cowboy = '          <?xml version="1.0"?>\n<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2" xmlns:ns3="http://www.garmin.com/xmlschemas/ActivityExtension/v2">'
+            + '<Activities><Activity sport="Biking"><Id>123456</Id><Creator xsi:type="Device_t"><Name>Bike</Name></Creator>'
+            + tcx.slice(tcx.indexOf('<Lap '), tcx.indexOf('</Activity>')) + '</Activity></Activities></TrainingCenterDatabase>';
+        const a = parseTcx(cowboy);
+        expect(a.sport).toBe('Ride');
+        expect(a.points).toHaveLength(11);
+        expect(a.startTime).toBe('2026-05-02T07:30:00.000Z');
+        expect(declareMissingPrefixes('<a x:y="1"><b/></a>')).toBe('<a xmlns:x="urn:wandergrid:undeclared:x" x:y="1"><b/></a>');
+        expect(declareMissingPrefixes('<a xmlns:x="u" x:y="1"/>')).toBe('<a xmlns:x="u" x:y="1"/>');
     });
 
     it('reads FIT records (including a compressed timestamp) and session totals', () => {
