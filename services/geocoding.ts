@@ -944,32 +944,62 @@ function resolveOffline(cleanLocation: string): CoordResult | undefined {
     return undefined;
 }
 
-export function getCoordinatesSync(location: string): { lat: number; lng: number; tz?: string; city?: string; country?: string; countryCode?: string } | undefined {
+/**
+ * A place this far from where a trip is happening is a namesake: "San Sebastián" in Guatemala, or an "Airport hotel"
+ * in Taiwan, for a trip in the Basque Country. With a bias (the trip's own location), answers that far are set aside.
+ */
+export const NAMESAKE_KM = 1500;
+type GeoBias = { lat?: number; lon?: number };
+const validBias = (b?: GeoBias): { lat: number; lon: number } | undefined =>
+    (b && Number.isFinite(b.lat) && Number.isFinite(b.lon) ? { lat: b.lat as number, lon: b.lon as number } : undefined);
+/** Where a name was looked up near: about a 100 km square. */
+const scopedKey = (clean: string, b: { lat: number; lon: number }) => `${clean}@${Math.round(b.lat)},${Math.round(b.lon)}`;
+const nearBias = (c: { lat: number; lng: number }, b?: { lat: number; lon: number }) => !b || distanceKm(b.lat, b.lon, c.lat, c.lng) <= NAMESAKE_KM;
+
+/** Whether a ground or sea leg's end lies so far from its trip's own location that it must be a namesake. */
+export const farFromTrip = (lat: unknown, lng: unknown, trip?: { lat?: number; lng?: number } | null): boolean =>
+    typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)
+    && trip?.lat != null && trip?.lng != null && distanceKm(trip.lat, trip.lng, lat, lng) > NAMESAKE_KM;
+
+export function getCoordinatesSync(location: string, bias?: GeoBias): { lat: number; lng: number; tz?: string; city?: string; country?: string; countryCode?: string } | undefined {
     if (!location) return undefined;
     loadCache();
-    return resolveOffline(cleanLabel(location));
+    const clean = cleanLabel(location);
+    const b = validBias(bias);
+    if (b) {
+        const scoped = cachedEntryToCoords(internalCache.get(scopedKey(clean, b)));
+        if (scoped) return scoped;
+    }
+    const found = resolveOffline(clean);
+    return found && nearBias(found, b) ? found : undefined;
 }
 
-export async function getCoordinates(location: string, bias?: { lat?: number; lon?: number }): Promise<CoordResult | undefined> {
+export async function getCoordinates(location: string, bias?: GeoBias): Promise<CoordResult | undefined> {
     if (!location) return undefined;
     loadCache();
 
     const cleanLocation = cleanLabel(location);
     if (!cleanLocation) return undefined;
+    const b = validBias(bias);
+    if (b) {
+        const scoped = cachedEntryToCoords(internalCache.get(scopedKey(cleanLocation, b)));
+        if (scoped) return scoped;
+    }
 
     const offline = resolveOffline(cleanLocation);
-    if (offline) return offline;
+    if (offline && nearBias(offline, b)) return offline;
 
     // Ranked live lookup (instant local tier + parallel providers). Never "first provider result wins".
     try {
         const iataPrefix = cleanLocation.match(/^([A-Za-z]{3})\s*-\s*/);
         const strictIata = /^[A-Z]{3}$/.test(cleanLocation) ? cleanLocation : iataPrefix?.[1].toUpperCase();
         const best = strictIata
-            ? await resolveAirportByIata(strictIata, bias)
-            : await resolveBestPlace(cleanLocation, { bias });
+            ? await resolveAirportByIata(strictIata, b)
+            : await resolveBestPlace(cleanLocation, { bias: b });
         if (best && !isNaN(best.lat) && !isNaN(best.lng)) {
             const entry = { ...placeToCoords(best), lon: best.lng, provider: best.provider };
-            internalCache.set(cleanLocation, entry);
+            // A lookup near a trip is remembered for that area only, so it never changes the name elsewhere.
+            internalCache.set(b ? scopedKey(cleanLocation, b) : cleanLocation, entry);
             saveCache();
             return placeToCoords(best);
         }
