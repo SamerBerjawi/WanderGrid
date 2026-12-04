@@ -93,7 +93,7 @@ module.exports = function registerJobRoutes(app, {
   // Immediately acknowledges the request with 'Processing' state while compiling heavy table states
   app.post('/api/jobs/backup', (req, res) => {
       const jobId = runBackgroundJob('DATABASE_BACKUP', async (progress) => {
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities'];
           const backup = {};
           
           for (let i = 0; i < tables.length; i++) {
@@ -151,7 +151,7 @@ module.exports = function registerJobRoutes(app, {
   // Import/Export Full State
   app.get('/api/backup', requireAdmin, async (req, res) => {
       try {
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities'];
           const backup = {};
           
           for (const table of tables) {
@@ -187,7 +187,7 @@ module.exports = function registerJobRoutes(app, {
           return res.status(400).json({ error: 'Validation failed: Backup payload must be a JSON object' });
       }
       
-      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave'];
+      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities'];
       for (const table of tables) {
           if (data[table] !== undefined) {
               if (!Array.isArray(data[table])) {
@@ -368,6 +368,12 @@ module.exports = function registerJobRoutes(app, {
               await bulkUpsert(client, 'visited', data.visited);
           }
 
+          // 4b. RESTORE ACTIVITIES (Hike, Bike, Run, D-09)
+          if (selected.activities !== false && data.activities && Array.isArray(data.activities)) {
+              if (mode === 'replace') await client.query('TRUNCATE TABLE activities');
+              await bulkUpsert(client, 'activities', data.activities);
+          }
+
           // 5. RESTORE CALENDAR / EVENTS / ENTITLEMENTS / CONFIGS
           if (selected.calendar !== false) {
               const calTables = ['events', 'entitlements', 'configs', 'leave'];
@@ -425,7 +431,7 @@ module.exports = function registerJobRoutes(app, {
   app.post('/api/wipe', requireAdmin, async (req, res) => {
       try {
           await withTransaction(async (client) => {
-              const tables = ['trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'settings'];
+              const tables = ['trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'settings'];
               for (const table of tables) {
                   await client.query(`TRUNCATE TABLE ${table} CASCADE`);
               }

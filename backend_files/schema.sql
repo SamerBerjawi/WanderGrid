@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS leave (
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+CREATE TABLE IF NOT EXISTS activities (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY CHECK (key <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
@@ -99,6 +104,7 @@ CREATE INDEX IF NOT EXISTS idx_trips_start_date ON trips ((data->>'startDate'));
 CREATE INDEX IF NOT EXISTS idx_leave_member ON leave ((data->>'memberId'));
 CREATE INDEX IF NOT EXISTS idx_trips_end_date ON trips ((data->>'endDate'));
 CREATE INDEX IF NOT EXISTS idx_trips_privacy ON trips ((data->>'privacy'));
+CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'));
 CREATE INDEX IF NOT EXISTS idx_flights_departure_date ON flights ((data->>'departureDate'));
 CREATE INDEX IF NOT EXISTS idx_flights_provider_identifier ON flights ((data->>'provider'), (data->>'identifier'));
 CREATE INDEX IF NOT EXISTS idx_global_airports_iata ON global_airports (iata);

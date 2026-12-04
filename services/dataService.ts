@@ -1,6 +1,6 @@
 
 import { parseFeedOptions, type FeedOptions } from '../utils/icsContext';
-import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry } from '../types';
+import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary } from '../types';
 import { convertTripLeave } from '../utils/leaveEntry';
 import { convertLegacyUser, policiesFromTypes } from '../utils/leaveSettings';
 import { tripKind } from '../utils/tripKind';
@@ -547,7 +547,8 @@ class DataService {
               { route: '/configs', storage: 'configs' },
               { route: '/flights', storage: 'flights' },
               { route: '/visited', storage: 'visited' },
-              { route: '/leave', storage: 'leave' }
+              { route: '/leave', storage: 'leave' },
+              { route: '/activities', storage: 'activities' }
           ];
 
           for (const col of collections) {
@@ -742,7 +743,8 @@ class DataService {
           { route: '/configs', storage: 'configs' },
           { route: '/flights', storage: 'flights' },
           { route: '/visited', storage: 'visited' },
-          { route: '/leave', storage: 'leave' }
+          { route: '/leave', storage: 'leave' },
+          { route: '/activities', storage: 'activities' }
       ];
 
        for (const col of collections) {
@@ -791,6 +793,15 @@ class DataService {
               try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated')); } catch (e) {}
               return { success: true, count: payload.length } as unknown as T;
           }
+      }
+
+      if (endpoint === '/activities/bulk' && method === 'POST') {
+          const list = getCachedStorage<any[]>(key('activities'), []);
+          const byId = new Map(list.map((i: any) => [i.id, i]));
+          (body as any[]).forEach(a => byId.set(a.id, { ...byId.get(a.id), ...a, version: (Number(byId.get(a.id)?.version) || 0) + 1 }));
+          setCachedStorage(key('activities'), Array.from(byId.values()));
+          try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['activities'] } })); } catch (e) {}
+          return { success: true, count: (body as any[]).length, versions: {} } as unknown as T;
       }
 
       if (endpoint === '/leave/bulk' && method === 'POST') {
@@ -1011,6 +1022,19 @@ class DataService {
                   const existingVisited = getCachedStorage<any[]>(keyName, []);
                   const map = new Map(existingVisited.map((v: any) => [v.id, v]));
                   data.visited.forEach((v: any) => map.set(v.id, v));
+                  setCachedStorage(keyName, Array.from(map.values()), true);
+              }
+          }
+
+          // 4b. Activities (Hike, Bike, Run)
+          if (selected.activities !== false && Array.isArray(data.activities)) {
+              const keyName = key('activities');
+              if (mode === 'replace') {
+                  setCachedStorage(keyName, data.activities, true);
+              } else {
+                  const existing = getCachedStorage<any[]>(keyName, []);
+                  const map = new Map(existing.map((a: any) => [a.id, a]));
+                  data.activities.forEach((a: any) => map.set(a.id, a));
                   setCachedStorage(keyName, Array.from(map.values()), true);
               }
           }
@@ -1482,6 +1506,50 @@ class DataService {
     const result = await this.fetch<any>('/trips/bulk', { method: 'POST', body: JSON.stringify(updated) });
     for (const t of updated) this.rememberVersion('trips', t.id, t.version, result?.versions?.[t.id]);
   }
+  /* ------------------------ activities (Hike, Bike, Run) ------------------------ */
+
+  /** The caller's activities plus any others shared with them. `summary` leaves out tracks and cells (much smaller). */
+  async getActivities(options: { summary?: boolean } = {}): Promise<SportActivity[] | SportActivitySummary[]> {
+    const list = (await this.fetch<any[]>(options.summary && this._useApi ? '/activities?fields=summary' : '/activities')) || [];
+    if (!options.summary || this._useApi) return list;
+    return list.map(({ track, cells, ...rest }: SportActivity) => ({ ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0 }));
+  }
+  async addActivity(activity: SportActivity): Promise<SportActivity> {
+    const saved = await this.fetch<SportActivity>('/activities', { method: 'POST', body: JSON.stringify(activity) });
+    this.rememberVersion('activities', activity.id, undefined, saved?.version);
+    return saved || activity;
+  }
+  /**
+   * Saves many activities (an import). Sent in chunks the server accepts: at most 500 activities and about 4 MB per
+   * request, since one activity with its track can be hundreds of kilobytes.
+   */
+  async saveActivities(activities: SportActivity[], onProgress?: (saved: number) => void): Promise<void> {
+    const send = async (chunk: SportActivity[]) => {
+      const result = await this.fetch<any>('/activities/bulk', { method: 'POST', body: JSON.stringify(chunk) });
+      for (const a of chunk) this.rememberVersion('activities', a.id, a.version, result?.versions?.[a.id]);
+    };
+    let chunk: SportActivity[] = [];
+    let bytes = 0;
+    let saved = 0;
+    for (const a of activities) {
+      const size = JSON.stringify(a).length;
+      if (chunk.length > 0 && (chunk.length >= 500 || bytes + size > 4_000_000)) {
+        await send(chunk);
+        saved += chunk.length;
+        onProgress?.(saved);
+        chunk = [];
+        bytes = 0;
+      }
+      chunk.push(a);
+      bytes += size;
+    }
+    if (chunk.length > 0) { await send(chunk); onProgress?.(saved + chunk.length); }
+  }
+  async updateActivity(activity: SportActivity): Promise<SportActivity> {
+    return (await this.versionedPut('activities', activity)) || activity;
+  }
+  async deleteActivity(id: string): Promise<void> { await this.fetch(`/activities/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+
   /* ----------------------------- leave entries ----------------------------- */
 
   /** Every member's leave entries (everyone reads them; only the member or an admin writes them). */
@@ -1808,7 +1876,7 @@ class DataService {
       
       // Clear localStorage keys
       const key = (k: string) => `wandergrid_${k}`;
-      const collections = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'leave', 'leave_converted_v1', 'settings', 'session_user', 'dashboard_cache_v1'];
+      const collections = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'leave', 'activities', 'leave_converted_v1', 'settings', 'session_user', 'dashboard_cache_v1'];
       collections.forEach(c => {
           localStorage.removeItem(key(c));
       });
@@ -1879,6 +1947,7 @@ class DataService {
           configs: selected.calendar !== false && Array.isArray(cleanDbState.configs) ? cleanDbState.configs : [],
           flights,
           visited: selected.visited !== false && Array.isArray(cleanDbState.visited) ? cleanDbState.visited : [],
+          activities: Array.isArray(cleanDbState.activities) ? cleanDbState.activities : [],
           workspaceSettings: selected.settings !== false && cleanDbState.workspaceSettings && typeof cleanDbState.workspaceSettings === 'object' ? cleanDbState.workspaceSettings : {},
           caches: { geo: geoCache }
       };

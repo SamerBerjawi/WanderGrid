@@ -1,5 +1,5 @@
 'use strict';
-// Routes for the record collections (trips, events, entitlements, configs, flights, visited) and /api/batch.
+// Routes for the record collections (trips, events, entitlements, configs, flights, visited, leave, activities) and /api/batch.
 // Moved out of server.js unchanged (decision D-07). Registration order is the order of the original file.
 module.exports = function registerRecordRoutes(app, { store, requireAdmin, sharedTrip, sendError, pool, HttpError }) {
   const { withTransaction, OWNERSHIP, guardedBulkUpsert, versionMap, guardedDelete, getResources, createResource, updateResource, deleteResource } = store;
@@ -177,4 +177,24 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
   });
   app.put('/api/visited/:id', updateResource('visited'));
   app.delete('/api/visited/:id', deleteResource('visited'));
+
+  // Hike, Bike, Run (D-09): personal activities. Owner-only unless shared; see OWNERSHIP.activities.
+  const MAX_ACTIVITY_BULK = 500;
+  app.get('/api/activities', getResources('activities'));
+  app.post('/api/activities', createResource('activities'));
+  app.post('/api/activities/bulk', async (req, res) => {
+      const list = req.body;
+      if (!Array.isArray(list)) return res.status(400).json({ error: 'Body must be an array of activities' });
+      if (list.length > MAX_ACTIVITY_BULK) return res.status(413).json({ error: `At most ${MAX_ACTIVITY_BULK} activities per request` });
+      try {
+          let versions = {};
+          await withTransaction(async (client) => { versions = versionMap(await guardedBulkUpsert(client, 'activities', list, req.user)); });
+          res.status(201).json({ success: true, count: Object.keys(versions).length, versions });
+      } catch (err) {
+          if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+          sendError(res, err, 500, 'Failed to save activities');
+      }
+  });
+  app.put('/api/activities/:id', updateResource('activities'));
+  app.delete('/api/activities/:id', deleteResource('activities'));
 };

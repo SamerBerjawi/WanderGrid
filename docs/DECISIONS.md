@@ -89,4 +89,16 @@ _Nothing open._
   fields nobody edited (a per-record fingerprint); everything else is a conflict the user settles. Validation uses
   `zod` (already installed through loaders.gl), loaded only with the import sheet. Contract: `docs/TRIP_INTERCHANGE.md`.
 
+### D-09 Hike, Bike, Run: personal sport activities
+- **Context:** Hike, Bike, Run brings recorded activities (from a Strava bulk export, FIT/GPX/TCX files and later the
+  Strava API) into WanderGrid, with stats and an exploration map. A route traces where someone lives, works and
+  moves, which is more sensitive than anything stored so far. The flight log and atlas are shared household logs.
+- **Options:** A) follow the flights rule (everyone reads, owner writes); B) owner-only, with a per-activity `shared`
+  switch; C) store activities inside the user record.
+- **Decision (2026-12-04):** B. A new `activities` collection (`/api/activities`, `/bulk` capped at 500 per request,
+  `?fields=summary` for list views without tracks and cells, `after`/`before`/`sort` on `startTime`). Admins are not
+  exempt from the read rule; backups and restores still carry the table. Tracks are encoded polylines (max 600k
+  characters), exploration cells are H3 ids (max 40k per activity), records may be up to 2 MB. Parsing files and
+  computing cells happen in the browser (later PRs), so the server only validates and stores. Rules: `docs/DOMAIN_RULES.md` 15a.
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

@@ -1,0 +1,112 @@
+// Hike, Bike, Run (D-09): activities are personal. Only the owner reads them unless shared, admins included,
+// and only the owner changes them. Every track and cell here is made up.
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { startTestServer } = require('../helpers/testServer');
+
+let srv, admin, partner;
+before(async () => { srv = await startTestServer(); });
+after(async () => { await srv.close(); });
+beforeEach(async () => {
+    await srv.reset();
+    admin = (await srv.api('POST', '/api/auth/register', { body: { name: 'Admin', email: 'admin@test.dev', password: 'admin-pass-1' } })).json;
+    partner = (await srv.api('POST', '/api/auth/register', { body: { name: 'Partner', email: 'partner@test.dev', password: 'partner-pass-1' } })).json;
+});
+
+// A synthetic run: an encoded polyline of a short line near 0,0 and two fake H3 cells.
+const activity = (id, extra = {}) => ({
+    id, sport: 'Run', name: 'Morning run', startTime: '2026-05-02T07:30:00Z', source: 'file',
+    distanceM: 5012.4, movingTimeS: 1620, elapsedTimeS: 1700, elevationGainM: 42, avgHeartRate: 151,
+    track: '??_ibE_ibE', bbox: [0, 0, 0.02, 0.02], cells: ['8a754e64992ffff', '8a754e649927fff'], ...extra,
+});
+
+test('the owner creates, reads, edits and deletes an activity', async () => {
+    const created = await srv.api('POST', '/api/activities', { token: partner.token, body: activity('a1') });
+    assert.equal(created.status, 201);
+    assert.equal(created.json.ownerId, partner.user.id);
+    assert.equal(created.json.version, 1);
+    const read = await srv.api('GET', '/api/activities', { token: partner.token });
+    assert.deepEqual(read.json.map(a => a.id), ['a1']);
+    const put = await srv.api('PUT', '/api/activities/a1', { token: partner.token, body: { ...created.json, name: 'Easy run' } });
+    assert.equal(put.status, 200);
+    assert.equal(put.json.version, 2);
+    assert.equal((await srv.api('DELETE', '/api/activities/a1', { token: partner.token })).status, 200);
+    assert.deepEqual((await srv.api('GET', '/api/activities', { token: partner.token })).json, []);
+});
+
+test('nobody else sees a private activity, admins included; a shared one is visible to all', async () => {
+    await srv.api('POST', '/api/activities', { token: partner.token, body: activity('private') });
+    await srv.api('POST', '/api/activities', { token: partner.token, body: activity('open', { shared: true }) });
+    const seenByAdmin = await srv.api('GET', '/api/activities', { token: admin.token });
+    assert.deepEqual(seenByAdmin.json.map(a => a.id), ['open']);
+    const seenByOwner = await srv.api('GET', '/api/activities', { token: partner.token });
+    assert.deepEqual(seenByOwner.json.map(a => a.id).sort(), ['open', 'private']);
+});
+
+test('nobody but the owner changes, takes over or deletes an activity', async () => {
+    const created = (await srv.api('POST', '/api/activities', { token: partner.token, body: activity('p1', { shared: true }) })).json;
+    assert.equal((await srv.api('PUT', '/api/activities/p1', { token: admin.token, body: { ...created, name: 'Mine now' } })).status, 403);
+    assert.equal((await srv.api('DELETE', '/api/activities/p1', { token: admin.token })).status, 403);
+    const bulk = await srv.api('POST', '/api/activities/bulk', { token: admin.token, body: [activity('p1')] });
+    assert.equal(bulk.status, 403);
+    const put = await srv.api('PUT', '/api/activities/p1', { token: partner.token, body: { ...created, ownerId: admin.user.id } });
+    assert.equal(put.json.ownerId, partner.user.id, 'the owner cannot be changed');
+});
+
+test('activities are checked for shape', async () => {
+    const bad = [
+        activity('b1', { sport: '' }),
+        activity('b2', { startTime: '2026-05-02' }),
+        activity('b3', { source: 'garmin-cloud' }),
+        activity('b4', { distanceM: -1 }),
+        activity('b5', { distanceM: 'far' }),
+        activity('b6', { maxHeartRate: 400 }),
+        activity('b7', { bbox: [10, 0, 0, 1] }),
+        activity('b8', { cells: ['not-a-cell'] }),
+        activity('b9', { shared: 'yes' }),
+        activity('b10', { track: 'x'.repeat(600001) }),
+        activity('b11', { cells: Array(40001).fill('8a754e64992ffff') }),
+        JSON.parse('{"id":"b12","sport":"Run","startTime":"2026-05-02T07:30:00Z","extra":{"__proto__":{"x":1}}}'),
+    ];
+    for (const body of bad) assert.equal((await srv.api('POST', '/api/activities', { token: partner.token, body })).status, 400, body.id);
+});
+
+test('bulk import saves many activities in one go and caps the batch', async () => {
+    const list = Array.from({ length: 30 }, (_, i) => activity(`bulk-${i}`, { startTime: `2026-05-${String(i % 28 + 1).padStart(2, '0')}T06:00:00Z` }));
+    const r = await srv.api('POST', '/api/activities/bulk', { token: partner.token, body: list });
+    assert.equal(r.status, 201);
+    assert.equal(r.json.count, 30);
+    assert.equal(r.json.versions['bulk-0'], 1);
+    const all = (await srv.api('GET', '/api/activities', { token: partner.token })).json;
+    assert.ok(all.every(a => a.ownerId === partner.user.id));
+    const tooMany = Array.from({ length: 501 }, (_, i) => ({ id: `t${i}`, sport: 'Walk', startTime: '2026-05-02T07:30:00Z' }));
+    assert.equal((await srv.api('POST', '/api/activities/bulk', { token: partner.token, body: tooMany })).status, 413);
+});
+
+test('the list view can leave out tracks and cells, filter by time and sort', async () => {
+    await srv.api('POST', '/api/activities/bulk', { token: partner.token, body: [
+        activity('jan', { startTime: '2026-01-10T08:00:00Z' }),
+        activity('mar', { startTime: '2026-03-10T08:00:00Z' }),
+        activity('jun', { startTime: '2026-06-10T08:00:00Z' }),
+    ] });
+    const summary = (await srv.api('GET', '/api/activities?fields=summary&sort=desc', { token: partner.token })).json;
+    assert.deepEqual(summary.map(a => a.id), ['jun', 'mar', 'jan']);
+    assert.equal(summary[0].track, undefined);
+    assert.equal(summary[0].cells, undefined);
+    assert.equal(summary[0].hasTrack, true);
+    assert.equal(summary[0].cellCount, 2);
+    const spring = (await srv.api('GET', '/api/activities?after=2026-02-01&before=2026-04-01', { token: partner.token })).json;
+    assert.deepEqual(spring.map(a => a.id), ['mar']);
+});
+
+test('activities go into backups and come back on restore', async () => {
+    await srv.api('POST', '/api/activities', { token: partner.token, body: activity('kept') });
+    const backup = await srv.api('GET', '/api/backup', { token: admin.token });
+    assert.deepEqual(backup.json.activities.map(a => a.id), ['kept']);
+    await srv.api('POST', '/api/wipe', { token: admin.token });
+    admin = (await srv.api('POST', '/api/auth/register', { body: { name: 'Admin', email: 'admin@test.dev', password: 'admin-pass-1' } })).json;
+    const job = await srv.restore(admin.token, { ...backup.json, restoreOptions: { mode: 'merge' } });
+    assert.equal(job.json.status, 'Completed');
+    const { rows } = await srv.pool.query('SELECT data FROM activities');
+    assert.deepEqual(rows.map(r => r.data.id), ['kept']);
+});

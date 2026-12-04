@@ -13,7 +13,7 @@ module.exports = function createInitDb({ pool, onReady }) {
         try {
           // We use a generic structure where 'data' contains the JSON object
           // and 'id' is extracted for easier lookups.
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities'];
           
           for (const table of tables) {
             await client.query(`
@@ -119,6 +119,7 @@ module.exports = function createInitDb({ pool, onReady }) {
           await client.query("CREATE INDEX IF NOT EXISTS idx_leave_member ON leave ((data->>'memberId'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_trips_end_date ON trips ((data->>'endDate'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_trips_privacy ON trips ((data->>'privacy'))");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'))");
 
           // Flight Field Performance Indexes
           await client.query("CREATE INDEX IF NOT EXISTS idx_flights_departure_date ON flights ((data->>'departureDate'))");
