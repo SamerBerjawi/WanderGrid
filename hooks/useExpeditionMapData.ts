@@ -6,7 +6,7 @@ import { runAfterFirstPaint, mapWithConcurrency } from '../services/utils';
 import { Trip, VisitedItem, CountryResidenceStatus, getResidenceStatuses } from '../types';
 import type { MapAppearanceSettings } from '../types/mapAppearance';
 import { isPastTrip, todayISO } from '../utils/tripsModel';
-import { getCoordinates, getCoordinatesSync, airportRow, calculateDistance, formatProperLocationName, refineUKCountry } from '../services/geocoding';
+import { getCoordinates, getCoordinatesSync, airportRow, calculateDistance, farFromTrip, formatProperLocationName, refineUKCountry } from '../services/geocoding';
 import { getPhysicalRunways } from '../services/airportRunwayDataset';
 import { resolveLegEnd } from '../utils/mapPoints';
 import { countScratchCountries, isLayoverOnly, scratchToggles } from '../components/new/map/mapScratch';
@@ -364,15 +364,33 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                 return null;
             };
 
-            const processTransportsSync = (transports: any[]) => {
+            type Near = { lat: number; lng: number } | undefined;
+            /**
+             * A ground or sea leg is looked up near its trip (`near`, the trip's own location): a stored end far from
+             * it may be a namesake found before ("Airport hotel" in the Algarve for a Basque trip), and gives way to a
+             * match near the trip when there is one.
+             */
+            const nearTrip = (tr: any, near: Near) => {
+                if (!near || isFlightLeg(tr)) return { leg: tr, lookup: getCoordinatesSync };
+                const bias = { lat: near.lat, lon: near.lng };
+                return { leg: tr, lookup: (name: string) => getCoordinatesSync(name, bias), bias, near };
+            };
+
+            const processTransportsSync = (transports: any[], near?: Near) => {
                 return (transports || []).map(tr => {
-                    const enriched = { ...tr };
+                    const { leg, lookup, bias } = nearTrip(tr, near);
+                    const enriched = { ...leg };
                     const isFlight = isFlightLeg(enriched);
+                    const findSync = (key: string) => {
+                        if (!bias) return getLocalCoordsSync(key);
+                        const hit = lookup(key);
+                        return hit ? { lat: hit.lat, lng: hit.lng } : null;
+                    };
                     if (enriched.origin) {
                         const key = isFlight && /^[A-Za-z]{3}$/.test(enriched.origin.trim()) ? enriched.origin.trim().toUpperCase() : enriched.origin;
                         const c = enriched.originLat && enriched.originLng
-                            ? resolveLegEnd(key, enriched.originLat, enriched.originLng, getCoordinatesSync)
-                            : (() => { const hit = getLocalCoordsSync(key); return hit ? [hit.lng, hit.lat] as [number, number] : null; })();
+                            ? resolveLegEnd(key, enriched.originLat, enriched.originLng, lookup)
+                            : (() => { const hit = findSync(key); return hit ? [hit.lng, hit.lat] as [number, number] : null; })();
                         if (c) {
                             enriched.originLng = c[0];
                             enriched.originLat = c[1];
@@ -381,8 +399,8 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                     if (enriched.destination) {
                         const key = isFlight && /^[A-Za-z]{3}$/.test(enriched.destination.trim()) ? enriched.destination.trim().toUpperCase() : enriched.destination;
                         const c = enriched.destLat && enriched.destLng
-                            ? resolveLegEnd(key, enriched.destLat, enriched.destLng, getCoordinatesSync)
-                            : (() => { const hit = getLocalCoordsSync(key); return hit ? [hit.lng, hit.lat] as [number, number] : null; })();
+                            ? resolveLegEnd(key, enriched.destLat, enriched.destLng, lookup)
+                            : (() => { const hit = findSync(key); return hit ? [hit.lng, hit.lat] as [number, number] : null; })();
                         if (c) {
                             enriched.destLng = c[0];
                             enriched.destLat = c[1];
@@ -420,7 +438,7 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
 
                 return {
                     ...t,
-                    transports: processTransportsSync(mergedTransports)
+                    transports: processTransportsSync(mergedTransports, t.coordinates)
                 };
             });
 
@@ -488,24 +506,33 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                     return c;
                 };
 
-                const resolveEndpoint = async (rawName: string | undefined, storedLat: unknown, storedLng: unknown, isFlight: boolean) => {
+                const resolveEndpoint = async (rawName: string | undefined, storedLat: unknown, storedLng: unknown, isFlight: boolean, near: ReturnType<typeof nearTrip>) => {
                     if (!rawName) return null;
                     const trimmed = rawName.trim();
                     const lookupKey = isFlight && /^[A-Za-z]{3}$/.test(trimmed) ? trimmed.toUpperCase() : trimmed;
-                    const repaired = resolveLegEnd(lookupKey, storedLat, storedLng, getCoordinatesSync);
+                    if (near.bias && farFromTrip(storedLat, storedLng, near.near)) {
+                        const c = await getCoordinates(lookupKey, near.bias);
+                        if (c && !farFromTrip(c.lat, c.lng, near.near)) return { lat: c.lat, lng: c.lng };
+                    }
+                    const repaired = resolveLegEnd(lookupKey, storedLat, storedLng, near.lookup);
                     if (repaired) return { lat: repaired[1], lng: repaired[0] };
+                    if (near.bias) {
+                        const c = await getCoordinates(lookupKey, near.bias);
+                        return c ? { lat: c.lat, lng: c.lng } : null;
+                    }
                     return resolveCoordsAsync(lookupKey);
                 };
 
-                const enrichTransportAsync = async (tr: any) => {
-                    const enriched = { ...tr };
+                const enrichTransportAsync = async (tr: any, near?: Near) => {
+                    const scope = nearTrip(tr, near);
+                    const enriched = { ...scope.leg };
                     const isFlight = isFlightLeg(enriched);
-                    const o = await resolveEndpoint(enriched.origin, enriched.originLat, enriched.originLng, isFlight);
+                    const o = await resolveEndpoint(enriched.origin, enriched.originLat, enriched.originLng, isFlight, scope);
                     if (o) {
                         enriched.originLat = o.lat;
                         enriched.originLng = o.lng;
                     }
-                    const d = await resolveEndpoint(enriched.destination, enriched.destLat, enriched.destLng, isFlight);
+                    const d = await resolveEndpoint(enriched.destination, enriched.destLat, enriched.destLng, isFlight, scope);
                     if (d) {
                         enriched.destLat = d.lat;
                         enriched.destLng = d.lng;
@@ -513,11 +540,11 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                     return enriched;
                 };
 
-                const asyncEnrichedFlights = await mapWithConcurrency(loadedFlightsCombined || [], enrichTransportAsync, GEO_CONCURRENCY_LIMIT);
+                const asyncEnrichedFlights = await mapWithConcurrency(loadedFlightsCombined || [], tr => enrichTransportAsync(tr), GEO_CONCURRENCY_LIMIT);
 
                 const asyncEnrichedTrips = await mapWithConcurrency(loadedTrips || [], async (t) => {
                     if (!t.transports) return t;
-                    const enrichedTransports = await mapWithConcurrency(t.transports, enrichTransportAsync, GEO_CONCURRENCY_LIMIT);
+                    const enrichedTransports = await mapWithConcurrency(t.transports, tr => enrichTransportAsync(tr, t.coordinates), GEO_CONCURRENCY_LIMIT);
                     return { ...t, transports: enrichedTransports };
                 }, GEO_CONCURRENCY_LIMIT);
 

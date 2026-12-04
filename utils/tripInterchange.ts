@@ -9,6 +9,7 @@ import {
 import { daysBetween } from './tripItinerary';
 import { withIntent } from './tripsModel';
 import { bookingStatusOf } from './tripPlan';
+import { dayTripName, LEG_ID, LEG_TITLE } from './tripRoute';
 
 /**
  * The trip interchange format (docs/TRIP_INTERCHANGE.md) in and out of WanderGrid:
@@ -244,31 +245,39 @@ export const adaptInterchange = (parsed: ParsedInterchange, options: AdaptOption
         if (multimodal) warn(`${path}.mode`, `${t.origin} to ${t.destination} is "${t.mode}", more than one mode in one leg. It is saved as ${mode}, with "${t.mode}" kept; check it on the Route tab.`);
         const bookingStatus = bookingOf(t.status, `${path}.status`) || 'booked';
         const timeStatus: ItemPlan['timeStatus'] = !t.departure_time ? 'unscheduled' : booked(bookingStatus) ? 'fixed' : 'tentative';
-        transports.push(clean({
+        // "Zumaia / Getaria / Zarautz / San Sebastián": one leg per stop; a loop back to the start (or a listed day trip) is a day trip.
+        const stops = mode === 'Flight' ? [t.destination] : t.destination.split(/\s+\/\s+/).map(p => p.trim()).filter(Boolean);
+        const dayTrip = mode !== 'Flight' && ((stops.length > 1 && normName(stops[stops.length - 1]) === normName(t.origin))
+            || f.day_trips.some(d => d.date === t.date && normName(d.origin || '') === normName(t.origin)));
+        const loopTags = dayTrip ? [{ key: LEG_ID, value: `daytrip-${t.id}` }, { key: LEG_TITLE, value: dayTripName(normName(stops[stops.length - 1]) === normName(t.origin) ? stops.slice(0, -1) : stops) }] : undefined;
+        stops.forEach((stop, si) => transports.push(clean({
             id: mint(),
             itineraryId: '',
-            type: 'One-Way' as const,
+            type: dayTrip ? 'Round Trip' as const : 'One-Way' as const,
+            isExcursion: dayTrip || undefined,
+            customFields: loopTags,
             mode,
             provider: t.provider || '',
             identifier: t.identifier || '',
             confirmationCode: t.booking_reference || '',
-            origin: t.origin,
-            destination: t.destination,
+            origin: si === 0 ? t.origin : stops[si - 1],
+            destination: stop,
             departureDate: t.date,
-            departureTime: t.departure_time || '',
-            arrivalDate: t.arrival_date || t.date,
-            arrivalTime: t.arrival_time || '',
+            departureTime: si === 0 ? t.departure_time || '' : '',
+            arrivalDate: si === stops.length - 1 ? t.arrival_date || t.date : t.date,
+            arrivalTime: si === stops.length - 1 ? t.arrival_time || '' : '',
             seatNumber: t.seat,
             notes: t.notes,
-            cost: booked(bookingStatus) ? t.cost ?? undefined : undefined,
+            cost: si === 0 && booked(bookingStatus) ? t.cost ?? undefined : undefined,
             plan: clean({
-                externalId: t.id,
+                // Later legs of a split leg are "<id>#2", "#3"…, so a re-import matches each one.
+                externalId: si === 0 ? t.id : `${t.id}#${si + 1}`,
                 bookingStatus,
                 timeStatus,
                 modeLabel: t.mode.trim() === mode ? undefined : t.mode.trim(),
-                estimatedCost: booked(bookingStatus) ? undefined : t.cost ?? undefined,
+                estimatedCost: booked(bookingStatus) || si > 0 ? undefined : t.cost ?? undefined,
             }),
-        }) as Transport);
+        }) as Transport));
         entries.push({ key: `transport:${t.id}`, kind: 'transport', externalId: t.id, label: `${t.origin} → ${t.destination}`, date: t.date, optional: false });
     });
 
@@ -476,7 +485,7 @@ export const planImport = (adapted: AdaptedImport, target: Trip | undefined, opt
 
     const stayEntry = (ext?: string) => `stay:${ext}`;
     const keep = <T extends { plan?: ItemPlan }>(kind: string, list: T[]) => list.filter(x => {
-        const off = excluded.has(`${kind}:${x.plan?.externalId}`);
+        const off = excluded.has(`${kind}:${String(x.plan?.externalId).split('#')[0]}`);
         if (off) summary.skipped++;
         return !off;
     });
