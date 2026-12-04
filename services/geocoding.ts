@@ -474,45 +474,24 @@ export function formatProperLocationName(location: string | undefined | null): s
     const seenSegmentBases = new Set<string>();
 
     for (const segment of rawSegments) {
-        // Tokenize words while preserving punctuation like parens and hyphens
-        const words = segment.split(/\s+/).map((word, wordIdx) => {
-            if (!word) return '';
-
-            // Handle parenthetical words, e.g. "(CONCEIÇÃO)" -> "(Conceição)"
-            const parenMatch = word.match(/^(\(?)(.*?)(\)?)$/);
-            if (parenMatch && parenMatch[2]) {
-                const prefix = parenMatch[1];
-                const core = parenMatch[2];
-                const suffix = parenMatch[3];
-                const upperCore = core.toUpperCase();
-
-                // Preserve short codes e.g. (PDL) or (NY)
-                if (PRESERVED_UPPERCASE_CODES.has(upperCore) || /^[A-Z]{3}$/.test(upperCore)) {
-                    return `${prefix}${upperCore}${suffix}`;
-                }
-
-                const lowerCore = core.toLowerCase();
-                // Lowercase particles only if not first word of segment
-                if (wordIdx > 0 && LOWERCASE_PARTICLES.has(lowerCore)) {
-                    return `${prefix}${lowerCore}${suffix}`;
-                }
-
-                // Title case with proper diacritics support
-                const titled = core.charAt(0).toUpperCase() + core.slice(1).toLowerCase();
-                return `${prefix}${titled}${suffix}`;
-            }
-
-            const upper = word.toUpperCase();
-            if (PRESERVED_UPPERCASE_CODES.has(upper)) {
-                return upper;
-            }
-
-            const lower = word.toLowerCase();
-            if (wordIdx > 0 && LOWERCASE_PARTICLES.has(lower)) {
-                return lower;
-            }
-
-            return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+        // A name written all in capitals ("SAN SEBASTIAN") is a name, not a row of codes.
+        const tokens = segment.split(/\s+/);
+        const shouting = tokens.length > 1 && segment === segment.toUpperCase();
+        const words = tokens.map((word, wordIdx) => {
+            const [, open, core, close] = word.match(/^(\(?)(.*?)(\)?)$/) || ['', '', word, ''];
+            if (!core) return word;
+            const upperCore = core.toUpperCase();
+            // Codes keep their capitals only when written as codes: "(PDL)", "Portland, OR", "Washington DC".
+            // Not "San" or "La", which would otherwise read as the airport SAN or the state LA.
+            if (open && close && /^[a-z]{3}$/i.test(core)) return `${open}${upperCore}${close}`;
+            if (!shouting && core === upperCore && PRESERVED_UPPERCASE_CODES.has(upperCore)) return `${open}${upperCore}${close}`;
+            // Each part of a hyphenated name: "Saint-Jean-de-Luz".
+            const titled = core.split('-').map((part, partIdx) => {
+                const lower = part.toLowerCase();
+                if ((wordIdx > 0 || partIdx > 0) && LOWERCASE_PARTICLES.has(lower)) return lower;
+                return lower.charAt(0).toUpperCase() + lower.slice(1);
+            }).join('-');
+            return `${open}${titled}${close}`;
         }).join(' ');
 
         // Deduplicate adjacent administrative noise (e.g. "Ribeira Grande (Conceição)" followed by "Ribeira Grande")
