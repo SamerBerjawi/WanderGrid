@@ -225,9 +225,10 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
         return () => { live = false; };
     }, [canBuild, cells]);
 
-    // Where the map stops at street level outside our areas: build that square next.
+    // Where the map stops at street level: build that square next. A square that is already built is asked for too,
+    // because the server queues it again when it was built in an older format (and answers "done" otherwise).
     const onLook = useCallback((look: { lat: number; lon: number; zoom: number; covered: boolean }) => {
-        if (!canBuild || look.covered || look.zoom < LOOK_BUILD_ZOOM) return;
+        if (!canBuild || look.zoom < LOOK_BUILD_ZOOM) return;
         const cell = areaCellFor(look.lat, look.lon);
         if (asked.current.has(cell.id)) return;
         asked.current.add(cell.id);
