@@ -412,7 +412,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                     ) : null}
                 </div>
             </div>
-            <div className="relative h-[22rem] overflow-hidden rounded-rp-inset bg-rp-inset sm:h-[28rem]">
+            <div className="relative h-[65vh] min-h-[22rem] overflow-hidden rounded-rp-inset bg-rp-inset sm:h-[78vh] sm:min-h-[32rem]">
                 <div ref={containerRef} className={cn('h-full w-full', city && 'hidden')} role="region" aria-label="Map of your activities" aria-hidden={city || undefined} />
                 {city ? (
                     <div className="absolute inset-0">

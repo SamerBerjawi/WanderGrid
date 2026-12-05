@@ -36,7 +36,9 @@ export const LIGHT_PRESETS = {
   night: { sky: "#6f80b8", ground: "#2c3350", fill: 0.42, sun: "#a9bcff", sunI: 0.18, elevation: 55 },
 };
 
-export function createHybridLayer({ mapboxgl, area, theme = "watercolour", id = "hbr-city-area", useHostLandmarks = true, lightPreset = "day", onStats }) {
+// clip: [west, south, east, north] to draw only that box (a grid square, so neighbouring squares meet without seams
+// or doubled buildings); without it the area's edge fades into the paper like a single map.
+export function createHybridLayer({ mapboxgl, area, theme = "watercolour", id = "hbr-city-area", useHostLandmarks = true, lightPreset = "day", clip = null, onStats }) {
   const base = (THEMES[theme] || THEMES.watercolour).palette;
   const pal = theme === "atlas" ? { ...base, ...HYBRID_PALETTE } : base;
   let data = flattenAreaData(areaData(area, pal));
@@ -72,8 +74,21 @@ export function createHybridLayer({ mapboxgl, area, theme = "watercolour", id = 
       applyLight();
       renderer = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
       renderer.autoClear = false;
+      if (clip) {
+        // Scene units are the area's local metres (x east, z south) and the camera's view matrix is identity,
+        // so world-space planes clip in those metres.
+        const [w, so, e, n] = clip;
+        const [x0, z0] = toLocal(w, n);
+        const [x1, z1] = toLocal(e, so);
+        renderer.clippingPlanes = [
+          new THREE.Plane(new THREE.Vector3(1, 0, 0), -Math.min(x0, x1)),
+          new THREE.Plane(new THREE.Vector3(-1, 0, 0), Math.max(x0, x1)),
+          new THREE.Plane(new THREE.Vector3(0, 0, 1), -Math.min(z0, z1)),
+          new THREE.Plane(new THREE.Vector3(0, 0, -1), Math.max(z0, z1)),
+        ];
+      }
       const t0 = performance.now();
-      stylised = createStylisedMap(THREE, data, { palette: pal, anisotropy: renderer.capabilities.getMaxAnisotropy() });
+      stylised = createStylisedMap(THREE, data, { palette: pal, anisotropy: renderer.capabilities.getMaxAnisotropy(), ...(clip ? { edgeFade: 0 } : {}) });
       // Lift our ground a hair over Mapbox's so the two don't fight.
       stylised.ground.position.y = 0.05;
       scene.add(stylised.root);

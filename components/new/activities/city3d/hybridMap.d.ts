@@ -6,6 +6,7 @@ export interface HybridArea {
     label?: string;
     origin: [number, number];
     bounds: [number, number, number, number];
+    built?: string | null;
 }
 
 export interface HybridOptions<A extends HybridArea> {
@@ -22,10 +23,13 @@ export interface HybridOptions<A extends HybridArea> {
     onStats?: (area: A, stats: Record<string, number>) => void;
     onError?: (message: string) => void;
     beforeId?: string;
+    maxAreas?: number;
+    keepAreas?: number;
 }
 
 export interface Hybrid<A extends HybridArea> {
     readonly area: A | null;
+    readonly areas: A[];
     setEnabled(on: boolean): void;
     setLightPreset(name: string): void;
     setVisible(key: 'ground' | 'buildings' | 'trees' | 'street', on: boolean): void;
@@ -36,3 +40,5 @@ export interface Hybrid<A extends HybridArea> {
 export function attachHybrid<A extends HybridArea>(options: HybridOptions<A>): Hybrid<A>;
 export function areaLngLatBounds(area: HybridArea): [number, number, number, number];
 export function pickArea<A extends HybridArea>(areas: A[], lng: number, lat: number, zoom: number, minZoom?: number): A | null;
+export function areaCellBounds(area: HybridArea): [number, number, number, number] | null;
+export function pickAreas<A extends HybridArea>(areas: A[], view: [number, number, number, number], lng: number, lat: number, zoom: number, minZoom?: number, max?: number): A[];

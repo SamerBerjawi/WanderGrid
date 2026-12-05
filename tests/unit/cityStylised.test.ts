@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { canopyTrees, indexGroundFeatures, makeTerrainSampler, ndviFromRampPixel } from '../../components/new/activities/city3d/stylisedMap.js';
 import { areaData, flattenAreaData, makeLatLonToLocal, withoutNamedBuildings } from '../../components/new/activities/city3d/stylisedArea.js';
-import { areaLngLatBounds, pickArea } from '../../components/new/activities/city3d/hybridMap.js';
+import { areaCellBounds, areaLngLatBounds, pickArea, pickAreas } from '../../components/new/activities/city3d/hybridMap.js';
+import { areaCellFor } from '../../utils/cityMapStyle';
 import { standardConfig } from '../../utils/cityMap';
 
 describe('stylised map', () => {
@@ -60,6 +61,24 @@ describe('city areas in the 3D city map', () => {
         expect(pickArea([area], 0.5, 0.5, 17)?.id).toBe('sea');
         expect(pickArea([area], 0.5, 0.5, 12)).toBeNull();
         expect(pickArea([area], 1.5, 0.5, 17)).toBeNull();
+    });
+
+    it('draws every built square in view, nearest first, each clipped to its own grid square', () => {
+        const sq = (lat: number, lon: number) => {
+            const c = areaCellFor(lat, lon);
+            return { id: c.id, origin: [c.lat, c.lon] as [number, number], bounds: [-c.half, c.half, -c.half, c.half] as [number, number, number, number] };
+        };
+        const a = sq(10.001, 20.001);
+        const east = sq(10.001, 20.001 + 0.012);
+        const far = sq(10.5, 20.5);
+        const [, , aE] = areaCellBounds(a)!;
+        const [eW] = areaCellBounds(east)!;
+        expect(Math.abs(aE - eW)).toBeLessThan(1e-9); // neighbours share their edge
+        expect(areaCellBounds(area)).toBeNull(); // hand-made areas are not clipped
+        const view: [number, number, number, number] = [a.origin[1] - 0.01, a.origin[0] - 0.01, east.origin[1] + 0.01, a.origin[0] + 0.01];
+        expect(pickAreas([far, east, a], view, a.origin[1], a.origin[0], 16).map((x) => x.id)).toEqual([a.id, east.id]);
+        expect(pickAreas([far, east, a], view, a.origin[1], a.origin[0], 12)).toEqual([]);
+        expect(pickAreas([east, a], view, a.origin[1], a.origin[0], 16, 14, 1).map((x) => x.id)).toEqual([a.id]);
     });
 
     it('keeps named sets apart, drops them for Mapbox landmarks, and flattens to the ground', () => {

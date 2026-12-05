@@ -33,91 +33,169 @@ export function pickArea(areas, lng, lat, zoom, minZoom = 14) {
   return null;
 }
 
+const GRID_ID = /^c(m?\d+)_(m?\d+)$/;
+const CELL_M = 1200; // utils/cityMapStyle.ts AREA_CELL_M
+const M_PER_DEG = 111320;
+
+// The grid square [west, south, east, north] a grid area was built for (its origin is the square's centre), or null
+// for a hand-made area. Neighbouring squares are drawn clipped to their own square, so they meet without seams.
+export function areaCellBounds(area) {
+  const m = GRID_ID.exec(String(area.id));
+  if (!m) return null;
+  // From the id's grid indices, as areaCellFor makes them (the origin is rounded to 6 decimals).
+  const idx = (t) => (t[0] === "m" ? -Number(t.slice(1)) : Number(t));
+  const iLat = idx(m[1]);
+  const iLon = idx(m[2]);
+  const cLat = ((iLat + 0.5) * CELL_M) / M_PER_DEG;
+  const dLon = CELL_M / (M_PER_DEG * Math.cos((cLat * Math.PI) / 180));
+  return [iLon * dLon, (iLat * CELL_M) / M_PER_DEG, (iLon + 1) * dLon, ((iLat + 1) * CELL_M) / M_PER_DEG];
+}
+
+// The areas that reach into the view [west, south, east, north], nearest to (lng, lat) first, at most `max`.
+// A grid square whose centre lies inside a hand-made area that is shown is left out (the two would overlap).
+export function pickAreas(areas, view, lng, lat, zoom, minZoom = 14, max = 9) {
+  if (zoom < minZoom) return [];
+  const [vw, vs, ve, vn] = view;
+  const k = Math.cos((lat * Math.PI) / 180);
+  const hits = [];
+  for (const a of areas) {
+    const [w, s, e, n] = areaCellBounds(a) || a.lngLatBounds || areaLngLatBounds(a);
+    if (e < vw || w > ve || n < vs || s > vn) continue;
+    const dx = Math.max(w - lng, 0, lng - e) * k;
+    const dy = Math.max(s - lat, 0, lat - n);
+    hits.push({ a, d: dx * dx + dy * dy, grid: GRID_ID.test(String(a.id)) });
+  }
+  hits.sort((p, q) => p.d - q.d);
+  const out = [];
+  for (const h of hits) {
+    if (out.length >= max) break;
+    if (h.grid) {
+      const [lat0, lon0] = h.a.origin;
+      const inside = out.some((o) => !GRID_ID.test(String(o.id)) && (() => {
+        const [w, s, e, n] = o.lngLatBounds || areaLngLatBounds(o);
+        return lon0 >= w && lon0 <= e && lat0 >= s && lat0 <= n;
+      })());
+      if (inside) continue;
+    }
+    out.push(h.a);
+  }
+  return out;
+}
+
 export function attachHybrid({
   map, mapboxgl, areas, loadBundle, minZoom = 14, useHostLandmarks = true, theme = "watercolour", lightPreset = "day",
   layers = { ground: true, buildings: true, trees: true, street: true }, onCoverage, onStats, onError,
-  beforeId, // our layer goes under this map layer (for example the activities) when it exists
+  beforeId, // our layers go under this map layer (for example the activities) when it exists
+  maxAreas = 9, // squares drawn at once: everything on screen at street level
+  keepAreas = 16, // loaded squares kept in memory for panning back
 }) {
   const visible = { ...layers };
-  const built = new Map(); // area id -> { handle, layerId }
-  let current = null;
+  const built = new Map(); // area key -> { area, handle, layerId, used }
+  const loading = new Set();
+  let shown = []; // areas drawn now, nearest to the centre first
+  let current = null; // the area under the centre (caption), else the nearest drawn one
   let enabled = true;
   let modPromise = null;
-  let pending = null;
+  let failedAt = new Map(); // area key -> time of the last failed load (retry on a later move)
 
   const layerModule = () => (modPromise ||= import("./cityHybrid.js"));
-
   // An area that was built again (new `built` time in the list) gets a fresh bundle, not the one loaded before.
   const keyOf = (area) => `${area.id}@${area.built || ""}`;
+  const layerIdOf = (area) => `hybrid-${area.id}`;
 
-  async function show(area) {
-    const key = keyOf(area);
-    let entry = built.get(key);
-    if (!entry) {
-      const token = (pending = key);
-      let bundle = null;
-      let mod = null;
-      try {
-        [bundle, mod] = await Promise.all([loadBundle(area), layerModule()]);
-      } catch (err) {
-        bundle = null;
-        onError?.(`Could not load ${area.id}: ${err?.message || err}`);
-      }
-      if (pending !== token) return;
-      pending = null;
-      if (!bundle || !mod) {
-        if (bundle === null) onError?.(`No bundle for ${area.id}`);
-        // Forget the area so the next camera move tries again (a file being rebuilt, a dropped connection).
-        if (current?.id === area.id) current = null;
-        return;
-      }
-      for (const [k, e] of built) {
-        if (k.startsWith(`${area.id}@`)) {
-          if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
-          built.delete(k);
-        }
-      }
-      const handle = mod.createHybridLayer({
-        mapboxgl, area: bundle, theme, useHostLandmarks, lightPreset, id: `hybrid-${area.id}`,
-        onStats: (st) => onStats?.(area, st),
-      });
-      entry = { handle, layerId: handle.layer.id };
-      built.set(key, entry);
-    }
-    if (current?.id !== area.id || !enabled) return;
+  function attach(entry) {
+    if (!enabled || !shown.some((a) => keyOf(a) === keyOf(entry.area))) return;
     if (!map.getLayer(entry.layerId)) map.addLayer(entry.handle.layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
     for (const [k, on] of Object.entries(visible)) entry.handle.setVisible(k, on);
   }
 
-  function hideAllExcept(id) {
+  async function load(area) {
+    const key = keyOf(area);
+    if (loading.has(key) || Date.now() - (failedAt.get(key) || 0) < 15000) return;
+    loading.add(key);
+    let bundle = null;
+    let mod = null;
+    try {
+      [bundle, mod] = await Promise.all([loadBundle(area), layerModule()]);
+    } catch (err) {
+      onError?.(`Could not load ${area.id}: ${err?.message || err}`);
+    }
+    loading.delete(key);
+    if (!bundle || !mod) {
+      if (bundle === null) onError?.(`No bundle for ${area.id}`);
+      failedAt.set(key, Date.now());
+      return;
+    }
+    failedAt.delete(key);
+    // Drop an older build of the same square.
     for (const [k, e] of built) {
-      if (!k.startsWith(`${id}@`) && map.getLayer(e.layerId)) map.removeLayer(e.layerId);
+      if (k !== key && e.area.id === area.id) {
+        if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
+        built.delete(k);
+      }
+    }
+    const handle = mod.createHybridLayer({
+      mapboxgl, area: bundle, theme, useHostLandmarks, lightPreset, id: layerIdOf(area), clip: areaCellBounds(area),
+      onStats: (st) => onStats?.(area, st),
+    });
+    const entry = { area, handle, layerId: handle.layer.id, used: Date.now() };
+    built.set(key, entry);
+    attach(entry);
+    trim();
+  }
+
+  // Keep at most keepAreas loaded; the least recently drawn ones go first.
+  function trim() {
+    if (built.size <= keepAreas) return;
+    const drawn = new Set(shown.map(keyOf));
+    const old = [...built.entries()].filter(([k]) => !drawn.has(k)).sort((p, q) => p[1].used - q[1].used);
+    for (const [k, e] of old.slice(0, built.size - keepAreas)) {
+      if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
+      built.delete(k);
     }
   }
 
-  function update(force = false) {
+  function update() {
     const c = map.getCenter();
-    const next = enabled ? pickArea(areas, c.lng, c.lat, map.getZoom(), minZoom) : null;
-    if (!force && (next?.id ?? null) === (current?.id ?? null)) return;
-    current = next;
-    hideAllExcept(next?.id);
-    onCoverage?.(next);
-    if (next) show(next);
+    const b = map.getBounds();
+    const view = b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : [c.lng, c.lat, c.lng, c.lat];
+    shown = enabled ? pickAreas(areas, view, c.lng, c.lat, map.getZoom(), minZoom, maxAreas) : [];
+    const drawn = new Set(shown.map(keyOf));
+    for (const [k, e] of built) {
+      if (!drawn.has(k) && map.getLayer(e.layerId)) map.removeLayer(e.layerId);
+    }
+    const next = pickArea(shown, c.lng, c.lat, map.getZoom(), minZoom) || shown[0] || null;
+    if ((next?.id ?? null) !== (current?.id ?? null) || (next && !current) || (!next && current)) {
+      current = next;
+      onCoverage?.(next);
+    }
+    for (const a of shown) {
+      const e = built.get(keyOf(a));
+      if (e) {
+        e.used = Date.now();
+        attach(e);
+      } else {
+        load(a);
+      }
+    }
   }
 
   const onMove = () => update();
   map.on("moveend", onMove);
   // Call after the map's "style.load"; imports may still be loading, so also re-check once idle.
-  update(true);
-  if (!map.isStyleLoaded()) map.once("idle", () => update(true));
+  update();
+  if (!map.isStyleLoaded()) map.once("idle", () => update());
 
   return {
     get area() {
       return current;
     },
+    get areas() {
+      return shown;
+    },
     setEnabled(on) {
       enabled = on;
-      update(true);
+      update();
     },
     // Follow Mapbox Standard's lightPreset (day, dawn, dusk, night).
     setLightPreset(name) {
@@ -126,13 +204,15 @@ export function attachHybrid({
     },
     setVisible(key, on) {
       visible[key] = on;
-      const e = current && built.get(keyOf(current));
-      e?.handle.setVisible(key, on);
+      for (const e of built.values()) e.handle.setVisible(key, on);
     },
-    refresh: () => update(true),
+    refresh: () => {
+      failedAt = new Map();
+      update();
+    },
     destroy() {
       map.off("moveend", onMove);
-      hideAllExcept(null);
+      for (const e of built.values()) if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
       built.clear();
     },
   };
