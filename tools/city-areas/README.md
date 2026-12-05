@@ -82,6 +82,13 @@ a second service to the stack (the areas folder is read-write here):
 and give the app `CITY_AREAS_BUILDER_URL=http://city-areas-builder:8095` and `CITY_AREAS_BUILDER_TOKEN=<the same
 string>`. The builder needs outbound HTTPS to Overture's S3 bucket, Meta's canopy tiles and AWS terrain tiles.
 
+Squares in the Brussels-Capital Region are built with "all data" like the Royal Palace: `world.py --to-cache`,
+`brussels.py --fetch` (UrbIS 3D buildings with real roofs, street surfaces, MobiGIS street trees, near-infrared
+vegetation and raw OpenStreetMap) and `merge.py`. Each commune's UrbIS GeoPackage (70 to 340 MB) is downloaded once
+into the cache. `merge.py` runs `street_detail.cjs` for kerbs, markings and furniture when Node is installed (the
+Dockerfile installs it). If a Brussels source fails, the square is built from world data only and the log says why.
+Outside Brussels, small houses without a mapped roof shape get a guessed pitched roof.
+
 ## Tests
 
 ```bash

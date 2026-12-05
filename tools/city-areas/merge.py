@@ -232,7 +232,7 @@ def main() -> int:
     sets = split_buildings(A, L["buildings"], named_geom, host_points) if L.get("buildings") else G.get("buildingSets")
 
     surfaces = [{**s, "rings": A.rings(s["rings"])} for s in L.get("surfaces", [])]
-    asphalt = surface_union(surfaces)
+    asphalt = surface_union(surfaces or G.get("surfaces", []))
     segments = json.loads((args.cache / args.world / "segment.json").read_text())
     for r in segments:
         r["geom"] = shapely.wkb.loads(bytes.fromhex(r["geom"]))
@@ -245,7 +245,8 @@ def main() -> int:
         name=args.out,
         label=cfg["label"].replace("(world data)", "(all data)"),
         buildingSets=sets,
-        surfaces=surfaces,
+        # Without UrbIS street surfaces (the WFS was down), keep the world build's painted streets.
+        surfaces=surfaces or G.get("surfaces", []),
         trees=trees,
         vegetation=L.get("vegetation") or G.get("vegetation"),
         canopyPlanted=True,
@@ -260,7 +261,9 @@ def main() -> int:
 
     osm = args.osm or (args.cache / args.local / "osm.json")
     surf = args.cache / args.local / "street_surfaces.geojson"
-    if not args.street and osm.is_file() and surf.is_file():
+    import shutil
+
+    if not args.street and osm.is_file() and surf.is_file() and shutil.which("node"):
         import subprocess
 
         args.street = args.cache / args.local / "street_detail.json"

@@ -58,6 +58,64 @@ AREAS = {
     },
 }
 
+# The 19 communes of the Brussels-Capital Region (NIS codes) with their Lambert 72 bounding boxes (from Overture
+# division areas, release 2026-11-18), so a square downloads only the communes it touches, and a box around the region.
+COMMUNE_BOX = {
+    "21001": (141190, 166291, 147983, 171110),  # Anderlecht
+    "21002": (151792, 164366, 158004, 168518),  # Auderghem
+    "21003": (143694, 171661, 146150, 173884),  # Berchem-Sainte-Agathe
+    "21004": (146124, 165100, 154816, 178178),  # Bruxelles
+    "21005": (150721, 168004, 153061, 170475),  # Etterbeek
+    "21006": (151306, 171294, 154076, 175066),  # Evere
+    "21007": (145296, 165228, 148933, 168905),  # Forest
+    "21008": (144564, 172746, 147002, 174640),  # Ganshoren
+    "21009": (148487, 165589, 152447, 170025),  # Ixelles
+    "21010": (144721, 172685, 148014, 175977),  # Jette
+    "21011": (145646, 171821, 147816, 173025),  # Koekelberg
+    "21012": (143968, 170396, 148567, 173447),  # Molenbeek-Saint-Jean
+    "21013": (146981, 167789, 149281, 169981),  # Saint-Gilles
+    "21014": (149049, 170746, 151077, 172214),  # Saint-Josse-ten-Noode
+    "21015": (149185, 170333, 153118, 174523),  # Schaerbeek
+    "21016": (145982, 161465, 153095, 167390),  # Uccle
+    "21017": (151658, 162426, 157161, 167182),  # Watermael-Boitsfort
+    "21018": (152204, 169263, 156553, 172521),  # Woluwe-Saint-Lambert
+    "21019": (152508, 167555, 157609, 170955),  # Woluwe-Saint-Pierre
+}
+ALL_COMMUNES = list(COMMUNE_BOX)
+REGION_LL = (4.24, 50.76, 4.49, 50.92)  # west, south, east, north
+
+
+def in_region(lat: float, lon: float) -> bool:
+    w, s_, e, n = REGION_LL
+    return w <= lon <= e and s_ <= lat <= n
+
+
+def gpkg_bounds(path: Path) -> tuple[float, float, float, float] | None:
+    """Lambert 72 bounds of a commune's UrbIS 3D buildings, from the GeoPackage's own table of contents."""
+    try:
+        with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as db:
+            row = db.execute("SELECT min(min_x), min(min_y), max(max_x), max(max_y) FROM gpkg_contents WHERE table_name = 'BuildingFaces'").fetchone()
+    except sqlite3.Error:
+        return None
+    return tuple(row) if row and None not in row else None
+
+
+def communes_for(frame: "Frame", fetch: bool) -> list[Path]:
+    """The communes' GeoPackages whose buildings reach into the area (each commune is downloaded once)."""
+    x0, y0, x1, y1 = frame.X0 - frame.half, frame.Y0 - frame.half, frame.X0 + frame.half, frame.Y0 + frame.half
+    out = []
+    for nis, (bx0, by0, bx1, by1) in COMMUNE_BOX.items():
+        if not (bx0 - 300 < x1 and bx1 + 300 > x0 and by0 - 300 < y1 and by1 + 300 > y0):
+            continue
+        p = DATA_URBIS / f"UrbISBuildings3D_{nis}.gpkg"
+        if not p.is_file() and fetch:
+            p = fetch_urbis_3d(nis) or p
+        b = gpkg_bounds(p) if p.is_file() else None
+        if b and b[0] < x1 and b[2] > x0 and b[1] < y1 and b[3] > y0:
+            out.append(p)
+    return out
+
+
 ROAD_WIDTH = {
     "motorway": 16, "trunk": 14, "primary": 12, "secondary": 10, "tertiary": 8,
     "minor": 6.5, "service": 4, "track": 3, "raceway": 6, "busway": 6, "bus_guideway": 6,
@@ -531,7 +589,12 @@ def buildings(frame: Frame, gpkgs: list[Path], ground) -> tuple[dict | None, int
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("area", choices=sorted(AREAS))
+    ap.add_argument("area", help=f"a known area ({', '.join(sorted(AREAS))}) or any id with --lat/--lon")
+    ap.add_argument("--lat", type=float)
+    ap.add_argument("--lon", type=float)
+    ap.add_argument("--half", type=float, default=650.0)
+    ap.add_argument("--label")
+    ap.add_argument("--no-osm", action="store_true", help="skip raw OpenStreetMap (street_detail.cjs needs Node)")
     ap.add_argument("--fetch", action="store_true", help="download missing UrbIS/MobiGIS/orthophoto/OSM/tile data")
     ap.add_argument("--cache", type=Path, default=Path(".cache") / "city-areas", help="downloads and intermediate files")
     args = ap.parse_args()
@@ -539,7 +602,15 @@ def main() -> int:
     DATA_URBIS = args.cache / "urbis"
     DATA_URBIS.mkdir(parents=True, exist_ok=True)
     t3.set_cache(args.cache)
-    cfg = AREAS[args.area]
+    if args.lat is not None and args.lon is not None:
+        if not in_region(args.lat, args.lon):
+            print("[area] outside the Brussels-Capital Region: no UrbIS data here")
+            return 3
+        cfg = {"lat": args.lat, "lon": args.lon, "half": args.half, "label": args.label or args.area, "communes": None, "camera": [-260, 260, 420, 0, 0, 0]}
+    elif args.area in AREAS:
+        cfg = AREAS[args.area]
+    else:
+        ap.error("unknown area: give --lat and --lon")
     frame = Frame(cfg["lat"], cfg["lon"], cfg["half"])
     cache = args.cache / args.area
     offline = not args.fetch
@@ -548,16 +619,18 @@ def main() -> int:
     feats = vector_features(frame, offline)
 
     gpkgs = []
-    for nis in cfg["communes"]:
+    for nis in cfg["communes"] or []:
         p = DATA_URBIS / f"UrbISBuildings3D_{nis}.gpkg"
         if not p.is_file() and args.fetch:
             p = fetch_urbis_3d(nis) or p
         if p.is_file():
             gpkgs.append(p)
+    if cfg["communes"] is None:
+        gpkgs = communes_for(frame, args.fetch)
     surf_fc = fetch_wfs(URBIS_VEC_WFS, "urbisvector:StreetSurfaces", frame, cache / "street_surfaces.geojson") if args.fetch or (cache / "street_surfaces.geojson").is_file() else None
     tree_fc = fetch_wfs(MOBIGIS_WFS, "bm_public_space:trees", frame, cache / "trees.geojson") if args.fetch or (cache / "trees.geojson").is_file() else None
     nir = fetch_nir(frame, cache / "nir_2024.png") if args.fetch or (cache / "nir_2024.png").is_file() else None
-    if args.fetch:
+    if args.fetch and not args.no_osm:
         fetch_osm(frame, cache / "osm.json")
 
     bld, solids = buildings(frame, gpkgs, ground) if gpkgs else (None, 0)
@@ -587,6 +660,7 @@ def main() -> int:
     )
     if not gpkgs:
         print("[area] no UrbIS 3D buildings yet: run again with --fetch on a normal internet connection")
+        return 3
     return 0
 
 

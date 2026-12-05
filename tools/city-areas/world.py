@@ -77,7 +77,7 @@ FURNITURE = {
 # Signs and signals stand at the kerb, facing the traffic they control.
 ROADSIDE = {"traffic_signals": "traffic_signals", "stop": "stop_sign"}
 # Bumped when areas gain data the map draws: the builder rebuilds areas of an older format.
-AREA_FORMAT = 2
+AREA_FORMAT = 3
 # Carriageways that get a pavement band on both sides when OpenStreetMap maps no separate sidewalk.
 URBAN_ROADS = {"residential", "living_street", "unclassified", "tertiary", "secondary", "primary", "trunk"}
 SIDEWALK_BAND = 2.4
@@ -352,7 +352,9 @@ def roof_height_for(r: dict, poly: Polygon, shape: str) -> float:
         return 3.0
     if shape == "onion":
         return min(w * 0.8, 20)
-    return min(w * 0.35, 9)  # about 35 degrees on half the width
+    if r.get("roof_shape"):
+        return min(w * 0.35, 9)  # about 35 degrees on half the width
+    return min(w * 0.3, 5.5)  # guessed: a modest pitch
 
 
 def add_walls(mesh: Mesh, ring, y0: float, y1: float):
@@ -442,9 +444,33 @@ def is_rectangular(poly: Polygon) -> bool:
     return poly.area / max(poly.minimum_rotated_rectangle.area, 1e-6) > 0.82
 
 
+# Houses without a mapped roof get a pitched one (Samer's choice, 2026-12-05): outside Brussels the open data has
+# roof shapes for very few buildings, and flat boxes read as offices. Only house-sized, low, unnamed buildings.
+HOUSE_CLASSES = {"house", "detached", "semidetached_house", "terrace", "residential", "bungalow", "apartments", "farm", "cabin", "hut"}
+
+
+def guess_roof(r: dict, poly: Polygon, wall_top: float) -> str | None:
+    """A likely roof shape for a house whose roof is not mapped, or None to keep it flat."""
+    cls = r.get("class") or ""
+    if (r.get("names") or {}).get("primary") or r.get("_landmark") or r.get("is_underground"):
+        return None
+    if cls and cls not in HOUSE_CLASSES:
+        return None
+    if not (30 <= poly.area <= 400) or wall_top > 16:
+        return None
+    if not is_rectangular(poly):
+        return "pyramidal" if poly.area <= 200 else None
+    rect = list(poly.minimum_rotated_rectangle.exterior.coords)
+    a, b = math.dist(rect[0], rect[1]), math.dist(rect[1], rect[2])
+    # Square-ish footprints get hipped roofs, long ones gabled; which one is stable per building.
+    if max(a, b) / max(1e-6, min(a, b)) < 1.35:
+        return "hipped"
+    return "gabled" if jitter(str(r.get("id")) + "roof", 0, 1) < 0.6 else "hipped"
+
+
 def buildings(frame: Frame, rows: list, parts: list, ground) -> tuple[list, dict]:
     meshes: dict[str, Mesh] = {}
-    stats = {"buildings": 0, "parts": 0, "measured": 0, "estimated": 0, "shaped_roofs": 0}
+    stats = {"buildings": 0, "parts": 0, "measured": 0, "estimated": 0, "shaped_roofs": 0, "guessed_roofs": 0}
     with_parts = {p.get("building_id") for p in parts}
     by_id = {r.get("id"): r for r in rows}
 
@@ -466,6 +492,10 @@ def buildings(frame: Frame, rows: list, parts: list, ground) -> tuple[list, dict
                 top, measured = estimate_height(r, poly.area)
                 stats["measured" if measured else "estimated"] += 1
                 shape = (r.get("roof_shape") or "").lower() or "flat"
+                guessed = guess_roof(r, poly, top) if not r.get("roof_shape") else None
+                if guessed:
+                    shape = guessed
+                    stats["guessed_roofs"] += 1
                 rh = roof_height_for(r, poly, shape)
                 if r.get("height"):
                     top -= rh  # Overture height includes the roof
@@ -1004,7 +1034,7 @@ def main() -> int:
         out = sources.write_area(args.out, args.name, payload)
     print(
         f"[world] {cfg['label']}: {bstats['buildings']} buildings + {bstats['parts']} parts "
-        f"({bstats['measured']} measured heights, {bstats['estimated']} estimated, {bstats['shaped_roofs']} shaped roofs), "
+        f"({bstats['measured']} measured heights, {bstats['estimated']} estimated, {bstats['shaped_roofs']} shaped roofs, {bstats['guessed_roofs']} guessed), "
         f"{len(feats['roads'])} roads, {len(trees)} trees ({n_canopy} from canopy), {len(feats['furniture'])} furniture, "
         f"{len(feats['lamps'])} lamps, {len(feats['crossings'])} crossings, {len(surfaces)} street surfaces, "
         f"{len(feats['roadMarkings'])} road markings, {len(feats['kerbs'])} kerbs -> {out} ({out.stat().st_size / 1e6:.1f} MB)"

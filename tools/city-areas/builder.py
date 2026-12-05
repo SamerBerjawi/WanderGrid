@@ -22,6 +22,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -110,21 +111,46 @@ def restore() -> int:
     return n
 
 
-def run_job(job: dict) -> None:
-    cmd = [
-        sys.executable, str(HERE / "world.py"), job["id"],
-        "--lat", f"{job['lat']:.6f}", "--lon", f"{job['lon']:.6f}", "--half", f"{job['half']:.0f}",
-        "--label", job["label"], "--out", str(AREAS_DIR), "--cache", str(CACHE_DIR),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=BUILD_TIMEOUT_S)
-    if proc.returncode != 0:
-        tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["build failed"]
-        raise RuntimeError(tail[0][:300])
-    out = proc.stdout.strip().splitlines()
-    for line in out[:-1]:
+# Brussels-Capital Region (as brussels.py REGION_LL): squares here get UrbIS buildings with real roofs, street
+# surfaces and the city's tree register, merged over the worldwide build.
+BRUSSELS_LL = (4.24, 50.76, 4.49, 50.92)
+
+
+def run_step(script: str, args: list[str]) -> subprocess.CompletedProcess:
+    proc = subprocess.run([sys.executable, str(HERE / script), *args], capture_output=True, text=True, timeout=BUILD_TIMEOUT_S, cwd=str(HERE))
+    for line in proc.stdout.strip().splitlines()[:-1]:
         if "warning" in line:
             print(line, flush=True)
-    print(out[-1] if out else f"[builder] {job['id']} built", flush=True)
+    return proc
+
+
+def last_line(proc: subprocess.CompletedProcess, fallback: str) -> str:
+    lines = (proc.stdout.strip() or proc.stderr.strip()).splitlines()
+    return lines[-1][:300] if lines else fallback
+
+
+def run_job(job: dict) -> None:
+    place = ["--lat", f"{job['lat']:.6f}", "--lon", f"{job['lon']:.6f}", "--half", f"{job['half']:.0f}", "--label", job["label"]]
+    cache = ["--cache", str(CACHE_DIR)]
+    w, s_, e, n = BRUSSELS_LL
+    if w <= job["lon"] <= e and s_ <= job["lat"] <= n:
+        steps = [
+            ("world.py", [job["id"], *place, *cache, "--to-cache"]),
+            ("brussels.py", [job["id"], *place, *cache, "--fetch", *([] if shutil.which("node") else ["--no-osm"])]),
+            ("merge.py", [job["id"], job["id"], job["id"], "--out-dir", str(AREAS_DIR), *cache]),
+        ]
+        for script, args in steps:
+            proc = run_step(script, args)
+            if proc.returncode != 0:
+                print(f"[builder] warning: {job['id']}: {script} failed ({last_line(proc, 'no output')}); building from world data only", flush=True)
+                break
+        else:
+            print(last_line(proc, f"[builder] {job['id']} built"), flush=True)
+            return
+    proc = run_step("world.py", [job["id"], *place, "--out", str(AREAS_DIR), *cache])
+    if proc.returncode != 0:
+        raise RuntimeError(last_line(proc, "build failed"))
+    print(last_line(proc, f"[builder] {job['id']} built"), flush=True)
 
 
 def worker() -> None:
