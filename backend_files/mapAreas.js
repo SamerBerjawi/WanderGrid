@@ -40,9 +40,10 @@ const readIndex = async () => {
 /**
  * The area format tools/city-areas/world.py writes now (AREA_FORMAT there). Grid areas of an older format are built
  * again when asked for: format 2 added street surfaces, markings and furniture, format 3 roofs (UrbIS in Brussels,
- * guessed for small houses elsewhere), format 4 green gardens and denser trees.
+ * guessed for small houses elsewhere), format 4 green gardens and denser trees, format 5
+ * rebuilds areas made while the builder image could not load rasterio (no canopy trees).
  */
-const AREA_FORMAT = 4;
+const AREA_FORMAT = 5;
 const isCurrent = (a) => !/^c(m?\d+)_(m?\d+)$/.test(a.id) || a.format >= AREA_FORMAT;
 
 /** Grid cell size of built areas: 1.2 km squares, each built with a little overlap so neighbours join up. */
