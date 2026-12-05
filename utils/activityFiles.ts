@@ -6,6 +6,7 @@
 import { gunzipSync, strFromU8 } from 'fflate';
 import type { SportActivity, SportActivitySource } from '../types';
 import { compactTrack, isValidPoint, summarizeTrack, type TrackPoint } from './activityTrack';
+import { activityCells } from './activityCells';
 
 export interface ParsedActivity {
     sport: string;
@@ -368,6 +369,7 @@ export const toSportActivity = (
         calories: roundOr(t.calories),
         track: track || undefined,
         bbox: s.bbox,
+        cells: track ? activityCells(track) : undefined,
     }) as SportActivity;
 };
 

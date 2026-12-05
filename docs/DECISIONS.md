@@ -106,5 +106,11 @@ _Nothing open._
   for files, and an import skips ids already stored, so importing again adds only what is new and never overwrites
   edits. The device's own totals (FIT session, TCX laps, Strava's CSV) win over what the track gives; tracks are
   simplified only as much as needed to stay under 120k encoded characters.
+- **Exploration and stats (2026-12-05):** an activity visits every H3 resolution-10 cell its route crosses
+  (`utils/activityCells.ts`, about 76 m edge, the size of the Traquets hexes; sampled every 25 m, GPS gaps over 5 km
+  are not filled). Cells are computed in the browser on import, and `fillMissingCells` adds them to the caller's own
+  activities imported earlier. `summarizeExploration` gives unique cells, area, new cells per year, fully surrounded
+  ("interior") cells and the largest cluster of them. `utils/activityStats.ts` has totals, monthly totals, streaks,
+  the Eddington number and records. `h3-js` (already installed through deck.gl) is now a direct dependency.
 
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._
