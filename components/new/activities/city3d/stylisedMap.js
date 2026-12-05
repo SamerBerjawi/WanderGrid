@@ -1061,6 +1061,8 @@ function buildStreetObjects(THREE, data, heightAt, pal) {
     post: C(pal.post), hedge: C(pal.hedge), wall: C(pal.gardenWall), bench: C(pal.bench), furn: C(pal.furniture), roof: C(pal.shelterRoof),
     fence: C(pal.fence), green: C("#9db59a"), sign: C("#e9e7e2"), lamp: C("#fbf6e6"),
     pole: C("#3b4045"), shed: C(pal.shed), shedRoof: C(pal.shedRoof), shedAccent: C(pal.shedAccent), villo: C("#e8cc62"),
+    // Street furniture as modelled in the Traquets street view (site_detail.js), same sizes and colours.
+    metal: C("#575e62"), darkMetal: C("#383e42"), wood: C("#8b5e34"), repair: C("#b45131"), dispenser: C("#265c3b"), label: C("#f4f3ef"),
   };
   // Box: centre (u, v) in the object's frame, base height y0, size (l, h, w).
   const box = (x, z, a, u, v, y0, l, h, w, c) => {
@@ -1076,16 +1078,16 @@ function buildStreetObjects(THREE, data, heightAt, pal) {
     const a = f.angle || 0;
     switch (f.kind) {
       case "bench":
-        box(x, z, a, 0, 0, 0.4, 1.8, 0.08, 0.5, col.bench);
-        box(x, z, a, 0, 0.24, 0.45, 1.8, 0.42, 0.06, col.bench);
-        box(x, z, a, -0.75, 0, 0, 0.08, 0.4, 0.45, col.post);
-        box(x, z, a, 0.75, 0, 0, 0.08, 0.4, 0.45, col.post);
+        box(x, z, a, 0, 0, 0.415, 1.55, 0.07, 0.46, col.wood);
+        box(x, z, a, 0, -0.2, 0.6, 1.55, 0.24, 0.06, col.wood);
+        box(x, z, a, -0.62, 0, 0, 0.08, 0.45, 0.42, col.darkMetal);
+        box(x, z, a, 0.62, 0, 0, 0.08, 0.45, 0.42, col.darkMetal);
         break;
       case "waste_basket":
-        cyl(x, z, 0, 0.28, 0.9, col.furn);
+        cyl(x, z, 0, 0.17, 0.78, col.darkMetal);
         break;
       case "bollard":
-        cyl(x, z, 0, 0.09, 0.9, col.post);
+        cyl(x, z, 0, 0.075, 0.85, col.darkMetal);
         break;
       case "bicycle_parking":
         if (f.subtype === "shed") {
@@ -1097,8 +1099,14 @@ function buildStreetObjects(THREE, data, heightAt, pal) {
           box(x, z, a, 0, 0, 0.33, 0.06, 0.06, 2.1, col.post);
           for (const v of [-0.84, -0.42, 0, 0.42, 0.84]) box(x, z, a, 0, v, 0.34, 0.36, 0.03, 0.14, col.post);
         } else {
+          // Sheffield hoops: two uprights and a top bar each.
           const n = Math.min(5, Math.max(3, Math.ceil((f.capacity || 6) / 2)));
-          for (let i = 0; i < n; i++) box(x, z, a, 0, (i - (n - 1) / 2) * 0.48, 0, 0.6, 0.74, 0.05, col.post);
+          for (let i = 0; i < n; i++) {
+            const v = (i - (n - 1) / 2) * 0.48;
+            box(x, z, a, -0.29, v, 0, 0.058, 0.72, 0.058, col.metal);
+            box(x, z, a, 0.29, v, 0, 0.058, 0.72, 0.058, col.metal);
+            box(x, z, a, 0, v, 0.69, 0.64, 0.058, 0.058, col.metal);
+          }
         }
         break;
       case "gate":
@@ -1108,10 +1116,19 @@ function buildStreetObjects(THREE, data, heightAt, pal) {
         box(x, z, a, 0, 0, 0, 1.4, 1.4, 1.4, col.green);
         break;
       case "info_board":
-      case "bicycle_repair_station":
-      case "dog_bag_dispenser":
         post(x, z, 1.2, 0.05);
         box(x, z, a, 0, 0, 1.0, 0.5, 0.6, 0.08, col.furn);
+        break;
+      case "bicycle_repair_station":
+        // Pump and tool stand: dark post, T arm on top, red tool plate.
+        box(x, z, a, 0, 0, 0, 0.19, 1.28, 0.14, col.darkMetal);
+        box(x, z, a, 0, 0, 1.19, 0.51, 0.08, 0.12, col.darkMetal);
+        box(x, z, a, 0, -0.076, 1.055, 0.24, 0.13, 0.028, col.repair);
+        break;
+      case "dog_bag_dispenser":
+        box(x, z, a, 0, 0, 0, 0.07, 1.32, 0.07, col.darkMetal);
+        box(x, z, a, 0, 0, 0.99, 0.26, 0.38, 0.14, col.dispenser);
+        box(x, z, a, 0, 0.075, 1.05, 0.14, 0.04, 0.02, col.label);
         break;
       case "bicycle_rental":
         box(x, z, a, 0, 0, 0, 4, 1.0, 0.5, col.villo);
