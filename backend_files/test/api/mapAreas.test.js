@@ -23,7 +23,7 @@ before(async () => {
         { id: 'nobounds', origin: [0, 0] },
         // Grid areas: one built before street detail (format 1), one current.
         { id: 'c9_9', label: 'Old', origin: [0.1024, 0.1024], bounds: [-650, 650, -650, 650] },
-        { id: 'c10_10', label: 'Current', origin: [0.1132, 0.1132], bounds: [-650, 650, -650, 650], format: 3 },
+        { id: 'c10_10', label: 'Current', origin: [0.1132, 0.1132], bounds: [-650, 650, -650, 650], format: 4 },
     ] }));
     // A stand-in for tools/city-areas/builder.py.
     builder = http.createServer((req, res) => {
@@ -52,7 +52,7 @@ test('members list the valid areas only', async () => {
     const res = await srv.api('GET', '/api/map/areas', { token: member.token });
     assert.equal(res.status, 200);
     assert.deepEqual(res.json.areas.map((a) => a.id), ['sea', 'c9_9', 'c10_10']);
-    assert.deepEqual(res.json.areas.map((a) => a.format), [1, 1, 3]);
+    assert.deepEqual(res.json.areas.map((a) => a.format), [1, 1, 4]);
     assert.deepEqual(res.json.areas[0].origin, [0.01, 0.01]);
     assert.equal((await srv.api('GET', '/api/map/areas')).status, 401);
 });

@@ -77,7 +77,7 @@ FURNITURE = {
 # Signs and signals stand at the kerb, facing the traffic they control.
 ROADSIDE = {"traffic_signals": "traffic_signals", "stop": "stop_sign"}
 # Bumped when areas gain data the map draws: the builder rebuilds areas of an older format.
-AREA_FORMAT = 3
+AREA_FORMAT = 4
 # Carriageways that get a pavement band on both sides when OpenStreetMap maps no separate sidewalk.
 URBAN_ROADS = {"residential", "living_street", "unclassified", "tertiary", "secondary", "primary", "trunk"}
 SIDEWALK_BAND = 2.4
