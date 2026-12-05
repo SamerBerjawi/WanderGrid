@@ -48,5 +48,8 @@ describe('cityMap', () => {
         expect(asCityMapEvent({ source: 'hbr-city', type: 'select', pick: { id: 3 } })).toBeNull();
         expect(asCityMapEvent({ source: 'hbr-city', type: 'error', message: '401 Unauthorized' })?.type).toBe('error');
         expect(asCityMapEvent({ source: 'hbr-city', type: 'shout' })).toBeNull();
+        expect(asCityMapEvent({ source: 'hbr-city', type: 'areas', count: 1, inside: 'Royal Palace' })?.type).toBe('areas');
+        expect(asCityMapEvent({ source: 'hbr-city', type: 'areas', count: null, inside: null })?.type).toBe('areas');
+        expect(asCityMapEvent({ source: 'hbr-city', type: 'areas', count: '1', inside: null })).toBeNull();
     });
 });

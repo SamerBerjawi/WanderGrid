@@ -79,6 +79,13 @@ interface Props {
     className?: string;
 }
 
+/** What the 3D city map says about our city areas (tools/city-areas), so a missing or unreadable folder shows. */
+const cityAreaNote = ({ count, inside }: { count: number | null; inside: string | null }) =>
+    count === null ? 'City areas could not be loaded from the server.'
+        : count === 0 ? 'No city areas on this server yet, so this is plain Mapbox.'
+            : inside ? `Stylised 3D: ${inside}.`
+                : `${count} city ${count === 1 ? 'area' : 'areas'} with stylised 3D; zoom in on one to see it.`;
+
 export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
@@ -94,6 +101,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const [mapboxToken, setMapboxToken] = useState<string | null>(null);
     const [tokenRefused, setTokenRefused] = useState(false);
     const [cityError, setCityError] = useState<string | null>(null);
+    const [cityAreas, setCityAreas] = useState<{ count: number | null; inside: string | null } | null>(null);
 
     useEffect(() => {
         let live = true;
@@ -319,6 +327,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                                 onSelect={setSelected}
                                 onTokenError={() => setTokenRefused(true)}
                                 onMapError={setCityError}
+                                onAreas={setCityAreas}
                             />
                         </Suspense>
                     </div>
@@ -338,7 +347,10 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                     </div>
                 ) : null}
             </div>
-            <p className="text-xs text-rp-muted">Tap a route to see which activity it is. Hexes are the explored ones for the activities shown.</p>
+            <p className="text-xs text-rp-muted">
+                Tap a route to see which activity it is. Hexes are the explored ones for the activities shown.
+                {city && cityAreas ? ` ${cityAreaNote(cityAreas)}` : ''}
+            </p>
         </section>
     );
 };

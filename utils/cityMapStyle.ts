@@ -89,6 +89,8 @@ export type CityMapEvent =
     | { source: 'hbr-city'; type: 'ready' }
     | { source: 'hbr-city'; type: 'select'; pick: { id: string; x: number; y: number } | null }
     | { source: 'hbr-city'; type: 'tokenError' }
+    /** Our city areas: how many the server lists (null when the list could not be read) and the one in view. */
+    | { source: 'hbr-city'; type: 'areas'; count: number | null; inside: string | null }
     | { source: 'hbr-city'; type: 'error'; message: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -107,6 +109,7 @@ export const asCityMapEvent = (data: unknown): CityMapEvent | null => {
     switch (data.type) {
         case 'ready': case 'tokenError': return data as unknown as CityMapEvent;
         case 'error': return typeof data.message === 'string' ? data as unknown as CityMapEvent : null;
+        case 'areas': return (data.count === null || typeof data.count === 'number') && (data.inside === null || typeof data.inside === 'string') ? data as unknown as CityMapEvent : null;
         case 'select': {
             const p = data.pick;
             if (p === null) return data as unknown as CityMapEvent;

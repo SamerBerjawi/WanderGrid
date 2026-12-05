@@ -42,7 +42,10 @@ const apiGet = async <T>(url: string): Promise<T | null> => {
         return null;
     }
 };
-const areasPromise: Promise<CityArea[]> = apiGet<{ areas: CityArea[] }>('/api/map/areas').then(r => r?.areas ?? []);
+const areasPromise: Promise<CityArea[]> = apiGet<{ areas: CityArea[] }>('/api/map/areas').then(r => {
+    post({ type: 'areas', count: r ? r.areas.length : null, inside: null });
+    return r?.areas ?? [];
+});
 
 /** Standard's configuration for the light and the area coverage (a style without the `basemap` import ignores it). */
 const setBasemap = (m: mapboxgl.Map, lightPreset: CityMapState['lightPreset']) => {
@@ -64,6 +67,7 @@ const attachAreas = async (m: mapboxgl.Map) => {
         onCoverage: area => {
             covered = !!area;
             setBasemap(m, state!.lightPreset);
+            post({ type: 'areas', count: areas.length, inside: area?.label ?? null });
         },
         onError: message => post({ type: 'error', message: message.slice(0, 160) }),
     });
