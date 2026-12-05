@@ -7,6 +7,7 @@ keeping only what the area builders use. Python stdlib only.
 
 from __future__ import annotations
 
+import contextlib
 import gzip
 import json
 import math
@@ -846,6 +847,20 @@ def decode_png_rgb(path: Path) -> tuple[int, int, bytearray]:
 AREA_ID_RE = r"^[a-z0-9][a-z0-9_-]{0,63}$"
 
 
+@contextlib.contextmanager
+def locked(path: Path):
+    """Hold an exclusive lock on <path>.lock: builds run side by side and share the index and the downloads."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path.with_name(path.name + ".lock"), "w") as f:
+        try:
+            import fcntl  # noqa: PLC0415  (POSIX; the builder runs on Linux)
+
+            fcntl.flock(f, fcntl.LOCK_EX)
+        except ImportError:
+            pass
+        yield
+
+
 def write_area(out_dir: Path, area_id: str, payload: dict) -> Path:
     """Write <out_dir>/<id>.json and add or replace its row in <out_dir>/index.json (what the server lists)."""
     import re
@@ -859,6 +874,12 @@ def write_area(out_dir: Path, area_id: str, payload: dict) -> Path:
     tmp.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
     os.replace(tmp, dest)
     index_path = out_dir / "index.json"
+    with locked(index_path):
+        _index_row(index_path, area_id, payload, dest)
+    return dest
+
+
+def _index_row(index_path: Path, area_id: str, payload: dict, dest: Path) -> None:
     try:
         index = json.loads(index_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -876,7 +897,6 @@ def write_area(out_dir: Path, area_id: str, payload: dict) -> Path:
     tmp = index_path.with_name(".index.json.tmp")
     tmp.write_text(json.dumps(index, indent=1), encoding="utf-8")
     os.replace(tmp, index_path)
-    return dest
 
 
 def load_area(path: Path) -> dict:

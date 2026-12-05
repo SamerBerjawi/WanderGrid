@@ -287,6 +287,11 @@ def vector_features(frame: Frame, offline: bool) -> dict:
 # --------------------------------------------------------------------------- downloads
 def fetch_urbis_3d(nis: str) -> Path | None:
     gpkg = DATA_URBIS / f"UrbISBuildings3D_{nis}.gpkg"
+    with t3.locked(gpkg):  # another build may be downloading the same commune
+        return _fetch_urbis_3d(nis, gpkg)
+
+
+def _fetch_urbis_3d(nis: str, gpkg: Path) -> Path | None:
     if gpkg.is_file() and gpkg.stat().st_size > 1_000_000:
         return gpkg
     url = URBIS_3D_URL.format(nis=nis)
@@ -303,7 +308,9 @@ def fetch_urbis_3d(nis: str) -> Path | None:
         if not member:
             print("[area] no .gpkg in the zip")
             return None
-        gpkg.write_bytes(zf.read(member))
+        part = gpkg.with_name(gpkg.name + ".part")
+        part.write_bytes(zf.read(member))
+        part.replace(gpkg)
     zpath.unlink(missing_ok=True)
     print(f"[area] cached {gpkg.name} ({gpkg.stat().st_size / 1e6:.0f} MB)")
     return gpkg
@@ -394,6 +401,14 @@ def fetch_osm(frame: Frame, cache: Path) -> Path | None:
     corners = [frame.local_to_ll(x, z) for x in (-frame.half, frame.half) for z in (-frame.half, frame.half)]
     w, e = min(c[0] for c in corners), max(c[0] for c in corners)
     s_, n = min(c[1] for c in corners), max(c[1] for c in corners)
+    # First choice: a Geofabrik extract kept in the cache (cache = <cache root>/<area>/osm.json).
+    try:
+        import osm_local  # noqa: PLC0415
+
+        if osm_local.osm_for_bbox((w, s_, e, n), cache.parent.parent, cache):
+            return cache
+    except Exception as exc:  # noqa: BLE001
+        print(f"[area] warning: local OpenStreetMap extract failed ({exc}); asking Overpass")
     elements: dict[tuple[str, int], dict] = {}
     for i in range(2):
         for j in range(2):

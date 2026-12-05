@@ -89,6 +89,12 @@ into the cache. `merge.py` runs `street_detail.cjs` for kerbs, markings and furn
 Dockerfile installs it). If a Brussels source fails, the square is built from world data only and the log says why.
 Outside Brussels, small houses without a mapped roof shape get a guessed pitched roof.
 
+Raw OpenStreetMap comes from a Geofabrik extract kept in the cache (`<cache>/osm/`): the smallest extract that
+contains the square (Belgium, or a region of a larger country) is downloaded once, refreshed after
+`OSM_EXTRACT_MAX_AGE_DAYS` (30), and each square is cut out of it with osmium-tool. Without osmium-tool or pyosmium,
+or when that fails, the public Overpass servers are asked instead. `BUILDER_WORKERS` (default 2) squares are built
+at the same time; they share the index, the UrbIS and the Geofabrik downloads under file locks.
+
 ## Tests
 
 ```bash

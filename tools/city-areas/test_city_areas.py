@@ -105,5 +105,45 @@ class RestoreTest(unittest.TestCase):
             saved = json.loads(Path(c, builder.QUEUE_FILE).read_text())
             self.assertEqual({j["id"] for j in saved}, {"c10_20", "c1_1"})
 
+class OsmLocalTest(unittest.TestCase):
+    """Local OpenStreetMap extracts (osm_local.py), with a made-up index and a made-up .osm.pbf."""
+
+    def test_picks_the_smallest_extract_containing_the_point(self):
+        import osm_local
+
+        sq = lambda w, s, e, n: {"type": "Polygon", "coordinates": [[[w, s], [e, s], [e, n], [w, n], [w, s]]]}  # noqa: E731
+        index = {"features": [
+            {"properties": {"id": "europe", "name": "Europe", "urls": {"pbf": "https://x/europe.pbf"}}, "geometry": sq(-10, 35, 30, 70)},
+            {"properties": {"id": "region", "name": "Region", "urls": {"pbf": "https://x/region.pbf"}}, "geometry": sq(4, 50, 5, 51)},
+            {"properties": {"id": "elsewhere", "name": "Elsewhere", "urls": {"pbf": "https://x/e.pbf"}}, "geometry": sq(10, 10, 11, 11)},
+        ]}
+        self.assertEqual(osm_local.pick_extract(index, 50.5, 4.5)["id"], "region")
+        self.assertEqual(osm_local.pick_extract(index, 60, 20)["id"], "europe")
+        self.assertIsNone(osm_local.pick_extract(index, -40, 100))
+
+    def test_reads_a_cut_like_overpass_would_answer(self):
+        try:
+            import osmium
+        except ImportError:
+            self.skipTest("pyosmium not installed")
+        import osm_local
+
+        with tempfile.TemporaryDirectory() as d:
+            p = str(Path(d, "cut.osm.pbf"))
+            w = osmium.SimpleWriter(p)
+            w.add_node(osmium.osm.mutable.Node(id=1, location=(0.10, 0.10), tags={"highway": "crossing"}))
+            w.add_node(osmium.osm.mutable.Node(id=2, location=(0.11, 0.10), tags={}))
+            w.add_node(osmium.osm.mutable.Node(id=3, location=(0.12, 0.10), tags={"natural": "tree"}))
+            w.add_node(osmium.osm.mutable.Node(id=4, location=(0.12, 0.11), tags={"shop": "bakery"}))
+            w.add_way(osmium.osm.mutable.Way(id=10, nodes=[1, 2, 3], tags={"highway": "residential"}))
+            w.add_way(osmium.osm.mutable.Way(id=11, nodes=[2, 4], tags={"building": "yes"}))
+            w.close()
+            els = {(e["type"], e["id"]): e for e in osm_local.overpass_json(Path(p))["elements"]}
+        self.assertEqual(set(els), {("node", 1), ("node", 2), ("node", 3), ("way", 10)})
+        self.assertEqual(els[("way", 10)]["nodes"], [1, 2, 3])
+        self.assertEqual(els[("node", 1)]["tags"], {"highway": "crossing"})
+        self.assertNotIn("tags", els[("node", 2)])
+
+
 if __name__ == "__main__":
     unittest.main()

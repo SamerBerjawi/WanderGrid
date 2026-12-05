@@ -5,3 +5,4 @@ pyproj>=3.6
 pyarrow>=15
 pillow>=10
 rasterio>=1.3  # optional: canopy-height trees
+osmium>=4.0  # optional: reads OpenStreetMap cut from a Geofabrik extract (with osmium-tool)
