@@ -61,6 +61,8 @@ export const ACTIVITY_BASEMAPS = [
     { id: 'positron', label: 'Light' },
     { id: 'dark', label: 'Dark' },
     { id: 'satellite', label: 'Satellite' },
+    // Mapbox Standard in 3D (components/new/activities/ActivityCityMap.tsx); offered only with a Mapbox token.
+    { id: 'city3d', label: '3D city' },
 ] as const;
 export type ActivityBasemap = (typeof ACTIVITY_BASEMAPS)[number]['id'];
 export const isActivityBasemap = (v: unknown): v is ActivityBasemap => ACTIVITY_BASEMAPS.some(b => b.id === v);

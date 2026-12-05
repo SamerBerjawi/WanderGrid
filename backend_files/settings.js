@@ -40,6 +40,17 @@ module.exports = function registerSettingsRoutes(app, {
       return masked;
   };
 
+  // The Mapbox token for the 3D city map (Hike, Bike, Run). Only a public `pk.` token is accepted: it ends up in
+  // the browser anyway, and a secret `sk.` token there could change the Mapbox account. Restrict it to this
+  // host's URL in the Mapbox account. The host may set it in the environment instead.
+  const MAPBOX_ENV = 'INTEGRATIONS_MAPBOX_TOKEN';
+  const isPublicMapboxToken = (v) => /^pk\.[A-Za-z0-9_.-]{20,}$/.test(String(v || '').trim());
+  const mapboxTokenError = (body) => {
+      const v = body && body.mapboxAccessToken;
+      if (v === undefined || v === null || String(v).trim() === '') return null;
+      return isPublicMapboxToken(v) ? null : 'Use a public Mapbox token (it starts with pk.). Secret tokens (sk.) are refused.';
+  };
+
   let secretsCache = { value: null, expiresAt: 0 };
   const invalidateSecretsCache = () => { secretsCache = { value: null, expiresAt: 0 }; };
   async function workspaceSecret(key) {
@@ -59,6 +70,8 @@ module.exports = function registerSettingsRoutes(app, {
 
   app.put('/api/settings', requireAdmin, async (req, res) => {
       try {
+          const tokenError = mapboxTokenError(req.body);
+          if (tokenError) return res.status(400).json({ error: tokenError });
           const incoming = dropObsoleteSettings({ ...(req.body || {}) });
           delete incoming.configuredKeys;
           delete incoming.keySources;
@@ -87,6 +100,8 @@ module.exports = function registerSettingsRoutes(app, {
   // Settings page) editing different fields can't silently undo each other (REL-005).
   app.patch('/api/settings', requireAdmin, async (req, res) => {
       try {
+          const tokenError = mapboxTokenError(req.body);
+          if (tokenError) return res.status(400).json({ error: tokenError });
           const changes = dropObsoleteSettings({ ...(req.body || {}) });
           delete changes.configuredKeys;
           delete changes.keySources;
@@ -103,6 +118,19 @@ module.exports = function registerSettingsRoutes(app, {
           res.json(maskSettings(saved));
       } catch (err) {
           sendError(res, err, 500, 'Failed to update workspace settings');
+      }
+  });
+
+  // Map configuration for any signed-in member: the Mapbox token (workspace setting, else the environment), or
+  // null when there is none or it is not a public token.
+  app.get('/api/map/config', async (req, res) => {
+      try {
+          const settings = await readWorkspaceSettings();
+          const token = String(settings.mapboxAccessToken || process.env[MAPBOX_ENV] || '').trim();
+          res.set('Cache-Control', 'private, no-store');
+          res.json({ mapboxToken: isPublicMapboxToken(token) ? token : null, mapboxTokenSource: settings.mapboxAccessToken ? 'workspace' : process.env[MAPBOX_ENV] ? 'env' : 'none' });
+      } catch (err) {
+          sendError(res, err, 500, 'Failed to read the map configuration');
       }
   });
 

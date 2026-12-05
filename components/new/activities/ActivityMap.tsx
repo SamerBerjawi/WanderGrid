@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapboxOverlay } from '@deck.gl/mapbox';
@@ -11,6 +11,7 @@ import { getEffectiveBasemap, type EffectiveBasemap } from '../../../types/mapAp
 import { initMapLibre } from '../map/mapEngineInit';
 import { ACTIVITY_BASEMAPS, exploredCells, exploredGeoJson, isActivityBasemap, mapPaths, pathsBounds, type ActivityBasemap, type MapPath } from '../../../utils/activityMap';
 import { formatDistance, sportLabel, type SportGroup } from '../../../utils/activityStats';
+import { LIGHT_PRESETS, isLightPreset, type LightPreset } from '../../../utils/cityMap';
 import { formatDate } from '../../../utils/formatters';
 import { RpChip } from '../ui';
 import { Hexagon } from '../../ui/hugeicons';
@@ -24,14 +25,18 @@ import { cn } from '../../../utils/cn';
 
 type RGB = [number, number, number];
 
+// The 3D city map (Mapbox GL JS) loads only when chosen.
+const ActivityCityMap = lazy(() => import('./ActivityCityMap'));
+
+interface Prefs { basemap: ActivityBasemap; hexes: boolean; light: LightPreset }
 const PREF_KEY = 'wandergrid_activity_map';
-const readPrefs = (): { basemap: ActivityBasemap; hexes: boolean } => {
+const readPrefs = (): Prefs => {
     try {
         const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
-        return { basemap: isActivityBasemap(p.basemap) ? p.basemap : 'default', hexes: p.hexes !== false };
-    } catch { return { basemap: 'default', hexes: true }; }
+        return { basemap: isActivityBasemap(p.basemap) ? p.basemap : 'default', hexes: p.hexes !== false, light: isLightPreset(p.light) ? p.light : 'day' };
+    } catch { return { basemap: 'default', hexes: true, light: 'day' }; }
 };
-const writePrefs = (p: { basemap: ActivityBasemap; hexes: boolean }) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* storage unavailable */ } };
+const writePrefs = (p: Prefs) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* storage unavailable */ } };
 
 const GROUP_TOKEN: Record<SportGroup, string> = { run: '--rp-rust', ride: '--rp-green', hike: '--rp-ochre', swim: '--rp-navy', other: '--rp-plum' };
 
@@ -86,6 +91,14 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const [selected, setSelected] = useState<{ id: string; x: number; y: number } | null>(null);
     const [ready, setReady] = useState(false);
     const [styleVersion, setStyleVersion] = useState(0);
+    const [mapboxToken, setMapboxToken] = useState<string | null>(null);
+    const [tokenRefused, setTokenRefused] = useState(false);
+
+    useEffect(() => {
+        let live = true;
+        dataService.getMapConfig().then(c => { if (live) setMapboxToken(c.mapboxToken); }).catch(() => undefined);
+        return () => { live = false; };
+    }, []);
 
     const updatePrefs = (p: Partial<typeof prefs>) => setPrefs(prev => { const next = { ...prev, ...p }; writePrefs(next); return next; });
 
@@ -117,7 +130,9 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const bounds = useMemo(() => pathsBounds(paths), [paths]);
     const byId = useMemo(() => new Map(activities.map(a => [a.id, a])), [activities]);
 
-    const effective = getEffectiveBasemap(prefs.basemap, isDark);
+    const city = prefs.basemap === 'city3d' && !!mapboxToken && !tokenRefused;
+    // Under the 3D city map the MapLibre map keeps the member's default basemap, ready for when they switch back.
+    const effective = getEffectiveBasemap(prefs.basemap === 'city3d' ? 'default' : prefs.basemap, isDark);
     const lightBase = isLightEffectiveBasemap(effective);
 
     const palette = useMemo(() => {
@@ -127,6 +142,8 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
         // Tokens change with the theme.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isDark, ready]);
+
+    const cityColors = useMemo(() => Object.fromEntries(Object.entries(palette.groups).map(([g, c]) => [g, `rgb(${c.join(',')})`])), [palette]);
 
     /* ------------------------------------------------------------------ map lifecycle */
 
@@ -262,16 +279,48 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                     <label className="sr-only" htmlFor="hbr-basemap">Basemap</label>
                     <select
                         id="hbr-basemap"
-                        value={prefs.basemap}
-                        onChange={e => updatePrefs({ basemap: e.target.value as ActivityBasemap })}
+                        value={prefs.basemap === 'city3d' && !mapboxToken ? 'default' : prefs.basemap}
+                        onChange={e => { setTokenRefused(false); updatePrefs({ basemap: e.target.value as ActivityBasemap }); }}
                         className="min-h-11 rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                     >
-                        {ACTIVITY_BASEMAPS.map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
+                        {ACTIVITY_BASEMAPS.filter(b => b.id !== 'city3d' || mapboxToken).map(b => <option key={b.id} value={b.id}>{b.label}</option>)}
                     </select>
+                    {city ? (
+                        <>
+                            <label className="sr-only" htmlFor="hbr-light">Light</label>
+                            <select
+                                id="hbr-light"
+                                value={prefs.light}
+                                onChange={e => updatePrefs({ light: e.target.value as LightPreset })}
+                                className="min-h-11 rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                {LIGHT_PRESETS.map(l => <option key={l.id} value={l.id}>{l.label}</option>)}
+                            </select>
+                        </>
+                    ) : null}
                 </div>
             </div>
             <div className="relative h-[22rem] overflow-hidden rounded-rp-inset bg-rp-inset sm:h-[28rem]">
-                <div ref={containerRef} className="h-full w-full" role="region" aria-label="Map of your activities" />
+                <div ref={containerRef} className={cn('h-full w-full', city && 'invisible')} role="region" aria-label="Map of your activities" aria-hidden={city || undefined} />
+                {city ? (
+                    <div className="absolute inset-0">
+                        <Suspense fallback={<p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Loading the 3D city map</p>}>
+                            <ActivityCityMap
+                                token={mapboxToken!}
+                                paths={paths}
+                                explored={explored}
+                                bounds={bounds}
+                                colors={cityColors}
+                                exploredColor={`rgb(${(prefs.light === 'dusk' || prefs.light === 'night' ? palette.mustard : palette.ink).join(',')})`}
+                                lightPreset={prefs.light}
+                                selectedId={selected?.id ?? null}
+                                onSelect={setSelected}
+                                onTokenError={() => setTokenRefused(true)}
+                            />
+                        </Suspense>
+                    </div>
+                ) : null}
+                {tokenRefused && prefs.basemap === 'city3d' ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Mapbox refused the token. Check it in Settings, Integrations.</p> : null}
                 {tracks === null && !loadError ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Loading routes</p> : null}
                 {loadError ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Couldn't load the routes</p> : null}
                 {noRoutes ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">No routes for these activities</p> : null}

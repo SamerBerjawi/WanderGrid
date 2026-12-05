@@ -2,11 +2,11 @@ import type { WorkspaceSettings } from '../types';
 
 /** Which API keys the workspace has, and where each comes from. Pure helpers for the Settings page. */
 
-export type KeyField = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'brandfetchApiKey';
+export type KeyField = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'brandfetchApiKey' | 'mapboxAccessToken';
 
-/** Paid keys are held by the server and only ever come back as a mask; the Brandfetch id is public and readable. */
+/** Paid keys are held by the server and only ever come back as a mask; the Brandfetch id and Mapbox pk. token are public and readable. */
 export const SERVER_HELD_KEYS = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'openAipApiKey'] as const;
-export const ALL_KEY_FIELDS: KeyField[] = [...SERVER_HELD_KEYS, 'brandfetchApiKey'];
+export const ALL_KEY_FIELDS: KeyField[] = [...SERVER_HELD_KEYS, 'brandfetchApiKey', 'mapboxAccessToken'];
 
 export type KeySource = 'workspace' | 'env' | 'none';
 
