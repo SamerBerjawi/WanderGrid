@@ -1509,10 +1509,13 @@ class DataService {
   /* ------------------------ activities (Hike, Bike, Run) ------------------------ */
 
   /** The caller's activities plus any others shared with them. `summary` leaves out tracks and cells (much smaller). */
-  async getActivities(options: { summary?: boolean } = {}): Promise<SportActivity[] | SportActivitySummary[]> {
-    const list = (await this.fetch<any[]>(options.summary && this._useApi ? '/activities?fields=summary' : '/activities')) || [];
-    if (!options.summary || this._useApi) return list;
-    return list.map(({ track, cells, ...rest }: SportActivity) => ({ ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0 }));
+  async getActivities(options: { summary?: boolean; cells?: boolean } = {}): Promise<SportActivity[] | SportActivitySummary[]> {
+    const fields = options.cells ? 'cells' : options.summary ? 'summary' : '';
+    const list = (await this.fetch<any[]>(fields && this._useApi ? `/activities?fields=${fields}` : '/activities')) || [];
+    if (!fields || this._useApi) return list;
+    return list.map(({ track, cells, ...rest }: SportActivity) => ({
+      ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0, ...(options.cells ? { cells: cells || [] } : {}),
+    }));
   }
   async addActivity(activity: SportActivity): Promise<SportActivity> {
     const saved = await this.fetch<SportActivity>('/activities', { method: 'POST', body: JSON.stringify(activity) });

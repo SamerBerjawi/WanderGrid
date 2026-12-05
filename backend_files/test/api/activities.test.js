@@ -95,6 +95,9 @@ test('the list view can leave out tracks and cells, filter by time and sort', as
     assert.equal(summary[0].cells, undefined);
     assert.equal(summary[0].hasTrack, true);
     assert.equal(summary[0].cellCount, 2);
+    const withCells = (await srv.api('GET', '/api/activities?fields=cells', { token: partner.token })).json;
+    assert.equal(withCells[0].track, undefined);
+    assert.equal(withCells[0].cells.length, 2);
     const spring = (await srv.api('GET', '/api/activities?after=2026-02-01&before=2026-04-01', { token: partner.token })).json;
     assert.deepEqual(spring.map(a => a.id), ['mar']);
 });

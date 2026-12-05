@@ -664,7 +664,7 @@ export interface SportActivity {
 }
 
 /** List-view form of an activity (`?fields=summary`): no track or cells. */
-export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells'> & { hasTrack: boolean; cellCount: number };
+export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells'> & { hasTrack: boolean; cellCount: number; /** Only with `?fields=cells`. */ cells?: string[] };
 
 export type CountryResidenceStatus = 'lived_past' | 'lived_current' | 'visited' | 'layover' | 'wishlist';
 

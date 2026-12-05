@@ -6,7 +6,7 @@ const page = (path: string, search = '') => resolveRoute(path, search);
 describe('canonical paths open the New pages', () => {
     it.each([
         ['/', 'dashboard'], ['/dashboard', 'dashboard'], ['/planner', 'trips'], ['/trips', 'trips'],
-        ['/flights', 'flights'], ['/roadtrips', 'roadtrips'], ['/map', 'map'], ['/atlas', 'atlas'], ['/travel-atlas', 'atlas'],
+        ['/flights', 'flights'], ['/roadtrips', 'roadtrips'], ['/map', 'map'], ['/atlas', 'atlas'], ['/activities', 'activities'], ['/travel-atlas', 'atlas'],
         ['/calendar', 'calendar'], ['/vacation-calendar', 'calendar'], ['/settings', 'settings'],
     ])('%s -> %s without a redirect', (path, expected) => {
         const r = page(path);
@@ -42,7 +42,7 @@ describe('legacy aliases keep resolving', () => {
 describe('-new URLs redirect to their canonical path', () => {
     it.each([
         ['/dashboard-new', '/dashboard'], ['/trips-new', '/trips'], ['/flights-new', '/flights'], ['/roadtrips-new', '/roadtrips'],
-        ['/map-new', '/map'], ['/atlas-new', '/atlas'], ['/calendar-new', '/calendar'], ['/settings-new', '/settings'], ['/auth-new', '/'], ['/auth', '/'],
+        ['/map-new', '/map'], ['/atlas-new', '/atlas'], ['/hike-bike-run', '/activities'], ['/calendar-new', '/calendar'], ['/settings-new', '/settings'], ['/auth-new', '/'], ['/auth', '/'],
     ])('%s -> %s', (path, to) => {
         expect(page(path).redirectTo).toBe(to);
     });

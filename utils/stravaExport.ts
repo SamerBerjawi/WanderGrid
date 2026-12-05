@@ -116,6 +116,14 @@ const scale = (v: number | undefined, f: number) => (v === undefined ? undefined
 
 export const stravaActivityId = (stravaId: string) => `strava-${stravaId}`;
 
+const TOTALS = ['distanceM', 'movingTimeS', 'elapsedTimeS', 'elevationGainM', 'avgHeartRate', 'maxHeartRate', 'calories'] as const;
+
+/** Copies the CSV's totals (to 0.1) over the activity's own. */
+const withCsvTotals = (act: SportActivity, row: StravaRow): SportActivity => {
+    for (const k of TOTALS) if (row[k] !== undefined) act[k] = Math.round(row[k]! * 10) / 10;
+    return act;
+};
+
 /**
  * One export row as a stored activity: from its file when the archive has one (track, device totals), else from
  * the CSV alone (manual entries and activities without GPS). Throws when neither gives a start time.
@@ -126,19 +134,14 @@ export const activityFromRow = (row: StravaRow, file?: { name: string; bytes: Ui
         const parsed = parseActivityFile(file.name, file.bytes);
         if (!parsed.startTime && row.startTime) parsed.startTime = row.startTime;
         const act = toSportActivity(parsed, meta);
-        // Strava's own totals fill what the file lacks (e.g. calories, a GPX without heart rate).
-        for (const k of ['distanceM', 'movingTimeS', 'elapsedTimeS', 'elevationGainM', 'avgHeartRate', 'maxHeartRate', 'calories'] as const) {
-            if (act[k] === undefined && row[k] !== undefined) act[k] = Math.round(row[k]! * 10) / 10;
-        }
-        return act;
+        // Strava's own totals are what the member sees on Strava (it corrects GPS elevation and pauses), so they win;
+        // the file fills only what the CSV leaves empty (e.g. heart rate in older exports).
+        return withCsvTotals(act, row);
     }
     if (!row.startTime) throw new Error('No file and no date');
     const act: SportActivity = { id: meta.id, sport: normalizeSport(row.sport), startTime: row.startTime, source: 'export', externalId: row.id };
     if (row.name) act.name = row.name.slice(0, 500);
-    for (const k of ['distanceM', 'movingTimeS', 'elapsedTimeS', 'elevationGainM', 'avgHeartRate', 'maxHeartRate', 'calories'] as const) {
-        if (row[k] !== undefined) act[k] = Math.round(row[k]! * 10) / 10;
-    }
-    return act;
+    return withCsvTotals(act, row);
 };
 
 /** Finds a file named in the CSV inside the archive (paths can differ in a leading folder). */

@@ -112,5 +112,9 @@ _Nothing open._
   activities imported earlier. `summarizeExploration` gives unique cells, area, new cells per year, fully surrounded
   ("interior") cells and the largest cluster of them. `utils/activityStats.ts` has totals, monthly totals, streaks,
   the Eddington number and records. `h3-js` (already installed through deck.gl) is now a direct dependency.
+- **Page (2026-12-05):** `/activities` (`views/new/ActivitiesNew.tsx`, alias `/hike-bike-run`), a tab titled
+  "Hike, Bike, Run" ("Activities" in the desktop bar below 1280px, where the full name does not fit; the WanderGrid
+  wordmark is hidden from 768 to 1279px for the same reason). It reads `GET /api/activities?fields=cells` (no tracks)
+  and fills missing cells once in the background. For a Strava export, Strava's own totals win over track maths.
 
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._
