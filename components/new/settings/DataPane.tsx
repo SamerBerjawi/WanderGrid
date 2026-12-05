@@ -11,7 +11,7 @@ import { StackPanel, type StackPage } from '../../kokonutui/stack-panel';
 import ParticleButton from '../../kokonutui/particle-button';
 import HoldButton from '../../kokonutui/hold-button';
 import { RpChip, RpSection, RpSheet, RpToggle } from '../ui';
-import { ArrowsClockwise, ArrowsMerge, ArrowUpRight, Database, DownloadSimple, Airplane, Sparkle, Trash, UploadSimple, WarningCircle } from '../../ui/hugeicons';
+import { ArrowsClockwise, ArrowsMerge, ArrowUpRight, Database, DownloadSimple, Airplane, Mountains, Sparkle, Trash, UploadSimple, WarningCircle } from '../../ui/hugeicons';
 import type { TripImportResult } from '../trips/TripImportSheet';
 import { ItineraryAiGuide, TEMPLATE_NAME, TEMPLATE_URL } from '../trips/ItineraryAiGuide';
 import { useUndoToast } from '../UndoToast';
@@ -19,6 +19,7 @@ import type { Trip } from '../../../types';
 
 // The trip importer carries the file checks (zod); it loads when first opened.
 const TripImportSheet = lazy(() => import('../trips/TripImportSheet'));
+const ActivityImportSheet = lazy(() => import('./ActivityImportSheet'));
 import { cn } from '../../../utils/cn';
 import { card, CANCEL_BTN, HoldSheet, PaneHeader } from './SettingsParts';
 
@@ -272,7 +273,7 @@ const RefreshSheet: React.FC<{ open: boolean; onClose: () => void; onDone: (mess
 };
 
 export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string) => void }> = ({ data, onNavigate }) => {
-    const [sheet, setSheet] = useState<'backup' | 'refresh' | 'wipe' | 'ai' | null>(null);
+    const [sheet, setSheet] = useState<'backup' | 'refresh' | 'wipe' | 'ai' | 'activities' | null>(null);
     const [importing, setImporting] = useState<'closed' | 'open' | 'mounted'>('closed');
     const undo = useUndoToast();
     // The trips to import into: read when the importer opens, and again after an import.
@@ -335,6 +336,13 @@ export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string)
                     footer: 'Plan a whole trip with ChatGPT, Claude or another AI assistant, then import it as a trip: days, stays to consider, transport and a budget estimate. Nothing is marked as booked.',
                 },
                 {
+                    title: 'Hike, Bike, Run',
+                    rows: [
+                        { id: 'import-activities', icon: Mountains, label: 'Import activities', detail: 'Strava export, FIT, GPX, TCX', onSelect: () => setSheet('activities') },
+                    ],
+                    footer: 'Activities are private: only you see yours unless you share one. Importing again adds only what is new.',
+                },
+                {
                     title: 'Lists',
                     rows: [
                         { id: 'refresh', icon: ArrowsClockwise, label: 'Refresh airports and carriers', detail: lastRefresh ? 'Just now' : hasServer() ? undefined : 'Needs the server', onSelect: () => setSheet('refresh') },
@@ -367,6 +375,11 @@ export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string)
                 </Suspense>
             ) : null}
             {undo.host}
+            {sheet === 'activities' ? (
+                <Suspense fallback={null}>
+                    <ActivityImportSheet open onClose={() => setSheet(null)} />
+                </Suspense>
+            ) : null}
             <RefreshSheet open={sheet === 'refresh'} onClose={() => setSheet(null)} onDone={setLastRefresh} />
             <HoldSheet
                 open={sheet === 'wipe'}

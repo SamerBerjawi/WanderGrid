@@ -100,5 +100,11 @@ _Nothing open._
   exempt from the read rule; backups and restores still carry the table. Tracks are encoded polylines (max 600k
   characters), exploration cells are H3 ids (max 40k per activity), records may be up to 2 MB. Parsing files and
   computing cells happen in the browser (later PRs), so the server only validates and stores. Rules: `docs/DOMAIN_RULES.md` 15a.
+- **Import (2026-12-04):** Settings → Data → Import activities reads a Strava bulk export (.zip) or single FIT, GPX
+  and TCX files (optionally .gz) in the browser (`utils/activityFiles.ts`, `utils/stravaExport.ts`,
+  `services/activityImport.ts`, fflate for unzip). Ids are `strava-<id>` for the export and `file-<start ms>-<sport>`
+  for files, and an import skips ids already stored, so importing again adds only what is new and never overwrites
+  edits. The device's own totals (FIT session, TCX laps, Strava's CSV) win over what the track gives; tracks are
+  simplified only as much as needed to stay under 120k encoded characters.
 
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._
