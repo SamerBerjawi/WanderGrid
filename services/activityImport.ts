@@ -8,6 +8,7 @@ import { unzip, type Unzipped } from 'fflate';
 import type { SportActivity } from '../types';
 import { ACTIVITY_FILE_PATTERN, parseActivityFile, toSportActivity, withinLimits } from '../utils/activityFiles';
 import { activityFromRow, findArchiveFile, readActivitiesCsv } from '../utils/stravaExport';
+import { withMissingCells } from '../utils/activityCells';
 import { dataService } from './dataService';
 
 export interface ImportProgress {
@@ -39,6 +40,21 @@ const save = async (list: SportActivity[], report: ImportReport, onProgress?: (p
     onProgress?.({ phase: 'saving', done: 0, total: list.length });
     await dataService.saveActivities(list, saved => onProgress?.({ phase: 'saving', done: saved, total: list.length }));
     report.added = list.length;
+    await fillMissingCells();
+};
+
+/**
+ * Gives exploration cells to the caller's activities that have a route but no cells (imported before cells were
+ * computed). Only their own activities are changed (local mode has no owners); returns how many were updated.
+ */
+export const fillMissingCells = async (): Promise<number> => {
+    // Shared activities of other members come back too; the server would refuse changing those, so keep only our own.
+    let me: string | undefined;
+    try { me = JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id; } catch { me = undefined; }
+    const all = (await dataService.getActivities()) as SportActivity[];
+    const updated = withMissingCells(all.filter(a => !a.ownerId || a.ownerId === me));
+    if (updated.length) await dataService.saveActivities(updated);
+    return updated.length;
 };
 
 /** Imports a Strava bulk export archive. */
