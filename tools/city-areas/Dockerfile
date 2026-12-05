@@ -1,8 +1,9 @@
 # City area builder for the 3D city map (see README.md). Builds areas from worldwide open data on request
 # from the WanderGrid server and writes them to /areas (mount the same folder the app reads, read-write here).
 FROM python:3.12-slim
-# Node runs street_detail.cjs (OpenStreetMap kerbs, markings and furniture for Brussels squares).
-RUN apt-get update && apt-get install -y --no-install-recommends nodejs && rm -rf /var/lib/apt/lists/*
+# Node runs street_detail.cjs (OpenStreetMap kerbs, markings and furniture for Brussels squares); rasterio's GDAL needs
+# libexpat, which the slim image leaves out.
+RUN apt-get update && apt-get install -y --no-install-recommends nodejs libexpat1 && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
