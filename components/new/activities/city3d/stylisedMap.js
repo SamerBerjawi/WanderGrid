@@ -106,8 +106,8 @@ export const THEMES = {
       pathPaved: "#fafaf5",
       pathGravel: "#f3ecdc",
       pathEdge: "#ffffff",
-      plainWall: "#e7d6c3",
-      plainRoof: "#efe1d1",
+      plainWall: "#dce1e6",
+      plainRoof: "#f1f2f4",
       treeStyles: ["#78c06d", "#62af63", "#92ce7b", "#55a260", "#80c57a", "#6bb96d"],
       wash: true,
     },
@@ -884,7 +884,8 @@ function buildBuildings(THREE, data, heightAt, pal) {
   const col = new Float32Array(triCount * 9);
   const looks = {
     classic: { wall: new THREE.Color(pal.wall), flat: new THREE.Color(pal.roofFlat), pitch: new THREE.Color(pal.roofPitched) },
-    plain: { wall: new THREE.Color(pal.plainWall), flat: new THREE.Color(pal.plainRoof), pitch: new THREE.Color(pal.plainRoof) },
+    // Pitched roofs keep the warm roof colour, as in the Traquets street view (UrbIS roofs, guessed house roofs).
+    plain: { wall: new THREE.Color(pal.plainWall), flat: new THREE.Color(pal.plainRoof), pitch: new THREE.Color(pal.plainRoofPitched || pal.roofPitched) },
   };
   let look = looks.classic;
   const tmp = new THREE.Color();

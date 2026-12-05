@@ -904,8 +904,8 @@ def style_for(x, z, h):
     return 3 if roll < 0.06 else 1 if roll < 0.4 else 2 if roll < 0.55 else 4 if roll < 0.6 else 0
 
 
-def canopy_trees(frame: Frame, chm, existing, blocked_geom, mpp: float = 1.0, spacing: float = 6.0):
-    """Crowns at local maxima of the canopy height grid (>= 3 m), spaced, off buildings."""
+def canopy_trees(frame: Frame, chm, existing, blocked_geom, mpp: float = 1.0, spacing: float = 5.0):
+    """Crowns at local maxima of the canopy height grid (>= 2.5 m), spaced, off buildings."""
     n = chm.shape[0]
     k = 3
     pad = np.pad(chm, k, mode="edge")
@@ -913,7 +913,7 @@ def canopy_trees(frame: Frame, chm, existing, blocked_geom, mpp: float = 1.0, sp
     for dy in range(-k, k + 1):
         for dx in range(-k, k + 1):
             mx = np.maximum(mx, pad[k + dy : k + dy + n, k + dx : k + dx + n])
-    peaks = np.argwhere((chm >= 3) & (chm >= mx - 1e-3))
+    peaks = np.argwhere((chm >= 2.5) & (chm >= mx - 1e-3))
     order = np.argsort(-chm[peaks[:, 0], peaks[:, 1]])
     taken = [(t[0], t[1]) for t in existing]
     cell = spacing
@@ -936,12 +936,34 @@ def canopy_trees(frame: Frame, chm, existing, blocked_geom, mpp: float = 1.0, sp
     return out
 
 
-def vegetation_from_chm(chm, mpp: float, out_mpp: float = 2.0):
+# Land use whose open ground is mostly lawn and planting: gardens of houses, allotments, grass.
+GARDEN_LAND = {"residential", "garden", "allotments", "grass", "village_green", "meadow", "cemetery", "grave_yard"}
+
+
+def garden_mask(frame: Frame, land_use, footprints, asphalt, n: int, mpp: float):
+    """True where a grid cell is unbuilt, unpaved ground in gardens or grass (Overture land use minus buildings,
+    carriageways and a pavement band). Approximates the greenness the near-infrared orthophoto gives in Brussels."""
+    green = [p for r in land_use if r.get("subtype") in GARDEN_LAND or r.get("class") in GARDEN_LAND for p in polygons(r["geom"])]
+    if not green:
+        return None
+    area = shapely.union_all(green)
+    if footprints is not None:
+        area = area.difference(footprints.buffer(0.8))
+    if asphalt is not None:
+        area = area.difference(asphalt.buffer(SIDEWALK_BAND))
+    c = -frame.half + (np.arange(n) + 0.5) * mpp
+    xx, zz = np.meshgrid(c, c)
+    return shapely.contains_xy(area, xx, zz)
+
+
+def vegetation_from_chm(chm, mpp: float, out_mpp: float = 2.0, gardens=None):
     """Greenness grid in the NDVI byte format the page already understands (0..255 = -0.2..0.8)."""
     f = int(round(out_mpp / mpp))
     n = chm.shape[0] // f
     c = chm[: n * f, : n * f].reshape(n, f, n, f).mean(axis=(1, 3))
     ndvi = np.where(c > 2.5, 0.62, np.where(c > 0.8, 0.4, 0.05))
+    if gardens is not None and gardens.shape == ndvi.shape:
+        ndvi = np.maximum(ndvi, np.where(gardens, 0.4, 0.05))
     b = np.clip(np.round((ndvi + 0.2) * 255), 0, 255).astype(np.uint8)
     return {"w": n, "h": n, "b64": base64.b64encode(b.tobytes()).decode("ascii")}
 
@@ -1007,7 +1029,8 @@ def main() -> int:
         extra = canopy_trees(frame, chm, trees, footprints.buffer(1.0) if footprints is not None else None)
         n_canopy = len(extra)
         trees += extra
-        veg = vegetation_from_chm(chm, 1.0)
+        n_veg = chm.shape[0] // 2
+        veg = vegetation_from_chm(chm, 1.0, 2.0, garden_mask(frame, land_use, footprints, asphalt, n_veg, 2.0))
 
     payload = {
         "name": args.name,
