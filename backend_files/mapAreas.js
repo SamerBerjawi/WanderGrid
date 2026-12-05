@@ -24,6 +24,7 @@ const cleanIndex = (raw) => {
             bounds: a.bounds,
             bytes: isNum(a.bytes) ? a.bytes : null,
             built: typeof a.built === 'string' ? a.built.slice(0, 40) : null,
+            format: Number.isInteger(a.format) ? a.format : 1,
         }));
 };
 
@@ -35,6 +36,13 @@ const readIndex = async () => {
         throw err;
     }
 };
+
+/**
+ * The area format tools/city-areas/world.py writes now (AREA_FORMAT there). Grid areas of an older format are built
+ * again when asked for, so areas built before street surfaces, markings and furniture get them.
+ */
+const AREA_FORMAT = 2;
+const isCurrent = (a) => !/^c(m?\d+)_(m?\d+)$/.test(a.id) || a.format >= AREA_FORMAT;
 
 /** Grid cell size of built areas: 1.2 km squares, each built with a little overlap so neighbours join up. */
 const CELL_M = 1200;
@@ -94,7 +102,7 @@ module.exports = function registerMapAreaRoutes(app, { sendError, requireAdmin }
             }
             const cfg = builderConfig();
             if (!cfg) return res.status(503).json({ error: 'No area builder is set up (CITY_AREAS_BUILDER_URL)' });
-            const built = new Set((await readIndex()).map((a) => a.id));
+            const built = new Set((await readIndex()).filter(isCurrent).map((a) => a.id));
             const seen = new Set();
             const results = [];
             for (const p of places) {
@@ -131,7 +139,7 @@ module.exports = function registerMapAreaRoutes(app, { sendError, requireAdmin }
         try {
             const { id } = req.params;
             if (!AREA_ID.test(id)) return res.status(404).json({ error: 'No such build' });
-            if ((await readIndex()).some((a) => a.id === id)) return res.json({ id, state: 'done' });
+            if ((await readIndex()).some((a) => a.id === id && isCurrent(a))) return res.json({ id, state: 'done' });
             const cfg = builderConfig();
             if (!cfg) return res.status(503).json({ error: 'No area builder is set up (CITY_AREAS_BUILDER_URL)' });
             const { status, body } = await callBuilder(cfg, `/jobs/${id}`);

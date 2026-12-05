@@ -58,6 +58,58 @@ def parse_request(body: dict) -> dict:
     return {"id": area_id, "lat": lat, "lon": lon, "half": half, "label": label, "priority": bool(body.get("priority"))}
 
 
+QUEUE_FILE = "builder-queue.json"
+
+
+def save_queue() -> None:
+    """Keep the waiting work in the cache folder, so a restart picks it up again (call with the lock held)."""
+    waiting = [{k: j[k] for k in ("id", "lat", "lon", "half", "label", "priority")} for j in jobs.values() if j["state"] in ("queued", "running")]
+    tmp = CACHE_DIR / f".{QUEUE_FILE}.tmp"
+    try:
+        tmp.write_text(json.dumps(waiting), encoding="utf-8")
+        os.replace(tmp, CACHE_DIR / QUEUE_FILE)
+    except OSError as exc:
+        print(f"[builder] could not save the queue: {exc}", flush=True)
+
+
+def enqueue(req: dict) -> dict:
+    """Queue a checked request (call with the lock held)."""
+    job = {**req, "state": "queued", "queued": time.time()}
+    jobs[req["id"]] = job
+    work.put((0 if req["priority"] else 1, next(seq), req["id"]))
+    return job
+
+
+def restore() -> int:
+    """Queue again what was waiting before a restart, then grid areas built in an older format (rebuilt last)."""
+    n = 0
+    try:
+        saved = json.loads((CACHE_DIR / QUEUE_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = []
+    try:
+        from world import AREA_FORMAT  # noqa: PLC0415  (heavy imports: only when the service starts)
+        index = json.loads((AREAS_DIR / "index.json").read_text(encoding="utf-8")).get("areas", [])
+    except (OSError, ValueError, ImportError):
+        AREA_FORMAT, index = 0, []
+    stale = [
+        {"id": a["id"], "lat": a["origin"][0], "lon": a["origin"][1], "half": (a["bounds"][1] - a["bounds"][0]) / 2, "label": a.get("label")}
+        for a in index
+        if re.match(r"^c(m?\d+)_(m?\d+)$", str(a.get("id"))) and int(a.get("format") or 1) < AREA_FORMAT
+    ]
+    with lock:
+        for body in saved + stale:
+            try:
+                req = parse_request(body)
+            except (ValueError, TypeError, KeyError):
+                continue
+            if req["id"] not in jobs:
+                enqueue(req)
+                n += 1
+        save_queue()
+    return n
+
+
 def run_job(job: dict) -> None:
     cmd = [
         sys.executable, str(HERE / "world.py"), job["id"],
@@ -68,7 +120,11 @@ def run_job(job: dict) -> None:
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["build failed"]
         raise RuntimeError(tail[0][:300])
-    print(proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"[builder] {job['id']} built", flush=True)
+    out = proc.stdout.strip().splitlines()
+    for line in out[:-1]:
+        if "warning" in line:
+            print(line, flush=True)
+    print(out[-1] if out else f"[builder] {job['id']} built", flush=True)
 
 
 def worker() -> None:
@@ -79,6 +135,7 @@ def worker() -> None:
             if not job or job["state"] != "queued":
                 continue
             job["state"], job["started"] = "running", time.time()
+            save_queue()
         try:
             run_job(job)
             state, error = "done", None
@@ -87,6 +144,7 @@ def worker() -> None:
             print(f"[builder] {job['id']} failed: {error}", flush=True)
         with lock:
             job["state"], job["error"], job["finished"] = state, error, time.time()
+            save_queue()
 
 
 def public(job: dict) -> dict:
@@ -144,9 +202,8 @@ class Handler(BaseHTTPRequestHandler):
                 if req["priority"]:  # queue it again in front; the older entry is skipped when it comes up
                     work.put((0, next(seq), req["id"]))
                 return self._send(202, public(job))
-            job = {**req, "state": "queued", "queued": time.time()}
-            jobs[req["id"]] = job
-        work.put((0 if req["priority"] else 1, next(seq), req["id"]))
+            job = enqueue(req)
+            save_queue()
         self._send(202, public(job))
 
     def log_message(self, fmt: str, *args) -> None:  # quieter than the default
@@ -157,9 +214,10 @@ class Handler(BaseHTTPRequestHandler):
 def main() -> int:
     AREAS_DIR.mkdir(parents=True, exist_ok=True)
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    restored = restore()
     threading.Thread(target=worker, daemon=True).start()
     port = int(os.environ.get("PORT", "8095"))
-    print(f"[builder] areas {AREAS_DIR}, cache {CACHE_DIR}, port {port}, token {'set' if TOKEN else 'not set'}", flush=True)
+    print(f"[builder] areas {AREAS_DIR}, cache {CACHE_DIR}, port {port}, token {'set' if TOKEN else 'not set'}, {restored} queued from before", flush=True)
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
     return 0
 

@@ -88,5 +88,22 @@ class BuildRequestTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 builder.parse_request(body)
 
+
+class RestoreTest(unittest.TestCase):
+    def test_requeues_saved_work_and_old_grid_areas(self):
+        with tempfile.TemporaryDirectory() as a, tempfile.TemporaryDirectory() as c:
+            Path(a, "index.json").write_text(json.dumps({"areas": [
+                {"id": "c10_20", "label": "Old", "origin": [0.01, 0.02], "bounds": [-650, 650, -650, 650]},
+                {"id": "sea", "label": "Hand-built", "origin": [0.0, 0.0], "bounds": [-650, 650, -650, 650]},
+                {"id": "c11_20", "label": "Current", "origin": [0.02, 0.02], "bounds": [-650, 650, -650, 650], "format": 99},
+            ]}))
+            Path(c, builder.QUEUE_FILE).write_text(json.dumps([{"id": "c1_1", "lat": 0.001, "lon": 0.001, "half": 650, "label": "Saved"}]))
+            builder.AREAS_DIR, builder.CACHE_DIR = Path(a), Path(c)
+            builder.jobs.clear()
+            self.assertEqual(builder.restore(), 2)
+            self.assertEqual(sorted(builder.jobs), ["c10_20", "c1_1"])
+            saved = json.loads(Path(c, builder.QUEUE_FILE).read_text())
+            self.assertEqual({j["id"] for j in saved}, {"c10_20", "c1_1"})
+
 if __name__ == "__main__":
     unittest.main()

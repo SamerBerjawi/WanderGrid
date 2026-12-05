@@ -21,6 +21,9 @@ before(async () => {
         { id: 'sea', label: 'Open sea', origin: [0.01, 0.01], bounds: [-100, 100, -100, 100], bytes: 100, built: '2026-12-05T00:00:00Z' },
         { id: '../etc', origin: [0, 0], bounds: [0, 1, 0, 1] },
         { id: 'nobounds', origin: [0, 0] },
+        // Grid areas: one built before street detail (format 1), one current.
+        { id: 'c9_9', label: 'Old', origin: [0.1024, 0.1024], bounds: [-650, 650, -650, 650] },
+        { id: 'c10_10', label: 'Current', origin: [0.1132, 0.1132], bounds: [-650, 650, -650, 650], format: 2 },
     ] }));
     // A stand-in for tools/city-areas/builder.py.
     builder = http.createServer((req, res) => {
@@ -48,7 +51,8 @@ after(async () => {
 test('members list the valid areas only', async () => {
     const res = await srv.api('GET', '/api/map/areas', { token: member.token });
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json.areas.map((a) => a.id), ['sea']);
+    assert.deepEqual(res.json.areas.map((a) => a.id), ['sea', 'c9_9', 'c10_10']);
+    assert.deepEqual(res.json.areas.map((a) => a.format), [1, 1, 2]);
     assert.deepEqual(res.json.areas[0].origin, [0.01, 0.01]);
     assert.equal((await srv.api('GET', '/api/map/areas')).status, 401);
 });
@@ -109,4 +113,12 @@ test('explored places and visited cities are sent as one list: deduplicated, bui
     const q = await srv.api('GET', '/api/map/areas/queue', { token: admin.token });
     assert.deepEqual(q.json, { builder: true, queued: 2, running: 'c1_1', done: 3, failed: 0 });
     assert.equal((await srv.api('GET', '/api/map/areas/queue', { token: member.token })).status, 403);
+});
+
+test('grid areas built in an older format are built again; current ones are skipped', async () => {
+    process.env.CITY_AREAS_BUILDER_URL = `http://127.0.0.1:${builder.address().port}`;
+    const old = areaCellFor(0.1024, 0.1024), current = areaCellFor(0.1132, 0.1132);
+    assert.deepEqual([old.id, current.id], ['c9_9', 'c10_10']);
+    const res = await srv.api('POST', '/api/map/areas/build', { token: admin.token, body: { places: [{ lat: old.lat, lon: old.lon }, { lat: current.lat, lon: current.lon }] } });
+    assert.deepEqual(res.json.results, [{ id: 'c9_9', state: 'queued' }, { id: 'c10_10', state: 'done' }]);
 });

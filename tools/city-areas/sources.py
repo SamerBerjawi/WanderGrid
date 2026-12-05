@@ -869,6 +869,7 @@ def write_area(out_dir: Path, area_id: str, payload: dict) -> Path:
         "origin": payload["origin"],
         "bounds": payload["bounds"],
         "bytes": dest.stat().st_size,
+        "format": payload.get("format", 1),
         "built": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
     index["areas"] = sorted([a for a in index.get("areas", []) if a.get("id") != area_id] + [row], key=lambda a: a["id"])

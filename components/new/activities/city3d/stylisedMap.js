@@ -1063,7 +1063,12 @@ function buildStreetObjects(THREE, data, heightAt, pal) {
     pole: C("#3b4045"), shed: C(pal.shed), shedRoof: C(pal.shedRoof), shedAccent: C(pal.shedAccent), villo: C("#e8cc62"),
     // Street furniture as modelled in the Traquets street view (site_detail.js), same sizes and colours.
     metal: C("#575e62"), darkMetal: C("#383e42"), wood: C("#8b5e34"), repair: C("#b45131"), dispenser: C("#265c3b"), label: C("#f4f3ef"),
+    // Worldwide furniture from OpenStreetMap (via Overture), in the same plain shapes.
+    stone: C("#d9d2c3"), bronze: C("#7a5a3a"), red: C("#b8322c"), amber: C("#e2a63a"), go: C("#3e9a58"), water: C("#8fb7c9"),
+    white: C("#eef0ee"), charge: C("#3c8d5a"), meter: C("#33577a"), vending: C("#a8453b"), ticket: C("#2f6f9a"),
+    kiosk: C("#7d8a84"), column: C("#efe6d0"), phone: C("#4c5a63"),
   };
+  const POST_BOX = { red: "red", yellow: "amber", blue: "meter", green: "charge" };
   // Box: centre (u, v) in the object's frame, base height y0, size (l, h, w).
   const box = (x, z, a, u, v, y0, l, h, w, c) => {
     const cs = Math.cos(a || 0), sn = Math.sin(a || 0);
@@ -1136,6 +1141,81 @@ function buildStreetObjects(THREE, data, heightAt, pal) {
       case "artwork":
         cyl(x, z, 0, 0.5, 0.6, col.sign);
         box(x, z, a, 0, 0, 0.6, 0.6, 1.6, 0.6, col.roof);
+        break;
+      case "traffic_signals":
+        // Pole at the kerb; the signal head faces approaching traffic (angle = the way it faces).
+        cyl(x, z, 0, 0.06, 3.3, col.darkMetal);
+        box(x, z, a, 0.12, 0, 2.3, 0.22, 0.95, 0.32, col.darkMetal);
+        box(x, z, a, 0.24, 0, 2.95, 0.03, 0.2, 0.2, col.red);
+        box(x, z, a, 0.24, 0, 2.66, 0.03, 0.2, 0.2, col.amber);
+        box(x, z, a, 0.24, 0, 2.37, 0.03, 0.2, 0.2, col.go);
+        break;
+      case "stop_sign":
+        cyl(x, z, 0, 0.035, 2.4, col.pole);
+        box(x, z, a, 0.05, 0, 1.75, 0.03, 0.62, 0.62, col.red);
+        break;
+      case "fire_hydrant":
+        cyl(x, z, 0, 0.13, 0.55, col.red);
+        cyl(x, z, 0.55, 0.09, 0.12, col.red);
+        box(x, z, a, 0, 0, 0.32, 0.4, 0.1, 0.1, col.red);
+        break;
+      case "post_box":
+        box(x, z, a, 0, 0, 0, 0.42, 1.15, 0.38, col[POST_BOX[String(f.colour || "").toLowerCase()] || "red"]);
+        box(x, z, a, 0, 0, 1.15, 0.48, 0.06, 0.44, col.darkMetal);
+        break;
+      case "toilets":
+        box(x, z, a, 0, 0, 0, 2.2, 2.6, 1.8, col.kiosk);
+        box(x, z, a, 0, 0, 2.6, 2.5, 0.12, 2.1, col.darkMetal);
+        break;
+      case "charging_station":
+        box(x, z, a, 0, 0, 0, 0.36, 1.45, 0.26, col.white);
+        box(x, z, a, 0, 0, 1.12, 0.37, 0.12, 0.27, col.charge);
+        break;
+      case "drinking_water":
+        cyl(x, z, 0, 0.15, 0.95, col.darkMetal);
+        box(x, z, a, 0, 0, 0.95, 0.32, 0.08, 0.32, col.metal);
+        break;
+      case "fountain":
+        cyl(x, z, 0, 1.6, 0.45, col.stone);
+        cyl(x, z, 0, 1.45, 0.47, col.water);
+        cyl(x, z, 0, 0.25, 1.4, col.stone);
+        break;
+      case "vending_machine":
+      case "ticket_machine":
+        box(x, z, a, 0, 0, 0, 0.9, 1.8, 0.75, f.kind === "ticket_machine" ? col.ticket : col.vending);
+        break;
+      case "parking_meter":
+        cyl(x, z, 0, 0.05, 1.1, col.darkMetal);
+        box(x, z, a, 0, 0, 1.1, 0.3, 0.45, 0.22, col.meter);
+        break;
+      case "planter":
+        box(x, z, a, 0, 0, 0, 1.2, 0.55, 1.2, col.stone);
+        box(x, z, a, 0, 0, 0.55, 1.0, 0.35, 1.0, col.green);
+        break;
+      case "block":
+        box(x, z, a, 0, 0, 0, 0.8, 0.7, 0.8, col.stone);
+        break;
+      case "lift_gate":
+        box(x, z, a, 0, 0, 0, 0.3, 1.0, 0.3, col.metal);
+        box(x, z, a, 2.1, 0, 0.92, 4, 0.08, 0.08, col.red);
+        break;
+      case "picnic_table":
+        box(x, z, a, 0, 0, 0.72, 1.8, 0.06, 0.8, col.wood);
+        box(x, z, a, 0, -0.6, 0.42, 1.8, 0.05, 0.3, col.wood);
+        box(x, z, a, 0, 0.6, 0.42, 1.8, 0.05, 0.3, col.wood);
+        for (const u of [-0.7, 0.7]) box(x, z, a, u, 0, 0, 0.08, 0.72, 1.4, col.wood);
+        break;
+      case "telephone":
+        box(x, z, a, 0, 0, 0, 0.9, 2.3, 0.9, col.phone);
+        break;
+      case "advertising_column":
+        cyl(x, z, 0, 0.68, 0.25, col.darkMetal);
+        cyl(x, z, 0.25, 0.62, 2.65, col.column);
+        cyl(x, z, 2.9, 0.7, 0.18, col.darkMetal);
+        break;
+      case "statue":
+        box(x, z, a, 0, 0, 0, 1.1, 1.4, 1.1, col.stone);
+        cyl(x, z, 1.4, 0.28, 1.7, col.bronze);
         break;
       default:
         post(x, z, 1, 0.05);

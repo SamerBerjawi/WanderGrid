@@ -33,7 +33,7 @@ import numpy as np
 import shapely
 import shapely.prepared
 from pyproj import Transformer
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Polygon
 
 import sources  # noqa: E402  (tools/city-areas/sources.py)
 import world as W  # noqa: E402
@@ -188,75 +188,6 @@ def surface_union(surfaces, kind="asphalt"):
     return shapely.union_all(polys) if polys else None
 
 
-def snap_crossings(world_crossings, asphalt):
-    """Stretch each crossing across the real carriageway (UrbIS asphalt) instead of a guessed width."""
-    if asphalt is None:
-        return world_crossings
-    prep = shapely.prepared.prep(asphalt)
-    out = []
-    for c in world_crossings:
-        (ax, az), (bx, bz) = c["a"], c["b"]
-        mx, mz = (ax + bx) / 2, (az + bz) / 2
-        L = math.hypot(bx - ax, bz - az) or 1
-        ux, uz = (bx - ax) / L, (bz - az) / L
-        if not prep.contains(Point(mx, mz)):
-            out.append(c)
-            continue
-        ends = []
-        for sgn in (-1, 1):
-            d = 0.25
-            while d < 14 and prep.contains(Point(mx + ux * d * sgn, mz + uz * d * sgn)):
-                d += 0.25
-            ends.append([round(mx + ux * (d - 0.2) * sgn, 2), round(mz + uz * (d - 0.2) * sgn, 2)])
-        out.append({"a": ends[0], "b": ends[1], "zebra": True})
-    return out
-
-
-def road_paint(frame: W.Frame, segments, asphalt):
-    """One-way arrows, bike contraflow and 30 zones from Overture segment rules."""
-    if asphalt is None:
-        return []
-    prep = shapely.prepared.prep(asphalt)
-    marks = []
-
-    def near(kind, x, z, d):
-        return any(m["kind"] == kind and (m["point"][0] - x) ** 2 + (m["point"][1] - z) ** 2 < d * d for m in marks)
-
-    for r in segments:
-        if r.get("subtype") != "road" or r.get("class") not in ("residential", "tertiary", "secondary", "primary", "living_street", "unclassified", "service"):
-            continue
-        rules = r.get("access_restrictions") or []
-        oneway = any(
-            a.get("access_type") == "denied" and (a.get("when") or {}).get("heading") == "backward"
-            and not any((a.get("when") or {}).get(k) for k in ("mode", "vehicle", "using", "during", "recognized")) and not a.get("between")
-            for a in rules
-        )
-        bike_back = any(
-            a.get("access_type") == "allowed" and (a.get("when") or {}).get("heading") == "backward" and "bicycle" in ((a.get("when") or {}).get("mode") or [])
-            for a in rules
-        )
-        zone30 = any(((s.get("max_speed") or {}).get("value") == 30) for s in (r.get("speed_limits") or []))
-        for ln in W.lines(r["geom"]):
-            L = ln.length
-            if L < 12:
-                continue
-            for d in np.arange(8, L - 6, 22.0):
-                p, q = ln.interpolate(d), ln.interpolate(min(L, d + 1))
-                ang = math.atan2(q.y - p.y, q.x - p.x)
-                if not frame.inside(p.x, p.y) or not prep.contains(p):
-                    continue
-                if oneway and not near("oneway_arrow", p.x, p.y, 12):
-                    marks.append({"point": [round(p.x, 2), round(p.y, 2)], "angle": round(ang, 3), "kind": "oneway_arrow"})
-                    if bike_back:
-                        rx, rz = -math.sin(ang), math.cos(ang)
-                        b = Point(p.x - rx * 1.25, p.y - rz * 1.25)
-                        if prep.contains(b):
-                            marks.append({"point": [round(b.x, 2), round(b.y, 2)], "angle": round(ang + math.pi, 3), "kind": "contraflow_bike"})
-                if zone30 and not near("zone30", p.x, p.y, 40):
-                    marks.append({"point": [round(p.x, 2), round(p.y, 2)], "angle": round(ang, 3), "kind": "zone30"})
-    return marks
-
-
 def dedupe_trees(primary, extra, dist=3.0):
     cell = dist
     grid = {}
@@ -323,8 +254,8 @@ def main() -> int:
     for key in ("lawns", "parks", "woods", "water", "plazas"):
         out[key] = G.get(key, []) + [A.rings(r) for r in L.get(key, [])]
     out["pitches"] = G.get("pitches", []) + [{**p, "rings": A.rings(p["rings"])} for p in L.get("pitches", [])]
-    out["crossings"] = snap_crossings(G.get("crossings", []), asphalt)
-    out["roadMarkings"] = road_paint(frame, segments, asphalt)
+    out["crossings"] = W.snap_crossings(G.get("crossings", []), asphalt)
+    out["roadMarkings"] = W.road_paint(frame, segments, asphalt)
     provenance = {"local": L.get("sources"), "world": G.get("sources"), "street": None}
 
     osm = args.osm or (args.cache / args.local / "osm.json")

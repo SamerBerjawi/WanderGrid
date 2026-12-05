@@ -102,7 +102,7 @@ const buildNote = (state: BuilderState | null, q: AreaQueue | null) => {
 /** Build areas only where the map looks at streets. */
 const LOOK_BUILD_ZOOM = 14;
 /** Places sent to the builder ahead of time, by grid square, so each is sent at most once a day from this browser. */
-const PREBUILD_KEY = 'wandergrid_city_prebuild';
+const PREBUILD_KEY = 'wandergrid_city_prebuild_v2';
 const DAY_MS = 86_400_000;
 const readSent = (): Record<string, number> => {
     try {

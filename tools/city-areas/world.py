@@ -41,6 +41,7 @@ import pyarrow.compute as pc
 import pyarrow.dataset as ds
 import pyarrow.fs as pafs
 import shapely
+import shapely.ops
 import shapely.prepared
 from PIL import Image
 from shapely import wkb
@@ -64,11 +65,23 @@ ROAD_WIDTH = {
     "living_street": 5.5, "unclassified": 6, "unknown": 6, "service": 4, "track": 3,
 }
 PATH_WIDTH = {"footway": 2.0, "sidewalk": 2.0, "crosswalk": 2.0, "cycleway": 2.2, "path": 1.6, "pedestrian": 4.0, "bridleway": 2.0, "steps": 2.2}
+# Overture infrastructure class (OpenStreetMap tags underneath) -> street furniture model in the 3D city map.
 FURNITURE = {
     "bench": "bench", "waste_basket": "waste_basket", "bollard": "bollard", "bicycle_parking": "bicycle_parking",
     "recycling": "recycling", "bicycle_rental": "bicycle_rental", "drinking_water": "drinking_water",
     "artwork": "artwork", "information": "info_board", "gate": "gate", "vending_machine": "vending_machine",
+    "fire_hydrant": "fire_hydrant", "post_box": "post_box", "toilets": "toilets", "charging_station": "charging_station",
+    "fountain": "fountain", "planter": "planter", "block": "block", "lift_gate": "lift_gate", "picnic_table": "picnic_table",
+    "telephone": "telephone", "advertising": "advertising_column", "bicycle_repair_station": "bicycle_repair_station",
 }
+# Signs and signals stand at the kerb, facing the traffic they control.
+ROADSIDE = {"traffic_signals": "traffic_signals", "stop": "stop_sign"}
+# Bumped when areas gain data the map draws: the builder rebuilds areas of an older format.
+AREA_FORMAT = 2
+# Carriageways that get a pavement band on both sides when OpenStreetMap maps no separate sidewalk.
+URBAN_ROADS = {"residential", "living_street", "unclassified", "tertiary", "secondary", "primary", "trunk"}
+SIDEWALK_BAND = 2.4
+
 LANDMARK_SUBTYPES = {"civic", "religious", "entertainment", "education", "medical", "transportation"}
 LANDMARK_CLASSES = {
     "church", "cathedral", "chapel", "mosque", "synagogue", "temple", "shrine", "monastery", "palace", "castle",
@@ -101,6 +114,25 @@ def is_landmark(r: dict) -> bool:
         or (r.get("class") or "") in LANDMARK_CLASSES
         or bool(name and LANDMARK_WORDS.search(name))
     )
+
+
+def tags_of(r: dict) -> dict:
+    """OpenStreetMap tags Overture keeps in source_tags (a map, or a list of pairs once cached)."""
+    t = r.get("source_tags")
+    if isinstance(t, dict):
+        return t
+    if isinstance(t, list):
+        return {k: v for k, v in (p for p in t if isinstance(p, (list, tuple)) and len(p) == 2)}
+    return {}
+
+
+def road_width(r: dict) -> float:
+    """Carriageway width: a mapped width when it is plausible, else a default per road class."""
+    for w in r.get("width_rules") or []:
+        v = w.get("value") if isinstance(w, dict) else None
+        if isinstance(v, (int, float)) and 2.5 <= v <= 40 and not w.get("between"):
+            return float(v)
+    return float(ROAD_WIDTH.get(r.get("class"), 6))
 
 
 # --------------------------------------------------------------------------- frame
@@ -483,7 +515,7 @@ def buildings(frame: Frame, rows: list, parts: list, ground) -> tuple[list, dict
 
 # --------------------------------------------------------------------------- ground
 def ground_features(frame: Frame, land_use, land, water, segments, infra):
-    out = {k: [] for k in ("lawns", "parks", "woods", "water", "plazas", "pitches", "roads", "paths", "steps", "trams", "streams", "fences", "furniture", "lamps", "stops", "crossings", "giveWays", "landmarks")}
+    out = {k: [] for k in ("lawns", "parks", "woods", "water", "plazas", "pitches", "roads", "paths", "steps", "trams", "streams", "fences", "furniture", "lamps", "stops", "shelters", "crossings", "giveWays", "kerbs", "parkingBays", "landmarks")}
 
     def add_polys(key, geom, wrap=False):
         for p in polygons(geom):
@@ -539,8 +571,9 @@ def ground_features(frame: Frame, land_use, land, water, segments, infra):
             if any("is_tunnel" in (f.get("values") or []) and not f.get("between") for f in flags):
                 continue
             if cls in ROAD_WIDTH:
-                out["roads"].append({"points": pts(ln), "width": ROAD_WIDTH[cls], "cls": cls})
-                road_lines.append((ln, ROAD_WIDTH[cls]))
+                w = road_width(r)
+                out["roads"].append({"points": pts(ln), "width": w, "cls": cls})
+                road_lines.append((ln, w))
             elif cls == "steps":
                 out["steps"].append({"points": pts(ln), "width": 2.2, "material": ""})
             elif cls in PATH_WIDTH:
@@ -557,39 +590,229 @@ def ground_features(frame: Frame, land_use, land, water, segments, infra):
         ang = math.atan2(p1.y - p0.y, p1.x - p0.x)
         return ln, w, ang, ln.distance(Point(x, z))
 
+    def roadside(x, z, near, side=1.0, extra=0.7):
+        """A point at the kerb beside (x, z) on its road, to the right of travel (side=-1: left)."""
+        _, w, ang, d = near
+        nx, nz = -math.sin(ang), math.cos(ang)
+        off = max(0.0, w / 2 + extra - d) * side
+        return [r1(x + nx * off), r1(z + nz * off)]
+
     for r in infra:
         sub, cls = r.get("subtype"), r.get("class")
         g = r["geom"]
-        if sub == "barrier" and cls in ("fence", "wall", "hedge", "retaining_wall"):
+        tags = tags_of(r)
+        if sub == "barrier" and cls in ("fence", "wall", "hedge", "retaining_wall", "city_wall"):
             for ln in lines(g) + [p.exterior for p in polygons(g)]:
-                out["fences"].append({"points": pts(ln), "kind": cls, "height": {"hedge": 1.1, "wall": 1.8, "retaining_wall": 1.0}.get(cls, 1.3)})
+                out["fences"].append({"points": pts(ln), "kind": cls, "height": {"hedge": 1.1, "wall": 1.8, "retaining_wall": 1.0, "city_wall": 4.0}.get(cls, 1.3)})
+            continue
+        if cls == "fountain" and polygons(g):
+            add_polys("water", g)
+            continue
+        if cls == "parking_space":
+            for poly in polygons(g):
+                c = poly.centroid
+                if not frame.inside(c.x, c.y):
+                    continue
+                rect = poly.minimum_rotated_rectangle
+                xs = list(rect.exterior.coords)[:3] if isinstance(rect, Polygon) else []
+                if len(xs) < 3:
+                    continue
+                e1 = math.hypot(xs[1][0] - xs[0][0], xs[1][1] - xs[0][1])
+                e2 = math.hypot(xs[2][0] - xs[1][0], xs[2][1] - xs[1][1])
+                (ax, az), (bx, bz) = (xs[0], xs[1]) if e1 >= e2 else (xs[1], xs[2])
+                length, width = max(e1, e2), min(e1, e2)
+                if 3.5 <= length <= 8 and 1.6 <= width <= 3.5:
+                    out["parkingBays"].append({"point": [r1(c.x), r1(c.y)], "angle": round(math.atan2(bz - az, bx - ax), 3), "length": r1(length), "width": r1(width)})
             continue
         if not isinstance(g, Point) or not frame.inside(g.x, g.y):
             continue
         x, z = r1(g.x), r1(g.y)
-        if cls in FURNITURE:
-            near = nearest_road(x, z)
-            out["furniture"].append({"point": [x, z], "kind": FURNITURE[cls], "angle": round(near[2], 3) if near else 0})
-        elif cls == "street_lamp":
+        near = nearest_road(x, z)
+        angle = round(near[2], 3) if near else 0
+        if cls == "street_lamp":
             out["lamps"].append([x, z])
         elif cls == "bus_stop":
-            near = nearest_road(x, z)
-            out["stops"].append({"point": [x, z], "angle": round(near[2], 3) if near else 0})
+            out["stops"].append({"point": [x, z], "angle": angle})
+            if tags.get("shelter") == "yes" and near:
+                # The shelter stands behind the stop, on the side away from the road.
+                q = near[0].interpolate(near[0].project(Point(x, z)))
+                dx, dz = x - q.x, z - q.y
+                d = math.hypot(dx, dz) or 1.0
+                out["shelters"].append({"point": [r1(x + dx / d * 1.6), r1(z + dz / d * 1.6)], "angle": angle, "length": 4.0, "width": 1.4})
         elif cls == "crossing":
-            near = nearest_road(x, z)
-            if near and near[3] < 3:
+            kind = tags.get("crossing") or tags.get("crossing:markings") or ""
+            if near and near[3] < 3 and kind not in ("unmarked", "no", "informal"):
                 _, w, ang, _ = near
                 nx, nz = -math.sin(ang), math.cos(ang)
                 h = w / 2
                 out["crossings"].append({"a": [r1(x - nx * h), r1(z - nz * h)], "b": [r1(x + nx * h), r1(z + nz * h)], "zebra": True})
         elif cls == "give_way":
-            near = nearest_road(x, z)
             if near and near[3] < 4:
                 _, w, ang, _ = near
                 nx, nz = -math.sin(ang), math.cos(ang)
                 s = w / 2 + 0.8
                 out["giveWays"].append({"point": [x, z], "angle": round(ang, 3), "signPoint": [r1(x + nx * s), r1(z + nz * s)]})
+        elif cls in ROADSIDE:
+            if near and near[3] < 6:
+                back = (tags.get("traffic_signals:direction") or tags.get("direction")) == "backward"
+                face = near[2] + (0 if back else math.pi)
+                out["furniture"].append({"point": roadside(x, z, near, -1.0 if back else 1.0), "kind": ROADSIDE[cls], "angle": round(face, 3)})
+        elif cls == "kerb":
+            kind = tags.get("kerb") or "unknown"
+            if kind in ("lowered", "raised", "flush"):
+                out["kerbs"].append({"point": [x, z], "kind": kind, "tactile": tags.get("tactile_paving") == "yes", "angle": angle})
+        elif cls == "vending_machine":
+            vend = tags.get("vending") or ""
+            kind = "parking_meter" if "parking" in vend else "ticket_machine" if "ticket" in vend else "vending_machine"
+            out["furniture"].append({"point": [x, z], "kind": kind, "angle": angle})
+        elif cls == "artwork":
+            art = tags.get("artwork_type") or ""
+            if art in ("mural", "graffiti", "mosaic"):
+                continue  # on a wall: nothing to stand on the street
+            out["furniture"].append({"point": [x, z], "kind": "statue" if art in ("statue", "bust") else "artwork", "angle": angle})
+        elif cls in FURNITURE or tags.get("advertising") == "column":
+            kind = "advertising_column" if tags.get("advertising") == "column" else FURNITURE[cls]
+            item = {"point": [x, z], "kind": kind, "angle": angle}
+            if kind == "post_box" and tags.get("colour"):
+                item["colour"] = str(tags["colour"])[:20]
+            out["furniture"].append(item)
     return out
+
+
+# --------------------------------------------------------------------------- street surfaces
+def street_surfaces(frame: Frame, segments, footprints, water):
+    """Carriageways and pavements as painted surfaces (what UrbIS gives in Brussels), from road centre lines.
+
+    Asphalt: each drivable road buffered to its width. Paving: mapped sidewalks, plus a band along urban roads where
+    OpenStreetMap has none, never over buildings or water. Returns (surfaces, asphalt geometry or None)."""
+    clip = shapely.box(-frame.half - 20, -frame.half - 20, frame.half + 20, frame.half + 20)
+    drive, urban, walk = [], [], []
+    for r in segments:
+        if r.get("subtype") != "road":
+            continue
+        flags = r.get("road_flags") or []
+        if any("is_tunnel" in (f.get("values") or []) and not f.get("between") for f in flags):
+            continue
+        cls, sub = r.get("class"), r.get("subclass")
+        for ln in lines(r["geom"]):
+            if not ln.intersects(clip):
+                continue
+            if cls in ROAD_WIDTH and cls != "track":
+                g = ln.buffer(road_width(r) / 2, quad_segs=3)
+                drive.append(g)
+                if cls in URBAN_ROADS:
+                    urban.append(g)
+            elif cls == "footway" and sub == "sidewalk":
+                walk.append(ln.buffer(1.1, quad_segs=2))
+    if not drive:
+        return [], None
+    asphalt = shapely.union_all(drive).intersection(clip)
+    paving = shapely.union_all(walk) if walk else None
+    if urban:
+        band = shapely.union_all(urban).buffer(SIDEWALK_BAND, quad_segs=3)
+        paving = band if paving is None else paving.union(band)
+    if paving is not None:
+        paving = paving.difference(asphalt)
+        for g in (footprints, water):
+            if g is not None:
+                paving = paving.difference(g)
+        paving = paving.intersection(clip)
+    out = []
+    for kind, geom in (("paving", paving), ("asphalt", asphalt)):
+        if geom is None:
+            continue
+        for poly in polygons(geom.simplify(0.15)):
+            if poly.area >= 1.0:
+                out.append({"kind": kind, "rings": ring_list(poly)})
+    return out, asphalt
+
+
+def kerbside(furniture, asphalt, kinds=("traffic_signals", "stop_sign"), gap=0.6):
+    """Move signals and signs that still stand on the carriageway to just past its nearest edge."""
+    if asphalt is None:
+        return
+    prep = shapely.prepared.prep(asphalt)
+    edge = asphalt.boundary
+    for f in furniture:
+        if f["kind"] not in kinds:
+            continue
+        p = Point(f["point"])
+        if not prep.contains(p):
+            continue
+        q = shapely.ops.nearest_points(edge, p)[0]
+        dx, dz = q.x - p.x, q.y - p.y
+        d = math.hypot(dx, dz)
+        if 0 < d < 12:
+            f["point"] = [r1(q.x + dx / d * gap), r1(q.y + dz / d * gap)]
+
+
+def snap_crossings(world_crossings, asphalt):
+    """Stretch each crossing across the real carriageway (the asphalt surfaces) instead of a guessed width."""
+    if asphalt is None:
+        return world_crossings
+    prep = shapely.prepared.prep(asphalt)
+    out = []
+    for c in world_crossings:
+        (ax, az), (bx, bz) = c["a"], c["b"]
+        mx, mz = (ax + bx) / 2, (az + bz) / 2
+        L = math.hypot(bx - ax, bz - az) or 1
+        ux, uz = (bx - ax) / L, (bz - az) / L
+        if not prep.contains(Point(mx, mz)):
+            out.append(c)
+            continue
+        ends = []
+        for sgn in (-1, 1):
+            d = 0.25
+            while d < 14 and prep.contains(Point(mx + ux * d * sgn, mz + uz * d * sgn)):
+                d += 0.25
+            ends.append([round(mx + ux * (d - 0.2) * sgn, 2), round(mz + uz * (d - 0.2) * sgn, 2)])
+        out.append({"a": ends[0], "b": ends[1], "zebra": True})
+    return out
+
+
+def road_paint(frame: Frame, segments, asphalt):
+    """One-way arrows, bike contraflow and 30 zones from Overture segment rules."""
+    if asphalt is None:
+        return []
+    prep = shapely.prepared.prep(asphalt)
+    marks = []
+
+    def near(kind, x, z, d):
+        return any(m["kind"] == kind and (m["point"][0] - x) ** 2 + (m["point"][1] - z) ** 2 < d * d for m in marks)
+
+    for r in segments:
+        if r.get("subtype") != "road" or r.get("class") not in ("residential", "tertiary", "secondary", "primary", "living_street", "unclassified", "service"):
+            continue
+        rules = r.get("access_restrictions") or []
+        oneway = any(
+            a.get("access_type") == "denied" and (a.get("when") or {}).get("heading") == "backward"
+            and not any((a.get("when") or {}).get(k) for k in ("mode", "vehicle", "using", "during", "recognized")) and not a.get("between")
+            for a in rules
+        )
+        bike_back = any(
+            a.get("access_type") == "allowed" and (a.get("when") or {}).get("heading") == "backward" and "bicycle" in ((a.get("when") or {}).get("mode") or [])
+            for a in rules
+        )
+        zone30 = any(((s.get("max_speed") or {}).get("value") == 30) for s in (r.get("speed_limits") or []))
+        for ln in lines(r["geom"]):
+            L = ln.length
+            if L < 12:
+                continue
+            for d in np.arange(8, L - 6, 22.0):
+                p, q = ln.interpolate(d), ln.interpolate(min(L, d + 1))
+                ang = math.atan2(q.y - p.y, q.x - p.x)
+                if not frame.inside(p.x, p.y) or not prep.contains(p):
+                    continue
+                if oneway and not near("oneway_arrow", p.x, p.y, 12):
+                    marks.append({"point": [round(p.x, 2), round(p.y, 2)], "angle": round(ang, 3), "kind": "oneway_arrow"})
+                    if bike_back:
+                        rx, rz = -math.sin(ang), math.cos(ang)
+                        b = Point(p.x - rx * 1.25, p.y - rz * 1.25)
+                        if prep.contains(b):
+                            marks.append({"point": [round(b.x, 2), round(b.y, 2)], "angle": round(ang + math.pi, 3), "kind": "contraflow_bike"})
+                if zone30 and not near("zone30", p.x, p.y, 40):
+                    marks.append({"point": [round(p.x, 2), round(p.y, 2)], "angle": round(ang, 3), "kind": "zone30"})
+    return marks
 
 
 # --------------------------------------------------------------------------- trees
@@ -607,10 +830,17 @@ def canopy_height(frame: Frame, mpp: float = 1.0):
         import rasterio
         import rasterio.windows as rw
     except ImportError:
-        print("[world] rasterio missing: no canopy trees")
+        print("[world] warning: rasterio missing, no canopy trees", flush=True)
         return None
     p = proxy_parts()
     env = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
+    # rasterio's wheels bundle GDAL with curl, which looks for CA certificates where Red Hat keeps them; on Debian
+    # (python:*-slim) every HTTPS read then fails and the area gets no canopy trees.
+    if not os.environ.get("CURL_CA_BUNDLE"):
+        for ca in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt", "/etc/ssl/cert.pem"):
+            if os.path.isfile(ca):
+                env["CURL_CA_BUNDLE"] = ca
+                break
     if p:
         env["GDAL_HTTP_PROXY"] = os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy")
     n = int(round(2 * frame.half / mpp))
@@ -631,7 +861,7 @@ def canopy_height(frame: Frame, mpp: float = 1.0):
                     a = src.read(1, window=win, boundless=True, fill_value=0).astype(np.float32)
                     wt = src.window_transform(win)
             except Exception as exc:  # noqa: BLE001
-                print(f"[world] canopy tile {tx},{ty} unavailable ({exc})")
+                print(f"[world] warning: canopy tile {tx},{ty} unavailable ({exc})", flush=True)
                 continue
             col = ((MX[m] - wt.c) / wt.a).astype(int).clip(0, a.shape[1] - 1)
             row = ((MY[m] - wt.f) / wt.e).astype(int).clip(0, a.shape[0] - 1)
@@ -714,6 +944,12 @@ def main() -> int:
 
     bld, bstats = buildings(frame, b_rows, p_rows, ground)
     feats = ground_features(frame, land_use, land, water, segments, infra)
+    footprints = shapely.union_all([p for r in b_rows for p in polygons(r["geom"])]) if b_rows else None
+    water_geom = shapely.union_all([p for r in water if r.get("class") != "swimming_pool" for p in polygons(r["geom"])]) if water else None
+    surfaces, asphalt = street_surfaces(frame, segments, footprints, water_geom)
+    feats["crossings"] = snap_crossings(feats["crossings"], asphalt)
+    kerbside(feats["furniture"], asphalt)
+    feats["roadMarkings"] = road_paint(frame, segments, asphalt)
 
     osm_trees = []
     for r in land:
@@ -738,8 +974,7 @@ def main() -> int:
     veg, n_canopy = None, 0
     if chm is not None:
         np.save(chm_path, chm)
-        footprints = shapely.union_all([p.buffer(1.0) for r in b_rows for p in polygons(r["geom"])]) if b_rows else None
-        extra = canopy_trees(frame, chm, trees, footprints)
+        extra = canopy_trees(frame, chm, trees, footprints.buffer(1.0) if footprints is not None else None)
         n_canopy = len(extra)
         trees += extra
         veg = vegetation_from_chm(chm, 1.0)
@@ -752,7 +987,8 @@ def main() -> int:
         "camera": cfg["camera"],
         "terrain": terrain,
         "buildingSets": bld,
-        "surfaces": [],
+        "format": AREA_FORMAT,
+        "surfaces": surfaces,
         "trees": trees,
         "vegetation": veg,
         "canopyPlanted": True,
@@ -770,7 +1006,8 @@ def main() -> int:
         f"[world] {cfg['label']}: {bstats['buildings']} buildings + {bstats['parts']} parts "
         f"({bstats['measured']} measured heights, {bstats['estimated']} estimated, {bstats['shaped_roofs']} shaped roofs), "
         f"{len(feats['roads'])} roads, {len(trees)} trees ({n_canopy} from canopy), {len(feats['furniture'])} furniture, "
-        f"{len(feats['lamps'])} lamps, {len(feats['crossings'])} crossings -> {out} ({out.stat().st_size / 1e6:.1f} MB)"
+        f"{len(feats['lamps'])} lamps, {len(feats['crossings'])} crossings, {len(surfaces)} street surfaces, "
+        f"{len(feats['roadMarkings'])} road markings, {len(feats['kerbs'])} kerbs -> {out} ({out.stat().st_size / 1e6:.1f} MB)"
     )
     return 0
 
