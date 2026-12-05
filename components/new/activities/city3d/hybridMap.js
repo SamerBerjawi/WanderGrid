@@ -47,23 +47,42 @@ export function attachHybrid({
 
   const layerModule = () => (modPromise ||= import("./cityHybrid.js"));
 
+  // An area that was built again (new `built` time in the list) gets a fresh bundle, not the one loaded before.
+  const keyOf = (area) => `${area.id}@${area.built || ""}`;
+
   async function show(area) {
-    let entry = built.get(area.id);
+    const key = keyOf(area);
+    let entry = built.get(key);
     if (!entry) {
-      const token = (pending = area.id);
-      const [bundle, mod] = await Promise.all([loadBundle(area), layerModule()]);
+      const token = (pending = key);
+      let bundle = null;
+      let mod = null;
+      try {
+        [bundle, mod] = await Promise.all([loadBundle(area), layerModule()]);
+      } catch (err) {
+        bundle = null;
+        onError?.(`Could not load ${area.id}: ${err?.message || err}`);
+      }
       if (pending !== token) return;
       pending = null;
-      if (!bundle) {
-        onError?.(`No bundle for ${area.id}`);
+      if (!bundle || !mod) {
+        if (bundle === null) onError?.(`No bundle for ${area.id}`);
+        // Forget the area so the next camera move tries again (a file being rebuilt, a dropped connection).
+        if (current?.id === area.id) current = null;
         return;
+      }
+      for (const [k, e] of built) {
+        if (k.startsWith(`${area.id}@`)) {
+          if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
+          built.delete(k);
+        }
       }
       const handle = mod.createHybridLayer({
         mapboxgl, area: bundle, theme, useHostLandmarks, lightPreset, id: `hybrid-${area.id}`,
         onStats: (st) => onStats?.(area, st),
       });
       entry = { handle, layerId: handle.layer.id };
-      built.set(area.id, entry);
+      built.set(key, entry);
     }
     if (current?.id !== area.id || !enabled) return;
     if (!map.getLayer(entry.layerId)) map.addLayer(entry.handle.layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
@@ -71,8 +90,8 @@ export function attachHybrid({
   }
 
   function hideAllExcept(id) {
-    for (const [aid, e] of built) {
-      if (aid !== id && map.getLayer(e.layerId)) map.removeLayer(e.layerId);
+    for (const [k, e] of built) {
+      if (!k.startsWith(`${id}@`) && map.getLayer(e.layerId)) map.removeLayer(e.layerId);
     }
   }
 
@@ -107,7 +126,7 @@ export function attachHybrid({
     },
     setVisible(key, on) {
       visible[key] = on;
-      const e = current && built.get(current.id);
+      const e = current && built.get(keyOf(current));
       e?.handle.setVisible(key, on);
     },
     refresh: () => update(true),
