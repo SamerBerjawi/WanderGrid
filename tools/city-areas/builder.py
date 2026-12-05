@@ -119,7 +119,8 @@ BRUSSELS_LL = (4.24, 50.76, 4.49, 50.92)
 def run_step(script: str, args: list[str]) -> subprocess.CompletedProcess:
     proc = subprocess.run([sys.executable, str(HERE / script), *args], capture_output=True, text=True, timeout=BUILD_TIMEOUT_S, cwd=str(HERE))
     for line in proc.stdout.strip().splitlines()[:-1]:
-        if "warning" in line:
+        # Warnings, and brussels.py's per-source lines (what UrbIS, MobiGIS and OpenStreetMap gave or why not).
+        if "warning" in line or line.startswith("[area]"):
             print(line, flush=True)
     return proc
 

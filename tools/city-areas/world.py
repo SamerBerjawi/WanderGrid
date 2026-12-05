@@ -859,8 +859,8 @@ def canopy_height(frame: Frame, mpp: float = 1.0):
     try:
         import rasterio
         import rasterio.windows as rw
-    except ImportError:
-        print("[world] warning: rasterio missing, no canopy trees", flush=True)
+    except ImportError as exc:
+        print(f"[world] warning: rasterio missing, no canopy trees ({exc})", flush=True)
         return None
     p = proxy_parts()
     env = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR"}
