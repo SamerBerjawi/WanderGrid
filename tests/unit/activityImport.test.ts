@@ -48,6 +48,12 @@ describe('stravaExport', () => {
         expect(act).toEqual({ id: 'strava-1003', sport: 'Run', name: 'Treadmill', startTime: '2025-12-31T00:15:00.000Z', source: 'export', externalId: '1003', distanceM: 5000, movingTimeS: 1790, elapsedTimeS: 1800, elevationGainM: 0, calories: 300 });
     });
 
+    it("prefers Strava's totals over what the track gives", () => {
+        const act = activityFromRow({ id: '5', sport: 'Run', startTime: '2026-05-02T07:30:00.000Z', elevationGainM: 50, distanceM: 400 }, { name: 'activities/5.gpx', bytes: strToU8(gpx) });
+        expect(act).toMatchObject({ elevationGainM: 50, distanceM: 400, movingTimeS: 100, avgHeartRate: 145 });
+        expect(act.track).toBeTruthy();
+    });
+
     it('finds files under a leading folder', () => {
         expect(findArchiveFile(['export_1/activities/9.gpx'], 'activities/9.gpx')).toBe('export_1/activities/9.gpx');
         expect(findArchiveFile(['activities/9.gpx'], 'activities/9.gpx')).toBe('activities/9.gpx');

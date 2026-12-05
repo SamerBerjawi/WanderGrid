@@ -398,6 +398,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         if (hasOffset || hasLimit) records = records.slice(start, hasLimit ? start + parsedLimit : undefined);
       }
       if (table === 'activities' && fields === 'summary') records = records.map(activitySummary);
+      // The page's exploration stats need every cell but no track: tracks are most of the bytes.
+      else if (table === 'activities' && fields === 'cells') records = records.map(r => ({ ...activitySummary(r), cells: Array.isArray(r.cells) ? r.cells : [] }));
       res.json(records);
     } catch (err) {
       sendError(res, err, 500, `Failed to retrieve ${table}`);

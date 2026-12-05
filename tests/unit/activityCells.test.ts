@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { gridDisk, latLngToCell, areNeighborCells } from 'h3-js';
 import { CELL_AREA_KM2, EXPLORE_RES, activityCells, cellsAlongPath, newCellsPerActivity, summarizeExploration, withMissingCells } from '../../utils/activityCells';
 import { encodePolyline } from '../../utils/activityTrack';
-import { eddington, filterActivities, monthlyTotals, records, sportGroup, streaks, totalsOf, yearsOf } from '../../utils/activityStats';
+import { eddington, filterActivities, formatDistance, formatDuration, formatPace, sportLabel, monthlyTotals, records, sportGroup, streaks, totalsOf, yearsOf } from '../../utils/activityStats';
 
 const north = (lat0: number, km: number): [number, number][] => [[lat0, 0.1], [lat0 + km / 111.2, 0.1]];
 
@@ -99,5 +99,16 @@ describe('activityStats', () => {
         expect(r.longest?.id).toBe('b1');
         expect(r.highestClimb?.id).toBe('h1');
         expect(r.fastestRun).toEqual({ activity: acts[0], secondsPerKm: 300 });
+    });
+
+    it('formats distances, durations, paces and sport names', () => {
+        expect(formatDistance(812)).toBe('0.8 km');
+        expect(formatDistance(42195)).toBe('42.2 km');
+        expect(formatDistance(1204300)).toBe('1,204 km');
+        expect(formatDuration(2700)).toBe('45m');
+        expect(formatDuration(3900)).toBe('1h 05m');
+        expect(formatPace(302)).toBe('5:02 /km');
+        expect(sportLabel('EBike')).toBe('E-bike');
+        expect(sportLabel('StandUpPaddling')).toBe('Stand Up Paddling');
     });
 });

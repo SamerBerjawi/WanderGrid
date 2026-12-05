@@ -131,6 +131,12 @@ import {
   MoreHorizontalCircle01Icon,
   MoreHorizontalIcon,
   MountainIcon,
+  BicycleIcon,
+  WorkoutRunIcon,
+  HikingIcon,
+  SwimmingIcon,
+  WalkingIcon,
+  WorkoutSportIcon,
   MountainSnowIcon,
   MapingIcon,
   Navigation03Icon,
@@ -341,6 +347,13 @@ export const GlobeHemisphereWest = make(Globe02Icon, 'GlobeHemisphereWest');
 export const HardDrives = make(HardDriveIcon, 'HardDrives');
 export const Heart = make(FavouriteIcon, 'Heart');
 export const Hexagon = make(HexagonIcon, 'Hexagon');
+// Hike, Bike, Run sports
+export const Bicycle = make(BicycleIcon, 'Bicycle');
+export const Running = make(WorkoutRunIcon, 'Running');
+export const Hiking = make(HikingIcon, 'Hiking');
+export const Swimming = make(SwimmingIcon, 'Swimming');
+export const Walking = make(WalkingIcon, 'Walking');
+export const Workout = make(WorkoutSportIcon, 'Workout');
 export const Hourglass = make(HourglassIcon, 'Hourglass');
 export const House = make(Home01Icon, 'House');
 export const IdentificationCard = make(IdIcon, 'IdentificationCard');

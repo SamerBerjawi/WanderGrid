@@ -37,6 +37,8 @@ import { cn } from "@/utils/cn";
 
 export interface NavItem {
   name: string;
+  /** Shown instead of the name below the `xl` breakpoint, where a long name would not fit the bar. */
+  shortName?: string;
   /** Shown before the name from the `lg` breakpoint. */
   // biome-ignore lint/suspicious/noExplicitAny: any icon component
   icon?: ComponentType<any>;
@@ -253,6 +255,7 @@ function ChevronIcon() {
 interface SegmentProps {
   href: string;
   name: string;
+  shortName?: string;
   // biome-ignore lint/suspicious/noExplicitAny: any icon component
   icon?: ComponentType<any>;
   x: MotionValue<number>;
@@ -274,6 +277,7 @@ interface SegmentProps {
 function Segment({
   href,
   name,
+  shortName,
   icon: Icon,
   x,
   prevX,
@@ -358,9 +362,9 @@ function Segment({
             style={{ transform: rightCap }}
           />
         ) : null}
-        <span className="relative flex items-center gap-1.5">
+        <span className="relative flex items-center gap-1.5 whitespace-nowrap">
           {Icon ? <Icon aria-hidden className="hidden size-4 lg:block" size={16} /> : null}
-          {name}
+          {shortName ? <><span className="xl:hidden">{shortName}</span><span className="hidden xl:inline">{name}</span></> : name}
         </span>
         <span
           aria-hidden="true"
@@ -725,8 +729,9 @@ export function MorphicNavbar({
         onPointerUp={(event) => endDrag(event, true)}
         ref={rowRef}
       >
-        {entries.map(([path, { name, icon }], index) => (
+        {entries.map(([path, { name, shortName, icon }], index) => (
           <Segment
+            shortName={shortName}
             icon={icon}
             current={index === activeIndex}
             fold={fold}

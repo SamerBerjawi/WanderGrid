@@ -120,3 +120,33 @@ export const dailyCounts = (acts: Act[], year: number): Record<string, number> =
     for (const a of acts) if (a.startTime.startsWith(String(year))) out[dayOf(a)] = (out[dayOf(a)] || 0) + 1;
     return out;
 };
+
+/* --------------------------------------------------------------- display --------------------------------------------------------------- */
+
+/** "12.3 km" (one decimal under 100 km), "0.8 km", "1,204 km". */
+export const formatDistance = (m: number | undefined): string => {
+    if (m === undefined || !Number.isFinite(m)) return '–';
+    const km = m / 1000;
+    return km >= 100 ? `${Math.round(km).toLocaleString('en-US')} km` : `${km.toFixed(1)} km`;
+};
+
+/** "45m", "1h 05m", "312h". */
+export const formatDuration = (s: number | undefined): string => {
+    if (s === undefined || !Number.isFinite(s)) return '–';
+    const h = Math.floor(s / 3600);
+    const m = Math.round((s % 3600) / 60);
+    if (h >= 100) return `${h.toLocaleString('en-US')}h`;
+    if (h === 0) return `${m}m`;
+    return `${h}h ${String(m === 60 ? 59 : m).padStart(2, '0')}m`;
+};
+
+/** "5:02 /km". */
+export const formatPace = (secondsPerKm: number): string => `${Math.floor(secondsPerKm / 60)}:${String(Math.round(secondsPerKm % 60)).padStart(2, '0')} /km`;
+
+/** "Morning run" style fallback names are left to the source; this only labels the sport ("Trail run", "E-bike"). */
+const SPORT_LABELS: Record<string, string> = {
+    Run: 'Run', TrailRun: 'Trail run', VirtualRun: 'Virtual run', Ride: 'Ride', EBike: 'E-bike', GravelRide: 'Gravel ride',
+    MountainBikeRide: 'Mountain bike', VirtualRide: 'Virtual ride', Hike: 'Hike', Walk: 'Walk', Swim: 'Swim',
+    NordicSki: 'Nordic ski', AlpineSki: 'Alpine ski', Snowshoe: 'Snowshoe', Mountaineering: 'Mountaineering', Workout: 'Workout', Other: 'Other',
+};
+export const sportLabel = (sport: string): string => SPORT_LABELS[sport] || sport.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());

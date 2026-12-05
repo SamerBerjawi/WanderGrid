@@ -126,9 +126,10 @@ export const activityFromRow = (row: StravaRow, file?: { name: string; bytes: Ui
         const parsed = parseActivityFile(file.name, file.bytes);
         if (!parsed.startTime && row.startTime) parsed.startTime = row.startTime;
         const act = toSportActivity(parsed, meta);
-        // Strava's own totals fill what the file lacks (e.g. calories, a GPX without heart rate).
+        // Strava's own totals are what the member sees on Strava (it corrects GPS elevation and pauses), so they win;
+        // the file fills only what the CSV leaves empty (e.g. heart rate in older exports).
         for (const k of ['distanceM', 'movingTimeS', 'elapsedTimeS', 'elevationGainM', 'avgHeartRate', 'maxHeartRate', 'calories'] as const) {
-            if (act[k] === undefined && row[k] !== undefined) act[k] = Math.round(row[k]! * 10) / 10;
+            if (row[k] !== undefined) act[k] = Math.round(row[k]! * 10) / 10;
         }
         return act;
     }

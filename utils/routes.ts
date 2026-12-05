@@ -9,7 +9,7 @@
 /** The prefix the removed original interface lived under (the git tag `classic-final` has it). */
 const REMOVED_CLASSIC_PREFIX = '/classic';
 
-export type NewPage = 'dashboard' | 'trips' | 'trip' | 'flights' | 'roadtrips' | 'map' | 'atlas' | 'calendar' | 'member' | 'settings' | 'notfound';
+export type NewPage = 'dashboard' | 'trips' | 'trip' | 'flights' | 'roadtrips' | 'map' | 'atlas' | 'activities' | 'calendar' | 'member' | 'settings' | 'notfound';
 
 export type Route = { page: NewPage; id?: string; redirectTo: string | null };
 
@@ -22,6 +22,7 @@ export const PATHS = {
     roadtrips: '/roadtrips',
     calendar: '/calendar',
     atlas: '/atlas',
+    activities: '/activities',
     map: '/map',
     settings: '/settings',
     trip: (id: string) => `/trip/${encodeURIComponent(id)}`,
@@ -60,6 +61,8 @@ const NEW_STATIC: Record<string, { page: NewPage; to?: string }> = {
     '/atlas': { page: 'atlas' },
     '/travel-atlas': { page: 'atlas' },
     '/atlas-new': { page: 'atlas', to: '/atlas' },
+    '/activities': { page: 'activities' },
+    '/hike-bike-run': { page: 'activities', to: '/activities' },
     '/calendar': { page: 'calendar' },
     '/vacation-calendar': { page: 'calendar' },
     '/calendar-new': { page: 'calendar', to: '/calendar' },
@@ -124,6 +127,7 @@ export const navPathFor = (page: NewPage): string => {
         case 'flights': case 'roadtrips': return PATHS.flights;
         case 'calendar': return PATHS.calendar;
         case 'atlas': return PATHS.atlas;
+        case 'activities': return PATHS.activities;
         case 'map': return PATHS.map;
         default: return '';
     }
