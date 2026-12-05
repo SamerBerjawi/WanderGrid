@@ -87,9 +87,13 @@ const cityAreaNote = ({ count, inside }: { count: number | null; inside: string 
             : inside ? `Stylised 3D: ${inside}.`
                 : `${count} city ${count === 1 ? 'area' : 'areas'} with stylised 3D; zoom in on one to see it.`;
 
-/** The area builder's progress, for admins while it has work. */
-const buildNote = (q: AreaQueue | null) => {
-    if (!q || (q.queued === 0 && !q.running)) return q?.failed ? ` ${q.failed} ${q.failed === 1 ? 'area' : 'areas'} could not be built.` : '';
+/** For admins: whether new areas can be built, and the builder's progress. */
+type BuilderState = 'none' | 'ready' | 'unreachable';
+const buildNote = (state: BuilderState | null, q: AreaQueue | null) => {
+    if (state === 'none') return ' No area builder on the server, so no new areas are built.';
+    if (state === 'unreachable') return ' The area builder could not be reached.';
+    if (state !== 'ready') return '';
+    if (!q || (q.queued === 0 && !q.running)) return ` Area builder ready.${q?.failed ? ` ${q.failed} ${q.failed === 1 ? 'area' : 'areas'} could not be built.` : ''}`;
     const waiting = q.queued ? `${q.queued} waiting` : '';
     const now = q.running ? `building ${q.running}` : '';
     return ` 3D areas: ${[now, waiting].filter(Boolean).join(', ')}.`;
@@ -127,7 +131,8 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const [cityError, setCityError] = useState<string | null>(null);
     const [cityAreas, setCityAreas] = useState<{ count: number | null; inside: string | null } | null>(null);
     /** Admins with an area builder set up can have areas built (tools/city-areas/builder.py). */
-    const [canBuild, setCanBuild] = useState(false);
+    const [builderState, setBuilderState] = useState<BuilderState | null>(null);
+    const canBuild = builderState === 'ready' || builderState === 'unreachable';
     const [buildQueue, setBuildQueue] = useState<AreaQueue | null>(null);
     const [polling, setPolling] = useState(false);
     const [areasVersion, setAreasVersion] = useState(0);
@@ -192,9 +197,9 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
         if (!city || readSessionUser()?.role !== 'Admin') return;
         let live = true;
         dataService.getMapAreas().then(r => {
-            if (!live || !r.builder) return;
-            setCanBuild(true);
-            setPolling(true);
+            if (!live) return;
+            setBuilderState(r.builder ? 'ready' : 'none');
+            if (r.builder) setPolling(true);
         }).catch(() => undefined);
         return () => { live = false; };
     }, [city]);
@@ -210,7 +215,8 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
             const sent = readSent();
             const places = prebuildPlaces(cells, cities).filter(p => !sent[areaCellFor(p.lat, p.lon).id]);
             if (places.length === 0) return;
-            await dataService.buildMapAreas(places);
+            try { await dataService.buildMapAreas(places); } catch { if (live) setBuilderState('unreachable'); return; }
+            if (live) setBuilderState('ready');
             const now = Date.now();
             for (const p of places) sent[areaCellFor(p.lat, p.lon).id] = now;
             writeSent(sent);
@@ -225,7 +231,9 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
         const cell = areaCellFor(look.lat, look.lon);
         if (asked.current.has(cell.id)) return;
         asked.current.add(cell.id);
-        dataService.buildMapAreas([{ lat: cell.lat, lon: cell.lon }]).then(() => setPolling(true)).catch(() => asked.current.delete(cell.id));
+        dataService.buildMapAreas([{ lat: cell.lat, lon: cell.lon }])
+            .then(() => { setBuilderState('ready'); setPolling(true); })
+            .catch(() => { asked.current.delete(cell.id); setBuilderState('unreachable'); });
     }, [canBuild]);
 
     // The builder's progress while it has work; finished areas make the map read its list again.
@@ -234,9 +242,11 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
         let live = true;
         let lastDone: number | null = null;
         const tick = async () => {
-            const q = await dataService.getMapAreaQueue().catch(() => null);
+            const q = await dataService.getMapAreaQueue().catch(() => undefined);
             if (!live) return;
+            if (q === undefined) { setBuilderState('unreachable'); setPolling(false); return; }
             setBuildQueue(q);
+            if (q) setBuilderState('ready');
             if (q && lastDone !== null && q.done > lastDone) setAreasVersion(v => v + 1);
             if (q) lastDone = q.done;
             if (!q || (q.queued === 0 && !q.running)) setPolling(false);
@@ -443,7 +453,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
             <p className="text-xs text-rp-muted">
                 Tap a route to see which activity it is. Hexes are the explored ones for the activities shown.
                 {city && cityAreas ? ` ${cityAreaNote(cityAreas)}` : ''}
-                {city && canBuild ? buildNote(buildQueue) : ''}
+                {city ? buildNote(builderState, buildQueue) : ''}
             </p>
         </section>
     );
