@@ -24,16 +24,18 @@ interface Props {
     selectedId: string | null;
     onSelect: (pick: { id: string; x: number; y: number } | null) => void;
     onTokenError: () => void;
+    /** The first Mapbox error, shown on the card so a screenshot says what went wrong. */
+    onMapError?: (message: string) => void;
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
-export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId, onSelect, onTokenError }) => {
+export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId, onSelect, onTokenError, onMapError }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<mapboxgl.Map | null>(null);
     const loadedRef = useRef(false);
-    const latest = useRef({ paths, explored, bounds, colors, exploredColor, selectedId, onSelect, onTokenError });
-    latest.current = { paths, explored, bounds, colors, exploredColor, selectedId, onSelect, onTokenError };
+    const latest = useRef({ paths, explored, bounds, colors, exploredColor, selectedId, onSelect, onTokenError, onMapError });
+    latest.current = { paths, explored, bounds, colors, exploredColor, selectedId, onSelect, onTokenError, onMapError };
 
     const fit = (map: mapboxgl.Map, b: Props['bounds']) => {
         if (!b) return;
@@ -59,6 +61,9 @@ export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bound
             pitch: 55,
             antialias: true,
             attributionControl: true,
+            // The app sends no Referer (helmet's Referrer-Policy: no-referrer), but a URL-restricted Mapbox token is
+            // checked against it. Mapbox requests alone send the site's origin (never the page path).
+            transformRequest: (url: string) => (/^https:\/\/([a-z0-9-]+\.)*mapbox\.com\//i.test(url) ? { url, referrerPolicy: 'strict-origin' as ReferrerPolicy } : { url }),
         });
         mapRef.current = map;
         if (import.meta.env.DEV) (window as any).__hbrCityMap = map;
@@ -86,7 +91,15 @@ export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bound
         });
         map.on('mouseenter', 'hbr-route-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', 'hbr-route-hit', () => { map.getCanvas().style.cursor = ''; });
-        map.on('error', e => { if (isTokenError(e)) latest.current.onTokenError(); });
+        let reported = false;
+        map.on('error', e => {
+            if (isTokenError(e)) latest.current.onTokenError();
+            if (!reported) {
+                reported = true;
+                const err = (e as any)?.error;
+                latest.current.onMapError?.(`${err?.status ? `${err.status} ` : ''}${String(err?.message || 'Mapbox error').slice(0, 160)}`);
+            }
+        });
 
         const ro = new ResizeObserver(() => map.resize());
         ro.observe(container);

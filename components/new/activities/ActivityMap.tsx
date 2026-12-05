@@ -93,6 +93,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const [styleVersion, setStyleVersion] = useState(0);
     const [mapboxToken, setMapboxToken] = useState<string | null>(null);
     const [tokenRefused, setTokenRefused] = useState(false);
+    const [cityError, setCityError] = useState<string | null>(null);
 
     useEffect(() => {
         let live = true;
@@ -317,10 +318,12 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                                 selectedId={selected?.id ?? null}
                                 onSelect={setSelected}
                                 onTokenError={() => setTokenRefused(true)}
+                                onMapError={setCityError}
                             />
                         </Suspense>
                     </div>
                 ) : null}
+                {city && cityError ? <p role="status" className="absolute bottom-10 left-3 max-w-[80%] rounded-rp-inset bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Mapbox: {cityError}</p> : null}
                 {tokenRefused && prefs.basemap === 'city3d' ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Mapbox refused the token. Check it in Settings, Integrations.</p> : null}
                 {tracks === null && !loadError ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Loading routes</p> : null}
                 {loadError ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Couldn't load the routes</p> : null}
