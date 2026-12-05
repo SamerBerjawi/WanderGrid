@@ -125,7 +125,7 @@ _Nothing open._
   (`h3-js` `cellsToMultiPolygon`) and drawn by MapLibre under the labels; deck.gl draws the routes. A hex is a pixel
   or two when a whole region is in view, so the shade matters once zoomed in. The 3D (Traquets) basemap comes later.
 - **3D city map (2026-12-05):** a "3D city" basemap on the Map card, offered when the workspace has a Mapbox token.
-  It is Mapbox Standard in Mapbox GL JS v3 (`mapbox-gl` pinned to 3.36.1, its own lazy chunk), because Standard's
+  It is Mapbox Standard in Mapbox GL JS v3 (`mapbox-gl` pinned to 3.36.1, in its own same-origin frame `city-map.html`, since MapLibre and Mapbox GL in one window break Mapbox's worker messages), because Standard's
   3D buildings, facades and landmark models render only there, not in MapLibre; so it is a separate map
   (`components/new/activities/ActivityCityMap.tsx`) with the routes and explored hexes as its own layers, and the
   light is Day, Dawn, Dusk or Night (Standard's `lightPreset`). The token is public (`pk.`; `sk.` is refused when

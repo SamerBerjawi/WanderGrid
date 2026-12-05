@@ -1,14 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import mapboxgl from 'mapbox-gl';
-import 'mapbox-gl/dist/mapbox-gl.css';
 import type { MapPath } from '../../../utils/activityMap';
-import { CITY_MIN_ZOOM, groupColorExpression, isTokenError, routesGeoJson, standardConfig, type LightPreset } from '../../../utils/cityMap';
+import { asCityMapEvent, type CityMapCommand, type CityMapState, type LightPreset, type Untagged } from '../../../utils/cityMapStyle';
 
 /**
- * Hike, Bike, Run: the 3D city map. Mapbox Standard (Mapbox GL JS v3) with 3D buildings, facades and landmark
- * models, in the chosen light, and the activities drawn on top. It needs the workspace's public Mapbox token.
- * Mapbox bills per map load, so this map is created once while the option is on and only its data and light
- * change. Mapbox data is never stored or proxied: the browser loads it directly.
+ * Hike, Bike, Run: the 3D city map. The map itself (Mapbox Standard in Mapbox GL JS v3) runs in its own same-origin
+ * frame, city-map.html with cityMapFrame.ts, because MapLibre on this page and Mapbox GL JS break each other in one
+ * window. This component hands the frame the token and the data and passes its clicks and errors back.
+ * One frame (so one Mapbox map load) per token; data and light changes are sent as updates.
  */
 
 interface Props {
@@ -28,126 +26,67 @@ interface Props {
     onMapError?: (message: string) => void;
 }
 
-const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const boundsKey = (b: Props['bounds']) => (b ? b.flat().map(v => v.toFixed(4)).join(',') : '');
 
 export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId, onSelect, onTokenError, onMapError }) => {
-    const containerRef = useRef<HTMLDivElement>(null);
-    const mapRef = useRef<mapboxgl.Map | null>(null);
-    const loadedRef = useRef(false);
-    const latest = useRef({ paths, explored, bounds, colors, exploredColor, selectedId, onSelect, onTokenError, onMapError });
-    latest.current = { paths, explored, bounds, colors, exploredColor, selectedId, onSelect, onTokenError, onMapError };
+    const frameRef = useRef<HTMLIFrameElement>(null);
+    const state: CityMapState = { token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId };
+    const latest = useRef({ state, onSelect, onTokenError, onMapError });
+    latest.current = { state, onSelect, onTokenError, onMapError };
+    /** What the frame was last sent, to send only what changed. Null until the frame has its map. */
+    const sent = useRef<CityMapState | null>(null);
 
-    const fit = (map: mapboxgl.Map, b: Props['bounds']) => {
-        if (!b) return;
-        const [[w, s], [e, n]] = b;
-        if (e - w < 1e-6 && n - s < 1e-6) { map.jumpTo({ center: [w, s], zoom: 15, pitch: 55 }); return; }
-        const cam = map.cameraForBounds(b, { padding: 40, maxZoom: 16 });
-        // Tilted and zoomed out, a 3D map is all sky and haze: stay at street level.
-        map.jumpTo({ center: cam?.center ?? [(w + e) / 2, (s + n) / 2], zoom: Math.max(CITY_MIN_ZOOM, cam?.zoom ?? CITY_MIN_ZOOM), pitch: 55, bearing: -15 });
+    const send = (cmd: Untagged<CityMapCommand>) => {
+        frameRef.current?.contentWindow?.postMessage({ source: 'hbr-city', ...cmd }, window.location.origin);
+    };
+    const init = () => {
+        sent.current = latest.current.state;
+        send({ type: 'init', state: latest.current.state });
     };
 
-    /* ------------------------------------------------------------------ map lifecycle */
-
     useEffect(() => {
-        const container = containerRef.current;
-        if (!container) return;
-        const map = new mapboxgl.Map({
-            container,
-            accessToken: token,
-            style: 'mapbox://styles/mapbox/standard',
-            config: { basemap: standardConfig(lightPreset) },
-            center: [4.35, 50.85],
-            zoom: 12,
-            pitch: 55,
-            antialias: true,
-            attributionControl: true,
-            // The app sends no Referer (helmet's Referrer-Policy: no-referrer), but a URL-restricted Mapbox token is
-            // checked against it. Mapbox requests alone send the site's origin (never the page path).
-            transformRequest: (url: string) => (/^https:\/\/([a-z0-9-]+\.)*mapbox\.com\//i.test(url) ? { url, referrerPolicy: 'strict-origin' as ReferrerPolicy } : { url }),
-        });
-        mapRef.current = map;
-        if (import.meta.env.DEV) (window as any).__hbrCityMap = map;
-        map.addControl(new mapboxgl.NavigationControl({ visualizePitch: true }), 'top-right');
-
-        map.on('style.load', () => {
-            const l = latest.current;
-            map.addSource('hbr-explored', { type: 'geojson', data: l.explored || EMPTY });
-            map.addSource('hbr-routes', { type: 'geojson', data: routesGeoJson(l.paths) });
-            // Explored hexes sit on the ground, under the buildings; routes on top of everything.
-            map.addLayer({ id: 'hbr-explored-fill', type: 'fill', source: 'hbr-explored', slot: 'middle', paint: { 'fill-color': l.exploredColor, 'fill-opacity': 0.22, 'fill-emissive-strength': 1 } });
-            map.addLayer({ id: 'hbr-route-halo', type: 'line', source: 'hbr-routes', slot: 'top', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': 5, 'line-emissive-strength': 1 } });
-            map.addLayer({ id: 'hbr-routes', type: 'line', source: 'hbr-routes', slot: 'top', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': groupColorExpression(l.colors, '#777777') as any, 'line-width': 2.75, 'line-emissive-strength': 1 } });
-            map.addLayer({ id: 'hbr-route-selected', type: 'line', source: 'hbr-routes', slot: 'top', filter: ['==', ['get', 'id'], l.selectedId || ''], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': groupColorExpression(l.colors, '#777777') as any, 'line-width': 5, 'line-emissive-strength': 1 } });
-            // A wide, nearly invisible copy makes routes easy to tap.
-            map.addLayer({ id: 'hbr-route-hit', type: 'line', source: 'hbr-routes', slot: 'top', paint: { 'line-color': '#000000', 'line-opacity': 0.01, 'line-width': 14 } });
-            loadedRef.current = true;
-            fit(map, l.bounds);
-        });
-
-        map.on('click', e => {
-            const hit = map.getLayer('hbr-route-hit') ? map.queryRenderedFeatures(e.point, { layers: ['hbr-route-hit'] }) : [];
-            const id = hit[0]?.properties?.id;
-            latest.current.onSelect(typeof id === 'string' ? { id, x: e.point.x, y: e.point.y } : null);
-        });
-        map.on('mouseenter', 'hbr-route-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
-        map.on('mouseleave', 'hbr-route-hit', () => { map.getCanvas().style.cursor = ''; });
-        let reported = false;
-        map.on('error', e => {
-            if (isTokenError(e)) latest.current.onTokenError();
-            if (!reported) {
-                reported = true;
-                const err = (e as any)?.error;
-                latest.current.onMapError?.(`${err?.status ? `${err.status} ` : ''}${String(err?.message || 'Mapbox error').slice(0, 160)}`);
-            }
-        });
-
-        const ro = new ResizeObserver(() => map.resize());
-        ro.observe(container);
-        return () => { ro.disconnect(); loadedRef.current = false; mapRef.current = null; map.remove(); };
-        // One map per token: the light and data change below without a new map load.
+        const onMessage = (event: MessageEvent) => {
+            if (event.origin !== window.location.origin || event.source !== frameRef.current?.contentWindow) return;
+            const ev = asCityMapEvent(event.data);
+            if (!ev) return;
+            if (ev.type === 'ready') init();
+            else if (ev.type === 'select') latest.current.onSelect(ev.pick);
+            else if (ev.type === 'tokenError') latest.current.onTokenError();
+            else if (ev.type === 'error') latest.current.onMapError?.(ev.message);
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [token]);
+    }, []);
 
-    /* ------------------------------------------------------------------ updates */
-
-    useEffect(() => {
-        const map = mapRef.current;
-        if (map && loadedRef.current) map.setConfigProperty('basemap', 'lightPreset', lightPreset);
-    }, [lightPreset]);
+    // A new token is a new frame (the key below); its 'ready' sends the whole state again.
+    useEffect(() => { sent.current = null; }, [token]);
 
     useEffect(() => {
-        const map = mapRef.current;
-        if (!map || !loadedRef.current) return;
-        (map.getSource('hbr-routes') as mapboxgl.GeoJSONSource | undefined)?.setData(routesGeoJson(paths));
-    }, [paths]);
+        const prev = sent.current;
+        if (!prev) return;
+        const next: Partial<Omit<CityMapState, 'token'>> = {};
+        if (paths !== prev.paths) next.paths = paths;
+        if (explored !== prev.explored) next.explored = explored;
+        if (colors !== prev.colors) next.colors = colors;
+        if (exploredColor !== prev.exploredColor) next.exploredColor = exploredColor;
+        if (lightPreset !== prev.lightPreset) next.lightPreset = lightPreset;
+        if (selectedId !== prev.selectedId) next.selectedId = selectedId;
+        if (boundsKey(bounds) !== boundsKey(prev.bounds)) next.bounds = bounds;
+        if (Object.keys(next).length === 0) return;
+        sent.current = { ...prev, ...next };
+        send({ type: 'update', state: next });
+    });
 
-    useEffect(() => {
-        const map = mapRef.current;
-        if (!map || !loadedRef.current) return;
-        (map.getSource('hbr-explored') as mapboxgl.GeoJSONSource | undefined)?.setData(explored || EMPTY);
-    }, [explored]);
-
-    useEffect(() => {
-        const map = mapRef.current;
-        if (!map || !loadedRef.current) return;
-        map.setPaintProperty('hbr-routes', 'line-color', groupColorExpression(colors, '#777777') as any);
-        map.setPaintProperty('hbr-route-selected', 'line-color', groupColorExpression(colors, '#777777') as any);
-        map.setPaintProperty('hbr-explored-fill', 'fill-color', exploredColor);
-    }, [colors, exploredColor]);
-
-    useEffect(() => {
-        const map = mapRef.current;
-        if (map && loadedRef.current) map.setFilter('hbr-route-selected', ['==', ['get', 'id'], selectedId || '']);
-    }, [selectedId]);
-
-    const fitKey = bounds ? bounds.flat().map(v => v.toFixed(4)).join(',') : '';
-    useEffect(() => {
-        const map = mapRef.current;
-        if (map && loadedRef.current) fit(map, bounds);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [fitKey]);
-
-    return <div ref={containerRef} className="h-full w-full" role="region" aria-label="3D city map of your activities" />;
+    return (
+        <iframe
+            key={token}
+            ref={frameRef}
+            src="/city-map.html"
+            title="3D city map of your activities"
+            className="block h-full w-full border-0"
+        />
+    );
 };
 
 export default ActivityCityMap;

@@ -175,7 +175,8 @@ export default defineConfig(({ mode }) => {
             ],
             maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
             navigateFallback: '/index.html',
-            navigateFallbackDenylist: [/^\/api\//],
+            // city-map.html is its own page (the 3D city map's frame), not the app shell.
+            navigateFallbackDenylist: [/^\/api\//, /^\/city-map\.html/],
             skipWaiting: true,
             clientsClaim: true,
             cleanupOutdatedCaches: true,
@@ -309,6 +310,11 @@ export default defineConfig(({ mode }) => {
         cssMinify: true,
         chunkSizeWarningLimit: 1200,
         rollupOptions: {
+          // city-map.html is the 3D city map's frame (Hike, Bike, Run): Mapbox GL JS runs there, away from MapLibre.
+          input: {
+            index: path.resolve(__dirname, 'index.html'),
+            cityMap: path.resolve(__dirname, 'city-map.html'),
+          },
           output: {
             // The Hugeicons set behind the icon finder is one lazy chunk, named so the app-shell precache glob
             // (`assets/index-*`) does not pick it up; it is cached at runtime on first use.
