@@ -79,7 +79,7 @@ FURNITURE = {
 # Signs and signals stand at the kerb, facing the traffic they control.
 ROADSIDE = {"traffic_signals": "traffic_signals", "stop": "stop_sign"}
 # Bumped when areas gain data the map draws: the builder rebuilds areas of an older format.
-AREA_FORMAT = 5
+AREA_FORMAT = 6
 # Carriageways that get a pavement band on both sides when OpenStreetMap maps no separate sidewalk.
 URBAN_ROADS = {"residential", "living_street", "unclassified", "tertiary", "secondary", "primary", "trunk"}
 SIDEWALK_BAND = 2.4
@@ -1112,7 +1112,8 @@ def main() -> int:
         "camera": cfg["camera"],
         "terrain": terrain,
         "buildingSets": bld,
-        "format": AREA_FORMAT,
+        # Without OpenStreetMap street detail (no extract yet), one format behind: built again on a later request.
+        "format": AREA_FORMAT if street_src or args.to_cache or not shutil.which("node") else AREA_FORMAT - 1,
         "surfaces": surfaces,
         "trees": trees,
         "vegetation": veg,
