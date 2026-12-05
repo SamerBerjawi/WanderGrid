@@ -291,6 +291,10 @@ def main() -> int:
         # S["lit"] marks lit road centre lines (night glow in the main viewer), not lamp posts.
         provenance["street"] = "openstreetmap"
     out["sources"] = provenance
+    if provenance["street"] is None and shutil.which("node"):
+        # No OpenStreetMap street detail (every Overpass mirror was busy): mark the area one format behind so the
+        # builder tries again on its next start or the next time the map asks for this square.
+        out["format"] = W.AREA_FORMAT - 1
 
     dest = sources.write_area(args.out_dir, args.out, out)
     counts = {k: len(out.get(k) or []) for k in ("surfaces", "trees", "furniture", "lamps", "crossings", "roadMarkings", "giveWays", "kerbs", "parkingBays", "sharrows")}
