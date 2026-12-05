@@ -116,5 +116,13 @@ _Nothing open._
   "Hike, Bike, Run" ("Activities" in the desktop bar below 1280px, where the full name does not fit; the WanderGrid
   wordmark is hidden from 768 to 1279px for the same reason). It reads `GET /api/activities?fields=cells` (no tracks)
   and fills missing cells once in the background. For a Strava export, Strava's own totals win over track maths.
+- **Map (2026-12-05):** the page's Map card (`components/new/activities/ActivityMap.tsx`, lazy-loaded) draws the
+  routes of the activities shown (same sport and year filters) over the member's basemap or Streets, Light, Dark or
+  Satellite, coloured by sport group, with the explored hexes as an optional shade (on by default; the choices are
+  kept per browser). Routes come from `GET /api/activities?fields=map`: summaries plus `mapTrack`, each track
+  simplified on the server to at most 3,000 encoded characters (`backend_files/mapTrack.js`, cached by id and
+  version), so hundreds of routes load in about a megabyte. The hexes are merged into one MultiPolygon
+  (`h3-js` `cellsToMultiPolygon`) and drawn by MapLibre under the labels; deck.gl draws the routes. A hex is a pixel
+  or two when a whole region is in view, so the shade matters once zoomed in. The 3D (Traquets) basemap comes later.
 
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

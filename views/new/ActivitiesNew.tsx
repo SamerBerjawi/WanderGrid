@@ -16,6 +16,8 @@ import { cn } from '../../utils/cn';
 
 // The importer (and its file readers) load only when it is opened.
 const ActivityImportSheet = lazy(() => import('../../components/new/settings/ActivityImportSheet'));
+// The map (MapLibre and deck.gl) loads with its own chunk.
+const ActivityMap = lazy(() => import('../../components/new/activities/ActivityMap'));
 
 /**
  * Hike, Bike, Run (D-09): the member's own hikes, rides, runs and walks. Totals, months, exploration on the H3 grid,
@@ -128,6 +130,10 @@ export const ActivitiesNew: React.FC = () => {
                     <StatTile><RpKpi accent="rust" icon={Mountains} value={totals.elevationGainM} label="Metres climbed" /></StatTile>
                     <StatTile><RpKpi accent="mustard" icon={Flame} value={totals.count} label={`Activities on ${totals.activeDays} ${totals.activeDays === 1 ? 'day' : 'days'}`} /></StatTile>
                 </div>
+
+                <Suspense fallback={<div className={cn(CARD, 'h-[26rem] sm:h-[32rem]')} aria-hidden />}>
+                    <ActivityMap activities={shown} />
+                </Suspense>
 
                 <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
                     <MonthsCard acts={shown} year={chartYear} />
