@@ -13,6 +13,9 @@ services:
       - PUBLIC_URL=${PUBLIC_URL:-}
       - INTEGRATIONS_MAPBOX_TOKEN=${INTEGRATIONS_MAPBOX_TOKEN:-}
       - MAP_AREAS_DIR=/app/areas
+      # Optional builder of new city areas (the city-areas-builder service below, profile "city-areas").
+      - CITY_AREAS_BUILDER_URL=${CITY_AREAS_BUILDER_URL:-}
+      - CITY_AREAS_BUILDER_TOKEN=${CITY_AREAS_BUILDER_TOKEN:-}
     volumes:
       # City areas for the 3D city map, built with tools/city-areas (read-only; a NAS folder works).
       - ${MAP_AREAS_HOST_DIR:-./areas}:/app/areas:ro
@@ -31,6 +34,21 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  # Builds city areas for the 3D city map from worldwide open data when an admin asks, into the same folder the app
+  # reads (read-write here). Opt in with `docker compose --profile city-areas up -d` and set CITY_AREAS_BUILDER_URL=http://city-areas-builder:8095
+  # and a random CITY_AREAS_BUILDER_TOKEN in .env.
+  city-areas-builder:
+    profiles: ["city-areas"]
+    build:
+      context: https://github.com/SamerBerjawi/WanderGrid.git#main:tools/city-areas
+    container_name: wandergrid_areas_builder
+    restart: unless-stopped
+    environment:
+      - BUILDER_TOKEN=${CITY_AREAS_BUILDER_TOKEN:-}
+    volumes:
+      - ${MAP_AREAS_HOST_DIR:-./areas}:/areas
+      - city_areas_cache:/cache
 
   db:
     image: postgres:15-alpine
@@ -82,4 +100,5 @@ services:
 
 volumes:
   postgres_data:
+  city_areas_cache:
   wandergrid_backups:

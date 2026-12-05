@@ -26,15 +26,19 @@ interface Props {
     onMapError?: (message: string) => void;
     /** Our city areas: how many the server lists (null: unreadable) and the label of the one in view. */
     onAreas?: (info: { count: number | null; inside: string | null }) => void;
+    /** Where the camera stopped, and whether one of our areas covers it. */
+    onLook?: (look: { lat: number; lon: number; zoom: number; covered: boolean }) => void;
+    /** Bump when new areas were built, so the frame reads the area list again. */
+    areasVersion?: number;
 }
 
 const boundsKey = (b: Props['bounds']) => (b ? b.flat().map(v => v.toFixed(4)).join(',') : '');
 
-export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId, onSelect, onTokenError, onMapError, onAreas }) => {
+export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId, onSelect, onTokenError, onMapError, onAreas, onLook, areasVersion = 0 }) => {
     const frameRef = useRef<HTMLIFrameElement>(null);
-    const state: CityMapState = { token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId };
-    const latest = useRef({ state, onSelect, onTokenError, onMapError, onAreas });
-    latest.current = { state, onSelect, onTokenError, onMapError, onAreas };
+    const state: CityMapState = { token, paths, explored, bounds, colors, exploredColor, lightPreset, selectedId, areasVersion };
+    const latest = useRef({ state, onSelect, onTokenError, onMapError, onAreas, onLook });
+    latest.current = { state, onSelect, onTokenError, onMapError, onAreas, onLook };
     /** What the frame was last sent, to send only what changed. Null until the frame has its map. */
     const sent = useRef<CityMapState | null>(null);
 
@@ -56,6 +60,7 @@ export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bound
             else if (ev.type === 'tokenError') latest.current.onTokenError();
             else if (ev.type === 'error') latest.current.onMapError?.(ev.message);
             else if (ev.type === 'areas') latest.current.onAreas?.({ count: ev.count, inside: ev.inside });
+            else if (ev.type === 'look') latest.current.onLook?.({ lat: ev.lat, lon: ev.lon, zoom: ev.zoom, covered: ev.covered });
         };
         window.addEventListener('message', onMessage);
         return () => window.removeEventListener('message', onMessage);
@@ -76,6 +81,7 @@ export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bound
         if (lightPreset !== prev.lightPreset) next.lightPreset = lightPreset;
         if (selectedId !== prev.selectedId) next.selectedId = selectedId;
         if (boundsKey(bounds) !== boundsKey(prev.bounds)) next.bounds = bounds;
+        if (areasVersion !== prev.areasVersion) next.areasVersion = areasVersion;
         if (Object.keys(next).length === 0) return;
         sent.current = { ...prev, ...next };
         send({ type: 'update', state: next });

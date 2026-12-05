@@ -2,6 +2,8 @@
 import { parseFeedOptions, type FeedOptions } from '../utils/icsContext';
 import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivityMapItem } from '../types';
 import { mapTrackOf } from '../utils/activityTrack';
+import type { AreaQueue, CityArea } from '../utils/cityMapStyle';
+import type { BuildPlace } from '../utils/cityMap';
 import { convertTripLeave } from '../utils/leaveEntry';
 import { convertLegacyUser, policiesFromTypes } from '../utils/leaveSettings';
 import { tripKind } from '../utils/tripKind';
@@ -1850,6 +1852,25 @@ class DataService {
     if (this._useApi) return (await this.fetch<{ mapboxToken: string | null }>('/map/config')) || { mapboxToken: null };
     const token = String((await this.getWorkspaceSettings()).mapboxAccessToken || '').trim();
     return { mapboxToken: /^pk\.[A-Za-z0-9_.-]{20,}$/.test(token) ? token : null };
+  }
+  /** The 3D city map's built areas, and whether an area builder is set up (never in local mode). */
+  async getMapAreas(): Promise<{ areas: CityArea[]; builder: boolean }> {
+    if (!this._useApi) return { areas: [], builder: false };
+    const r = await this.fetch<{ areas?: CityArea[]; builder?: boolean }>('/map/areas');
+    return { areas: r?.areas || [], builder: !!r?.builder };
+  }
+  /** Asks the area builder for areas around places (admins): one place jumps its queue, a list is built in order. */
+  async buildMapAreas(places: BuildPlace[]): Promise<void> {
+    if (!this._useApi || places.length === 0) return;
+    const body = places.length === 1 ? places[0] : { places };
+    // Not a change to the member's data: no refetch event.
+    await this.runQuiet(() => this.fetchOnce('/map/areas/build', { method: 'POST', body: JSON.stringify(body) }));
+  }
+  /** The area builder's progress (admins), or null when there is no builder. */
+  async getMapAreaQueue(): Promise<AreaQueue | null> {
+    if (!this._useApi) return null;
+    const r = await this.fetchOnce<AreaQueue & { builder?: boolean }>('/map/areas/queue');
+    return r?.builder ? { queued: r.queued, running: r.running, done: r.done, failed: r.failed } : null;
   }
   async getWorkspaceSettings(): Promise<WorkspaceSettings> {
     const cached = this.settingsCache;

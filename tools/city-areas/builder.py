@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""City area builder service: builds areas with world.py on request and writes them to the areas folder.
+
+Runs next to WanderGrid (see Dockerfile and README.md); the WanderGrid server is its only client. One build at a
+time, in arrival order; a finished area appears in <areas>/index.json, which the server reads on each request.
+
+  POST /build      {"id", "lat", "lon", "half", "label", "priority"?}  -> 202 {"id", "state"}   (X-Builder-Token if set)
+                   priority: true jumps the queue (the place someone is looking at); the rest is first come, first served
+  GET  /jobs/<id>  -> {"id", "state": "queued"|"running"|"done"|"failed", "error"?}
+  GET  /queue      -> {"queued", "running": label|null, "done", "failed"}
+  GET  /health     -> {"ok": true, "queued": n}
+
+Environment: AREAS_DIR (default /areas), CACHE_DIR (default /cache), BUILDER_TOKEN (shared with the server),
+PORT (default 8095). Python stdlib plus world.py's requirements.
+"""
+
+from __future__ import annotations
+
+import hmac
+import itertools
+import json
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+AREAS_DIR = Path(os.environ.get("AREAS_DIR", "/areas"))
+CACHE_DIR = Path(os.environ.get("CACHE_DIR", "/cache"))
+TOKEN = os.environ.get("BUILDER_TOKEN", "")
+ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+BUILD_TIMEOUT_S = int(os.environ.get("BUILD_TIMEOUT_S", "1800"))
+RETRY_AFTER_S = 3600
+
+jobs: dict[str, dict] = {}
+work: "queue.PriorityQueue[tuple[int, int, str]]" = queue.PriorityQueue()
+seq = itertools.count()
+lock = threading.Lock()
+
+
+def parse_request(body: dict) -> dict:
+    """The build request, checked: raises ValueError with a short reason."""
+    area_id = str(body.get("id", ""))
+    if not ID_RE.match(area_id):
+        raise ValueError("id: lowercase letters, digits, '-' and '_'")
+    lat, lon = float(body.get("lat")), float(body.get("lon"))
+    if not (-85 <= lat <= 85 and -180 <= lon <= 180):
+        raise ValueError("lat/lon out of range")
+    half = float(body.get("half", 600))
+    if not 100 <= half <= 1500:
+        raise ValueError("half: 100 to 1500 metres")
+    label = str(body.get("label") or area_id)[:120]
+    return {"id": area_id, "lat": lat, "lon": lon, "half": half, "label": label, "priority": bool(body.get("priority"))}
+
+
+def run_job(job: dict) -> None:
+    cmd = [
+        sys.executable, str(HERE / "world.py"), job["id"],
+        "--lat", f"{job['lat']:.6f}", "--lon", f"{job['lon']:.6f}", "--half", f"{job['half']:.0f}",
+        "--label", job["label"], "--out", str(AREAS_DIR), "--cache", str(CACHE_DIR),
+    ]
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=BUILD_TIMEOUT_S)
+    if proc.returncode != 0:
+        tail = (proc.stderr or proc.stdout).strip().splitlines()[-1:] or ["build failed"]
+        raise RuntimeError(tail[0][:300])
+    print(proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else f"[builder] {job['id']} built", flush=True)
+
+
+def worker() -> None:
+    while True:
+        _, _, area_id = work.get()
+        with lock:
+            job = jobs.get(area_id)
+            if not job or job["state"] != "queued":
+                continue
+            job["state"], job["started"] = "running", time.time()
+        try:
+            run_job(job)
+            state, error = "done", None
+        except Exception as exc:  # noqa: BLE001
+            state, error = "failed", str(exc)
+            print(f"[builder] {job['id']} failed: {error}", flush=True)
+        with lock:
+            job["state"], job["error"], job["finished"] = state, error, time.time()
+
+
+def public(job: dict) -> dict:
+    return {k: job[k] for k in ("id", "state", "error", "label") if job.get(k) is not None}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "city-areas-builder"
+
+    def _send(self, status: int, payload: dict) -> None:
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _authorised(self) -> bool:
+        return not TOKEN or hmac.compare_digest(self.headers.get("X-Builder-Token", ""), TOKEN)
+
+    def do_GET(self) -> None:  # noqa: N802
+        if self.path == "/health":
+            return self._send(200, {"ok": True, "queued": work.qsize()})
+        if not self._authorised():
+            return self._send(401, {"error": "unauthorised"})
+        if self.path == "/queue":
+            with lock:
+                states = [j["state"] for j in jobs.values()]
+                running = next((j["label"] for j in jobs.values() if j["state"] == "running"), None)
+            return self._send(200, {"queued": states.count("queued"), "running": running, "done": states.count("done"), "failed": states.count("failed")})
+        m = re.match(r"^/jobs/([a-z0-9_-]{1,64})$", self.path)
+        if m:
+            with lock:
+                job = jobs.get(m.group(1))
+            return self._send(200, public(job)) if job else self._send(404, {"error": "no such job"})
+        self._send(404, {"error": "not found"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        if self.path != "/build":
+            return self._send(404, {"error": "not found"})
+        if not self._authorised():
+            return self._send(401, {"error": "unauthorised"})
+        try:
+            length = min(int(self.headers.get("Content-Length", "0")), 10_000)
+            req = parse_request(json.loads(self.rfile.read(length) or b"{}"))
+        except (ValueError, TypeError, json.JSONDecodeError) as exc:
+            return self._send(400, {"error": str(exc)[:200]})
+        with lock:
+            job = jobs.get(req["id"])
+            if job and job["state"] == "running":
+                return self._send(202, public(job))
+            if job and job["state"] == "failed" and time.time() - job.get("finished", 0) < RETRY_AFTER_S:
+                return self._send(202, public(job))  # don't hammer the sources with a place that just failed
+            if job and job["state"] == "queued":
+                if req["priority"]:  # queue it again in front; the older entry is skipped when it comes up
+                    work.put((0, next(seq), req["id"]))
+                return self._send(202, public(job))
+            job = {**req, "state": "queued", "queued": time.time()}
+            jobs[req["id"]] = job
+        work.put((0 if req["priority"] else 1, next(seq), req["id"]))
+        self._send(202, public(job))
+
+    def log_message(self, fmt: str, *args) -> None:  # quieter than the default
+        if not self.path.startswith("/health"):
+            sys.stderr.write(f"[builder] {self.command} {self.path} {args[1] if len(args) > 1 else ''}\n")
+
+
+def main() -> int:
+    AREAS_DIR.mkdir(parents=True, exist_ok=True)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    threading.Thread(target=worker, daemon=True).start()
+    port = int(os.environ.get("PORT", "8095"))
+    print(f"[builder] areas {AREAS_DIR}, cache {CACHE_DIR}, port {port}, token {'set' if TOKEN else 'not set'}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

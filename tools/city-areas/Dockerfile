@@ -1,0 +1,11 @@
+# City area builder for the 3D city map (see README.md). Builds areas from worldwide open data on request
+# from the WanderGrid server and writes them to /areas (mount the same folder the app reads, read-write here).
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY *.py ./
+ENV AREAS_DIR=/areas CACHE_DIR=/cache PORT=8095 PYTHONUNBUFFERED=1
+EXPOSE 8095
+HEALTHCHECK --interval=30s --timeout=3s CMD python -c "import urllib.request,sys; urllib.request.urlopen('http://localhost:8095/health', timeout=2)" || exit 1
+CMD ["python", "builder.py"]

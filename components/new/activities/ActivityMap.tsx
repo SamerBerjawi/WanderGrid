@@ -3,7 +3,7 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { MapboxOverlay } from '@deck.gl/mapbox';
 import { PathLayer } from '@deck.gl/layers';
-import type { SportActivityMapItem, SportActivitySummary } from '../../../types';
+import type { SportActivityMapItem, SportActivitySummary, VisitedItem } from '../../../types';
 import { dataService } from '../../../services/dataService';
 import { OPENFREEMAP_STYLES, getBasemapTileConfig, withApiAuth, isLightEffectiveBasemap } from '../../../services/mapStyle';
 import { GLYPHS_URL } from '../../../services/airportOverlayStyle';
@@ -11,7 +11,8 @@ import { getEffectiveBasemap, type EffectiveBasemap } from '../../../types/mapAp
 import { initMapLibre } from '../map/mapEngineInit';
 import { ACTIVITY_BASEMAPS, exploredCells, exploredGeoJson, isActivityBasemap, mapPaths, pathsBounds, type ActivityBasemap, type MapPath } from '../../../utils/activityMap';
 import { formatDistance, sportLabel, type SportGroup } from '../../../utils/activityStats';
-import { LIGHT_PRESETS, cityFocus, isLightPreset, type LightPreset } from '../../../utils/cityMap';
+import { LIGHT_PRESETS, areaCellFor, cityFocus, isLightPreset, prebuildPlaces, type AreaQueue, type LightPreset } from '../../../utils/cityMap';
+import { readSessionUser } from '../../../hooks/useMemberData';
 import { formatDate } from '../../../utils/formatters';
 import { RpChip } from '../ui';
 import { Hexagon } from '../../ui/hugeicons';
@@ -86,6 +87,29 @@ const cityAreaNote = ({ count, inside }: { count: number | null; inside: string 
             : inside ? `Stylised 3D: ${inside}.`
                 : `${count} city ${count === 1 ? 'area' : 'areas'} with stylised 3D; zoom in on one to see it.`;
 
+/** The area builder's progress, for admins while it has work. */
+const buildNote = (q: AreaQueue | null) => {
+    if (!q || (q.queued === 0 && !q.running)) return q?.failed ? ` ${q.failed} ${q.failed === 1 ? 'area' : 'areas'} could not be built.` : '';
+    const waiting = q.queued ? `${q.queued} waiting` : '';
+    const now = q.running ? `building ${q.running}` : '';
+    return ` 3D areas: ${[now, waiting].filter(Boolean).join(', ')}.`;
+};
+
+/** Build areas only where the map looks at streets. */
+const LOOK_BUILD_ZOOM = 14;
+/** Places sent to the builder ahead of time, by grid square, so each is sent at most once a day from this browser. */
+const PREBUILD_KEY = 'wandergrid_city_prebuild';
+const DAY_MS = 86_400_000;
+const readSent = (): Record<string, number> => {
+    try {
+        const raw = JSON.parse(localStorage.getItem(PREBUILD_KEY) || '{}');
+        const now = Date.now();
+        return Object.fromEntries(Object.entries(raw).filter(([, t]) => typeof t === 'number' && now - t < DAY_MS)) as Record<string, number>;
+    } catch { return {}; }
+};
+const writeSent = (sent: Record<string, number>) => { try { localStorage.setItem(PREBUILD_KEY, JSON.stringify(sent)); } catch { /* storage unavailable */ } };
+const QUEUE_POLL_MS = 10_000;
+
 export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
@@ -102,6 +126,12 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const [tokenRefused, setTokenRefused] = useState(false);
     const [cityError, setCityError] = useState<string | null>(null);
     const [cityAreas, setCityAreas] = useState<{ count: number | null; inside: string | null } | null>(null);
+    /** Admins with an area builder set up can have areas built (tools/city-areas/builder.py). */
+    const [canBuild, setCanBuild] = useState(false);
+    const [buildQueue, setBuildQueue] = useState<AreaQueue | null>(null);
+    const [polling, setPolling] = useState(false);
+    const [areasVersion, setAreasVersion] = useState(0);
+    const asked = useRef(new Set<string>());
 
     useEffect(() => {
         let live = true;
@@ -154,6 +184,67 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     }, [isDark, ready]);
 
     const cityColors = useMemo(() => Object.fromEntries(Object.entries(palette.groups).map(([g, c]) => [g, `rgb(${c.join(',')})`])), [palette]);
+
+    /* ------------------------------------------------------------------ building city areas */
+
+    // Whether this member may have areas built: an admin, with a builder on the server. Checked when the 3D map opens.
+    useEffect(() => {
+        if (!city || readSessionUser()?.role !== 'Admin') return;
+        let live = true;
+        dataService.getMapAreas().then(r => {
+            if (!live || !r.builder) return;
+            setCanBuild(true);
+            setPolling(true);
+        }).catch(() => undefined);
+        return () => { live = false; };
+    }, [city]);
+
+    // Ahead of time: the explored places (busiest first) and the member's visited cities, each square once a day.
+    useEffect(() => {
+        if (!canBuild) return;
+        let live = true;
+        const me = readSessionUser()?.id;
+        dataService.getVisited().then(async visited => {
+            if (!live) return;
+            const cities = (visited as VisitedItem[]).filter(v => v.type === 'city' && !v.excluded && (!v.ownerId || v.ownerId === me));
+            const sent = readSent();
+            const places = prebuildPlaces(cells, cities).filter(p => !sent[areaCellFor(p.lat, p.lon).id]);
+            if (places.length === 0) return;
+            await dataService.buildMapAreas(places);
+            const now = Date.now();
+            for (const p of places) sent[areaCellFor(p.lat, p.lon).id] = now;
+            writeSent(sent);
+            if (live) setPolling(true);
+        }).catch(() => undefined);
+        return () => { live = false; };
+    }, [canBuild, cells]);
+
+    // Where the map stops at street level outside our areas: build that square next.
+    const onLook = useCallback((look: { lat: number; lon: number; zoom: number; covered: boolean }) => {
+        if (!canBuild || look.covered || look.zoom < LOOK_BUILD_ZOOM) return;
+        const cell = areaCellFor(look.lat, look.lon);
+        if (asked.current.has(cell.id)) return;
+        asked.current.add(cell.id);
+        dataService.buildMapAreas([{ lat: cell.lat, lon: cell.lon }]).then(() => setPolling(true)).catch(() => asked.current.delete(cell.id));
+    }, [canBuild]);
+
+    // The builder's progress while it has work; finished areas make the map read its list again.
+    useEffect(() => {
+        if (!canBuild || !polling) return;
+        let live = true;
+        let lastDone: number | null = null;
+        const tick = async () => {
+            const q = await dataService.getMapAreaQueue().catch(() => null);
+            if (!live) return;
+            setBuildQueue(q);
+            if (q && lastDone !== null && q.done > lastDone) setAreasVersion(v => v + 1);
+            if (q) lastDone = q.done;
+            if (!q || (q.queued === 0 && !q.running)) setPolling(false);
+        };
+        void tick();
+        const t = window.setInterval(tick, QUEUE_POLL_MS);
+        return () => { live = false; window.clearInterval(t); };
+    }, [canBuild, polling]);
 
     /* ------------------------------------------------------------------ map lifecycle */
 
@@ -328,6 +419,8 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                                 onTokenError={() => setTokenRefused(true)}
                                 onMapError={setCityError}
                                 onAreas={setCityAreas}
+                                onLook={onLook}
+                                areasVersion={areasVersion}
                             />
                         </Suspense>
                     </div>
@@ -350,6 +443,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
             <p className="text-xs text-rp-muted">
                 Tap a route to see which activity it is. Hexes are the explored ones for the activities shown.
                 {city && cityAreas ? ` ${cityAreaNote(cityAreas)}` : ''}
+                {city && canBuild ? buildNote(buildQueue) : ''}
             </p>
         </section>
     );

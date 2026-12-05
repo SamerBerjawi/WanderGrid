@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import builder  # noqa: E402
 import sources  # noqa: E402
 
 
@@ -75,6 +76,17 @@ class NamedBuildingsTest(unittest.TestCase):
     def test_no_per_building_data(self):
         self.assertIsNone(merge.named_solids(Identity(), {"outlines": []}, shapely.box(0, 0, 1, 1)))
 
+
+
+class BuildRequestTest(unittest.TestCase):
+    def test_accepts_a_grid_square(self):
+        req = builder.parse_request({"id": "cm1_m1", "lat": -0.005, "lon": -0.005, "half": 650, "label": "Open sea", "priority": True})
+        self.assertEqual((req["id"], req["half"], req["label"], req["priority"]), ("cm1_m1", 650.0, "Open sea", True))
+
+    def test_refuses_bad_ids_and_places(self):
+        for body in ({"id": "../x", "lat": 0, "lon": 0}, {"id": "a", "lat": 91, "lon": 0}, {"id": "a", "lat": 0, "lon": 0, "half": 5000}):
+            with self.assertRaises(ValueError):
+                builder.parse_request(body)
 
 if __name__ == "__main__":
     unittest.main()

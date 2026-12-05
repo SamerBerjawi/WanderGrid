@@ -2,7 +2,8 @@
  * Hike, Bike, Run: where the 3D city map opens. The style, route and frame-message helpers are in cityMapStyle.ts
  * (re-exported here), which the map's frame imports without H3.
  */
-import { cellToBoundary, cellToParent } from 'h3-js';
+import { cellToBoundary, cellToLatLng, cellToParent } from 'h3-js';
+import { areaCellFor } from './cityMapStyle';
 
 export * from './cityMapStyle';
 
@@ -36,3 +37,46 @@ export const cityFocus = (cells: string[]): [[number, number], [number, number]]
     return [[w, s], [e, n]];
 };
 
+
+/** Most areas the page asks the builder for at once: explored places first, then visited cities. */
+export const PREBUILD_MAX = 300;
+/** A grid square needs this many explored hexes (res 10, about 150 m across) to be worth building ahead. */
+const PREBUILD_MIN_HEXES = 4;
+
+export interface BuildPlace { lat: number; lon: number; label?: string }
+
+/**
+ * The places to build city areas for ahead of time: the grid squares with the most explored hexes first (where the
+ * member is most often), then visited cities (by their saved position). One place per grid square; squares a route
+ * only clips are left for "build where I look". At most `max`.
+ */
+export const prebuildPlaces = (
+    cells: string[],
+    cities: { name?: string; lat?: number; lng?: number }[],
+    max = PREBUILD_MAX,
+): BuildPlace[] => {
+    const squares = new Map<string, { n: number; lat: number; lon: number }>();
+    for (const c of cells) {
+        let ll: [number, number];
+        try { ll = cellToLatLng(c); } catch { continue; }
+        const sq = areaCellFor(ll[0], ll[1]);
+        const e = squares.get(sq.id);
+        if (e) e.n++; else squares.set(sq.id, { n: 1, lat: sq.lat, lon: sq.lon });
+    }
+    const out: BuildPlace[] = [];
+    const seen = new Set<string>();
+    for (const [id, s] of [...squares].filter(([, s]) => s.n >= PREBUILD_MIN_HEXES).sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0]))) {
+        if (out.length >= max) return out;
+        seen.add(id);
+        out.push({ lat: s.lat, lon: s.lon });
+    }
+    for (const c of cities) {
+        if (out.length >= max) break;
+        if (typeof c.lat !== 'number' || typeof c.lng !== 'number' || !Number.isFinite(c.lat) || !Number.isFinite(c.lng) || Math.abs(c.lat) > 85) continue;
+        const sq = areaCellFor(c.lat, c.lng);
+        if (seen.has(sq.id)) continue;
+        seen.add(sq.id);
+        out.push({ lat: sq.lat, lon: sq.lon, ...(c.name ? { label: c.name.slice(0, 120) } : {}) });
+    }
+    return out;
+};

@@ -39,6 +39,31 @@ export interface CityArea {
     bounds: [number, number, number, number];
 }
 
+/* ------------------------------------------------------------------ area grid (same as backend_files/mapAreas.js) */
+
+/** Built areas are 1.2 km grid squares, each built 50 m wider so neighbours join up. */
+export const AREA_CELL_M = 1200;
+const M_PER_DEG = 111320;
+const idPart = (n: number) => (n < 0 ? `m${-n}` : String(n));
+
+/** The grid square an area is built for at (lat, lon): its id, centre and half size in metres (as the server). */
+export const areaCellFor = (lat: number, lon: number) => {
+    const iLat = Math.floor((lat * M_PER_DEG) / AREA_CELL_M);
+    const cLat = ((iLat + 0.5) * AREA_CELL_M) / M_PER_DEG;
+    const dLon = AREA_CELL_M / (M_PER_DEG * Math.cos((cLat * Math.PI) / 180));
+    const iLon = Math.floor(lon / dLon);
+    const cLon = (iLon + 0.5) * dLon;
+    return { id: `c${idPart(iLat)}_${idPart(iLon)}`, lat: Number(cLat.toFixed(6)), lon: Number(cLon.toFixed(6)), half: AREA_CELL_M / 2 + 50 };
+};
+
+/** The area builder's progress (GET /api/map/areas/queue): areas waiting, the one being built, and totals. */
+export interface AreaQueue {
+    queued: number;
+    running: string | null;
+    done: number;
+    failed: number;
+}
+
 /** Routes as GeoJSON lines with their id and sport group, for line layers. */
 export const routesGeoJson = (paths: MapPath[]): GeoJSON.FeatureCollection<GeoJSON.LineString, { id: string; group: string }> => ({
     type: 'FeatureCollection',
@@ -74,6 +99,8 @@ export interface CityMapState {
     exploredColor: string;
     lightPreset: LightPreset;
     selectedId: string | null;
+    /** Bumped by the page when new areas were built, so the frame reads the area list again. */
+    areasVersion: number;
 }
 
 /** A message without its `source` tag, per variant. */
@@ -91,6 +118,8 @@ export type CityMapEvent =
     | { source: 'hbr-city'; type: 'tokenError' }
     /** Our city areas: how many the server lists (null when the list could not be read) and the one in view. */
     | { source: 'hbr-city'; type: 'areas'; count: number | null; inside: string | null }
+    /** The camera stopped: its centre and zoom, and whether one of our areas covers it (the page may build one). */
+    | { source: 'hbr-city'; type: 'look'; lat: number; lon: number; zoom: number; covered: boolean }
     | { source: 'hbr-city'; type: 'error'; message: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
@@ -110,6 +139,7 @@ export const asCityMapEvent = (data: unknown): CityMapEvent | null => {
         case 'ready': case 'tokenError': return data as unknown as CityMapEvent;
         case 'error': return typeof data.message === 'string' ? data as unknown as CityMapEvent : null;
         case 'areas': return (data.count === null || typeof data.count === 'number') && (data.inside === null || typeof data.inside === 'string') ? data as unknown as CityMapEvent : null;
+        case 'look': return [data.lat, data.lon, data.zoom].every(v => typeof v === 'number' && Number.isFinite(v)) && typeof data.covered === 'boolean' ? data as unknown as CityMapEvent : null;
         case 'select': {
             const p = data.pick;
             if (p === null) return data as unknown as CityMapEvent;

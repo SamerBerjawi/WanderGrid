@@ -17,8 +17,9 @@ With Portainer or any compose file, mount the folder holding the area files and 
 Each area is `<id>.json` (positions in metres around its centre `origin` [lat, lon]: x east, z south, y up;
 building sets are base64 Int16 triangle soups) plus a row in `index.json`, which the tools keep up to date.
 
-**Only build public places.** Never name or centre an area on someone's home or on activity tracks: the area list is
-visible to every member and the files say where they are.
+**Built areas stay on your server.** The area list is visible to every member and the files say where they are, so
+anyone who can sign in can see which places were built (with the builder below, that includes the admin's explored
+places). Never commit an area file or a place list to this repository.
 
 ## Anywhere: worldwide open data
 
@@ -48,6 +49,38 @@ Mapbox model shows instead. A whole building (one UrbIS solid) goes there when i
 footprint by 30% or more, or when it contains a point in `HOST_LANDMARKS` (`merge.py`): landmarks Mapbox models that
 the open data leaves unnamed, such as the BNP Paribas Fortis headquarters. When a building and a Mapbox landmark
 overlap on the map, add its point there and rebuild.
+
+## On the server: the area builder
+
+`builder.py` builds areas with `world.py` when an admin asks, into the folder the app reads. On the 3D city map an
+admin's browser asks for:
+
+- **ahead of time**, the 1.2 km grid squares with the most explored hexes (busiest first), then the admin's visited
+  cities, at most 300 (each square sent once a day from that browser);
+- **where the map stops** at street level (zoom 14 and closer) outside a built area, first in the queue.
+
+The map's caption shows the progress and the new area appears when it is built (a few minutes each, one at a time).
+Squares are named `c<lat>_<lon>` (grid indices, `m` for minus) by `areaCellFor` in `backend_files/mapAreas.js`
+and `utils/cityMapStyle.ts`. Failed squares are retried after an hour.
+
+With docker compose: `docker compose --profile city-areas up -d`, and in `.env` set
+`CITY_AREAS_BUILDER_URL=http://city-areas-builder:8095` and a random `CITY_AREAS_BUILDER_TOKEN`. With Portainer, add
+a second service to the stack (the areas folder is read-write here):
+
+```yaml
+  city-areas-builder:
+    build:
+      context: https://github.com/SamerBerjawi/WanderGrid.git#main:tools/city-areas
+    restart: unless-stopped
+    environment:
+      - BUILDER_TOKEN=<a random string>
+    volumes:
+      - /path/on/the/nas/wandergrid/areas:/areas
+      - /path/on/the/nas/wandergrid/areas-cache:/cache
+```
+
+and give the app `CITY_AREAS_BUILDER_URL=http://city-areas-builder:8095` and `CITY_AREAS_BUILDER_TOKEN=<the same
+string>`. The builder needs outbound HTTPS to Overture's S3 bucket, Meta's canopy tiles and AWS terrain tiles.
 
 ## Tests
 

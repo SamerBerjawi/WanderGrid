@@ -2,7 +2,8 @@
  * Hike, Bike, Run: the 3D city map, running alone in its frame (city-map.html). Mapbox Standard (Mapbox GL JS v3)
  * with 3D buildings, facades and landmark models, in the chosen light, and the activities drawn on top. Inside one
  * of our city areas (tools/city-areas, GET /api/map/areas) our open-data buildings, trees and street detail are
- * drawn in the watercolour theme (city3d/hybridMap.js) and Mapbox keeps only its landmark models there.
+ * drawn in the watercolour theme (city3d/hybridMap.js) and Mapbox keeps only its landmark models there. Where the
+ * camera stops it tells the page, which may have the area there built (ActivityMap, tools/city-areas/builder.py).
  * It is kept out of the page because MapLibre and Mapbox GL JS break each other's worker messages in one window
  * (see CityMapCommand in utils/cityMap.ts). Mapbox bills per map load, so the map is created once per frame and
  * only its data and light change. Mapbox data is never stored or proxied: the browser loads it directly.
@@ -10,7 +11,7 @@
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import './cityMapFrame.css';
-import { attachHybrid, type Hybrid } from './city3d/hybridMap.js';
+import { attachHybrid, pickArea, type Hybrid } from './city3d/hybridMap.js';
 import {
     asCityMapCommand, CITY_MIN_ZOOM, groupColorExpression, isTokenError, routesGeoJson, standardConfig,
     type CityArea, type CityMapEvent, type CityMapState, type Untagged,
@@ -42,10 +43,15 @@ const apiGet = async <T>(url: string): Promise<T | null> => {
         return null;
     }
 };
-const areasPromise: Promise<CityArea[]> = apiGet<{ areas: CityArea[] }>('/api/map/areas').then(r => {
-    post({ type: 'areas', count: r ? r.areas.length : null, inside: null });
-    return r?.areas ?? [];
-});
+/** The areas the server lists; the same array is handed to the hybrid controller and updated in place. */
+const areas: CityArea[] = [];
+let areasRead = false;
+const readAreas = async () => {
+    const r = await apiGet<{ areas: CityArea[] }>('/api/map/areas');
+    if (r) { areas.splice(0, areas.length, ...r.areas); areasRead = true; }
+    post({ type: 'areas', count: r ? areas.length : null, inside: hybrid?.area?.label ?? null });
+};
+const firstRead = readAreas();
 
 /** Standard's configuration for the light and the area coverage (a style without the `basemap` import ignores it). */
 const setBasemap = (m: mapboxgl.Map, lightPreset: CityMapState['lightPreset']) => {
@@ -53,7 +59,7 @@ const setBasemap = (m: mapboxgl.Map, lightPreset: CityMapState['lightPreset']) =
 };
 
 const attachAreas = async (m: mapboxgl.Map) => {
-    const areas = await areasPromise;
+    await firstRead;
     if (map !== m || hybrid || areas.length === 0) return;
     hybrid = attachHybrid({
         map: m,
@@ -71,6 +77,20 @@ const attachAreas = async (m: mapboxgl.Map) => {
         },
         onError: message => post({ type: 'error', message: message.slice(0, 160) }),
     });
+};
+
+/** New areas were built: read the list again and show the one under the camera, if any. */
+const refreshAreas = async (m: mapboxgl.Map) => {
+    await readAreas();
+    if (hybrid) hybrid.refresh(); else await attachAreas(m);
+};
+
+/** Tells the page where the camera stopped, so it can have the area there built. */
+const reportLook = (m: mapboxgl.Map) => {
+    if (!areasRead) return;
+    const c = m.getCenter();
+    const zoom = m.getZoom();
+    post({ type: 'look', lat: c.lat, lon: c.lng, zoom, covered: !!pickArea(areas, c.lng, c.lat, zoom) });
 };
 
 const fit = (m: mapboxgl.Map, b: CityMapState['bounds']) => {
@@ -117,7 +137,9 @@ const create = (s: CityMapState) => {
         loaded = true;
         fit(m, l.bounds);
         void attachAreas(m);
+        void firstRead.then(() => reportLook(m));
     });
+    m.on('moveend', () => reportLook(m));
 
     m.on('click', e => {
         const hit = m.getLayer('hbr-route-hit') ? m.queryRenderedFeatures(e.point, { layers: ['hbr-route-hit'] }) : [];
@@ -156,6 +178,7 @@ const apply = (next: Partial<CityMapState>) => {
     if (next.exploredColor) m.setPaintProperty('hbr-explored-fill', 'fill-color', next.exploredColor);
     if (next.selectedId !== undefined) m.setFilter('hbr-route-selected', ['==', ['get', 'id'], next.selectedId || '']);
     if (next.bounds !== undefined) fit(m, next.bounds);
+    if (next.areasVersion !== undefined && next.areasVersion !== prev.areasVersion) void refreshAreas(m);
 };
 
 window.addEventListener('message', event => {

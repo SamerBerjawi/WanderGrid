@@ -1,7 +1,7 @@
 // Hike, Bike, Run 3D city map helpers. Routes here are made up (in the ocean off 0,0).
 import { describe, expect, it } from 'vitest';
 import { gridDisk, latLngToCell } from 'h3-js';
-import { asCityMapCommand, asCityMapEvent, cityFocus, groupColorExpression, isLightPreset, isTokenError, routesGeoJson, standardConfig } from '../../utils/cityMap';
+import { areaCellFor, asCityMapCommand, asCityMapEvent, cityFocus, prebuildPlaces, groupColorExpression, isLightPreset, isTokenError, routesGeoJson, standardConfig } from '../../utils/cityMap';
 
 describe('cityMap', () => {
     it('configures Standard for a light with 3D buildings and landmarks', () => {
@@ -51,5 +51,34 @@ describe('cityMap', () => {
         expect(asCityMapEvent({ source: 'hbr-city', type: 'areas', count: 1, inside: 'Royal Palace' })?.type).toBe('areas');
         expect(asCityMapEvent({ source: 'hbr-city', type: 'areas', count: null, inside: null })?.type).toBe('areas');
         expect(asCityMapEvent({ source: 'hbr-city', type: 'areas', count: '1', inside: null })).toBeNull();
+    });
+
+    it('snaps a place to the same area grid square as the server (backend_files/mapAreas.js)', () => {
+        expect(areaCellFor(-33.86, 151.21)).toEqual({ id: 'cm3142_11647', lat: -33.864535, lon: 151.208333, half: 650 });
+        expect(areaCellFor(40.7, -74.0)).toEqual({ id: 'c3775_m5205', lat: 40.698886, lon: -74.000326, half: 650 });
+        // Every point of a square gives that square.
+        const c = areaCellFor(0.1, 0.1);
+        expect(areaCellFor(c.lat + 0.004, c.lon - 0.004).id).toBe(c.id);
+    });
+
+    it('lists places to build ahead: busiest explored squares first, then visited cities, one per square', () => {
+        const busy = gridDisk(latLngToCell(0.1, 0.1, 10), 3); // 37 hexes
+        const quiet = gridDisk(latLngToCell(0.3, 0.3, 10), 1); // 7
+        const clipped = [latLngToCell(0.6, 0.6, 10)]; // a route passing by: skipped
+        const places = prebuildPlaces([...quiet, ...busy, ...clipped], [
+            { name: 'Port Nowhere', lat: 0.1, lng: 0.1 }, // same square as the busy one
+            { name: 'Isla Falsa', lat: -1.5, lng: 2.5 },
+            { name: 'No position' },
+        ]);
+        expect(places.map(p => areaCellFor(p.lat, p.lon).id)).toEqual([
+            areaCellFor(0.1, 0.1).id, areaCellFor(0.3, 0.3).id, areaCellFor(-1.5, 2.5).id,
+        ]);
+        expect(places[2].label).toBe('Isla Falsa');
+        expect(prebuildPlaces(busy, [{ name: 'Isla Falsa', lat: -1.5, lng: 2.5 }], 1)).toHaveLength(1);
+    });
+
+    it('accepts where the camera stopped from the frame', () => {
+        expect(asCityMapEvent({ source: 'hbr-city', type: 'look', lat: 0.1, lon: 0.2, zoom: 15, covered: false })).not.toBeNull();
+        expect(asCityMapEvent({ source: 'hbr-city', type: 'look', lat: 'x', lon: 0.2, zoom: 15, covered: false })).toBeNull();
     });
 });

@@ -775,7 +775,7 @@ const { SECRET_MASK, dropObsoleteSettings, invalidateSecretsCache, workspaceSecr
 });
 
 // City areas for the 3D city map (built offline by tools/city-areas): see mapAreas.js
-registerMapAreaRoutes(app, { sendError });
+registerMapAreaRoutes(app, { sendError, requireAdmin });
 
 // External-service proxies and the airport/carrier lookups: see proxy.js
 const { routeService } = registerProxyRoutes(app, {
