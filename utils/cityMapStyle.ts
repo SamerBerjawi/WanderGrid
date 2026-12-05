@@ -15,17 +15,29 @@ export const LIGHT_PRESETS = [
 export type LightPreset = (typeof LIGHT_PRESETS)[number]['id'];
 export const isLightPreset = (v: unknown): v is LightPreset => LIGHT_PRESETS.some(p => p.id === v);
 
-/** The Standard style's `basemap` configuration: 3D buildings, facades and landmark models, in the chosen light. */
-export const standardConfig = (lightPreset: LightPreset) => ({
+/**
+ * The Standard style's `basemap` configuration: 3D buildings, facades and landmark models, in the chosen light.
+ * Inside one of our city areas (`covered`) Mapbox's ordinary buildings, facades and trees make way for ours; its
+ * landmark models stay.
+ */
+export const standardConfig = (lightPreset: LightPreset, covered = false) => ({
     lightPreset,
     show3dObjects: true,
-    show3dBuildings: true,
-    show3dFacades: true,
+    show3dBuildings: !covered,
+    show3dFacades: !covered,
     show3dLandmarks: true,
-    show3dTrees: true,
+    show3dTrees: !covered,
     showPointOfInterestLabels: true,
     showTransitLabels: false,
 });
+
+/** A city area as GET /api/map/areas lists it: centre [lat, lon] and bounds [xmin, xmax, zmin, zmax] in metres. */
+export interface CityArea {
+    id: string;
+    label: string;
+    origin: [number, number];
+    bounds: [number, number, number, number];
+}
 
 /** Routes as GeoJSON lines with their id and sport group, for line layers. */
 export const routesGeoJson = (paths: MapPath[]): GeoJSON.FeatureCollection<GeoJSON.LineString, { id: string; group: string }> => ({

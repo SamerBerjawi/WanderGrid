@@ -1,0 +1,87 @@
+// Hike, Bike, Run 3D city map: the stylised layer's pure parts (ported from Traquets tests). Made-up geometry.
+import { describe, expect, it } from 'vitest';
+import assert from 'node:assert/strict';
+import { canopyTrees, indexGroundFeatures, makeTerrainSampler, ndviFromRampPixel } from '../../components/new/activities/city3d/stylisedMap.js';
+import { areaData, flattenAreaData, makeLatLonToLocal, withoutNamedBuildings } from '../../components/new/activities/city3d/stylisedArea.js';
+import { areaLngLatBounds, pickArea } from '../../components/new/activities/city3d/hybridMap.js';
+import { standardConfig } from '../../utils/cityMap';
+
+describe('stylised map', () => {
+    it("terrain sampler interpolates and clamps", () => {
+      const h = makeTerrainSampler({ x_min: 0, z_min: 0, step: 10, cols: 2, rows: 2, heights: [0, 10, 20, 30] });
+      assert.equal(h(0, 0), 0);
+      assert.equal(h(5, 0), 5);
+      assert.equal(h(5, 5), 15);
+      assert.ok(Math.abs(h(500, 500) - 30) < 0.01);
+    });
+
+    it("NDVI ramp decodes grey as bare and darker green as denser", () => {
+      assert.equal(ndviFromRampPixel(60, 66), 0);
+      const grass = ndviFromRampPixel(110, 150);
+      const canopy = ndviFromRampPixel(25, 135);
+      assert.ok(grass > 0.06 && grass < 0.23);
+      assert.ok(canopy > 0.5);
+    });
+
+    it("canopy trees avoid existing trees and open lawns", () => {
+      const w = 100, hgt = 100;
+      const veg = { bounds: [0, 100, 0, 100], width: w, height: hgt, ndvi: new Float32Array(w * hgt).fill(0.6) };
+      const lawn = [[[0, 0], [50, 0], [50, 100], [0, 100]]];
+      const existing = [[75, 50, 10, 3, 0]];
+      const trees = canopyTrees(veg, { trees: existing, lawns: [lawn] }, { spacing: 7, keepAway: 6 });
+      assert.ok(trees.length > 20);
+      for (const [x, z] of trees) {
+        assert.ok(x > 50, "no trees on the lawn");
+        assert.ok(Math.hypot(x - 75, z - 50) >= 6, "keeps away from existing trees");
+      }
+      for (let i = 0; i < trees.length; i++)
+        for (let j = i + 1; j < trees.length; j++)
+          assert.ok(Math.hypot(trees[i][0] - trees[j][0], trees[i][1] - trees[j][1]) >= 6);
+    });
+
+    it("ground index keeps a bounding box per feature", () => {
+      const idx = indexGroundFeatures({ lawns: [[[[0, 0], [10, 0], [10, 5]]]], paths: [{ points: [[0, 0], [4, 4]], width: 2 }] });
+      assert.deepEqual(idx.lawns[0].box, [0, 10, 0, 5]);
+      assert.deepEqual(idx.paths[0].box, [-3, 7, -3, 7]);
+    });
+});
+
+describe('city areas in the 3D city map', () => {
+    const area = { id: 'sea', label: 'Open sea', origin: [0.5, 0.5] as [number, number], bounds: [-700, 700, -700, 700] as [number, number, number, number] };
+
+    it('maps an area to a geographic box that round-trips the local frame, and the camera picks it', () => {
+        const [w, s, e, n] = areaLngLatBounds(area);
+        const toLocal = makeLatLonToLocal(...area.origin);
+        const [x0, z0] = toLocal(s, w), [x1, z1] = toLocal(n, e);
+        expect(Math.abs(x0 - area.bounds[0])).toBeLessThan(0.01);
+        expect(Math.abs(x1 - area.bounds[1])).toBeLessThan(0.01);
+        expect(Math.abs(z0 - area.bounds[3])).toBeLessThan(0.01);
+        expect(Math.abs(z1 - area.bounds[2])).toBeLessThan(0.01);
+        expect(pickArea([area], 0.5, 0.5, 17)?.id).toBe('sea');
+        expect(pickArea([area], 0.5, 0.5, 12)).toBeNull();
+        expect(pickArea([area], 1.5, 0.5, 17)).toBeNull();
+    });
+
+    it('keeps named sets apart, drops them for Mapbox landmarks, and flattens to the ground', () => {
+        const pack = (arr: number[]) => Buffer.from(new Int16Array(arr).buffer).toString('base64');
+        const A = {
+            bounds: [-10, 10, -10, 10],
+            terrain: { x_min: -10, z_min: -10, step: 20, cols: 2, rows: 2, heights: [10, 10, 10, 10] },
+            buildingSets: [
+                { kind: 'plain', scale: 0.1, roof: pack([]), wall: pack([0, 100, 0, 10, 100, 0, 0, 200, 0]) },
+                { kind: 'plain', named: true, scale: 0.1, roof: pack([]), wall: pack([0, 100, 0, 10, 100, 0, 0, 200, 0]) },
+            ],
+        };
+        const d = areaData(A);
+        expect(d.buildings.map((s: { named: boolean }) => s.named)).toEqual([false, true]);
+        expect(withoutNamedBuildings(d).buildings).toHaveLength(1);
+        const f = flattenAreaData(d);
+        expect([...f.buildings[0].wall].map((v: number) => Math.round(v * 10) / 10)).toEqual([0, 0, 0, 1, 0, 0, 0, 10, 0]);
+        expect(f.terrain.heights.every((h: number) => h === 0)).toBe(true);
+    });
+
+    it('hides Mapbox buildings, facades and trees inside an area, never its landmarks', () => {
+        expect(standardConfig('day', true)).toMatchObject({ show3dBuildings: false, show3dFacades: false, show3dTrees: false, show3dLandmarks: true });
+        expect(standardConfig('night')).toMatchObject({ show3dBuildings: true, show3dFacades: true, show3dTrees: true, lightPreset: 'night' });
+    });
+});
