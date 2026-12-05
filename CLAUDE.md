@@ -62,6 +62,7 @@ docker compose up -d --build     # full stack (app :4921 -> 3000, db). Needs JWT
 | `backend_files/` | Express server (`server.js` ~1k lines of wiring, plus `records.js`, `recordRoutes.js`, `auth.js`, `settings.js`, `jobs.js`, `proxy.js`, `dbSchema.js`, `migrations/`, `tripKind.js`), upstream helpers (`upstream.js`, `geocodingChain.js`, `routeProxy.js`, `aviationStack.js`, `carrierMapping.js`, `integrationsTester.js`), the `test/` folder, and the Dockerfile |
 | `public/` | PWA icons, `manifest.json`, GeoJSON (`data/`), map styles, `airport-overlay.pmtiles` (gitignored and must be present locally) |
 | `docs/` | `logo-concepts/` (logo sources and generator scripts) |
+| `tools/city-areas/` | Offline Python builders of the 3D city map's open-data areas (Overture worldwide, UrbIS in Brussels); output is served from `MAP_AREAS_DIR` by `backend_files/mapAreas.js` (`GET /api/map/areas[/:id]`). See its README |
 | `scripts/bump-version.cjs` | Writes `v1.1-YYMMDD.N` to `version.ts` and `package.json` (the release line is the `RELEASE_LINE` constant at the top of the script) |
 | `dist/`, `scratch/` | Build output and an empty scratch dir. Both are untracked/ignored |
 
@@ -94,7 +95,7 @@ docker compose up -d --build     # full stack (app :4921 -> 3000, db). Needs JWT
 - There is no AI feature. The Gemini API (the trip AI guide, AI packing list and flight analysis, `/api/ai/generate`) and the CARTO basemap key were removed in 1.1; stored `googleGeminiApiKey` and `cartoApiKey` values in old settings and backups are ignored and dropped on the next save.
 - Most third-party API keys are stored in workspace settings and sent by the client as headers, for example `X-AeroDataBox-Key` and `X-OpenAIP-Key`. A key can also be set through env vars (`INTEGRATIONS_*`).
 
-**Env vars** (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV`, `STRUCTURED_LOGGING`, `ALLOW_SIGNUP`, `TRUST_PROXY`, `SESSION_TTL`, `DB_POOL_SIZE`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `API_CACHE_TTL_MS`, `FLIGHT_FETCH_TIMEOUT_MS`, `GLOBAL_DATA_REFRESH_MS`, `GEOCODE_CACHE_TTL_MS`, `EXTERNAL_FETCH_TIMEOUT_MS`, `INTEGRATIONS_*` (including `INTEGRATIONS_MAPBOX_TOKEN`), `FLIGHT_LOOKUP_FLIGHTSTATS` (`off` disables the keyless FlightStats source of the flight lookup). The frontend has no build-time settings.
+**Env vars** (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV`, `STRUCTURED_LOGGING`, `ALLOW_SIGNUP`, `TRUST_PROXY`, `SESSION_TTL`, `DB_POOL_SIZE`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `API_CACHE_TTL_MS`, `FLIGHT_FETCH_TIMEOUT_MS`, `GLOBAL_DATA_REFRESH_MS`, `GEOCODE_CACHE_TTL_MS`, `EXTERNAL_FETCH_TIMEOUT_MS`, `INTEGRATIONS_*` (including `INTEGRATIONS_MAPBOX_TOKEN`), `MAP_AREAS_DIR` (3D city map areas; compose mounts `MAP_AREAS_HOST_DIR`), `FLIGHT_LOOKUP_FLIGHTSTATS` (`off` disables the keyless FlightStats source of the flight lookup). The frontend has no build-time settings.
 
 ## Conventions
 

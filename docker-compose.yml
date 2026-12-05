@@ -12,6 +12,10 @@ services:
       - TRUST_PROXY=${TRUST_PROXY:-}
       - PUBLIC_URL=${PUBLIC_URL:-}
       - INTEGRATIONS_MAPBOX_TOKEN=${INTEGRATIONS_MAPBOX_TOKEN:-}
+      - MAP_AREAS_DIR=/app/areas
+    volumes:
+      # City areas for the 3D city map, built with tools/city-areas (read-only; a NAS folder works).
+      - ${MAP_AREAS_HOST_DIR:-./areas}:/app/areas:ro
     depends_on:
       db:
         condition: service_healthy
