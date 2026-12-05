@@ -278,16 +278,7 @@ def main() -> int:
         mp = lambda items, keys=("point", "signPoint", "a", "b"): [  # noqa: E731
             {**it, **{k: A.pt(it[k]) for k in keys if k in it and it[k]}} for it in items
         ]
-        out["crossings"] = mp(S.get("crossings", [])) or out["crossings"]
-        for key in ("kerbs", "trafficCalming", "giveWays", "sharrows", "parkingBays"):
-            out[key] = mp(S.get(key, []))
-        out["roadMarkings"] = mp(S.get("roadMarkings", [])) or out["roadMarkings"]
-        osm_furniture = mp(S.get("furniture", []))
-        if osm_furniture:
-            # Raw OpenStreetMap is the better source; keep world (Overture) pieces it does not already place nearby.
-            near = lambda f, g: f["kind"] == g["kind"] and (f["point"][0] - g["point"][0]) ** 2 + (f["point"][1] - g["point"][1]) ** 2 < 16  # noqa: E731
-            out["furniture"] = osm_furniture + [g for g in out.get("furniture") or [] if not any(near(f, g) for f in osm_furniture)]
-            out["stops"] = [{"point": f["point"], "angle": f.get("angle", 0)} for f in osm_furniture if f["kind"] in ("bus_stop", "tram_stop")]
+        W.apply_street_detail(out, S, mp)
         # S["lit"] marks lit road centre lines (night glow in the main viewer), not lamp posts.
         provenance["street"] = "openstreetmap"
     out["sources"] = provenance

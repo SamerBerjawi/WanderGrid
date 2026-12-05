@@ -30,7 +30,9 @@ import json
 import math
 import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -968,6 +970,72 @@ def vegetation_from_chm(chm, mpp: float, out_mpp: float = 2.0, gardens=None):
     return {"w": n, "h": n, "b64": base64.b64encode(b.tobytes()).decode("ascii")}
 
 
+# --------------------------------------------------------------------------- OpenStreetMap street detail
+STREET_DETAIL_KEYS = ("kerbs", "trafficCalming", "giveWays", "sharrows", "parkingBays")
+
+
+def apply_street_detail(out: dict, S: dict, mp=lambda items: items) -> bool:
+    """Put street_detail.cjs output (kerbs, markings, crossings, furniture from raw OpenStreetMap) into an area.
+
+    `mp` maps the items' points into the area frame. World furniture that OpenStreetMap does not already place nearby
+    is kept. Returns whether there was anything to apply."""
+    if not S:
+        return False
+    out["crossings"] = mp(S.get("crossings", [])) or out.get("crossings", [])
+    for key in STREET_DETAIL_KEYS:
+        out[key] = mp(S.get(key, [])) or out.get(key, [])
+    out["roadMarkings"] = mp(S.get("roadMarkings", [])) or out.get("roadMarkings", [])
+    osm_furniture = mp(S.get("furniture", []))
+    if osm_furniture:
+        near = lambda f, g: f["kind"] == g["kind"] and (f["point"][0] - g["point"][0]) ** 2 + (f["point"][1] - g["point"][1]) ** 2 < 16  # noqa: E731
+        out["furniture"] = osm_furniture + [g for g in out.get("furniture") or [] if not any(near(f, g) for f in osm_furniture)]
+        out["stops"] = [{"point": f["point"], "angle": f.get("angle", 0)} for f in osm_furniture if f["kind"] in ("bus_stop", "tram_stop")] or out.get("stops", [])
+    return True
+
+
+def osm_street_detail(frame: Frame, cache_root: Path, cache: Path, surfaces: list) -> dict | None:
+    """Street detail for a world area: raw OpenStreetMap cut from a Geofabrik extract (osm_local.py), run through
+    street_detail.cjs over our street surfaces, all in the area's local frame. None when Node, the extract or the
+    cut is unavailable (the area keeps the Overture-based detail)."""
+    node = shutil.which("node")
+    if not node or not any(sf["kind"] == "asphalt" for sf in surfaces):
+        return None
+    try:
+        import osm_local  # noqa: PLC0415
+
+        osm_path = cache / "osm.json"
+        if not osm_path.is_file() and not osm_local.osm_for_bbox(frame.bbox_ll(30.0), cache_root, osm_path):
+            return None
+        data = json.loads(osm_path.read_text(encoding="utf-8"))
+        # street_detail.cjs takes planar metres with y north and an origin: give it ours (x east, y = -z).
+        for el in data.get("elements", []):
+            if el.get("type") == "node" and "lon" in el:
+                x, z = frame.ll_to_local(el["lon"], el["lat"])
+                el["x"], el["y"] = x, -z
+        projected = cache / "osm_local.json"
+        projected.write_text(json.dumps(data), encoding="utf-8")
+        kinds = {"asphalt": "S", "paving": "SW"}
+        fc = {"type": "FeatureCollection", "features": [
+            {"type": "Feature", "properties": {"TYPE": kinds[sf["kind"]], "LVL": 0},
+             "geometry": {"type": "Polygon", "coordinates": [[[x, -z] for x, z in ring] for ring in sf["rings"]]}}
+            for sf in surfaces if sf["kind"] in kinds
+        ]}
+        surf = cache / "surfaces_local.geojson"
+        surf.write_text(json.dumps(fc), encoding="utf-8")
+        out = cache / "street_detail.json"
+        proc = subprocess.run(
+            [node, str(Path(__file__).resolve().parent / "street_detail.cjs"), str(surf), str(projected), "0", "0", str(frame.half), str(out)],
+            capture_output=True, text=True, timeout=600,
+        )
+        if proc.returncode != 0:
+            print(f"[world] warning: street detail failed ({(proc.stderr or proc.stdout).strip()[-200:]})", flush=True)
+            return None
+        return json.loads(out.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        print(f"[world] warning: OpenStreetMap street detail skipped ({exc})", flush=True)
+        return None
+
+
 # --------------------------------------------------------------------------- main
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -1002,6 +1070,10 @@ def main() -> int:
     feats["crossings"] = snap_crossings(feats["crossings"], asphalt)
     kerbside(feats["furniture"], asphalt)
     feats["roadMarkings"] = road_paint(frame, segments, asphalt)
+    # Kerbs, markings, crossings and furniture from raw OpenStreetMap (merge.py does this for Brussels squares).
+    street_src = None
+    if not args.to_cache and apply_street_detail(feats, osm_street_detail(frame, args.cache, cache, surfaces)):
+        street_src = "openstreetmap"
 
     osm_trees = []
     for r in land:
@@ -1046,7 +1118,7 @@ def main() -> int:
         "vegetation": veg,
         "canopyPlanted": True,
         "canopyCount": n_canopy,
-        "sources": {"overture": OVERTURE_RELEASE, "canopy": "meta-wri-chm-v1" if chm is not None else None, "buildings": bstats},
+        "sources": {"overture": OVERTURE_RELEASE, "canopy": "meta-wri-chm-v1" if chm is not None else None, "buildings": bstats, "street": street_src},
         **feats,
     }
     if args.to_cache:

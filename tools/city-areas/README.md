@@ -94,6 +94,9 @@ contains the square (Belgium, or a region of a larger country) is downloaded onc
 `OSM_EXTRACT_MAX_AGE_DAYS` (30), and each square is cut out of it with osmium-tool. Without osmium-tool or pyosmium,
 or when that fails, the public Overpass servers are asked instead. `BUILDER_WORKERS` (default 2) squares are built
 at the same time; they share the index, the UrbIS and the Geofabrik downloads under file locks.
+Squares outside Brussels get the same OpenStreetMap street detail (kerbs, crossings, give-way and cycle marks,
+parking bays, furniture) when Node and the extract are available: `world.py` runs `street_detail.cjs` over its own
+street surfaces.
 
 ## Tests
 
