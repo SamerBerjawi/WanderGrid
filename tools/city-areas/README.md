@@ -5,6 +5,15 @@ own open-data 3D: buildings, trees, ground and street detail. These tools build 
 lists and serves them to signed-in members (`GET /api/map/areas`, `GET /api/map/areas/:id`, `backend_files/mapAreas.js`)
 from the folder `MAP_AREAS_DIR` (with docker compose: `MAP_AREAS_HOST_DIR`, default `./areas`, mounted read-only).
 
+With Portainer or any compose file, mount the folder holding the area files and point the server at it:
+
+```yaml
+    environment:
+      - MAP_AREAS_DIR=/app/areas
+    volumes:
+      - /path/on/the/nas/wandergrid:/app/areas:ro
+```
+
 Each area is `<id>.json` (positions in metres around its centre `origin` [lat, lon]: x east, z south, y up;
 building sets are base64 Int16 triangle soups) plus a row in `index.json`, which the tools keep up to date.
 
