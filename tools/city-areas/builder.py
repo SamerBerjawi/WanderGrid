@@ -117,6 +117,8 @@ BRUSSELS_LL = (4.24, 50.76, 4.49, 50.92)
 
 
 def run_step(script: str, args: list[str]) -> subprocess.CompletedProcess:
+    # Steps print only when they finish, and a first Brussels square downloads UrbIS communes for a while.
+    print(f"[builder] {args[0]}: {script} ...", flush=True)
     proc = subprocess.run([sys.executable, str(HERE / script), *args], capture_output=True, text=True, timeout=BUILD_TIMEOUT_S, cwd=str(HERE))
     for line in proc.stdout.strip().splitlines()[:-1]:
         # Warnings, and brussels.py's per-source lines (what UrbIS, MobiGIS and OpenStreetMap gave or why not).
@@ -234,7 +236,7 @@ class Handler(BaseHTTPRequestHandler):
         self._send(202, public(job))
 
     def log_message(self, fmt: str, *args) -> None:  # quieter than the default
-        if not self.path.startswith("/health"):
+        if not self.path.startswith(("/health", "/queue")):
             sys.stderr.write(f"[builder] {self.command} {self.path} {args[1] if len(args) > 1 else ''}\n")
 
 
