@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import mapboxgl from 'mapbox-gl';
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { MapPath } from '../../../utils/activityMap';
-import { groupColorExpression, isTokenError, routesGeoJson, standardConfig, type LightPreset } from '../../../utils/cityMap';
+import { CITY_MIN_ZOOM, groupColorExpression, isTokenError, routesGeoJson, standardConfig, type LightPreset } from '../../../utils/cityMap';
 
 /**
  * Hike, Bike, Run: the 3D city map. Mapbox Standard (Mapbox GL JS v3) with 3D buildings, facades and landmark
@@ -15,6 +15,7 @@ interface Props {
     token: string;
     paths: MapPath[];
     explored: GeoJSON.FeatureCollection | null;
+    /** Where to open: the busiest explored neighbourhood (utils/cityMap.ts cityFocus), else the routes. */
     bounds: [[number, number], [number, number]] | null;
     /** Sport group to CSS colour. */
     colors: Record<string, string>;
@@ -37,8 +38,10 @@ export const ActivityCityMap: React.FC<Props> = ({ token, paths, explored, bound
     const fit = (map: mapboxgl.Map, b: Props['bounds']) => {
         if (!b) return;
         const [[w, s], [e, n]] = b;
-        if (e - w < 1e-6 && n - s < 1e-6) map.jumpTo({ center: [w, s], zoom: 15 });
-        else map.fitBounds(b, { padding: 40, maxZoom: 16, pitch: 55, duration: 0 });
+        if (e - w < 1e-6 && n - s < 1e-6) { map.jumpTo({ center: [w, s], zoom: 15, pitch: 55 }); return; }
+        const cam = map.cameraForBounds(b, { padding: 40, maxZoom: 16 });
+        // Tilted and zoomed out, a 3D map is all sky and haze: stay at street level.
+        map.jumpTo({ center: cam?.center ?? [(w + e) / 2, (s + n) / 2], zoom: Math.max(CITY_MIN_ZOOM, cam?.zoom ?? CITY_MIN_ZOOM), pitch: 55, bearing: -15 });
     };
 
     /* ------------------------------------------------------------------ map lifecycle */

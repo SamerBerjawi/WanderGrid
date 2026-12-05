@@ -3,6 +3,7 @@
  * configuration per light, and the routes as GeoJSON. The stylised buildings, trees and street detail of the
  * Traquets build come later as a custom layer; this map is Mapbox Standard with the activities on top.
  */
+import { cellToBoundary, cellToParent } from 'h3-js';
 import type { MapPath } from './activityMap';
 
 export const LIGHT_PRESETS = [
@@ -41,3 +42,36 @@ export const isTokenError = (e: unknown): boolean => {
     const err = (e as { error?: { status?: number; message?: string } })?.error;
     return err?.status === 401 || err?.status === 403 || /access token|invalid token|not authori[sz]ed|unauthori[sz]ed|forbidden/i.test(err?.message || '');
 };
+
+/** H3 resolution of the "neighbourhood" the 3D city map opens on: about 36 km², a few kilometres across. */
+const FOCUS_RES = 6;
+
+/**
+ * Where the 3D city map opens: the bounds of the explored hexes in the neighbourhood with the most of them (usually
+ * where the member lives). Framing every route instead would zoom out to a whole country or continent, where a
+ * tilted 3D map shows only haze. Null without cells.
+ */
+export const cityFocus = (cells: string[]): [[number, number], [number, number]] | null => {
+    if (cells.length === 0) return null;
+    const groups = new Map<string, string[]>();
+    for (const c of cells) {
+        let parent: string;
+        try { parent = cellToParent(c, FOCUS_RES); } catch { continue; }
+        const g = groups.get(parent);
+        if (g) g.push(c); else groups.set(parent, [c]);
+    }
+    let best: string[] | undefined;
+    for (const g of groups.values()) if (!best || g.length > best.length) best = g;
+    if (!best) return null;
+    let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+    for (const c of best) for (const [lat, lng] of cellToBoundary(c)) {
+        if (lng < w) w = lng;
+        if (lng > e) e = lng;
+        if (lat < s) s = lat;
+        if (lat > n) n = lat;
+    }
+    return [[w, s], [e, n]];
+};
+
+/** The 3D city map is for streets and buildings: it never opens further out than this. */
+export const CITY_MIN_ZOOM = 12.5;

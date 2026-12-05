@@ -1,6 +1,7 @@
 // Hike, Bike, Run 3D city map helpers. Routes here are made up (in the ocean off 0,0).
 import { describe, expect, it } from 'vitest';
-import { groupColorExpression, isLightPreset, isTokenError, routesGeoJson, standardConfig } from '../../utils/cityMap';
+import { gridDisk, latLngToCell } from 'h3-js';
+import { cityFocus, groupColorExpression, isLightPreset, isTokenError, routesGeoJson, standardConfig } from '../../utils/cityMap';
 
 describe('cityMap', () => {
     it('configures Standard for a light with 3D buildings and landmarks', () => {
@@ -23,5 +24,15 @@ describe('cityMap', () => {
         expect(isTokenError({ error: { message: 'Not Authorized - Invalid Token' } })).toBe(true);
         expect(isTokenError({ error: { message: 'A valid access token is required' } })).toBe(true);
         expect(isTokenError({ error: { status: 404 } })).toBe(false);
+    });
+
+    it('opens on the neighbourhood with the most explored hexes', () => {
+        const home = gridDisk(latLngToCell(0.1, 0.1, 10), 3);
+        const trip = gridDisk(latLngToCell(10.1, 20.1, 10), 1);
+        const b = cityFocus([...trip, ...home])!;
+        expect(b[0][0]).toBeGreaterThan(0.08);
+        expect(b[1][0]).toBeLessThan(0.12);
+        expect(b[1][1] - b[0][1]).toBeLessThan(0.02);
+        expect(cityFocus([])).toBeNull();
     });
 });

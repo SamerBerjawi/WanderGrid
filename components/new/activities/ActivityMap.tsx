@@ -11,7 +11,7 @@ import { getEffectiveBasemap, type EffectiveBasemap } from '../../../types/mapAp
 import { initMapLibre } from '../map/mapEngineInit';
 import { ACTIVITY_BASEMAPS, exploredCells, exploredGeoJson, isActivityBasemap, mapPaths, pathsBounds, type ActivityBasemap, type MapPath } from '../../../utils/activityMap';
 import { formatDistance, sportLabel, type SportGroup } from '../../../utils/activityStats';
-import { LIGHT_PRESETS, isLightPreset, type LightPreset } from '../../../utils/cityMap';
+import { LIGHT_PRESETS, cityFocus, isLightPreset, type LightPreset } from '../../../utils/cityMap';
 import { formatDate } from '../../../utils/formatters';
 import { RpChip } from '../ui';
 import { Hexagon } from '../../ui/hugeicons';
@@ -128,6 +128,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
     const cells = useMemo(() => exploredCells(activities), [activities]);
     const explored = useMemo(() => (prefs.hexes ? exploredGeoJson(cells) : null), [cells, prefs.hexes]);
     const bounds = useMemo(() => pathsBounds(paths), [paths]);
+    const cityBounds = useMemo(() => cityFocus(cells) ?? bounds, [cells, bounds]);
     const byId = useMemo(() => new Map(activities.map(a => [a.id, a])), [activities]);
 
     const city = prefs.basemap === 'city3d' && !!mapboxToken && !tokenRefused;
@@ -301,7 +302,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                 </div>
             </div>
             <div className="relative h-[22rem] overflow-hidden rounded-rp-inset bg-rp-inset sm:h-[28rem]">
-                <div ref={containerRef} className={cn('h-full w-full', city && 'invisible')} role="region" aria-label="Map of your activities" aria-hidden={city || undefined} />
+                <div ref={containerRef} className={cn('h-full w-full', city && 'hidden')} role="region" aria-label="Map of your activities" aria-hidden={city || undefined} />
                 {city ? (
                     <div className="absolute inset-0">
                         <Suspense fallback={<p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">Loading the 3D city map</p>}>
@@ -309,7 +310,7 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                                 token={mapboxToken!}
                                 paths={paths}
                                 explored={explored}
-                                bounds={bounds}
+                                bounds={cityBounds}
                                 colors={cityColors}
                                 exploredColor={`rgb(${(prefs.light === 'dusk' || prefs.light === 'night' ? palette.mustard : palette.ink).join(',')})`}
                                 lightPreset={prefs.light}
