@@ -44,6 +44,7 @@ const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   aeroDataBoxEndpoint: 'rapidapi',
   openAipApiKey: '',
   brandfetchApiKey: '',
+  mapboxAccessToken: '',
   masterPackingList: DEFAULT_MASTER_LIST,
   carriers: [],
   defaultTravelClass: 'Economy',
@@ -1063,7 +1064,7 @@ class DataService {
               const mergedSettings = mode === 'merge'
                   ? { ...DEFAULT_WORKSPACE_SETTINGS, ...currentSettings, ...data.workspaceSettings }
                   : { ...DEFAULT_WORKSPACE_SETTINGS, ...data.workspaceSettings };
-              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey'];
+              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey', 'mapboxAccessToken'];
               keysToCheck.forEach(k => {
                   if (!mergedSettings[k] && currentSettings && currentSettings[k]) {
                       mergedSettings[k] = currentSettings[k];
@@ -1844,6 +1845,12 @@ class DataService {
     try { return await fn(); } finally { this.quietDepth--; }
   }
   async deleteVisited(id: string): Promise<void> { await this.fetch(`/visited/${id}`, { method: 'DELETE' }); }
+  /** The map configuration for the 3D city map: the public Mapbox token, or null when there is none. */
+  async getMapConfig(): Promise<{ mapboxToken: string | null }> {
+    if (this._useApi) return (await this.fetch<{ mapboxToken: string | null }>('/map/config')) || { mapboxToken: null };
+    const token = String((await this.getWorkspaceSettings()).mapboxAccessToken || '').trim();
+    return { mapboxToken: /^pk\.[A-Za-z0-9_.-]{20,}$/.test(token) ? token : null };
+  }
   async getWorkspaceSettings(): Promise<WorkspaceSettings> {
     const cached = this.settingsCache;
     if (cached && Date.now() - cached.at < DataService.SETTINGS_TTL_MS) return structuredClone(cached.value);

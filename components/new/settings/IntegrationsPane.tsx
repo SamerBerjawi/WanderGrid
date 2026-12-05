@@ -29,6 +29,7 @@ const KEY_SERVICES: KeyService[] = [
     { id: 'aviationstack', label: 'AviationStack', purpose: 'Flight lookup by number and date', icon: Airplane, field: 'aviationStackApiKey', secret: true, test: 'aviationstack', docs: 'https://aviationstack.com' },
     { id: 'aerodatabox', label: 'AeroDataBox', purpose: 'Gates, terminals, schedules and aircraft', icon: Database, field: 'aeroDataBoxApiKey', secret: true, test: 'aerodatabox', docs: 'https://aerodatabox.com' },
     { id: 'openaip', label: 'OpenAIP', purpose: 'Airspaces and navigation aids on the map', icon: Compass, field: 'openAipApiKey', secret: true, test: 'openaip', docs: 'https://www.openaip.net' },
+    { id: 'mapbox', label: 'Mapbox', purpose: '3D city map on Hike, Bike, Run. Use a public token (pk.) restricted to this site', icon: MapPin, field: 'mapboxAccessToken', secret: false, docs: 'https://account.mapbox.com/access-tokens/' },
     { id: 'brandfetch', label: 'Brandfetch', purpose: 'Airline and hotel logos', icon: Globe, field: 'brandfetchApiKey', secret: false, test: 'brandfetch', docs: 'https://brandfetch.com/developers' },
 ];
 
@@ -93,6 +94,8 @@ const KeySheet: React.FC<{
     const save = async () => {
         const c = changes();
         if (Object.keys(c).length === 0) { setError('Paste a key first.'); throw new Error('Nothing to save'); }
+        // The Mapbox token reaches every member's browser, so only a public one is accepted (the server checks too).
+        if (service.field === 'mapboxAccessToken' && !/^pk\./.test(draft.trim())) { setError('Use a public Mapbox token: it starts with pk.'); throw new Error('Not a public token'); }
         setError('');
         try {
             await onSave(c);

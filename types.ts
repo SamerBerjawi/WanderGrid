@@ -611,6 +611,8 @@ export interface WorkspaceSettings {
     aeroDataBoxEndpoint?: 'rapidapi' | 'direct';
     openAipApiKey?: string;
     brandfetchApiKey?: string;
+    /** Public Mapbox token (pk.) for the 3D city map on Hike, Bike, Run; readable by members, like the Brandfetch id. */
+    mapboxAccessToken?: string;
     masterPackingList?: PackingItem[]; // Global packing list template
     carriers?: Carrier[]; // Manageable custom carriers list
     defaultTravelClass?: 'Economy' | 'Premium Economy' | 'Business' | 'First';

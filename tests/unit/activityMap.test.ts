@@ -43,6 +43,7 @@ describe('activityMap', () => {
 
     it('knows its basemaps', () => {
         expect(isActivityBasemap('satellite')).toBe(true);
+        expect(isActivityBasemap('city3d')).toBe(true);
         expect(isActivityBasemap('3d')).toBe(false);
     });
 

@@ -124,5 +124,15 @@ _Nothing open._
   version), so hundreds of routes load in about a megabyte. The hexes are merged into one MultiPolygon
   (`h3-js` `cellsToMultiPolygon`) and drawn by MapLibre under the labels; deck.gl draws the routes. A hex is a pixel
   or two when a whole region is in view, so the shade matters once zoomed in. The 3D (Traquets) basemap comes later.
+- **3D city map (2026-12-05):** a "3D city" basemap on the Map card, offered when the workspace has a Mapbox token.
+  It is Mapbox Standard in Mapbox GL JS v3 (`mapbox-gl` pinned to 3.36.1, in its own same-origin frame `city-map.html`, since MapLibre and Mapbox GL in one window break Mapbox's worker messages), because Standard's
+  3D buildings, facades and landmark models render only there, not in MapLibre; so it is a separate map
+  (`components/new/activities/ActivityCityMap.tsx`) with the routes and explored hexes as its own layers, and the
+  light is Day, Dawn, Dusk or Night (Standard's `lightPreset`). The token is public (`pk.`; `sk.` is refused when
+  saved and never handed out), set by an admin in Settings > Integrations or by the host as
+  `INTEGRATIONS_MAPBOX_TOKEN`, and read by members from `GET /api/map/config`. Mapbox bills per map load, so the map
+  is created once while the option is on. Mapbox tiles and models are not stored, proxied or cached by the service
+  worker. Next steps from the Traquets handoff: open-data area bundles served by the server, then the stylised
+  (watercolour) buildings, trees and street detail as a custom layer inside this map.
 
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

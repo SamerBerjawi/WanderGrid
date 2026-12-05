@@ -11,6 +11,7 @@ services:
       - ALLOW_SIGNUP=${ALLOW_SIGNUP:-false}
       - TRUST_PROXY=${TRUST_PROXY:-}
       - PUBLIC_URL=${PUBLIC_URL:-}
+      - INTEGRATIONS_MAPBOX_TOKEN=${INTEGRATIONS_MAPBOX_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy
