@@ -10,7 +10,7 @@ WanderGrid is a self-hosted travel planner, flight log and leave manager. It has
 - React 19.2 / react-dom 19.2, TypeScript ~5.8, Vite 6.2 with `@vitejs/plugin-react` 5, `vite-plugin-pwa` 1.3 (Workbox generateSW)
 - Tailwind CSS 3.4 + PostCSS/autoprefixer (single compiled config; no CDN); `clsx`, `tailwind-merge`; global CSS in `styles.css`. Classes built at runtime must be safelisted in `tailwind.config.js`
 - UI: `@hugeicons/react` + `@hugeicons/core-free-icons` (stroke-rounded; app imports go through `components/ui/hugeicons.tsx`, an adapter keeping the `size`/`weight`/`className` API), `motion` 12 (`motion/react`), `@number-flow/react`, `@dnd-kit/*`
-- Maps/geo: `maplibre-gl` 6.4, `deck.gl` 9.4 (with luma.gl ~9.4.2; keep the `@luma.gl/*` pins and overrides in `package.json` on one line, or the map crashes with a shadertools assertion), `pmtiles` 4.5, `d3` 7, `searoute-js`, `@mapbox/mapbox-gl-rtl-text`. `mapbox-gl` 3.36.1 (pinned; Mapbox terms, not open source) only for the 3D city map on Hike, Bike, Run, which runs in its own page `city-map.html` inside an iframe (MapLibre and Mapbox GL break each other in one window; a second Vite input)
+- Maps/geo: `maplibre-gl` 6.4, `deck.gl` 9.4 (with luma.gl ~9.4.2; keep the `@luma.gl/*` pins and overrides in `package.json` on one line, or the map crashes with a shadertools assertion), `pmtiles` 4.5, `d3` 7, `searoute-js`, `@mapbox/mapbox-gl-rtl-text`. `mapbox-gl` 3.36.1 (pinned; Mapbox terms, not open source) only for the 3D city map on Hike, Bike, Run, which runs in its own page `city-map.html` inside an iframe (MapLibre and Mapbox GL break each other in one window; a second Vite input). Inside a city area (`tools/city-areas`) the frame also draws our open-data 3D with `three` 0.170.0 (pinned) as a Mapbox custom layer (`components/new/activities/city3d/`, plain JS ported from Traquets, watercolour theme)
 - Charts: `@visx/*`. Data I/O: `xlsx`
 - `.npmrc` sets `legacy-peer-deps=true`. Peer conflicts are expected.
 
@@ -62,6 +62,7 @@ docker compose up -d --build     # full stack (app :4921 -> 3000, db). Needs JWT
 | `backend_files/` | Express server (`server.js` ~1k lines of wiring, plus `records.js`, `recordRoutes.js`, `auth.js`, `settings.js`, `jobs.js`, `proxy.js`, `dbSchema.js`, `migrations/`, `tripKind.js`), upstream helpers (`upstream.js`, `geocodingChain.js`, `routeProxy.js`, `aviationStack.js`, `carrierMapping.js`, `integrationsTester.js`), the `test/` folder, and the Dockerfile |
 | `public/` | PWA icons, `manifest.json`, GeoJSON (`data/`), map styles, `airport-overlay.pmtiles` (gitignored and must be present locally) |
 | `docs/` | `logo-concepts/` (logo sources and generator scripts) |
+| `tools/city-areas/` | Offline Python builders of the 3D city map's open-data areas (Overture worldwide, UrbIS in Brussels); output is served from `MAP_AREAS_DIR` by `backend_files/mapAreas.js` (`GET /api/map/areas[/:id]`). See its README |
 | `scripts/bump-version.cjs` | Writes `v1.1-YYMMDD.N` to `version.ts` and `package.json` (the release line is the `RELEASE_LINE` constant at the top of the script) |
 | `dist/`, `scratch/` | Build output and an empty scratch dir. Both are untracked/ignored |
 
@@ -94,7 +95,7 @@ docker compose up -d --build     # full stack (app :4921 -> 3000, db). Needs JWT
 - There is no AI feature. The Gemini API (the trip AI guide, AI packing list and flight analysis, `/api/ai/generate`) and the CARTO basemap key were removed in 1.1; stored `googleGeminiApiKey` and `cartoApiKey` values in old settings and backups are ignored and dropped on the next save.
 - Most third-party API keys are stored in workspace settings and sent by the client as headers, for example `X-AeroDataBox-Key` and `X-OpenAIP-Key`. A key can also be set through env vars (`INTEGRATIONS_*`).
 
-**Env vars** (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV`, `STRUCTURED_LOGGING`, `ALLOW_SIGNUP`, `TRUST_PROXY`, `SESSION_TTL`, `DB_POOL_SIZE`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `API_CACHE_TTL_MS`, `FLIGHT_FETCH_TIMEOUT_MS`, `GLOBAL_DATA_REFRESH_MS`, `GEOCODE_CACHE_TTL_MS`, `EXTERNAL_FETCH_TIMEOUT_MS`, `INTEGRATIONS_*` (including `INTEGRATIONS_MAPBOX_TOKEN`), `FLIGHT_LOOKUP_FLIGHTSTATS` (`off` disables the keyless FlightStats source of the flight lookup). The frontend has no build-time settings.
+**Env vars** (see `.env.example`): `DATABASE_URL`, `JWT_SECRET`, `PORT`, `NODE_ENV`, `STRUCTURED_LOGGING`, `ALLOW_SIGNUP`, `TRUST_PROXY`, `SESSION_TTL`, `DB_POOL_SIZE`, `DB_CONNECTION_TIMEOUT_MS`, `DB_STATEMENT_TIMEOUT_MS`, `API_CACHE_TTL_MS`, `FLIGHT_FETCH_TIMEOUT_MS`, `GLOBAL_DATA_REFRESH_MS`, `GEOCODE_CACHE_TTL_MS`, `EXTERNAL_FETCH_TIMEOUT_MS`, `INTEGRATIONS_*` (including `INTEGRATIONS_MAPBOX_TOKEN`), `MAP_AREAS_DIR` (3D city map areas; compose mounts `MAP_AREAS_HOST_DIR`), `FLIGHT_LOOKUP_FLIGHTSTATS` (`off` disables the keyless FlightStats source of the flight lookup). The frontend has no build-time settings.
 
 ## Conventions
 
