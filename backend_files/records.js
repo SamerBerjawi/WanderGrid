@@ -3,6 +3,7 @@
 // CRUD handlers behind /api/<collection>. Moved out of server.js unchanged (decision D-07).
 const TRANSPORT_MODES = ['Flight', 'Train', 'Bus', 'Car Rental', 'Personal Car', 'Cruise', 'Ferry'];
 const { LEAVE_STATES } = require('./leaveEntries');
+const { cachedMapTrack } = require('./mapTrack');
 // Hike, Bike, Run (D-09): where an activity came from, and the bounds a stored activity must stay inside.
 const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'manual'];
 const ACTIVITY_LIMITS = { trackChars: 600000, cells: 40000, distanceM: 2e6, durationS: 30 * 86400, elevationM: 30000, heartRate: 300, calories: 100000 };
@@ -400,6 +401,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       if (table === 'activities' && fields === 'summary') records = records.map(activitySummary);
       // The page's exploration stats need every cell but no track: tracks are most of the bytes.
       else if (table === 'activities' && fields === 'cells') records = records.map(r => ({ ...activitySummary(r), cells: Array.isArray(r.cells) ? r.cells : [] }));
+      // The activity map: each route simplified to a few thousand characters, no cells.
+      else if (table === 'activities' && fields === 'map') records = records.map(r => ({ ...activitySummary(r), mapTrack: cachedMapTrack(r) }));
       res.json(records);
     } catch (err) {
       sendError(res, err, 500, `Failed to retrieve ${table}`);

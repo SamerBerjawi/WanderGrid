@@ -666,6 +666,9 @@ export interface SportActivity {
 /** List-view form of an activity (`?fields=summary`): no track or cells. */
 export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells'> & { hasTrack: boolean; cellCount: number; /** Only with `?fields=cells`. */ cells?: string[] };
 
+/** Map form of an activity (`?fields=map`): a summary with the route simplified to a few thousand characters. */
+export type SportActivityMapItem = SportActivitySummary & { mapTrack?: string };
+
 export type CountryResidenceStatus = 'lived_past' | 'lived_current' | 'visited' | 'layover' | 'wishlist';
 
 export interface VisitedItem {

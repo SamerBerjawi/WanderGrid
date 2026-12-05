@@ -1,6 +1,7 @@
 
 import { parseFeedOptions, type FeedOptions } from '../utils/icsContext';
-import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary } from '../types';
+import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivityMapItem } from '../types';
+import { mapTrackOf } from '../utils/activityTrack';
 import { convertTripLeave } from '../utils/leaveEntry';
 import { convertLegacyUser, policiesFromTypes } from '../utils/leaveSettings';
 import { tripKind } from '../utils/tripKind';
@@ -1508,13 +1509,18 @@ class DataService {
   }
   /* ------------------------ activities (Hike, Bike, Run) ------------------------ */
 
-  /** The caller's activities plus any others shared with them. `summary` leaves out tracks and cells (much smaller). */
-  async getActivities(options: { summary?: boolean; cells?: boolean } = {}): Promise<SportActivity[] | SportActivitySummary[]> {
-    const fields = options.cells ? 'cells' : options.summary ? 'summary' : '';
+  /**
+   * The caller's activities plus any others shared with them. `summary` leaves out tracks and cells (much smaller),
+   * `cells` keeps the cells, and `map` swaps the track for a light copy for the activity map.
+   */
+  async getActivities(options: { summary?: boolean; cells?: boolean; map?: boolean } = {}): Promise<SportActivity[] | SportActivitySummary[] | SportActivityMapItem[]> {
+    const fields = options.map ? 'map' : options.cells ? 'cells' : options.summary ? 'summary' : '';
     const list = (await this.fetch<any[]>(fields && this._useApi ? `/activities?fields=${fields}` : '/activities')) || [];
     if (!fields || this._useApi) return list;
     return list.map(({ track, cells, ...rest }: SportActivity) => ({
-      ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0, ...(options.cells ? { cells: cells || [] } : {}),
+      ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0,
+      ...(options.cells ? { cells: cells || [] } : {}),
+      ...(options.map ? { mapTrack: mapTrackOf(track) } : {}),
     }));
   }
   async addActivity(activity: SportActivity): Promise<SportActivity> {

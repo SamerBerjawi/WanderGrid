@@ -156,3 +156,20 @@ export const compactTrack = (points: TrackPoint[], maxChars = TRACK_CHAR_BUDGET)
     }
     return encoded;
 };
+
+/** Size budget of the light route copy the activity map draws (`?fields=map`; backend_files/mapTrack.js). */
+export const MAP_TRACK_CHARS = 3000;
+
+/** A stored track simplified for the overview map: from about 10 m of tolerance, doubled until it fits. */
+export const mapTrackOf = (track: string | undefined, maxChars = MAP_TRACK_CHARS): string | undefined => {
+    if (!track) return undefined;
+    const coords = decodePolyline(track);
+    if (coords.length < 2) return undefined;
+    let tolerance = 0.0001;
+    let encoded = encodePolyline(simplifyPath(coords, tolerance));
+    while (encoded.length > maxChars && tolerance < 1) {
+        tolerance *= 2;
+        encoded = encodePolyline(simplifyPath(coords, tolerance));
+    }
+    return encoded;
+};
