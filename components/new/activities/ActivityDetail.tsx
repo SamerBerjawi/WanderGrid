@@ -14,7 +14,7 @@ import {
 } from '../../../utils/activityDetail';
 import { AreaChart } from '../../bklit/area-chart';
 import {
-    ArrowsClockwise, ArrowsMerge, Flag, Trash, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
+    ArrowsClockwise, ArrowsMerge, Clock, Flag, Flame, Hourglass, Trash, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Pulse, Speedometer, Trophy, X, type Icon,
 } from '../../ui/hugeicons';
 import { useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
@@ -46,7 +46,37 @@ const SKINS: Record<SportGroup, Skin> = {
 };
 const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', apple: 'From Apple Health', manual: 'Added by hand' };
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
-const ZONE_OPACITY = ['opacity-25', 'opacity-40', 'opacity-60', 'opacity-80', 'opacity-100'];
+/** Zone colours, cool to hot. */
+const ZONE_FILL = ['bg-rp-navy', 'bg-rp-sea', 'bg-rp-green', 'bg-rp-mustard', 'bg-rp-rust'];
+
+/**
+ * One colour per kind of figure, the same in the key figures, the chart titles and the charts (UI decision 348):
+ * time navy, pace and speed sea, climb and elevation green, heart rate rust, calories and cadence plum, power
+ * ochre. Charts, splits, zones and best efforts sit on surface panels so the colours read on every sport's card.
+ */
+type Hue = 'navy' | 'sea' | 'green' | 'rust' | 'mustard' | 'plum' | 'ochre';
+const HUE_DOT: Record<Hue, string> = {
+    navy: 'bg-rp-navy text-rp-paper', sea: 'bg-rp-sea text-rp-paper', green: 'bg-rp-green text-rp-paper', rust: 'bg-rp-rust text-rp-paper',
+    mustard: 'bg-rp-mustard text-rp-on-mustard', plum: 'bg-rp-plum text-rp-paper', ochre: 'bg-rp-ochre text-rp-paper',
+};
+const FACT_STYLE: Record<string, { icon: Icon; hue: Hue }> = {
+    'Moving time': { icon: Clock, hue: 'navy' },
+    'Avg pace': { icon: Speedometer, hue: 'sea' },
+    'Avg speed': { icon: Speedometer, hue: 'sea' },
+    Climb: { icon: Mountains, hue: 'green' },
+    Elapsed: { icon: Hourglass, hue: 'navy' },
+    'Avg heart rate': { icon: Heart, hue: 'rust' },
+    'Max heart rate': { icon: Pulse, hue: 'rust' },
+    Calories: { icon: Flame, hue: 'plum' },
+};
+/** A surface panel inside the card: ink text on the page's surface colour, so chart colours keep their contrast. */
+const PANE = 'bg-rp-surface text-rp-ink';
+/** A small filled circle with an icon, in a figure's colour (a paper ring keeps it apart from a card of the same colour). */
+const HueDot: React.FC<{ icon: Icon; hue: Hue; size?: 'sm' | 'md' }> = ({ icon: IconC, hue, size = 'md' }) => (
+    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-rp-paper/40', HUE_DOT[hue], size === 'sm' ? 'size-6' : 'size-9')} aria-hidden>
+        <IconC size={size === 'sm' ? 13 : 17} />
+    </span>
+);
 const SPLITS_SHOWN = 10;
 
 /** The caller's own activity (local mode has no owners), so it may be deleted. */
@@ -59,14 +89,14 @@ const isMine = (a: { ownerId?: string }) => {
 
 const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : `${(m / 1000).toFixed(1)} km`);
 
-const SectionTitle: React.FC<{ icon: Icon; skin: Skin; children: React.ReactNode; aside?: React.ReactNode }> = ({ icon: IconC, skin, children, aside }) => (
+const SectionTitle: React.FC<{ icon: Icon; skin: Skin; children: React.ReactNode; aside?: React.ReactNode; hue?: Hue }> = ({ icon: IconC, skin, children, aside, hue }) => (
     <h3 className={cn('flex items-center justify-between gap-3 px-0.5 text-xs font-medium', skin.muted)}>
-        <span className="flex items-center gap-1.5"><IconC size={14} aria-hidden /> {children}</span>
+        <span className="flex items-center gap-2">{hue ? <HueDot icon={IconC} hue={hue} size="sm" /> : <IconC size={14} aria-hidden />} {children}</span>
         {aside ? <span className="rp-tabular">{aside}</span> : null}
     </h3>
 );
 
-interface ChartDef { key: string; title: string; icon: Icon; values: (number | null)[]; format: (v: number) => string; tick?: (v: number) => string; invert?: boolean; zero?: boolean; clip?: boolean; aside?: string }
+interface ChartDef { key: string; title: string; icon: Icon; hue: Hue; values: (number | null)[]; format: (v: number) => string; tick?: (v: number) => string; invert?: boolean; zero?: boolean; clip?: boolean; aside?: string }
 
 const Body: React.FC<{
     summary: SportActivitySummary;
@@ -105,15 +135,15 @@ const Body: React.FC<{
 
     const charts: ChartDef[] = [];
     if (streams && derived) {
-        if (streams.e) charts.push({ key: 'e', title: 'Elevation', icon: Mountains, values: streams.e, format: v => `${Math.round(v)} m`, aside: derived.elevation ? `${derived.elevation.minM}–${derived.elevation.maxM} m` : undefined });
+        if (streams.e) charts.push({ key: 'e', title: 'Elevation', icon: Mountains, hue: 'green', values: streams.e, format: v => `${Math.round(v)} m`, aside: derived.elevation ? `${derived.elevation.minM}–${derived.elevation.maxM} m` : undefined });
         if (derived.speed.some(v => v !== null)) {
             charts.push(style === 'speed'
-                ? { key: 's', title: 'Speed', icon: Speedometer, values: derived.speed, format: v => `${v.toFixed(1)} km/h`, tick: v => `${Math.round(v)}`, zero: true, clip: true, aside: averageSpeed(act) ? `avg ${formatSpeed(averageSpeed(act), style)}` : undefined }
-                : { key: 's', title: 'Pace', icon: Speedometer, values: derived.speed, format: v => `${formatClock(v * 60)}${style === 'swim' ? ' /100 m' : ' /km'}`, tick: v => formatClock(v * 60), invert: true, clip: true, aside: averageSpeed(act) ? `avg ${formatSpeed(averageSpeed(act), style)}` : undefined });
+                ? { key: 's', title: 'Speed', icon: Speedometer, hue: 'sea', values: derived.speed, format: v => `${v.toFixed(1)} km/h`, tick: v => `${Math.round(v)}`, zero: true, clip: true, aside: averageSpeed(act) ? `avg ${formatSpeed(averageSpeed(act), style)}` : undefined }
+                : { key: 's', title: 'Pace', icon: Speedometer, hue: 'sea', values: derived.speed, format: v => `${formatClock(v * 60)}${style === 'swim' ? ' /100 m' : ' /km'}`, tick: v => formatClock(v * 60), invert: true, clip: true, aside: averageSpeed(act) ? `avg ${formatSpeed(averageSpeed(act), style)}` : undefined });
         }
-        if (streams.hr) charts.push({ key: 'hr', title: 'Heart rate', icon: Heart, values: streams.hr, format: v => `${Math.round(v)} bpm`, tick: v => `${Math.round(v)}`, aside: act.avgHeartRate ? `avg ${Math.round(act.avgHeartRate)} bpm` : undefined });
-        if (streams.cad) charts.push({ key: 'cad', title: 'Cadence', icon: ArrowsClockwise, values: streams.cad, format: v => `${Math.round(v)}`, aside: derived.cadence ? `avg ${derived.cadence} /min` : undefined });
-        if (streams.pw) charts.push({ key: 'pw', title: 'Power', icon: Lightning, values: streams.pw, format: v => `${Math.round(v)} W`, zero: true, aside: derived.power ? `avg ${derived.power} W` : undefined });
+        if (streams.hr) charts.push({ key: 'hr', title: 'Heart rate', icon: Heart, hue: 'rust', values: streams.hr, format: v => `${Math.round(v)} bpm`, tick: v => `${Math.round(v)}`, aside: act.avgHeartRate ? `avg ${Math.round(act.avgHeartRate)} bpm` : undefined });
+        if (streams.cad) charts.push({ key: 'cad', title: 'Cadence', icon: ArrowsClockwise, hue: 'plum', values: streams.cad, format: v => `${Math.round(v)}`, aside: derived.cadence ? `avg ${derived.cadence} /min` : undefined });
+        if (streams.pw) charts.push({ key: 'pw', title: 'Power', icon: Lightning, hue: 'ochre', values: streams.pw, format: v => `${Math.round(v)} W`, zero: true, aside: derived.power ? `avg ${derived.power} W` : undefined });
     }
 
     const hero = heroFigure(act);
@@ -186,12 +216,18 @@ const Body: React.FC<{
 
             {facts.length ? (
                 <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-4 rounded-rp-tile p-4 sm:grid-cols-3', skin.panel)}>
-                    {facts.map(f => (
-                        <div key={f.label} className="min-w-0">
-                            <dt className={cn('text-xs', skin.muted)}>{f.label}</dt>
-                            <dd className="rp-tabular truncate text-sm font-semibold">{f.value}</dd>
-                        </div>
-                    ))}
+                    {facts.map(f => {
+                        const look = FACT_STYLE[f.label];
+                        return (
+                            <div key={f.label} className="flex min-w-0 items-center gap-2.5">
+                                {look ? <HueDot icon={look.icon} hue={look.hue} /> : null}
+                                <div className="flex min-w-0 flex-col-reverse">
+                                    <dd className="rp-tabular truncate text-sm font-semibold">{f.value}</dd>
+                                    <dt className={cn('text-xs', skin.muted)}>{f.label}</dt>
+                                </div>
+                            </div>
+                        );
+                    })}
                 </dl>
             ) : null}
 
@@ -224,12 +260,12 @@ const Body: React.FC<{
 
             {charts.map(c => (
                 <section key={c.key} className="flex flex-col gap-2">
-                    <SectionTitle icon={c.icon} skin={skin} aside={c.aside}>{c.title}</SectionTitle>
-                    <div className={cn('rounded-rp-tile px-3 pt-1 pb-2', skin.panel)}>
+                    <SectionTitle icon={c.icon} skin={skin} aside={c.aside} hue={c.hue}>{c.title}</SectionTitle>
+                    <div className={cn('rounded-rp-tile px-3 pt-1 pb-2', PANE)}>
                         <AreaChart
                             x={streams!.d}
                             y={c.values}
-                            color="current"
+                            color={c.hue}
                             formatY={c.format}
                             formatTick={c.tick}
                             clip={c.clip}
@@ -247,7 +283,7 @@ const Body: React.FC<{
 
             {derived && derived.splits.length > 1 ? (
                 <section className="flex flex-col gap-2">
-                    <SectionTitle icon={Flag} skin={skin} aside={`${derived.splits.length} ${style === 'swim' ? '× 100 m' : '× 1 km'}`}>Splits</SectionTitle>
+                    <SectionTitle icon={Flag} skin={skin} hue="sea" aside={`${derived.splits.length} ${style === 'swim' ? '× 100 m' : '× 1 km'}`}>Splits</SectionTitle>
                     <SplitList splits={allSplits ? derived.splits : derived.splits.slice(0, SPLITS_SHOWN)} best={derived.splits} skin={skin} style={style} />
                     {derived.splits.length > SPLITS_SHOWN ? (
                         <button type="button" onClick={() => setAllSplits(v => !v)} aria-expanded={allSplits} className={cn('min-h-11 self-start rounded-full px-1 text-xs font-medium underline-offset-4 hover:underline', skin.muted)}>
@@ -259,18 +295,18 @@ const Body: React.FC<{
 
             {derived?.zones && derived.zones.some(z => z > 0) ? (
                 <section className="flex flex-col gap-2">
-                    <SectionTitle icon={Heart} skin={skin} aside={`of ${derived.zoneMax} bpm`}>Heart rate zones</SectionTitle>
+                    <SectionTitle icon={Heart} skin={skin} hue="rust" aside={`of ${derived.zoneMax} bpm`}>Heart rate zones</SectionTitle>
                     <Zones zones={derived.zones} skin={skin} />
                 </section>
             ) : null}
 
             {derived && derived.efforts.length ? (
                 <section className="flex flex-col gap-2">
-                    <SectionTitle icon={Trophy} skin={skin}>Best efforts</SectionTitle>
-                    <dl className={cn('grid grid-cols-2 gap-3 rounded-rp-tile p-4 sm:grid-cols-4', skin.panel)}>
+                    <SectionTitle icon={Trophy} skin={skin} hue="ochre">Best efforts</SectionTitle>
+                    <dl className={cn('grid grid-cols-2 gap-3 rounded-rp-tile p-4 sm:grid-cols-4', PANE)}>
                         {derived.efforts.map(e => (
-                            <div key={e.label} className="min-w-0">
-                                <dt className={cn('text-xs', skin.muted)}>{e.label}</dt>
+                            <div key={e.label} className="min-w-0 border-l-2 border-rp-ochre pl-3">
+                                <dt className="text-xs text-rp-muted">{e.label}</dt>
                                 <dd className="rp-tabular text-sm font-semibold">{formatClock(e.timeS)}</dd>
                             </div>
                         ))}
@@ -367,24 +403,29 @@ const Sources: React.FC<{ sources: SourceComparison; skin: Skin }> = ({ sources,
     );
 };
 
-/** Splits as rows: the number, the pace or time, a bar as long as the split is fast, the climb and the heart rate. */
-const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: ReturnType<typeof speedStyle> }> = ({ splits, best, skin, style }) => {
+/**
+ * Splits as rows: the number, the pace or time, a bar as long as the split is fast (sea; the fastest split mustard), the
+ * climb (ochre up, sea down) and the heart rate (rust).
+ */
+const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: ReturnType<typeof speedStyle> }> = ({ splits, best, style }) => {
     const speeds = best.filter(s => s.timeS > 0).map(s => s.distanceM / s.timeS);
     const fastest = Math.max(...speeds, 0.0001);
     const slowest = Math.min(...speeds, fastest);
     return (
-        <ol className={cn('flex flex-col rounded-rp-tile px-3', skin.panel)}>
+        <ol className={cn('flex flex-col rounded-rp-tile px-3', PANE)}>
             {splits.map(s => {
                 const v = s.timeS > 0 ? s.distanceM / s.timeS : 0;
+                const top = speeds.length > 1 && v === fastest;
                 // Bars run from a third (the slowest split) to full (the fastest), so small differences still show.
                 const share = fastest > slowest ? 0.33 + (0.67 * (v - slowest)) / (fastest - slowest) : 1;
+                const climb = s.elevationDeltaM;
                 return (
-                    <li key={s.index} className={cn('grid grid-cols-[2rem_5.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 border-t py-2 text-sm first:border-t-0 sm:grid-cols-[2rem_6.5rem_minmax(0,1fr)_4rem_4.5rem]', skin.line)}>
-                        <span className={cn('rp-tabular text-xs', skin.muted)}>{s.distanceM < (style === 'swim' ? 95 : 950) ? `${(s.distanceM / (style === 'swim' ? 100 : 1000)).toFixed(1)}` : s.index}</span>
-                        <span className="rp-tabular font-semibold">{formatSpeed(v, style).replace(/ \/(km|100 m)$/, '')}</span>
-                        <span className="h-2 overflow-hidden rounded-full" aria-hidden><span className={cn('block h-full rounded-full', skin.bar)} style={{ width: `${Math.round(share * 100)}%` }} /></span>
-                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{s.elevationDeltaM !== undefined ? `${s.elevationDeltaM > 0 ? '+' : ''}${s.elevationDeltaM} m` : ''}</span>
-                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{s.avgHeartRate ? `${s.avgHeartRate} bpm` : ''}</span>
+                    <li key={s.index} className="grid grid-cols-[2rem_5.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 border-t border-rp-line py-2 text-sm first:border-t-0 sm:grid-cols-[2rem_6.5rem_minmax(0,1fr)_4rem_4.5rem]">
+                        <span className="rp-tabular text-xs text-rp-muted">{s.distanceM < (style === 'swim' ? 95 : 950) ? `${(s.distanceM / (style === 'swim' ? 100 : 1000)).toFixed(1)}` : s.index}</span>
+                        <span className={cn('rp-tabular font-semibold', top && 'text-rp-ochre')}>{formatSpeed(v, style).replace(/ \/(km|100 m)$/, '')}{top ? <span className="sr-only"> (fastest)</span> : null}</span>
+                        <span className="h-2 overflow-hidden rounded-full bg-rp-inset" aria-hidden><span className={cn('block h-full rounded-full', top ? 'bg-rp-mustard' : 'bg-rp-sea')} style={{ width: `${Math.round(share * 100)}%` }} /></span>
+                        <span className={cn('rp-tabular text-right text-xs', climb === undefined || climb === 0 ? 'text-rp-muted' : climb > 0 ? 'text-rp-ochre' : 'text-rp-sea')}>{climb !== undefined ? `${climb > 0 ? '+' : ''}${climb} m` : ''}</span>
+                        <span className="rp-tabular text-right text-xs text-rp-rust">{s.avgHeartRate ? `${s.avgHeartRate} bpm` : ''}</span>
                     </li>
                 );
             })}
@@ -392,21 +433,23 @@ const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: R
     );
 };
 
-/** Time in each heart rate zone: one stacked bar, then a row per zone. */
-const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones, skin }) => {
+/** Time in each heart rate zone: one stacked bar, then a row per zone with its own bar, cool to hot. */
+const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones }) => {
     const total = zones.reduce((a, b) => a + b, 0) || 1;
+    const most = Math.max(...zones, 1);
     return (
-        <div className={cn('flex flex-col gap-3 rounded-rp-tile p-4', skin.panel)}>
-            <div className="flex h-3 overflow-hidden rounded-full" aria-hidden>
-                {zones.map((z, i) => (z > 0 ? <span key={i} className={cn('h-full', skin.bar, ZONE_OPACITY[i])} style={{ width: `${(z / total) * 100}%` }} /> : null))}
+        <div className={cn('flex flex-col gap-3 rounded-rp-tile p-4', PANE)}>
+            <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+                {zones.map((z, i) => (z > 0 ? <span key={i} className={cn('h-full', ZONE_FILL[i])} style={{ width: `${(z / total) * 100}%` }} /> : null))}
             </div>
             <ul className="flex flex-col gap-1.5">
                 {zones.map((z, i) => (
-                    <li key={i} className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto_3rem] items-center gap-2 text-sm">
-                        <span className={cn('size-2.5 rounded-full', skin.bar, ZONE_OPACITY[i])} aria-hidden />
+                    <li key={i} className="grid grid-cols-[0.75rem_minmax(0,7rem)_minmax(0,1fr)_auto_3rem] items-center gap-2 text-sm">
+                        <span className={cn('size-2.5 rounded-full', ZONE_FILL[i])} aria-hidden />
                         <span className="truncate">Z{i + 1} {ZONE_NAMES[i]}</span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-rp-inset" aria-hidden><span className={cn('block h-full rounded-full', ZONE_FILL[i])} style={{ width: `${(z / most) * 100}%` }} /></span>
                         <span className="rp-tabular font-semibold">{formatDuration(z)}</span>
-                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{Math.round((z / total) * 100)}%</span>
+                        <span className="rp-tabular text-right text-xs text-rp-muted">{Math.round((z / total) * 100)}%</span>
                     </li>
                 ))}
             </ul>

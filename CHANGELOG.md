@@ -39,6 +39,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Changed
 
+- **The activity card has colour.** Each kind of figure has its own colour (time, pace, climb, heart rate, calories,
+  cadence, power) in the key figures, chart titles and charts; heart rate zones run cool to hot and the fastest split
+  stands out.
 - **New date pickers everywhere.** Every date field (trips, stays, legs, activities, leave, events, holidays,
   expenses, journeys, members, the Atlas and the Map filter) now opens a calendar in a popover, built on the Untitled UI
   date pickers, instead of the browser's own date input. Dates show in the format chosen in Settings, the calendar starts
