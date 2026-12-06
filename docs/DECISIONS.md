@@ -196,7 +196,17 @@ _Nothing open._
   Duplicates B (`utils/activityMatch.ts`): two activities of one member are the same when at least half of the shorter
   overlaps the other, their sports agree (same group, or one is a generic Workout) and their distances are within
   50%. A workout that matches an activity already stored, or one already taken from the same export, is not added
-  and is counted as "already here from another source". Keeping what the second source adds (heart rate, calories,
-  streams) on the stored activity and showing the differences follow in the next steps.
+  and is counted as "already here from another source".
+- **Merging (2026-12-06):** the activity stored first stays the one shown (its id, name and the member's edits), and
+  the other source's workout is merged into it (`utils/activityMerge.ts`): a short copy of its figures goes in
+  `alsoFrom` (id, source, sport, start, totals, whether it had a route or streams, the device; at most 8), and the
+  stored activity takes only what it lacks: a missing total, the route (with its cells), the streams, or, when its
+  streams have no heart rate, the other recording's heart-rate line laid on its samples by clock time. `filledFrom`
+  names the source of each thing taken. An activity is also found under the ids in `alsoFrom`, so re-importing either
+  source changes nothing. Every importer does this (Strava export, files, Apple Health), and so does the Strava API
+  sync on the server (`backend_files/activityMatch.js`, the same rules; a unit test checks both copies agree), which
+  matches a new activity from its list summary first and asks Strava for nothing more about one it already merged.
+  Options not taken: keeping both records and hiding one (lists, stats and the map would all need to skip it), or
+  replacing the stored one with the "better" source (it would undo edits and change ids).
 
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

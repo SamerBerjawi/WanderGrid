@@ -68,7 +68,7 @@ describe('activityImport', () => {
         const report = await importStravaExport(asBlob(archive()));
         // 1004 names a file the archive lacks, so it comes in from the CSV alone, like 1003.
         // 1002 was imported before streams were kept: it gets them from its file, and nothing else changes.
-        expect(report).toEqual({ added: 3, alreadyThere: 1, enriched: 1, withoutRoute: 2, failed: [] });
+        expect(report).toEqual({ added: 3, alreadyThere: 1, enriched: 1, withoutRoute: 2, matched: 0, failed: [] });
         const enriched = save.mock.calls[1][0];
         expect(enriched.map(a => a.id)).toEqual(['strava-1002']);
         expect(enriched[0]).toMatchObject({ sport: 'Run', startTime: '2026-05-03T18:05:10Z' });
