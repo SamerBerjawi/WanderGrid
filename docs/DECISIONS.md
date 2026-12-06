@@ -210,7 +210,7 @@ _Nothing open._
   replacing the stored one with the "better" source (it would undo edits and change ids).
 
 ### D-13 Trip Studio: destination packs, a shared catalog core and personal drafts
-- **Context:** Samer asked for an integrated travel advisor and itinerary builder ("Trip Studio") that works without
+- **Context:** the owner asked for an integrated travel advisor and itinerary builder ("Trip Studio") that works without
   an AI account, a paid API or a live upstream, never invents prices, hours, crowds or availability, and reuses the
   existing trip format instead of adding a second trip system. The design contract is [TRIP_STUDIO.md](TRIP_STUDIO.md).
 - **Options (data):** A) query public services live while planning; B) versioned destination packs installed on the
