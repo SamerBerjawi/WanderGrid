@@ -662,8 +662,8 @@ export interface StravaAppInfo {
     pollMinutes: number;
 }
 
-/** Where a sport activity came from: a Strava bulk export, the Strava API, a single FIT/GPX/TCX file, or typed in. */
-export type SportActivitySource = 'export' | 'strava' | 'file' | 'manual';
+/** Where a sport activity came from: a Strava bulk export, the Strava API, a single FIT/GPX/TCX file, an Apple Health export, or typed in. */
+export type SportActivitySource = 'export' | 'strava' | 'file' | 'apple' | 'manual';
 
 /**
  * Hike, Bike, Run (D-09): one recorded activity. Personal: only the owner reads it unless `shared` is true, and only

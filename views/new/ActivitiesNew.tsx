@@ -13,11 +13,12 @@ import { formatDate } from '../../utils/formatters';
 import { RpChip, RpEmpty, RpMoreButton } from '../../components/new/ui';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import {
-    ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Walking, Workout, X, type Icon,
+    ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Workout, X, type Icon,
 } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 import { STRAVA_RETURN } from '../../utils/stravaSync';
 import { toast } from '../../services/toast';
+import { sportIcon } from '../../components/new/activities/sportIcon';
 
 // The importer (and its file readers) load only when it is opened.
 const ActivityImportSheet = lazy(() => import('../../components/new/settings/ActivityImportSheet'));
@@ -59,11 +60,9 @@ const GROUPS: { key: SportGroup; label: string; icon: Icon; selected: string }[]
     { key: 'swim', label: 'Swim', icon: Swimming, selected: 'bg-rp-navy text-rp-paper hover:bg-rp-navy/90' },
     { key: 'other', label: 'Other', icon: Workout, selected: 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90' },
 ];
-const GROUP_ICON: Record<SportGroup, Icon> = { run: Running, ride: Bicycle, hike: Hiking, swim: Swimming, other: Workout };
 const GROUP_TINT: Record<SportGroup, string> = {
     run: 'bg-rp-mustard/25 text-rp-ochre', ride: 'bg-rp-rust/15 text-rp-rust', hike: 'bg-rp-green/15 text-rp-green', swim: 'bg-rp-navy/15 text-rp-navy', other: 'bg-rp-inset text-rp-ink',
 };
-const sportIcon = (sport: string): Icon => (sport === 'Walk' ? Walking : GROUP_ICON[sportGroup(sport)]);
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 

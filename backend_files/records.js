@@ -5,7 +5,7 @@ const TRANSPORT_MODES = ['Flight', 'Train', 'Bus', 'Car Rental', 'Personal Car',
 const { LEAVE_STATES } = require('./leaveEntries');
 const { cachedMapTrack } = require('./mapTrack');
 // Hike, Bike, Run (D-09): where an activity came from, and the bounds a stored activity must stay inside.
-const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'manual'];
+const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'apple', 'manual'];
 const ACTIVITY_LIMITS = { trackChars: 600000, cells: 40000, streamSamples: 2000, streamPathChars: 40000, distanceM: 2e6, durationS: 30 * 86400, elevationM: 30000, heartRate: 300, calories: 100000 };
 // An activity's streams (utils/activityStreams.ts): one number per sample in each channel, the same count in all.
 const STREAM_CHANNELS = { d: false, t: false, m: false, e: true, hr: true, cad: true, pw: true };
