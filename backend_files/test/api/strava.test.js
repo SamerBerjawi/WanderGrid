@@ -237,6 +237,21 @@ test('disconnecting tells Strava, forgets the tokens and keeps the activities', 
     assert.equal((await srv.api('POST', '/api/strava/sync', { token: member.token })).status, 404);
 });
 
+test('an app Strava made inactive says so in words', async () => {
+    strava.activities = [summary(222, '2026-11-20')];
+    const real = global.fetch;
+    global.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input.url || String(input);
+        if (String(url).includes('/api/v3/athlete/activities')) return reply({ message: 'Forbidden', errors: [{ resource: 'Application', field: 'Status', code: 'Inactive' }] }, 403);
+        return real(input, init);
+    };
+    try {
+        await connect(member.token, '2026-11-01');
+        const s = await waitForSync(member.token);
+        assert.match(s.lastError, /inactive.*subscription/);
+    } finally { global.fetch = real; }
+});
+
 test('one Strava account feeds one member', async () => {
     await connect(member.token, '2026-11-01');
     await waitForSync(member.token);

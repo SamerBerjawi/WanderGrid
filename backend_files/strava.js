@@ -109,7 +109,13 @@ module.exports = function registerStravaRoutes(app, {
         let json = null;
         try { json = text ? JSON.parse(text) : null; } catch { json = null; }
         if (!res.ok) {
-            const detail = json && (json.message || (Array.isArray(json.errors) && json.errors.map(e => [e.resource, e.field, e.code].filter(Boolean).join(' ')).join('; ')));
+            const errors = json && Array.isArray(json.errors) ? json.errors.map(e => [e.resource, e.field, e.code].filter(Boolean).join(' ')).filter(Boolean) : [];
+            // An app Strava has made inactive (since July 2025 Standard API access needs a Strava subscription on the
+            // app owner's account) answers every data request with 403 "Application Status Inactive".
+            if (res.status === 403 && errors.some(e => /^Application Status Inactive$/i.test(e))) {
+                throw new StravaError('Strava says this API app is inactive. Strava now requires a Strava subscription on the account that owns the app; check its status on strava.com/settings/api.', res.status);
+            }
+            const detail = [json?.message, errors.join('; ')].filter(Boolean).join(': ');
             throw new StravaError(`Strava answered ${res.status}${detail ? `: ${String(detail).slice(0, 200)}` : ''}`, res.status);
         }
         return json;
