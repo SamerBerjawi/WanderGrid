@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { SportActivitySummary } from '../types';
+import type { SportActivityMapItem, SportActivitySummary } from '../types';
 import { dataService } from '../services/dataService';
 
 /**
@@ -39,4 +39,29 @@ export const useActivities = () => {
     }, [reload]);
 
     return { activities, error, reload };
+};
+
+/**
+ * The light route copies (`?fields=map`) by id, for the activity map and the list's thumbnails. Loaded once and
+ * again when activities change; null while loading.
+ */
+export const useActivityTracks = () => {
+    const [tracks, setTracks] = useState<Map<string, SportActivityMapItem> | null>(null);
+    const [error, setError] = useState(false);
+    useEffect(() => {
+        let live = true;
+        const load = () => {
+            (dataService.getActivities({ map: true }) as Promise<SportActivityMapItem[]>)
+                .then(list => { if (live) { setTracks(new Map(list.map(a => [a.id, a]))); setError(false); } })
+                .catch(() => { if (live) setError(true); });
+        };
+        load();
+        const onChange = (e: Event) => {
+            const cols = (e as CustomEvent<{ collections?: string[] }>).detail?.collections;
+            if (!cols || cols.includes('activities')) load();
+        };
+        window.addEventListener('wandergrid_db_updated', onChange);
+        return () => { live = false; window.removeEventListener('wandergrid_db_updated', onChange); };
+    }, []);
+    return { tracks, error };
 };

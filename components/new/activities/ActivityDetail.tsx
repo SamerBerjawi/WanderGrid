@@ -34,9 +34,9 @@ export interface ActivityOrigin { x: number; y: number; width: number }
 
 interface Skin { card: string; muted: string; panel: string; line: string; ring: string; bar: string }
 const SKINS: Record<SportGroup, Skin> = {
-    run: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
-    ride: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
-    hike: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10', line: 'border-rp-on-mustard/15', ring: 'border-rp-on-mustard/30 hover:bg-rp-on-mustard/10', bar: 'bg-rp-on-mustard' },
+    run: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10', line: 'border-rp-on-mustard/15', ring: 'border-rp-on-mustard/30 hover:bg-rp-on-mustard/10', bar: 'bg-rp-on-mustard' },
+    ride: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
+    hike: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
     swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
     other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
 };
