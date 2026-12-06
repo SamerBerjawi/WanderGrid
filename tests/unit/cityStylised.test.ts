@@ -125,3 +125,16 @@ describe('ground detail across squares', () => {
       expect(want).toEqual([2, 9, 4, 4, 2, 2, 2]);
     });
 });
+
+describe('ground sharpness follows the zoom', () => {
+    it('keeps the base plan when zoomed out and sharpens up to 18 px/m close in, with fewer tiles', async () => {
+        const { groundDetailFor, GROUND_DETAIL } = await import('../../components/new/activities/city3d/cityHybrid.js');
+        expect(groundDetailFor(16, 50.8, 2)).toBe(GROUND_DETAIL);
+        const close = groundDetailFor(19, 50.8, 2);
+        expect(close.hi).toBe(18);
+        expect(close.hiTiles).toBe(2);
+        const mid = groundDetailFor(18, 50.8, 2);
+        expect(mid.hi).toBeGreaterThan(GROUND_DETAIL.hi);
+        expect(mid.hi).toBeLessThan(18);
+    });
+});

@@ -96,7 +96,8 @@ or when that fails, the public Overpass servers are asked instead. `BUILDER_WORK
 at the same time; they share the index, the UrbIS and the Geofabrik downloads under file locks.
 Squares outside Brussels get the same OpenStreetMap street detail (kerbs, crossings, give-way and cycle marks,
 parking bays, furniture) when Node and the extract are available: `world.py` runs `street_detail.cjs` over its own
-street surfaces.
+street surfaces. Street lamps come from the same data: every mapped `highway=street_lamp`, then one about every 28 m
+along residential streets (unless tagged `lit=no`) and other roads and paths tagged `lit=yes`, just off the carriageway.
 
 ## Tests
 

@@ -55,6 +55,14 @@ export function planGroundDetail(entries, detail = GROUND_DETAIL) {
   return want;
 }
 
+// The detail for the current view: near the centre, about one ground texel per screen pixel (Mapbox's 512 px tiles,
+// device pixels), between the base plan's hi and 18 px/m. Very sharp tiles are large (up to 3900 px), so only two.
+export function groundDetailFor(zoom, lat, pixelRatio = 1, plan = GROUND_DETAIL) {
+  const metresPerPx = (40075016.686 * Math.cos((lat * Math.PI) / 180)) / (512 * 2 ** zoom) / Math.max(1, pixelRatio);
+  const hi = Math.round(Math.min(18, Math.max(plan.hi, 1 / metresPerPx)) * 2) / 2;
+  return hi === plan.hi ? plan : { ...plan, hi, hiTiles: hi > 12 ? 2 : plan.hiTiles, hiRadius: hi > 12 ? 180 : plan.hiRadius };
+}
+
 // Squares whose cell lies within this distance of the view centre draw full trees; farther ones plain crowns.
 export const TREE_DETAIL_M = 450;
 
@@ -169,7 +177,7 @@ export function createHybridScene({ mapboxgl, id = "hybrid-city", theme = "water
         entries.push({ d, t, sq });
       }
     }
-    const want = planGroundDetail(entries, detail);
+    const want = planGroundDetail(entries, groundDetailFor(map.getZoom(), lat, window.devicePixelRatio || 1, detail));
     let up = -1, down = -1;
     let best = Infinity;
     entries.forEach((e, i) => {

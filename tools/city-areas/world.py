@@ -79,7 +79,7 @@ FURNITURE = {
 # Signs and signals stand at the kerb, facing the traffic they control.
 ROADSIDE = {"traffic_signals": "traffic_signals", "stop": "stop_sign"}
 # Bumped when areas gain data the map draws: the builder rebuilds areas of an older format.
-AREA_FORMAT = 6
+AREA_FORMAT = 7
 # Carriageways that get a pavement band on both sides when OpenStreetMap maps no separate sidewalk.
 URBAN_ROADS = {"residential", "living_street", "unclassified", "tertiary", "secondary", "primary", "trunk"}
 SIDEWALK_BAND = 2.4
@@ -985,6 +985,11 @@ def apply_street_detail(out: dict, S: dict, mp=lambda items: items) -> bool:
     for key in STREET_DETAIL_KEYS:
         out[key] = mp(S.get(key, [])) or out.get(key, [])
     out["roadMarkings"] = mp(S.get("roadMarkings", [])) or out.get("roadMarkings", [])
+    osm_lamps = [l["point"] for l in mp(S.get("lamps", []))]
+    if osm_lamps:
+        # OpenStreetMap lamps (mapped, or along lit roads); Overture lamps more than 8 m from any of them stay.
+        far = lambda g: all((g[0] - p[0]) ** 2 + (g[1] - p[1]) ** 2 >= 64 for p in osm_lamps)  # noqa: E731
+        out["lamps"] = osm_lamps + [g for g in out.get("lamps") or [] if far(g)]
     osm_furniture = mp(S.get("furniture", []))
     if osm_furniture:
         near = lambda f, g: f["kind"] == g["kind"] and (f["point"][0] - g["point"][0]) ** 2 + (f["point"][1] - g["point"][1]) ** 2 < 16  # noqa: E731
