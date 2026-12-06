@@ -21,6 +21,53 @@ function insideRing(point, ring) {
   return inside;
 }
 
+// Street lamps: every mapped highway=street_lamp, then lamps along lit roads and paths where none is mapped (most
+// lamps are not mapped one by one), about every LAMP_SPACING metres, just off the carriageway. Residential streets
+// count as lit unless tagged lit=no.
+const LAMP_SPACING = 28;
+const LIT_ROAD_HALF = { trunk: 7, primary: 6, secondary: 5.5, tertiary: 4.5, unclassified: 3.5, residential: 3.5, living_street: 3, service: 2.5 };
+const LIT_PATHS = new Set(["pedestrian", "footway", "path", "cycleway", "bridleway"]);
+function streetLamps(nodes, ways, pavedRoads, onSurface, segments, inBlock) {
+  const lamps = [];
+  const near = (p, d) => lamps.some(({point}) => Math.hypot(point[0] - p[0], point[1] - p[1]) < d);
+  for (const {point, tags = {}} of nodes.values()) {
+    if (tags.highway === "street_lamp" && inBlock(point) && !near(point, 2)) lamps.push({ point, mapped: true });
+  }
+  for (const way of ways) {
+    const t = way.tags;
+    const cls = String(t.highway).replace(/_link$/, "");
+    // Residential streets are lit almost everywhere, tagged or not; other roads and paths only when tagged lit=yes.
+    const lit = t.lit === "yes" || (!t.lit && (cls === "residential" || cls === "living_street"));
+    if (!lit || t.tunnel === "yes" || t.covered === "yes") continue;
+    const road = LIT_ROAD_HALF[cls];
+    const path = LIT_PATHS.has(cls) && t.footway !== "sidewalk" && t.footway !== "crossing";
+    if (!road && !path) continue;
+    if (cls === "service" && t.service === "parking_aisle") continue;
+    let carry = LAMP_SPACING / 2;
+    for (const [a, b] of segments(way)) {
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const ux = (b[0] - a[0]) / len, uz = (b[1] - a[1]) / len;
+      for (let d = carry; d < len; d += LAMP_SPACING) {
+        const c = [a[0] + ux * d, a[1] + uz * d];
+        // Right-hand side: step out until off the carriageway, then a little more onto the pavement.
+        let p = null;
+        if (road) {
+          for (let off = 2; off <= 14; off += 0.75) {
+            const q = [c[0] - uz * off, c[1] + ux * off];
+            if (!pavedRoads.length && off >= road + 0.8) { p = q; break; }
+            if (pavedRoads.length && !onSurface(q, pavedRoads)) { p = [c[0] - uz * (off + 0.6), c[1] + ux * (off + 0.6)]; break; }
+          }
+        } else {
+          p = [c[0] - uz * 1.4, c[1] + ux * 1.4];
+        }
+        if (p && inBlock(p) && !near(p, LAMP_SPACING * 0.6)) lamps.push({ point: p.map((v) => Number(v.toFixed(2))) });
+      }
+      carry = (((carry - len) % LAMP_SPACING) + LAMP_SPACING) % LAMP_SPACING;
+    }
+  }
+  return lamps;
+}
+
 function buildStreetDetail(summary, streetSurfaces, elements, half) {
   const { X0, Y0 } = summary.origin_epsg31370;
   const local = ([x, y]) => [Number((x - X0).toFixed(3)), Number((Y0 - y).toFixed(3))];
@@ -364,9 +411,10 @@ function buildStreetDetail(summary, streetSurfaces, elements, half) {
       }
     }
   }
+  const lamps = streetLamps(nodes, ways, pavedRoads, onSurface, segments, inBlock);
   return {
     origin: [X0,Y0], half, surfaces, paths, crossings, kerbs,
-    trafficCalming, furniture, lit, trees, giveWays, sharrows, roadMarkings, parkingBays,
+    trafficCalming, furniture, lit, lamps, trees, giveWays, sharrows, roadMarkings, parkingBays,
   };
 }
 

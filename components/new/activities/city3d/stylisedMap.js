@@ -480,12 +480,16 @@ export function paintGroundTile(ctx, data, index, view, pal = DEFAULT_PALETTE, o
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   const pick = (list) => list.filter((e) => overlaps(e.box, view)).map((e) => e.f);
+  // Each polygon is filled on its own (even-odd for its own holes), so two polygons that overlap, such as the
+  // same pond from Overture and from UrbIS, add up instead of cancelling each other out.
   const fillAll = (items, getRings, color) => {
     if (!items.length) return;
-    ctx.beginPath();
-    for (const it of items) tracePolygon(ctx, getRings(it));
     ctx.fillStyle = color;
-    ctx.fill("evenodd");
+    for (const it of items) {
+      ctx.beginPath();
+      tracePolygon(ctx, getRings(it));
+      ctx.fill("evenodd");
+    }
   };
   const strokeAll = (items, getRings, color, w) => {
     if (!items.length) return;
