@@ -1,0 +1,19 @@
+{
+  "id": "jp",
+  "version": "2026.12.06",
+  "title": "Japan",
+  "description": "Thirteen destinations on the classic first-trip routes (Tokyo, Kyoto, Osaka, Nara, Hiroshima and Miyajima, Kanazawa, Takayama and Shirakawa-go, Nikko, the Fuji lakes, Hakone, Kamakura), with sourced sites, seasons and climate normals. Partial coverage: other regions are not in this pack.",
+  "countries": ["JP"],
+  "coverage": "partial",
+  "sources": [
+    { "id": "wikidata", "name": "Wikidata", "url": "https://www.wikidata.org/", "license": "CC0-1.0", "attribution": null, "retrieved": "2026-12-06" },
+    { "id": "commons", "name": "Wikimedia Commons", "url": "https://commons.wikimedia.org/", "license": "facts-only", "attribution": "Each image is credited to its author under its own licence, shown with the image.", "retrieved": "2026-12-06" },
+    { "id": "jma-sakura", "name": "Japan Meteorological Agency, cherry blossom flowering and full-bloom dates (normals 1991-2020)", "url": "https://www.data.jma.go.jp/sakura/data/sakura003_07.html", "license": "government-terms", "attribution": "Source: Japan Meteorological Agency (気象庁) phenological observations", "retrieved": "2026-12-06" },
+    { "id": "jma-phenology", "name": "Japan Meteorological Agency, maple leaf colouring dates (normals 1991-2020, from the 2025-2026 tables and their difference from normal)", "url": "https://www.data.jma.go.jp/sakura/data/phn_014.html", "license": "government-terms", "attribution": "Source: Japan Meteorological Agency (気象庁) phenological observations", "retrieved": "2026-12-06" },
+    { "id": "jnto-parks", "name": "Japan National Tourism Organization, Autumn in Japan's National Parks", "url": "https://faq.japan-travel.jnto.go.jp/national-parks/plan-your-visit/guides-and-stories/autumn-in-japans-national-parks/", "license": "facts-only", "attribution": null, "retrieved": "2026-12-06" },
+    { "id": "fujisan-climb", "name": "Official Website for Mt. Fuji Climbing (Yamanashi Prefecture notice, 2026 season)", "url": "https://www.fujisan-climb.jp/en/yamanashi-notice/", "license": "facts-only", "attribution": null, "retrieved": "2026-12-06" },
+    { "id": "wikipedia", "name": "English Wikipedia (dates of festivals and events)", "url": "https://en.wikipedia.org/", "license": "facts-only", "attribution": null, "retrieved": "2026-12-06" },
+    { "id": "open-meteo", "name": "Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020", "url": "https://open-meteo.com/en/docs/historical-weather-api", "license": "CC-BY-4.0", "attribution": "Weather data by Open-Meteo.com", "retrieved": "2026-12-06" },
+    { "id": "wandergrid-editorial", "name": "WanderGrid editorial overlay", "url": "https://github.com/SamerBerjawi/WanderGrid/blob/main/tools/trip-studio/japan/curated.json", "license": "editorial", "attribution": "Descriptions, categories, durations and stay lengths are WanderGrid estimates.", "retrieved": "2026-12-06" }
+  ]
+}

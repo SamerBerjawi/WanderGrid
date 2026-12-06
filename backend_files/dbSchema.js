@@ -13,7 +13,7 @@ module.exports = function createInitDb({ pool, onReady }) {
         try {
           // We use a generic structure where 'data' contains the JSON object
           // and 'id' is extracted for easier lookups.
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
           
           for (const table of tables) {
             await client.query(`
@@ -100,6 +100,28 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Trip Studio catalog (D-13): installed destination packs and their records. Reference data, rebuilt by
+          // installing a pack (tripStudio/routes.js); not in backups.
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS catalog_packs (
+                id TEXT PRIMARY KEY CHECK (id <> ''),
+                data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+              );
+          `);
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS catalog_entities (
+                id TEXT PRIMARY KEY CHECK (id <> ''),
+                pack_id TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                destination_id TEXT,
+                country_code TEXT,
+                lat DOUBLE PRECISION,
+                lon DOUBLE PRECISION,
+                search TEXT,
+                data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+              );
+          `);
+
           // Whole-document GIN indexes were never used by any query but were rewritten on every save, and the
           // dataset tables had duplicate iata indexes; drop them on existing databases (PERF-012).
           console.log('Creating database indexes on core tables...');
@@ -119,6 +141,9 @@ module.exports = function createInitDb({ pool, onReady }) {
           await client.query("CREATE INDEX IF NOT EXISTS idx_leave_member ON leave ((data->>'memberId'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_trips_end_date ON trips ((data->>'endDate'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_trips_privacy ON trips ((data->>'privacy'))");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_studio_drafts_owner ON studio_drafts ((data->>'ownerId'))");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_catalog_entities_pack_kind ON catalog_entities (pack_id, kind)");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_catalog_entities_destination ON catalog_entities (destination_id)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'))");
 
           // Flight Field Performance Indexes

@@ -1,0 +1,198 @@
+# Trip Studio: design and execution plan
+
+> Status: phase 1 (foundation and first slice) on branch `feat/trip-studio`. Decision D-13 in [DECISIONS.md](DECISIONS.md).
+> This document is the design contract for the later phases too; each phase updates its "Status" section.
+
+Trip Studio is a planner inside WanderGrid: a traveller describes a trip, explores destinations and things to do from an
+installed **destination pack**, collects them in a **draft**, and (phase 2+) gets a deterministic, explained itinerary that
+is committed into an ordinary trip. Its recommendation engine (working name **WanderEngine**) needs no AI account, paid
+API or live upstream once a pack is installed. Commercial providers and AI are optional later enrichments (phases 4 and 5)
+and never prerequisites.
+
+## 1. What exists and what Trip Studio reuses
+
+| Area | Today | Trip Studio uses it as |
+| --- | --- | --- |
+| Trips | `trips` collection, `(id, data JSONB)`; `Trip` in `types.ts`; `locations[]` (Route planner stops), `activities[]`, `transports[]`, `accommodations[]`, `expenses[]`; status via `utils/tripsModel.ts` | The only trip format. A Studio draft is never a trip; commit (phase 3) writes a normal trip |
+| Plans, not bookings | `trip.plan` and per-item `plan` metadata (D-08, DOMAIN_RULES 10a): `plan.days[]`, `plan.stays[]` with hotel candidates, `plan.budget`, `bookingStatus`, `timeStatus`, `priority`, `hiddenGem`, `estimatedCost` | Exactly the target of a Studio commit: proposed legs stay out of the flight log, candidate stays are not accommodations, budgets never create expenses |
+| Itinerary interchange | `utils/tripInterchange.ts` + `tripInterchangeSchema.ts` (zod), import wizard with preview, conflicts, `/api/batch` transaction and undo; re-import matched by `trip.external_id` and per-record fingerprints | Phase 3 commit path: Studio builds an interchange document (`external_id` = draft id) and reuses the merge, diff, conflict and undo code, so "re-open in Studio" updates the same trip without duplicates. Also the manual "export a brief/plan for an AI chat" format (phase 5) |
+| Writes | `dataService` → `/api/<collection>`, versioned (`version`, 409 on conflict), `/api/batch` for atomic multi-record writes, `OWNERSHIP` policies in `records.js` | Drafts are a new owner-only collection (`studio_drafts`), same versioning and batch rules |
+| Shared pure modules | `backend_files/icsFeed.mjs` is ESM imported by the server (`import()`) and by the app (Vite) | The catalog core and the engine are written the same way: `backend_files/tripStudio/*.mjs` + `.d.mts` types, one implementation for server, browser and local mode |
+| Jobs | `jobs.js` `runBackgroundJob` (in-process, polled at `/api/jobs/status/:id`, admin) | Pack installs run as jobs; the durable state lives in `catalog_packs`, so a restart marks an interrupted install as failed and keeps the last good version |
+| Schema | `initDb()` in `dbSchema.js` creates missing tables/indexes; shape changes are numbered migrations (D-06); `npm run schema` regenerates `schema.sql` | New tables are additive `CREATE TABLE IF NOT EXISTS`; no change to existing rows, so no migration is needed |
+| Backup / restore | `jobs.js` backs up the record tables; secrets are stripped | `studio_drafts` joins the backed-up tables. Catalog tables are re-installable reference data and are left out (their manifest says how to reinstall) |
+| Weather | `services/weatherService.ts` (Open-Meteo forecast through the browser) | Not used for planning months ahead: packs carry **reference-period normals** (1991–2020), clearly labelled as such |
+| Calendar / leave | `utils/calendarModel.ts`, `hooks/useLeaveRules.ts`, holiday configs, leave entries | Phase 2: date-window suggestions read the member's own holidays and leave rules; nothing is created automatically |
+| Routing | `services/multiModalRouting.ts`, `routeStore.js` (`/api/proxy/routes/resolve`, persisted legs) | Phase 2: transfer estimates come from these services or from pack-supplied, sourced estimates; straight-line distance is used only for coarse clustering and is labelled |
+| Atlas | `visited` collection | Phase 2: "previous visits" and repeat-visitor preferences |
+| UI | `views/new/*`, `components/new/ui.tsx` (`RpSheet`, `RpChip`, `RpEmpty`, …), `rp-*` tokens, Hugeicons adapter, `RpPageToolbar` | The Studio page uses the same primitives; no new UI framework |
+| Routes | `utils/routes.ts` (`/planner` already aliases Trips) | New page `studio` at **`/studio`** and **`/studio/:draftId`** |
+| Integrations settings | `components/new/settings/IntegrationsPane.tsx` | A "Travel intelligence" section lists packs (status, version, install, remove); providers come in phase 4 |
+| City-area tooling | `tools/city-areas/` (Overture extracts for the 3D map) | Not coupled. A later Overture Places adapter may reuse its download helpers, not its renderer |
+
+The removed Gemini trip AI (`/api/ai/generate`) stays removed. Nothing here calls an AI provider.
+
+## 2. Decisions (D-13)
+
+1. **One implementation for every runtime.** The catalog core (pack validation, search, filters, season windows) and later
+   the engine live in `backend_files/tripStudio/*.mjs` as dependency-free ES modules, like `icsFeed.mjs`. The server loads
+   them with `import()`, the app imports them through Vite, local mode uses them on the bundled pack. Determinism: no clock
+   or randomness inside; "today" and the year are arguments; ties break on stable ids.
+2. **Packs are versioned files, installed into Postgres.** A pack is one JSON document (`format:
+   "wandergrid-destination-pack"`, `schema_version` 1.x). Installing validates it fully, then replaces that pack's rows in
+   one transaction (atomic promotion); a failed install leaves the previous version in place. The Japan pack ships inside
+   the image (`backend_files/tripStudio/packs/jp.json`), so installing needs no network. Other packs can be uploaded by an
+   admin (size-capped). Remote pack download is a later, opt-in feature.
+3. **Tables, not collections, for the catalog.** `catalog_packs` (one row per pack: status, version, checksum, manifest,
+   error, last good version) and `catalog_entities` (destinations, places, seasons and climate rows with indexed
+   `pack_id`, `kind`, `destination_id`, `country_code`, `lat`, `lon` and a normalised `search` text; the record itself in
+   `data`). The catalog is shared, read by every signed-in member, written only by admins through install/remove.
+   No PostGIS: packs are small and geographic filters are bounded.
+4. **Drafts are a personal collection.** `studio_drafts` follows the activities rule (D-09): only the owner reads and
+   writes; admins are not exempt. Versioned like every record, backed up. A draft stores pack ids and versions, never
+   copies of catalog records beyond a name snapshot, and never member birthdates or health details.
+5. **Unknown is a value.** Every optional fact is `null`/absent = unknown, never `false`. Suitability flags are
+   `yes | no | unknown` with a basis. Editorial estimates (stay lengths, visit durations, priorities, hidden gems) carry
+   `basis: "editorial"` and are shown as estimates.
+6. **Provenance per field group.** Each record lists its sources (`sources: [{ id, fields[], ref, revision, retrieved }]`)
+   pointing at the pack's source registry (name, URL, licence, attribution text). The pack's manifest carries the
+   licence summary that an export must keep (CC BY-SA for Wikivoyage-derived text, CC BY for Commons images that require
+   it, CC BY 4.0 for Open-Meteo, CC0 for Wikidata, JMA's terms for phenology normals).
+7. **Images are referenced, not copied.** Records hold the Commons file name, author and licence; the browser loads the
+   thumbnail from `upload.wikimedia.org` (already allowed by `img-src https:`; no CSP change), always with a visible
+   credit. A size-capped server-side image cache is a phase 3 option for instances that must not contact Wikimedia.
+
+## 3. Destination pack format (schema 1.0)
+
+```jsonc
+{
+  "format": "wandergrid-destination-pack",
+  "schema_version": "1.0.0",
+  "pack": { "id": "jp", "version": "2026.12.06", "title": "Japan", "countries": ["JP"], "builtAt": "…",
+            "coverage": "partial", "description": "…", "sources": [ { "id": "wikidata", "name": "Wikidata",
+            "url": "https://www.wikidata.org/", "license": "CC0-1.0", "attribution": null, "retrieved": "2026-12-06" } ] },
+  "destinations": [ { "id": "jp:kyoto", "name": "Kyoto", "localName": "京都市", "countryCode": "JP", "region": "Kansai",
+                      "timezone": "Asia/Tokyo", "lat": 35.01, "lon": 135.77, "kind": "base | daytrip | both",
+                      "stay": { "min": 2, "typical": 3, "max": 5, "unit": "nights", "basis": "editorial" },
+                      "dayTripFrom": ["jp:osaka"], "tags": ["religious", …], "summary": "…", "image": { … },
+                      "wikidata": "Q34600", "links": [ { "label": "Wikivoyage", "url": "…" } ], "sources": [ … ] } ],
+  "places": [ { "id": "jp:kyoto:fushimi-inari", "destinationId": "jp:kyoto", "kind": "site | experience | variant | event",
+                "parentId": null, "concept": false, "name": "…", "localName": "…", "categories": ["religious", …],
+                "summary": "…", "lat": 34.97, "lon": 135.77, "duration": { "min": 60, "typical": 120, "max": 180,
+                "basis": "editorial" }, "setting": "indoor | outdoor | mixed | null", "priority": "iconic | highlight |
+                standard | hidden-gem", "hiddenGem": { "reason": "…", "basis": "editorial" } | null,
+                "booking": "required | required-timed | required-dated | recommended | none | null",
+                "openingHours": { "osm": "Mo-Su 09:00-17:00", "source": "osm", "retrieved": "…" } | null,
+                "price": { "amount": 4000, "currency": "JPY", "per": "person", "asOf": "2026", "source": "…" } | null,
+                "seasons": ["jp:sakura-kyoto"], "events": ["jp:gion-matsuri"],
+                "suitability": { "stroller": "unknown", "wheelchair": "unknown", "minAge": null, "notes": ["…"] },
+                "heritage": ["UNESCO World Heritage Site"], "website": "https://…", "image": { "file": "…",
+                "author": "…", "license": "CC BY-SA 4.0", "ratio": 1.5 }, "wikidata": "Q714828", "sources": [ … ] } ],
+  "seasons": [ { "id": "jp:sakura-kyoto", "kind": "phenology | event | operating", "label": "…",
+                 "destinationIds": ["jp:kyoto"],
+                 "window": { "type": "normal", "start": "03-26", "peak": "04-04", "end": "04-11", "spreadDays": 7,
+                             "period": "1991-2020" }
+                         | { "type": "annual", "ranges": [ { "start": "07-01", "end": "07-31" } ] }
+                         | { "type": "dated", "ranges": [ { "start": "2026-07-01", "end": "2026-09-10" } ] }
+                         | { "type": "monthly", "day": 21 }
+                         | { "type": "nth-weekday", "month": 5, "weekday": 5, "nth": 3, "days": 3 }
+                         | { "type": "varies", "months": [1, 5, 9], "note": "…" },
+                 "confidence": "observed-normal | official | documented | approximate", "note": "…", "sources": [ … ] } ],
+  "climate": [ { "destinationId": "jp:kyoto", "period": "1991-2020", "kind": "reanalysis-normal",
+                 "months": [ { "tmax": 9.1, "tmin": 1.2, "precip": 50, "wetDays": 6.4, "daylightH": 10.2 }, … ],
+                 "sources": [ … ] } ]
+}
+```
+
+Validation (`validatePack` in `packCore.mjs`) refuses before anything is written: files over 8 MB, nesting deeper than
+12, `__proto__`/`constructor`/`prototype` keys, an unknown `format` or major version, ids outside
+`^[a-z0-9][a-z0-9:_-]{0,119}$` or not prefixed with the pack id, duplicate ids, broken references (`destinationId`,
+`parentId`, `seasons`, `events`, source ids), impossible coordinates or dates, text containing markup (`<`, `>` are
+refused in text fields; text is never rendered as HTML), URLs that are not `https:`/`http:` or that point at an IP
+address or `localhost`, records without a source, images without a licence or with a licence outside the allowed list
+(CC0, public domain, CC BY, CC BY-SA, by version), and season windows whose dates do not exist.
+Warnings (install still possible): places without coordinates, destinations without a climate row, unknown categories.
+
+## 4. Seasons: how dates become "in season"
+
+`seasonStatus(season, date)` returns `in | edge | out | unknown` with a reason:
+
+- **normal** (phenology normals): `in` between `start` and `end`; `edge` within `spreadDays` outside it (year-to-year
+  variation); never "guaranteed". The Japan pack's cherry and maple windows come from the Japan Meteorological Agency's
+  1991–2020 normals for the city's own observation station; places with no station nearby get **no** window (Takayama,
+  Nikko town, Hakone, Kawaguchiko, Shirakawa-go): unknown, not borrowed from another city.
+- **annual** fixed calendar dates, **dated** year-specific dates (outside the listed years the status is `unknown`), **monthly**
+  (a day of every month), **nth-weekday** (e.g. the third weekend of May), **varies** (months known, days not: `edge` in those
+  months, never `in`).
+- A **variant** (e.g. "cherry blossom viewing at Ueno Park") is discoverable only near its season; its parent site stays
+  discoverable all year. An **event** without a matching date is out of scope for that trip.
+
+## 5. API (phase 1)
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/studio/packs` | member | Bundled and installed packs with status (`not-installed`, `importing`, `ready`, `stale`, `failed`), version, counts, sources, last error |
+| `POST /api/studio/packs/:id/install` | admin | Installs the bundled pack as a background job (202 + `jobId`) |
+| `POST /api/studio/packs/upload` | admin | Installs an uploaded pack file (JSON, ≤ 8 MB) as a job |
+| `DELETE /api/studio/packs/:id` | admin | Removes a pack's catalog rows. Trips and drafts keep working (they hold names and ids, not catalog rows) |
+| `GET /api/studio/destinations?pack=&q=&tags=&kind=&month=` | member | Destination summaries with season fit for the month |
+| `GET /api/studio/places?destination=&q=&cats=&setting=&maxMinutes=&priority=&month=&date=&inSeason=&limit=&offset=` | member | A page (≤ 60) of places with season status; full catalog never sent |
+| `GET /api/studio/places/:id` | member | One place with its seasons and sources |
+| `GET /api/studio/destinations/:id` | member | One destination with its climate normals and season windows |
+| `GET/POST /api/studio/drafts`, `PUT/DELETE /api/studio/drafts/:id` | owner | Drafts (versioned, owner-only; admins see only their own) |
+
+Local mode answers the same calls from the bundled pack in the browser (`services/tripStudioLocal.ts`, loaded only in
+local mode), through the same `packCore.mjs` functions.
+
+## 6. Phases, gates and status
+
+| Phase | Scope | Gate | Status |
+| --- | --- | --- | --- |
+| 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **In progress on this branch** |
+| 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | Not started |
+| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | Not started |
+| 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
+| 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
+
+### Phase 1 exit checklist
+
+- [x] Design contract (this file), decision D-13
+- [x] `catalog_packs`, `catalog_entities`, `studio_drafts` tables; `schema.sql` regenerated
+- [x] `packCore.mjs`: validation, normalisation, search, filters, season status; unit tests incl. malicious input
+- [x] Japan pack built from the snapshot with provenance and credits; builder reproducible offline from the snapshot
+- [x] Install/remove/upload as jobs; last-good kept on failure; API tests (authorisation, idempotent reinstall, bad files)
+- [x] Studio page: destinations, places, filters, detail sheet, collection tray, draft autosave and resume, deep links
+- [x] Settings > Integrations > Travel intelligence
+- [x] Local mode on the bundled pack
+- [ ] Checks: `npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`, `npx vite build`; screenshots
+
+## 7. The Japan pack (initial content)
+
+13 destinations (Tokyo, Kyoto, Osaka, Nara, Hiroshima, Miyajima, Kanazawa, Takayama, Shirakawa-go, Nikko,
+Kawaguchiko, Hakone, Kamakura), about 100 sites, 13 seasonal variants, 8 experience concepts and the seasons and events
+that gate them. Built by `tools/trip-studio/build_pack.mjs` from:
+
+| Source | Used for | Licence / terms |
+| --- | --- | --- |
+| Wikidata (snapshot 2026-12-06, revision ids kept) | Identity, names, coordinates, official websites, heritage designations, Wikipedia/Wikivoyage links | CC0 |
+| Wikimedia Commons | One image per record, with author and licence | Per file (CC0, PD, CC BY, CC BY-SA); credit shown |
+| Japan Meteorological Agency, 生物季節観測 (sakura flowering and full-bloom normals, maple and ginkgo colouring normals, 1991–2020) | Cherry and autumn-colour windows for cities with a station | JMA website terms (government data, attribution) |
+| Open-Meteo historical weather API (ERA5 reanalysis, 1991–2020) | Monthly climate normals per destination | CC BY 4.0, attribution "Weather data by Open-Meteo.com" |
+| Official sites (fujisan-climb.jp for the 2026 Fuji climbing season and fee; JNTO national parks for Oku-Nikko autumn timing) | Specific dated facts, cited per record | Facts only, no copied text |
+| WanderGrid editorial overlay (`tools/trip-studio/japan/curated.json`) | Original one-line descriptions, categories, visit-duration and stay-length estimates, hidden-gem reasons, concept explanations | Written for WanderGrid; marked `basis: "editorial"` |
+
+Climate normals for Kawaguchiko, Hakone and Kamakura are missing from the first snapshot (Open-Meteo's hourly limit was
+reached while it was taken); their pages say so, and the next snapshot adds them.
+
+Not included yet, on purpose: opening hours (OpenStreetMap enrichment through Overpass was at capacity when the
+snapshot was taken; hours stay unknown rather than typed from memory), prices other than the official Fuji fee, crowd
+levels, accessibility claims, and any commercial listing.
+
+## 8. Operations
+
+- Footprint: the Japan pack is about 0.3 MB of JSON and a few hundred rows; installing takes well under a second.
+- Nothing downloads on startup. Installing the bundled pack needs no network. Images load from Wikimedia only when a
+  card is on screen (lazy).
+- Backup: drafts are included; catalog rows are not (reinstall from the pack). Restoring a backup on an instance
+  without the pack leaves drafts readable and shows "pack not installed".
+- Removing a pack never touches trips or drafts.

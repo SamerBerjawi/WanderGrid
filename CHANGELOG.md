@@ -46,6 +46,14 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Added
 
+- **Trip Studio (first part).** A new page, **Trips > Explore in Trip Studio** (`/studio`), to plan from sourced
+  information: pick a month and browse destinations (with that month's average weather and what is in season) and
+  their places (sights, seasonal variants such as cherry blossom at a temple, festivals and experiences), filter them,
+  open one to see what is known and what is not, with its sources, and mark places Must do, Save or Skip in a draft
+  that saves as you go. An admin installs the bundled **Japan pack** (13 destinations, about 130 places, 24 seasons and
+  events) from Settings > Integrations > Destination packs; nothing is fetched while planning and no AI is involved.
+  Drafts are private to their owner and included in backups.
+
 - **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
   "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,
   hikes, runs and rides, and also yoga, strength training, HIIT, tennis and the rest, with its route, calories, climb

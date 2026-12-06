@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { WorkspaceSettings } from '../../../types';
 import type { SettingsData } from '../../../hooks/useSettingsData';
 import { testKeyed, testKeyless, type KeyedService, type KeylessProvider, type TestResult } from '../../../services/integrationTest';
@@ -13,6 +13,9 @@ import { cn } from '../../../utils/cn';
 import { keyInfo, countKeys, type KeyField } from '../../../utils/settingsModel';
 import { card, FIELD, CANCEL_BTN, PaneHeader, StatusChip } from './SettingsParts';
 import { StravaAppSheet, stravaAppState } from './StravaAppSheet';
+
+// Trip Studio destination packs (docs/TRIP_STUDIO.md); the sheet loads when opened.
+const StudioPacksSheet = lazy(() => import('../studio/StudioPacksSheet'));
 
 interface KeyService {
     id: string;
@@ -216,6 +219,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
     const [results, setResults] = useState<Record<string, TestResult>>({});
     const [testing, setTesting] = useState<string | null>(null);
     const [stravaOpen, setStravaOpen] = useState(false);
+    const [packsOpen, setPacksOpen] = useState(false);
     if (!settings) return null;
     const strava = stravaAppState(settings);
 
@@ -273,6 +277,17 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                     footer: isAdmin ? 'Your own Strava API app, so members can sync their activities. Each member connects their own account on Moves.' : 'Only admins set up the Strava app.',
                 },
                 {
+                    title: 'Travel intelligence',
+                    rows: [{
+                        id: 'studio-packs',
+                        icon: Compass,
+                        label: 'Destination packs',
+                        detail: 'Trip Studio',
+                        onSelect: () => setPacksOpen(true),
+                    }],
+                    footer: isAdmin ? 'Sourced places, seasons and climate for Trip Studio. Packs are files on this server; nothing is fetched while planning.' : 'Only admins install packs.',
+                },
+                {
                     title: 'Free services',
                     rows: FREE_SERVICES.map(s => ({
                         id: s.id,
@@ -313,6 +328,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                 </ul>
             ) : null}
 
+            {packsOpen ? <Suspense fallback={null}><StudioPacksSheet open={packsOpen} onClose={() => setPacksOpen(false)} isAdmin={isAdmin} /></Suspense> : null}
             {isAdmin ? <StravaAppSheet open={stravaOpen} settings={settings} onClose={() => setStravaOpen(false)} onSave={data.save} /> : null}
             <KeySheet
                 service={open}

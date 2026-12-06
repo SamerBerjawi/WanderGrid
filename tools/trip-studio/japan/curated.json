@@ -1,0 +1,2673 @@
+{
+  "$comment": "WanderGrid editorial overlay for the Japan pack. Original wording, written for WanderGrid. Durations, stay lengths, priorities and suitability notes are editorial estimates, not measured facts; the builder labels them so. Facts that come from a source (coordinates, images, opening hours, season normals) are filled in by build_pack.mjs from the snapshot, never here.",
+  "destinations": [
+    {
+      "id": "tokyo",
+      "qid": "Q1490",
+      "region": "Kanto",
+      "kind": "base",
+      "nights": [
+        3,
+        4,
+        6
+      ],
+      "tags": [
+        "iconic",
+        "food-markets",
+        "museums-art",
+        "shopping",
+        "nightlife",
+        "family",
+        "parks-gardens"
+      ],
+      "summary": "Japan's capital: dozens of distinct neighbourhoods, major museums, gardens and the country's densest food scene; the usual gateway with Haneda and Narita airports.",
+      "climateStation": "tokyo",
+      "jmaStation": "東京"
+    },
+    {
+      "id": "kyoto",
+      "qid": "Q34600",
+      "region": "Kansai",
+      "kind": "base",
+      "nights": [
+        2,
+        3,
+        5
+      ],
+      "tags": [
+        "iconic",
+        "religious",
+        "heritage",
+        "culture-history",
+        "parks-gardens",
+        "food-markets"
+      ],
+      "summary": "The former imperial capital, with hundreds of temples and shrines, seventeen of them part of a World Heritage listing, and well-kept historic districts.",
+      "jmaStation": "京都"
+    },
+    {
+      "id": "osaka",
+      "qid": "Q35765",
+      "region": "Kansai",
+      "kind": "base",
+      "nights": [
+        1,
+        2,
+        3
+      ],
+      "tags": [
+        "food-markets",
+        "nightlife",
+        "family",
+        "theme-parks",
+        "shopping"
+      ],
+      "summary": "A merchant city known for street food and nightlife, an easy base for Kansai day trips and the home of Kansai International Airport.",
+      "jmaStation": "大阪"
+    },
+    {
+      "id": "nara",
+      "qid": "Q169134",
+      "region": "Kansai",
+      "kind": "daytrip",
+      "nights": [
+        0,
+        0,
+        1
+      ],
+      "dayTripFrom": [
+        "kyoto",
+        "osaka"
+      ],
+      "tags": [
+        "heritage",
+        "religious",
+        "wildlife",
+        "parks-gardens",
+        "family"
+      ],
+      "summary": "Japan's eighth-century capital: great temples and shrines set around a park where deer roam freely; most visitors come for the day from Kyoto or Osaka.",
+      "jmaStation": "奈良"
+    },
+    {
+      "id": "hiroshima",
+      "qid": "Q34664",
+      "region": "Chugoku",
+      "kind": "base",
+      "nights": [
+        1,
+        1,
+        2
+      ],
+      "tags": [
+        "culture-history",
+        "museums-art",
+        "food-markets"
+      ],
+      "summary": "A rebuilt city centred on the Peace Memorial Park, and the base for the island of Miyajima.",
+      "jmaStation": "広島"
+    },
+    {
+      "id": "miyajima",
+      "qid": "Q875301",
+      "region": "Chugoku",
+      "kind": "daytrip",
+      "nights": [
+        0,
+        0,
+        1
+      ],
+      "dayTripFrom": [
+        "hiroshima"
+      ],
+      "tags": [
+        "iconic",
+        "religious",
+        "nature",
+        "hiking-adventure",
+        "wildlife"
+      ],
+      "summary": "The island of Itsukushima, with its shrine built over the tide and walking trails up Mount Misen; reached by ferry from the Hiroshima side."
+    },
+    {
+      "id": "kanazawa",
+      "qid": "Q191130",
+      "region": "Hokuriku",
+      "kind": "base",
+      "nights": [
+        1,
+        2,
+        2
+      ],
+      "tags": [
+        "parks-gardens",
+        "heritage",
+        "museums-art",
+        "food-markets",
+        "culture-history"
+      ],
+      "summary": "A castle town on the Sea of Japan coast with one of the country's most celebrated gardens, preserved teahouse and samurai districts and a contemporary art museum.",
+      "jmaStation": "金沢"
+    },
+    {
+      "id": "takayama",
+      "qid": "Q622594",
+      "region": "Chubu",
+      "kind": "base",
+      "nights": [
+        1,
+        2,
+        2
+      ],
+      "tags": [
+        "heritage",
+        "culture-history",
+        "food-markets",
+        "local-traditions"
+      ],
+      "summary": "A mountain town in the Hida region with a preserved merchant quarter, morning markets and a festival held each spring and autumn."
+    },
+    {
+      "id": "shirakawago",
+      "qid": "Q1203744",
+      "region": "Chubu",
+      "kind": "daytrip",
+      "nights": [
+        0,
+        0,
+        1
+      ],
+      "dayTripFrom": [
+        "takayama",
+        "kanazawa"
+      ],
+      "tags": [
+        "heritage",
+        "architecture",
+        "local-traditions",
+        "photography"
+      ],
+      "summary": "A mountain village of steep thatched gassho-zukuri farmhouses, part of a World Heritage listing; usually visited by bus from Takayama or Kanazawa."
+    },
+    {
+      "id": "nikko",
+      "qid": "Q235753",
+      "region": "Kanto",
+      "kind": "both",
+      "nights": [
+        0,
+        1,
+        2
+      ],
+      "dayTripFrom": [
+        "tokyo"
+      ],
+      "tags": [
+        "heritage",
+        "religious",
+        "nature",
+        "hiking-adventure"
+      ],
+      "summary": "Ornate shrines and temples in cedar forest, with lakes, waterfalls and marshland trails higher up in Oku-Nikko."
+    },
+    {
+      "id": "kawaguchiko",
+      "qid": "Q1004231",
+      "region": "Chubu",
+      "kind": "both",
+      "nights": [
+        0,
+        1,
+        2
+      ],
+      "dayTripFrom": [
+        "tokyo"
+      ],
+      "tags": [
+        "nature",
+        "photography",
+        "hiking-adventure",
+        "theme-parks"
+      ],
+      "summary": "A lake town at the northern foot of Mount Fuji, used for Fuji views, lakeside walks and as a start for the climbing season."
+    },
+    {
+      "id": "hakone",
+      "qid": "Q671040",
+      "region": "Kanto",
+      "kind": "both",
+      "nights": [
+        0,
+        1,
+        2
+      ],
+      "dayTripFrom": [
+        "tokyo"
+      ],
+      "tags": [
+        "wellness",
+        "nature",
+        "museums-art",
+        "local-traditions"
+      ],
+      "summary": "A hot-spring area in the mountains west of Tokyo, with lake cruises, a volcanic valley and art museums, known for ryokan stays."
+    },
+    {
+      "id": "kamakura",
+      "qid": "Q200267",
+      "region": "Kanto",
+      "kind": "daytrip",
+      "nights": [
+        0,
+        0,
+        1
+      ],
+      "dayTripFrom": [
+        "tokyo"
+      ],
+      "tags": [
+        "religious",
+        "heritage",
+        "beaches",
+        "hiking-adventure"
+      ],
+      "summary": "A seaside former shogunal capital south of Tokyo, with Zen temples, a great bronze Buddha and hiking trails between them.",
+      "jmaStation": "横浜",
+      "jmaStationNote": "nearest JMA phenology station is Yokohama, about 20 km away"
+    }
+  ],
+  "activities": [
+    {
+      "id": "sensoji",
+      "qid": "Q615183",
+      "dest": "tokyo",
+      "cats": [
+        "iconic",
+        "religious",
+        "culture-history",
+        "shopping"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "Tokyo's oldest temple, in Asakusa, approached through the Kaminarimon gate and a lane of small shops."
+    },
+    {
+      "id": "meiji-jingu",
+      "qid": "Q287165",
+      "dest": "tokyo",
+      "cats": [
+        "iconic",
+        "religious",
+        "parks-gardens"
+      ],
+      "dur": [
+        45,
+        60,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A Shinto shrine to Emperor Meiji inside a large planted forest next to Harajuku.",
+      "name": "Meiji Jingu"
+    },
+    {
+      "id": "shinjuku-gyoen",
+      "qid": "Q776863",
+      "dest": "tokyo",
+      "cats": [
+        "parks-gardens",
+        "nature",
+        "family",
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A national garden mixing Japanese, English and French styles, with greenhouses and wide lawns."
+    },
+    {
+      "id": "ueno-park",
+      "qid": "Q746216",
+      "dest": "tokyo",
+      "cats": [
+        "parks-gardens",
+        "family",
+        "culture-history"
+      ],
+      "dur": [
+        45,
+        90,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A large public park holding several national museums, a zoo, temples and a pond."
+    },
+    {
+      "id": "tokyo-national-museum",
+      "qid": "Q653433",
+      "dest": "tokyo",
+      "cats": [
+        "museums-art",
+        "culture-history"
+      ],
+      "dur": [
+        90,
+        150,
+        240
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "Japan's oldest and largest museum, with national treasures of Japanese and Asian art, in Ueno Park."
+    },
+    {
+      "id": "tsukiji",
+      "qid": "Q1201337",
+      "dest": "tokyo",
+      "cats": [
+        "food-markets"
+      ],
+      "dur": [
+        45,
+        90,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "The outer market area of the former fish market, with food stalls and kitchenware shops; busiest in the morning.",
+      "name": "Tsukiji Outer Market"
+    },
+    {
+      "id": "tokyo-skytree",
+      "qid": "Q57965",
+      "dest": "tokyo",
+      "cats": [
+        "iconic",
+        "architecture",
+        "family",
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "A broadcasting tower with two observation decks over the city."
+    },
+    {
+      "id": "ryogoku-kokugikan",
+      "qid": "Q176821",
+      "dest": "tokyo",
+      "cats": [
+        "events-festivals",
+        "local-traditions",
+        "culture-history"
+      ],
+      "dur": [
+        120,
+        240,
+        480
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "The sumo arena in Ryogoku, home of the three Tokyo grand tournaments each year.",
+      "events": [
+        "sumo-tokyo-honbasho"
+      ]
+    },
+    {
+      "id": "hama-rikyu",
+      "qid": "Q1033333",
+      "dest": "tokyo",
+      "cats": [
+        "parks-gardens",
+        "culture-history"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A former shogun's garden on Tokyo Bay with a tidal pond and a teahouse on the water.",
+      "name": "Hama-rikyu Gardens"
+    },
+    {
+      "id": "koishikawa-korakuen",
+      "qid": "Q1778881",
+      "dest": "tokyo",
+      "cats": [
+        "parks-gardens",
+        "culture-history"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "One of Tokyo's oldest landscape gardens, laid out in the early Edo period.",
+      "name": "Koishikawa Korakuen"
+    },
+    {
+      "id": "shibuya-crossing",
+      "qid": "Q21083961",
+      "dest": "tokyo",
+      "cats": [
+        "iconic",
+        "photography",
+        "nightlife",
+        "shopping"
+      ],
+      "dur": [
+        15,
+        30,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "The scramble crossing outside Shibuya station, at its busiest in the evening.",
+      "name": "Shibuya Crossing"
+    },
+    {
+      "id": "mori-art-museum",
+      "qid": "Q4410434",
+      "dest": "tokyo",
+      "cats": [
+        "museums-art"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A contemporary art museum at the top of the Roppongi Hills Mori Tower, with changing exhibitions."
+    },
+    {
+      "id": "ghibli-museum",
+      "qid": "Q947907",
+      "dest": "tokyo",
+      "cats": [
+        "museums-art",
+        "family"
+      ],
+      "dur": [
+        90,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "The animation studio's museum in Mitaka; entry is by advance ticket for a set date and time.",
+      "booking": "required-timed"
+    },
+    {
+      "id": "rikugien",
+      "qid": "Q1889010",
+      "dest": "tokyo",
+      "cats": [
+        "parks-gardens",
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A stroll garden from around 1700 built to evoke scenes from classical poetry.",
+      "name": "Rikugi-en"
+    },
+    {
+      "id": "imperial-palace",
+      "qid": "Q500681",
+      "dest": "tokyo",
+      "cats": [
+        "culture-history",
+        "parks-gardens",
+        "architecture"
+      ],
+      "dur": [
+        45,
+        90,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "The Emperor's residence on the site of Edo Castle; the East Gardens and the outer grounds are open to visitors.",
+      "name": "Imperial Palace and East Gardens"
+    },
+    {
+      "id": "nezu-shrine",
+      "qid": "Q335612",
+      "dest": "tokyo",
+      "cats": [
+        "religious",
+        "photography"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A quieter shrine in the old Yanesen neighbourhood, with a tunnel of red torii comparable in feel to larger shrines.",
+      "summary": "An early-eighteenth-century shrine with a lane of small red torii and an azalea garden."
+    },
+    {
+      "id": "tokyo-disneyland",
+      "qid": "Q843997",
+      "dest": "tokyo",
+      "cats": [
+        "theme-parks",
+        "family"
+      ],
+      "dur": [
+        360,
+        600,
+        720
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A theme park in Urayasu, east of central Tokyo, usually a full day.",
+      "booking": "required-dated"
+    },
+    {
+      "id": "mount-takao",
+      "qid": "Q1329959",
+      "dest": "tokyo",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "religious"
+      ],
+      "dur": [
+        180,
+        300,
+        420
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A wooded mountain on Tokyo's western edge with marked trails, a cable car and a temple near the summit."
+    },
+    {
+      "id": "nature-science-museum",
+      "qid": "Q74940",
+      "dest": "tokyo",
+      "cats": [
+        "museums-art",
+        "family"
+      ],
+      "dur": [
+        90,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "The national science museum in Ueno Park, covering Japan's natural history and technology."
+    },
+    {
+      "id": "yanaka-cemetery",
+      "qid": "Q864387",
+      "dest": "tokyo",
+      "cats": [
+        "culture-history",
+        "photography"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A calm, tree-lined cemetery at the heart of the Yanaka area, one of the few Tokyo districts that kept an older streetscape.",
+      "summary": "A large old cemetery with cherry-lined avenues in the Yanaka district."
+    },
+    {
+      "id": "edo-tokyo-open-air",
+      "qid": "Q1051229",
+      "dest": "tokyo",
+      "cats": [
+        "museums-art",
+        "architecture",
+        "culture-history",
+        "family"
+      ],
+      "dur": [
+        90,
+        150,
+        210
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "Relocated historic houses, shops and a bathhouse in a western Tokyo park, far less visited than central museums.",
+      "summary": "An open-air museum of historic buildings moved to Koganei Park."
+    },
+    {
+      "id": "fushimi-inari",
+      "qid": "Q714828",
+      "dest": "kyoto",
+      "cats": [
+        "iconic",
+        "religious",
+        "hiking-adventure",
+        "photography"
+      ],
+      "dur": [
+        60,
+        120,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "The head shrine of Inari, with trails of thousands of vermilion torii up Mount Inari."
+    },
+    {
+      "id": "kinkakuji",
+      "qid": "Q270983",
+      "dest": "kyoto",
+      "cats": [
+        "iconic",
+        "religious",
+        "heritage",
+        "parks-gardens"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A Zen temple whose gold-leafed pavilion stands over a pond."
+    },
+    {
+      "id": "kiyomizudera",
+      "qid": "Q221716",
+      "dest": "kyoto",
+      "cats": [
+        "iconic",
+        "religious",
+        "heritage",
+        "photography"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A hillside temple whose wooden stage looks over eastern Kyoto, reached through the old lanes of Higashiyama."
+    },
+    {
+      "id": "arashiyama",
+      "qid": "Q2859566",
+      "dest": "kyoto",
+      "cats": [
+        "nature",
+        "photography",
+        "iconic"
+      ],
+      "dur": [
+        120,
+        180,
+        300
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A district on Kyoto's western edge with a bamboo grove, a river and temples."
+    },
+    {
+      "id": "tenryuji",
+      "qid": "Q1759226",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "heritage",
+        "parks-gardens"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "The head temple of a Rinzai Zen school in Arashiyama, with a fourteenth-century landscape garden."
+    },
+    {
+      "id": "ginkakuji",
+      "qid": "Q257473",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "heritage",
+        "parks-gardens"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A Zen temple with a moss garden and a raked sand garden, at the north end of the Philosopher's Path."
+    },
+    {
+      "id": "philosophers-path",
+      "qid": "Q1510488",
+      "dest": "kyoto",
+      "cats": [
+        "nature",
+        "photography"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A canal-side footpath of about two kilometres between Ginkaku-ji and Nanzen-ji."
+    },
+    {
+      "id": "nishiki-market",
+      "qid": "Q11650434",
+      "dest": "kyoto",
+      "cats": [
+        "food-markets",
+        "shopping"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "A long covered market street of food shops in central Kyoto."
+    },
+    {
+      "id": "ryoanji",
+      "qid": "Q587371",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "heritage",
+        "parks-gardens"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A Zen temple known for its rock garden of fifteen stones in raked gravel."
+    },
+    {
+      "id": "nijo-castle",
+      "qid": "Q1013399",
+      "dest": "kyoto",
+      "cats": [
+        "heritage",
+        "culture-history",
+        "architecture"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "setting": "mixed",
+      "priority": "highlight",
+      "summary": "The shoguns' Kyoto residence, with painted palace halls and 'nightingale' floors."
+    },
+    {
+      "id": "tofukuji",
+      "qid": "Q2166743",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "parks-gardens",
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A large Zen temple with modern gardens and a wooden bridge over a maple-filled valley."
+    },
+    {
+      "id": "gion",
+      "qid": "Q926312",
+      "dest": "kyoto",
+      "cats": [
+        "culture-history",
+        "local-traditions",
+        "nightlife",
+        "photography"
+      ],
+      "dur": [
+        45,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "Kyoto's best-known entertainment district, with old wooden teahouses along Hanamikoji and Shirakawa."
+    },
+    {
+      "id": "sanjusangendo",
+      "qid": "Q653319",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "heritage",
+        "museums-art"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "A long temple hall holding 1,001 statues of the Buddhist deity Kannon."
+    },
+    {
+      "id": "kyoto-imperial-palace",
+      "qid": "Q1202239",
+      "dest": "kyoto",
+      "cats": [
+        "culture-history",
+        "architecture",
+        "parks-gardens"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "The former imperial residence, set in the large Kyoto Gyoen park."
+    },
+    {
+      "id": "daitokuji",
+      "qid": "Q901256",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "parks-gardens",
+        "culture-history"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A walled complex of Zen sub-temples, several with notable dry gardens, usually far quieter than the famous single temples.",
+      "summary": "A large Zen temple complex in northern Kyoto with many sub-temples."
+    },
+    {
+      "id": "kurama-dera",
+      "qid": "Q608668",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "hiking-adventure",
+        "nature"
+      ],
+      "dur": [
+        150,
+        240,
+        300
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A mountain temple north of Kyoto, often combined with a forest trail over to Kibune."
+    },
+    {
+      "id": "kyoto-railway-museum",
+      "qid": "Q24014029",
+      "dest": "kyoto",
+      "cats": [
+        "museums-art",
+        "family"
+      ],
+      "dur": [
+        90,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A large railway museum near Kyoto station with steam locomotives and early Shinkansen trains."
+    },
+    {
+      "id": "kyoto-national-museum",
+      "qid": "Q147286",
+      "dest": "kyoto",
+      "cats": [
+        "museums-art",
+        "culture-history"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A national museum of pre-modern Japanese and Asian art in eastern Kyoto."
+    },
+    {
+      "id": "toji",
+      "qid": "Q1046403",
+      "dest": "kyoto",
+      "cats": [
+        "religious",
+        "heritage",
+        "food-markets"
+      ],
+      "dur": [
+        45,
+        60,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A temple near Kyoto station with Japan's tallest wooden pagoda; a large market fills its grounds on the 21st of each month.",
+      "events": [
+        "kobo-ichi"
+      ]
+    },
+    {
+      "id": "kyoto-botanical-garden",
+      "qid": "Q3106834",
+      "dest": "kyoto",
+      "cats": [
+        "parks-gardens",
+        "family",
+        "nature"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "Japan's oldest public botanical garden, with a large conservatory, along the Kamo River."
+    },
+    {
+      "id": "okochi-sanso",
+      "qid": "Q8081591",
+      "dest": "kyoto",
+      "cats": [
+        "parks-gardens",
+        "architecture"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A film actor's private hillside villa and garden above the Arashiyama bamboo grove, much quieter than the grove itself.",
+      "summary": "The former villa and garden of the actor Okochi Denjiro in Arashiyama."
+    },
+    {
+      "id": "osaka-castle",
+      "qid": "Q321242",
+      "dest": "osaka",
+      "cats": [
+        "iconic",
+        "culture-history",
+        "parks-gardens",
+        "museums-art"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "mixed",
+      "priority": "iconic",
+      "summary": "A reconstructed castle keep with a history museum, inside a large park with moats and stone walls."
+    },
+    {
+      "id": "dotonbori",
+      "qid": "Q964876",
+      "dest": "osaka",
+      "cats": [
+        "iconic",
+        "food-markets",
+        "nightlife",
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A canal-side strip of restaurants and neon signs, Osaka's best-known food street."
+    },
+    {
+      "id": "kuromon-market",
+      "qid": "Q10855506",
+      "dest": "osaka",
+      "cats": [
+        "food-markets"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A covered market of seafood, produce and food stalls in central Osaka."
+    },
+    {
+      "id": "usj",
+      "qid": "Q1375103",
+      "dest": "osaka",
+      "cats": [
+        "theme-parks",
+        "family"
+      ],
+      "dur": [
+        360,
+        600,
+        720
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A film-themed park on Osaka Bay, usually a full day.",
+      "booking": "required-dated"
+    },
+    {
+      "id": "kaiyukan",
+      "qid": "Q1191885",
+      "dest": "osaka",
+      "cats": [
+        "family",
+        "wildlife",
+        "museums-art"
+      ],
+      "dur": [
+        90,
+        150,
+        210
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "One of the world's larger public aquariums, built around a central Pacific Ocean tank."
+    },
+    {
+      "id": "shitennoji",
+      "qid": "Q339859",
+      "dest": "osaka",
+      "cats": [
+        "religious",
+        "heritage"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "One of Japan's oldest Buddhist temples by foundation, rebuilt many times."
+    },
+    {
+      "id": "sumiyoshi-taisha",
+      "qid": "Q705949",
+      "dest": "osaka",
+      "cats": [
+        "religious",
+        "architecture",
+        "heritage"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "One of the few shrines built in a pre-Buddhist architectural style, a short tram ride from the busy centre.",
+      "summary": "The head shrine of the Sumiyoshi deities, with an arched bridge and halls in an ancient style."
+    },
+    {
+      "id": "shinsekai",
+      "qid": "Q1049117",
+      "dest": "osaka",
+      "cats": [
+        "food-markets",
+        "nightlife",
+        "culture-history"
+      ],
+      "dur": [
+        45,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "An early-twentieth-century entertainment district around the Tsutenkaku tower, known for kushikatsu."
+    },
+    {
+      "id": "umeda-sky-building",
+      "qid": "Q1151808",
+      "dest": "osaka",
+      "cats": [
+        "architecture",
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "Two towers joined at the top by an open-air observatory over the city."
+    },
+    {
+      "id": "expo-park",
+      "qid": "Q4817249",
+      "dest": "osaka",
+      "cats": [
+        "parks-gardens",
+        "museums-art",
+        "family"
+      ],
+      "dur": [
+        90,
+        150,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "The 1970 World Expo site, now a park with the Tower of the Sun and a national ethnology museum.",
+      "name": "Expo ’70 Commemorative Park"
+    },
+    {
+      "id": "todaiji",
+      "qid": "Q460367",
+      "dest": "nara",
+      "cats": [
+        "iconic",
+        "religious",
+        "heritage",
+        "architecture"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "setting": "mixed",
+      "priority": "iconic",
+      "summary": "An eighth-century temple whose great hall houses a bronze Buddha about fifteen metres tall."
+    },
+    {
+      "id": "nara-park",
+      "qid": "Q1186358",
+      "dest": "nara",
+      "cats": [
+        "parks-gardens",
+        "wildlife",
+        "family",
+        "iconic"
+      ],
+      "dur": [
+        60,
+        120,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A large public park where over a thousand semi-wild deer move freely between the temples."
+    },
+    {
+      "id": "kasuga-taisha",
+      "qid": "Q714559",
+      "dest": "nara",
+      "cats": [
+        "religious",
+        "heritage",
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A shrine approached through forest lined with thousands of stone and bronze lanterns."
+    },
+    {
+      "id": "kofukuji",
+      "qid": "Q1070863",
+      "dest": "nara",
+      "cats": [
+        "religious",
+        "heritage",
+        "museums-art"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "mixed",
+      "priority": "highlight",
+      "summary": "A temple with a five-storey pagoda and a treasure hall of Buddhist sculpture."
+    },
+    {
+      "id": "nara-national-museum",
+      "qid": "Q147312",
+      "dest": "nara",
+      "cats": [
+        "museums-art",
+        "religious"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A national museum of Buddhist art in Nara Park."
+    },
+    {
+      "id": "isuien",
+      "qid": "Q2745677",
+      "dest": "nara",
+      "cats": [
+        "parks-gardens"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A borrowed-scenery garden right beside Todai-ji that many visitors walk past.",
+      "summary": "A Meiji-era stroll garden that borrows Todai-ji's gate and the hills behind it as scenery."
+    },
+    {
+      "id": "horyuji",
+      "qid": "Q261932",
+      "dest": "nara",
+      "cats": [
+        "religious",
+        "heritage",
+        "architecture"
+      ],
+      "dur": [
+        75,
+        120,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A temple in Ikaruga, south-west of Nara, holding some of the oldest surviving wooden buildings in the world."
+    },
+    {
+      "id": "atomic-bomb-dome",
+      "qid": "Q231140",
+      "dest": "hiroshima",
+      "cats": [
+        "iconic",
+        "culture-history",
+        "heritage"
+      ],
+      "dur": [
+        20,
+        30,
+        45
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "The ruin of the building nearest the 1945 atomic bombing that stayed standing, kept as a memorial.",
+      "name": "Atomic Bomb Dome"
+    },
+    {
+      "id": "peace-memorial-museum",
+      "qid": "Q1200076",
+      "dest": "hiroshima",
+      "cats": [
+        "museums-art",
+        "culture-history"
+      ],
+      "dur": [
+        90,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "priority": "iconic",
+      "summary": "The museum of the atomic bombing in Peace Memorial Park; its displays are harrowing.",
+      "suitabilityNotes": [
+        "Some displays are distressing; parents may want to preview the galleries."
+      ]
+    },
+    {
+      "id": "shukkeien",
+      "qid": "Q2576732",
+      "dest": "hiroshima",
+      "cats": [
+        "parks-gardens"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A seventeenth-century stroll garden built around a pond with miniature landscapes."
+    },
+    {
+      "id": "hiroshima-castle",
+      "qid": "Q41977",
+      "dest": "hiroshima",
+      "cats": [
+        "culture-history",
+        "museums-art"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "mixed",
+      "priority": "standard",
+      "summary": "A reconstructed castle keep with a museum, rebuilt after its destruction in 1945."
+    },
+    {
+      "id": "itsukushima-shrine",
+      "qid": "Q191763",
+      "dest": "miyajima",
+      "cats": [
+        "iconic",
+        "religious",
+        "heritage",
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A shrine built over the tidal flat, with a great torii that appears to float at high tide."
+    },
+    {
+      "id": "mount-misen",
+      "qid": "Q3109237",
+      "dest": "miyajima",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "photography"
+      ],
+      "dur": [
+        120,
+        180,
+        300
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "The island's highest peak, reached by ropeway or by forest trails, with views over the Inland Sea."
+    },
+    {
+      "id": "daishoin",
+      "qid": "Q3012169",
+      "dest": "miyajima",
+      "cats": [
+        "religious",
+        "culture-history"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A temple of many small halls and statues at the foot of Misen, often skipped by visitors who see only the shrine.",
+      "summary": "A Shingon temple at the base of Mount Misen with stone statues and prayer wheels."
+    },
+    {
+      "id": "kenrokuen",
+      "qid": "Q998239",
+      "dest": "kanazawa",
+      "cats": [
+        "iconic",
+        "parks-gardens",
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A large Edo-period stroll garden, counted among Japan's three great gardens."
+    },
+    {
+      "id": "kanazawa-21c-museum",
+      "qid": "Q3242206",
+      "dest": "kanazawa",
+      "cats": [
+        "museums-art",
+        "architecture",
+        "family"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "A round, glass-walled museum of contemporary art with some free-to-enter installations.",
+      "name": "21st Century Museum of Contemporary Art"
+    },
+    {
+      "id": "higashi-chaya",
+      "qid": "Q5897562",
+      "dest": "kanazawa",
+      "cats": [
+        "culture-history",
+        "heritage",
+        "photography",
+        "shopping"
+      ],
+      "dur": [
+        45,
+        60,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A preserved geisha teahouse district of latticed wooden houses.",
+      "name": "Higashi Chaya district"
+    },
+    {
+      "id": "omicho-market",
+      "qid": "Q11638507",
+      "dest": "kanazawa",
+      "cats": [
+        "food-markets"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "Kanazawa's main fish and produce market, with seafood rice bowls for breakfast and lunch."
+    },
+    {
+      "id": "kanazawa-castle",
+      "qid": "Q511412",
+      "dest": "kanazawa",
+      "cats": [
+        "culture-history",
+        "architecture",
+        "parks-gardens"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "The castle park beside Kenroku-en, with rebuilt turrets and gates."
+    },
+    {
+      "id": "dt-suzuki-museum",
+      "qid": "Q11648713",
+      "dest": "kanazawa",
+      "cats": [
+        "museums-art",
+        "architecture"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "mixed",
+      "priority": "hidden-gem",
+      "gemReason": "A small, contemplative museum whose water mirror garden is a quiet counterpoint to the busy garden nearby.",
+      "summary": "A minimalist museum on the Zen thinker D. T. Suzuki, built around a reflecting pool."
+    },
+    {
+      "id": "myoryuji",
+      "qid": "Q3342007",
+      "dest": "kanazawa",
+      "cats": [
+        "religious",
+        "architecture",
+        "family"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "The 'ninja temple', a temple full of hidden stairs and defensive tricks; visits are by guided tour.",
+      "booking": "required"
+    },
+    {
+      "id": "takayama-jinya",
+      "qid": "Q11669454",
+      "dest": "takayama",
+      "cats": [
+        "culture-history",
+        "heritage",
+        "architecture"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "indoor",
+      "priority": "highlight",
+      "summary": "The only surviving government house of the Edo shogunate's provincial administration."
+    },
+    {
+      "id": "hida-no-sato",
+      "qid": "Q107161962",
+      "dest": "takayama",
+      "cats": [
+        "museums-art",
+        "architecture",
+        "culture-history",
+        "family"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "An open-air museum of farmhouses moved from around the Hida region, including thatched gassho houses."
+    },
+    {
+      "id": "sakurayama-hachimangu",
+      "qid": "Q11537980",
+      "dest": "takayama",
+      "cats": [
+        "religious",
+        "local-traditions",
+        "museums-art"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "mixed",
+      "priority": "standard",
+      "summary": "The shrine of the autumn festival, with a hall displaying some of its festival floats.",
+      "events": [
+        "takayama-autumn-festival"
+      ]
+    },
+    {
+      "id": "shirakawago-village",
+      "qid": "Q877626",
+      "dest": "shirakawago",
+      "cats": [
+        "iconic",
+        "heritage",
+        "architecture",
+        "photography"
+      ],
+      "dur": [
+        120,
+        180,
+        300
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "The Ogimachi village of thatched farmhouses, some open as small museums, with a viewpoint above.",
+      "name": "Ogimachi gassho village"
+    },
+    {
+      "id": "nikko-toshogu",
+      "qid": "Q696641",
+      "dest": "nikko",
+      "cats": [
+        "iconic",
+        "religious",
+        "heritage",
+        "architecture"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "The lavishly carved mausoleum shrine of Tokugawa Ieyasu, founder of the Edo shogunate."
+    },
+    {
+      "id": "futarasan",
+      "qid": "Q701927",
+      "dest": "nikko",
+      "cats": [
+        "religious",
+        "heritage"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "The shrine to Nikko's three sacred mountains, next to Tosho-gu."
+    },
+    {
+      "id": "rinnoji",
+      "qid": "Q1348249",
+      "dest": "nikko",
+      "cats": [
+        "religious",
+        "heritage",
+        "museums-art"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "mixed",
+      "priority": "standard",
+      "summary": "Nikko's main Buddhist temple, with three large gilded statues in its hall."
+    },
+    {
+      "id": "shinkyo",
+      "qid": "Q28040588",
+      "dest": "nikko",
+      "cats": [
+        "photography",
+        "heritage"
+      ],
+      "dur": [
+        10,
+        20,
+        30
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A vermilion lacquered bridge across the Daiya River at the entrance to the shrine area."
+    },
+    {
+      "id": "kegon-falls",
+      "qid": "Q37580",
+      "dest": "nikko",
+      "cats": [
+        "nature",
+        "photography"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A waterfall of about ninety-seven metres draining Lake Chuzenji, with a lift to a lower viewing platform."
+    },
+    {
+      "id": "lake-chuzenji",
+      "qid": "Q117923",
+      "dest": "nikko",
+      "cats": [
+        "nature",
+        "hiking-adventure",
+        "photography"
+      ],
+      "dur": [
+        60,
+        120,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A mountain lake at the foot of Mount Nantai, with lakeside walks and boat cruises."
+    },
+    {
+      "id": "senjogahara",
+      "qid": "Q6133107",
+      "dest": "nikko",
+      "cats": [
+        "nature",
+        "hiking-adventure",
+        "photography"
+      ],
+      "dur": [
+        120,
+        180,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A high marshland boardwalk in Oku-Nikko that most day visitors from Tokyo never reach.",
+      "summary": "A highland marsh crossed by boardwalk trails, part of Nikko National Park."
+    },
+    {
+      "id": "kanmangafuchi",
+      "qid": "Q113376363",
+      "dest": "nikko",
+      "cats": [
+        "nature",
+        "religious",
+        "photography"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A riverside path lined with a row of moss-covered stone Jizo statues, a short walk from the main shrines.",
+      "summary": "A gorge of the Daiya River with a path of stone Jizo statues.",
+      "name": "Kanmangafuchi Abyss"
+    },
+    {
+      "id": "lake-kawaguchi",
+      "qid": "Q577372",
+      "dest": "kawaguchiko",
+      "cats": [
+        "nature",
+        "photography",
+        "family"
+      ],
+      "dur": [
+        60,
+        120,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "One of the Fuji Five Lakes, with views of Mount Fuji across the water when the mountain is clear."
+    },
+    {
+      "id": "arakurayama",
+      "qid": "Q21652375",
+      "dest": "kawaguchiko",
+      "cats": [
+        "iconic",
+        "photography",
+        "religious"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "A hillside park in Fujiyoshida whose five-storey Chureito pagoda frames Mount Fuji; reached by a long stairway."
+    },
+    {
+      "id": "mount-fuji-climb",
+      "qid": "Q39231",
+      "dest": "kawaguchiko",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "iconic"
+      ],
+      "dur": [
+        600,
+        840,
+        1200
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "kind": "experience",
+      "summary": "Climbing Japan's highest mountain on an official trail during the summer season; usually done over two days with a mountain hut night.",
+      "events": [
+        "fuji-climbing-season"
+      ],
+      "suitabilityNotes": [
+        "Strenuous high-altitude climb; not suited to infants or people with limited mobility."
+      ],
+      "name": "Climbing Mount Fuji"
+    },
+    {
+      "id": "oshino-hakkai",
+      "qid": "Q11072216",
+      "dest": "kawaguchiko",
+      "cats": [
+        "nature",
+        "culture-history",
+        "photography"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A group of spring-fed ponds in a small village between Lake Kawaguchi and Lake Yamanaka."
+    },
+    {
+      "id": "fuji-q",
+      "qid": "Q1192174",
+      "dest": "kawaguchiko",
+      "cats": [
+        "theme-parks",
+        "family"
+      ],
+      "dur": [
+        300,
+        480,
+        600
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "An amusement park at the foot of Mount Fuji, known for record-setting roller coasters."
+    },
+    {
+      "id": "lake-ashi",
+      "qid": "Q187053",
+      "dest": "hakone",
+      "cats": [
+        "nature",
+        "photography",
+        "family"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A crater lake crossed by sightseeing boats, with Mount Fuji visible on clear days."
+    },
+    {
+      "id": "hakone-shrine",
+      "qid": "Q705310",
+      "dest": "hakone",
+      "cats": [
+        "religious",
+        "photography"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A forest shrine on the shore of Lake Ashi with a torii standing in the water."
+    },
+    {
+      "id": "owakudani",
+      "qid": "Q1134429",
+      "dest": "hakone",
+      "cats": [
+        "nature",
+        "iconic"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A volcanic valley of sulphur vents on the Hakone Ropeway; access can be restricted when volcanic activity rises."
+    },
+    {
+      "id": "hakone-open-air-museum",
+      "qid": "Q1134422",
+      "dest": "hakone",
+      "cats": [
+        "museums-art",
+        "family",
+        "parks-gardens"
+      ],
+      "dur": [
+        90,
+        120,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A sculpture park in the hills with a Picasso pavilion and play sculptures for children."
+    },
+    {
+      "id": "pola-museum",
+      "qid": "Q1574475",
+      "dest": "hakone",
+      "cats": [
+        "museums-art",
+        "architecture"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A museum of mainly Western and Japanese paintings set in beech forest."
+    },
+    {
+      "id": "hakone-ropeway",
+      "qid": "Q1049195",
+      "dest": "hakone",
+      "cats": [
+        "photography",
+        "family"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A gondola line over Owakudani between Sounzan and Lake Ashi; operation stops in strong wind or raised volcanic alert."
+    },
+    {
+      "id": "hakone-tozan",
+      "qid": "Q1134480",
+      "dest": "hakone",
+      "cats": [
+        "photography",
+        "family"
+      ],
+      "dur": [
+        40,
+        60,
+        90
+      ],
+      "setting": "indoor",
+      "priority": "standard",
+      "summary": "A mountain railway climbing from Hakone-Yumoto by switchbacks."
+    },
+    {
+      "id": "kotokuin",
+      "qid": "Q672056",
+      "dest": "kamakura",
+      "cats": [
+        "iconic",
+        "religious",
+        "heritage"
+      ],
+      "dur": [
+        20,
+        30,
+        45
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "The temple of the Great Buddha of Kamakura, a bronze statue of about eleven metres sitting in the open air."
+    },
+    {
+      "id": "tsurugaoka-hachimangu",
+      "qid": "Q701403",
+      "dest": "kamakura",
+      "cats": [
+        "religious",
+        "heritage",
+        "culture-history"
+      ],
+      "dur": [
+        30,
+        45,
+        75
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "Kamakura's main shrine, at the head of a long avenue from the sea."
+    },
+    {
+      "id": "hasedera-kamakura",
+      "qid": "Q1034293",
+      "dest": "kamakura",
+      "cats": [
+        "religious",
+        "parks-gardens",
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A hillside temple with a sea view, a large wooden Kannon and gardens."
+    },
+    {
+      "id": "engakuji",
+      "qid": "Q954860",
+      "dest": "kamakura",
+      "cats": [
+        "religious",
+        "heritage"
+      ],
+      "dur": [
+        30,
+        60,
+        90
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A major Zen temple near Kita-Kamakura station, set in wooded hills."
+    },
+    {
+      "id": "kenchoji",
+      "qid": "Q1396078",
+      "dest": "kamakura",
+      "cats": [
+        "religious",
+        "heritage",
+        "hiking-adventure"
+      ],
+      "dur": [
+        30,
+        60,
+        120
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "Kamakura's foremost Zen temple, with a trail up to a ridge viewpoint behind it."
+    },
+    {
+      "id": "hokokuji",
+      "qid": "Q3146363",
+      "dest": "kamakura",
+      "cats": [
+        "religious",
+        "parks-gardens",
+        "photography"
+      ],
+      "dur": [
+        30,
+        45,
+        60
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "A small Zen temple with a grove of tall bamboo and a teahouse, away from the main sightseeing axis.",
+      "summary": "A Zen temple known for its bamboo grove and a matcha teahouse."
+    },
+    {
+      "id": "enoshima",
+      "qid": "Q989803",
+      "dest": "kamakura",
+      "cats": [
+        "beaches",
+        "nature",
+        "religious",
+        "family"
+      ],
+      "dur": [
+        120,
+        180,
+        300
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A small tidal island joined to the coast by a bridge, with shrines, caves and sea views."
+    }
+  ],
+  "variants": [
+    {
+      "id": "hanami-ueno",
+      "of": "ueno-park",
+      "season": "sakura-tokyo",
+      "cats": [
+        "photography",
+        "local-traditions"
+      ],
+      "dur": [
+        60,
+        90,
+        180
+      ],
+      "summary": "Cherry blossom viewing under the park's avenue of trees, one of Tokyo's busiest hanami spots."
+    },
+    {
+      "id": "hanami-shinjuku-gyoen",
+      "of": "shinjuku-gyoen",
+      "season": "sakura-tokyo",
+      "cats": [
+        "photography",
+        "local-traditions",
+        "family"
+      ],
+      "dur": [
+        60,
+        120,
+        180
+      ],
+      "summary": "Cherry blossom viewing among many varieties of cherry, early and late flowering ones included."
+    },
+    {
+      "id": "hanami-philosophers-path",
+      "of": "philosophers-path",
+      "season": "sakura-kyoto",
+      "cats": [
+        "photography",
+        "local-traditions"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "summary": "Walking the canal path under its line of cherry trees."
+    },
+    {
+      "id": "hanami-osaka-castle",
+      "of": "osaka-castle",
+      "season": "sakura-osaka",
+      "cats": [
+        "photography",
+        "local-traditions"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "summary": "Cherry blossom viewing around the castle moats and its plum and cherry groves."
+    },
+    {
+      "id": "hanami-nara-park",
+      "of": "nara-park",
+      "season": "sakura-nara",
+      "cats": [
+        "photography",
+        "local-traditions"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "summary": "Cherry blossom viewing in the park among the temples."
+    },
+    {
+      "id": "hanami-kenrokuen",
+      "of": "kenrokuen",
+      "season": "sakura-kanazawa",
+      "cats": [
+        "photography",
+        "local-traditions"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "summary": "Cherry blossom viewing in the garden, which has many cherry varieties."
+    },
+    {
+      "id": "hanami-hiroshima-castle",
+      "of": "hiroshima-castle",
+      "season": "sakura-hiroshima",
+      "cats": [
+        "photography",
+        "local-traditions"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "summary": "Cherry blossom viewing around the castle moat."
+    },
+    {
+      "id": "momiji-tofukuji",
+      "of": "tofukuji",
+      "season": "maple-kyoto",
+      "cats": [
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "summary": "Autumn colour in the maple valley seen from the Tsutenkyo bridge."
+    },
+    {
+      "id": "momiji-rikugien",
+      "of": "rikugien",
+      "season": "maple-tokyo",
+      "cats": [
+        "photography"
+      ],
+      "dur": [
+        45,
+        75,
+        120
+      ],
+      "summary": "Autumn colour around the garden's pond."
+    },
+    {
+      "id": "momiji-kenrokuen",
+      "of": "kenrokuen",
+      "season": "maple-kanazawa",
+      "cats": [
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "summary": "Autumn colour in the garden."
+    },
+    {
+      "id": "momiji-nara-park",
+      "of": "nara-park",
+      "season": "maple-nara",
+      "cats": [
+        "photography"
+      ],
+      "dur": [
+        60,
+        90,
+        150
+      ],
+      "summary": "Autumn colour in the park and around its temples."
+    },
+    {
+      "id": "momiji-shukkeien",
+      "of": "shukkeien",
+      "season": "maple-hiroshima",
+      "cats": [
+        "photography"
+      ],
+      "dur": [
+        45,
+        60,
+        90
+      ],
+      "summary": "Autumn colour around the garden's pond."
+    },
+    {
+      "id": "momiji-senjogahara",
+      "of": "senjogahara",
+      "season": "foliage-oku-nikko",
+      "cats": [
+        "photography",
+        "hiking-adventure"
+      ],
+      "dur": [
+        120,
+        180,
+        240
+      ],
+      "summary": "Autumn colour on the highland marsh, earlier in the year than in the cities."
+    }
+  ],
+  "experiences": [
+    {
+      "id": "sumo-morning-practice",
+      "qid": "Q40561",
+      "dest": "tokyo",
+      "cats": [
+        "local-traditions",
+        "unique",
+        "culture-history"
+      ],
+      "dur": [
+        60,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "summary": "Watching a sumo stable's morning practice (asa-geiko). A concept, not a ticket: stables decide whether and when they allow visitors, many do not, and practice does not happen every day.",
+      "concept": true,
+      "name": "Sumo morning practice"
+    },
+    {
+      "id": "tea-ceremony",
+      "qid": "Q202298",
+      "dest": "kyoto",
+      "cats": [
+        "local-traditions",
+        "tours-classes",
+        "culture-history"
+      ],
+      "dur": [
+        45,
+        60,
+        120
+      ],
+      "setting": "indoor",
+      "summary": "Taking part in or watching a tea ceremony, offered by tea rooms, temples and cultural centres. A concept: check a specific provider for times and prices.",
+      "concept": true,
+      "name": "Tea ceremony"
+    },
+    {
+      "id": "kaiseki-dinner",
+      "qid": "Q175595",
+      "dest": "kyoto",
+      "cats": [
+        "food-markets",
+        "local-traditions"
+      ],
+      "dur": [
+        90,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "summary": "A seasonal multi-course kaiseki meal, usually booked ahead. A concept, not a specific restaurant.",
+      "concept": true,
+      "name": "Kaiseki dinner"
+    },
+    {
+      "id": "zazen-kyoto",
+      "qid": "Q167894",
+      "dest": "kyoto",
+      "cats": [
+        "wellness",
+        "religious",
+        "tours-classes"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "setting": "indoor",
+      "summary": "A seated Zen meditation session for visitors, which some Kyoto temples offer. A concept: schedules vary by temple.",
+      "concept": true,
+      "name": "Zazen session"
+    },
+    {
+      "id": "ryokan-onsen-hakone",
+      "qid": "Q562930",
+      "dest": "hakone",
+      "cats": [
+        "wellness",
+        "local-traditions"
+      ],
+      "dur": [
+        720,
+        960,
+        1200
+      ],
+      "setting": "indoor",
+      "summary": "An overnight stay at a ryokan with hot-spring baths and dinner. A concept for planning an overnight in Hakone, not a booking.",
+      "concept": true,
+      "suitabilityNotes": [
+        "Bathing rules (tattoos, children's ages, private baths) vary by inn; check the inn."
+      ],
+      "name": "Ryokan stay with hot-spring baths"
+    },
+    {
+      "id": "onsen-day-visit-hakone",
+      "qid": "Q655311",
+      "dest": "hakone",
+      "cats": [
+        "wellness"
+      ],
+      "dur": [
+        60,
+        120,
+        180
+      ],
+      "setting": "indoor",
+      "summary": "A day visit to a public hot-spring bath. A concept: facilities, prices and rules vary.",
+      "concept": true,
+      "name": "Hot-spring day visit"
+    },
+    {
+      "id": "gassho-farmhouse-stay",
+      "qid": "Q877626",
+      "dest": "shirakawago",
+      "cats": [
+        "local-traditions",
+        "unique",
+        "architecture"
+      ],
+      "dur": [
+        720,
+        900,
+        1080
+      ],
+      "setting": "indoor",
+      "summary": "Staying overnight in a family-run thatched farmhouse inn (minshuku) to see the village after the day buses leave. A concept, not a booking.",
+      "concept": true,
+      "name": "Night in a thatched farmhouse inn"
+    },
+    {
+      "id": "zazen-kamakura",
+      "qid": "Q167894",
+      "dest": "kamakura",
+      "cats": [
+        "wellness",
+        "religious",
+        "tours-classes"
+      ],
+      "dur": [
+        60,
+        90,
+        120
+      ],
+      "setting": "indoor",
+      "summary": "A Zen meditation session for visitors at one of Kamakura's Zen temples. A concept: schedules vary by temple.",
+      "concept": true,
+      "name": "Zazen session"
+    }
+  ],
+  "events": [
+    {
+      "id": "gion-matsuri-event",
+      "qid": "Q979873",
+      "dest": "kyoto",
+      "season": "gion-matsuri",
+      "cats": [
+        "events-festivals",
+        "local-traditions",
+        "culture-history"
+      ],
+      "dur": [
+        120,
+        240,
+        480
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "Kyoto's month-long July festival of Yasaka Shrine; the float processions are on 17 and 24 July."
+    },
+    {
+      "id": "aoi-matsuri-event",
+      "qid": "Q773085",
+      "dest": "kyoto",
+      "season": "aoi-matsuri",
+      "cats": [
+        "events-festivals",
+        "local-traditions",
+        "culture-history"
+      ],
+      "dur": [
+        60,
+        120,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A Heian-court costume procession between the Imperial Palace and the Kamo shrines."
+    },
+    {
+      "id": "jidai-matsuri-event",
+      "qid": "Q912124",
+      "dest": "kyoto",
+      "season": "jidai-matsuri",
+      "cats": [
+        "events-festivals",
+        "culture-history"
+      ],
+      "dur": [
+        60,
+        120,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A procession of costumes from each era of Kyoto's history, from the Imperial Palace to Heian Shrine."
+    },
+    {
+      "id": "gozan-okuribi-event",
+      "qid": "Q2914758",
+      "dest": "kyoto",
+      "season": "gozan-okuribi",
+      "cats": [
+        "events-festivals",
+        "local-traditions"
+      ],
+      "dur": [
+        60,
+        90,
+        180
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "Five large bonfires in the shapes of characters and figures lit on the hills around the city at the end of Obon."
+    },
+    {
+      "id": "takayama-festival-spring",
+      "qid": "Q7677467",
+      "dest": "takayama",
+      "season": "takayama-spring-festival",
+      "cats": [
+        "events-festivals",
+        "local-traditions"
+      ],
+      "dur": [
+        120,
+        240,
+        480
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "Takayama's spring festival, when elaborately decorated floats are shown in the old town.",
+      "name": "Takayama Festival (spring)"
+    },
+    {
+      "id": "takayama-festival-autumn",
+      "qid": "Q7677467",
+      "dest": "takayama",
+      "season": "takayama-autumn-festival",
+      "cats": [
+        "events-festivals",
+        "local-traditions"
+      ],
+      "dur": [
+        120,
+        240,
+        480
+      ],
+      "setting": "outdoor",
+      "priority": "iconic",
+      "summary": "Takayama's autumn festival around Sakurayama Hachiman Shrine, with decorated floats.",
+      "name": "Takayama Festival (autumn)"
+    },
+    {
+      "id": "sanja-matsuri-event",
+      "qid": "Q219122",
+      "dest": "tokyo",
+      "season": "sanja-matsuri",
+      "cats": [
+        "events-festivals",
+        "local-traditions"
+      ],
+      "dur": [
+        90,
+        180,
+        360
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "Asakusa Shrine's festival, with portable shrines carried through the streets around Senso-ji."
+    },
+    {
+      "id": "sumidagawa-fireworks-event",
+      "qid": "Q3119229",
+      "dest": "tokyo",
+      "season": "sumidagawa-fireworks",
+      "cats": [
+        "events-festivals",
+        "family"
+      ],
+      "dur": [
+        90,
+        150,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A large summer fireworks display over the Sumida River near Asakusa; viewing spots fill early."
+    }
+  ]
+}
