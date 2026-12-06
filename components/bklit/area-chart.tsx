@@ -16,7 +16,7 @@ export interface AreaChartProps {
   /** One value per position; null leaves a gap. */
   y: (number | null)[];
   /** An rp token name, or "current" to draw in the text colour (on a coloured card). */
-  color?: "green" | "rust" | "ink" | "mustard" | "navy" | "sea" | "plum" | "current";
+  color?: "green" | "rust" | "ink" | "mustard" | "ochre" | "navy" | "sea" | "plum" | "current";
   formatY?: (value: number) => string;
   /** The axis labels, when shorter than the cursor's label (e.g. without a unit). Defaults to formatY. */
   formatTick?: (value: number) => string;
