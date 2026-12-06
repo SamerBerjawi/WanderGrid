@@ -177,3 +177,35 @@ test('deleting many activities at once: all the owner\'s or none', async () => {
     assert.deepEqual(await list(partner.token), ['p3']);
     assert.deepEqual(await list(admin.token), ['x1']);
 });
+
+test('deleting one source keeps a workout another source also recorded, under that source', async () => {
+    const appleCopy = { id: 'apple-1777707000-run', source: 'apple', sport: 'Run', name: 'Outdoor run', startTime: '2026-05-02T07:30:00Z', distanceM: 5030, movingTimeS: 1625, avgHeartRate: 150, calories: 410, hasTrack: false, hasStreams: false, device: 'Watch' };
+    // A Strava workout with Apple Health's copy merged in (it filled the calories), one with only Strava, one only Apple.
+    await srv.api('POST', '/api/activities/bulk', { token: partner.token, body: [
+        activity('strava-1', { source: 'export', calories: 400, alsoFrom: [appleCopy], filledFrom: { calories: 'apple' } }),
+        activity('strava-2', { source: 'export', startTime: '2026-05-03T07:30:00Z' }),
+        activity('apple-x', { source: 'apple', startTime: '2026-05-04T07:30:00Z', alsoFrom: [{ ...appleCopy, id: 'strava-3', source: 'export', startTime: '2026-05-04T07:30:00Z' }] }),
+    ] });
+    await srv.api('POST', '/api/activities', { token: admin.token, body: activity('strava-9', { source: 'export', alsoFrom: [appleCopy] }) });
+    assert.equal((await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: ['strava-1'], source: 'nope' } })).status, 400);
+    assert.equal((await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: ['strava-9'], source: 'export' } })).status, 403);
+
+    const done = await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: ['strava-1', 'strava-2', 'apple-x'], source: 'export' } });
+    assert.equal(done.status, 200);
+    assert.deepEqual([done.json.deleted, done.json.kept], [1, 2]);
+    const all = (await srv.api('GET', '/api/activities', { token: partner.token })).json.sort((a, b) => a.id.localeCompare(b.id));
+    assert.deepEqual(all.map(a => a.id), ['apple-1777707000-run', 'apple-x']);
+    const promoted = all[0];
+    // Apple Health's copy is now the activity: its figures, no route (Strava's goes with Strava), still the partner's.
+    assert.equal(promoted.source, 'apple');
+    assert.equal(promoted.ownerId, partner.user.id);
+    assert.equal(promoted.distanceM, 5030);
+    assert.equal(promoted.calories, 410);
+    assert.equal(promoted.track, undefined);
+    assert.equal(promoted.cells, undefined);
+    assert.equal(promoted.alsoFrom, undefined);
+    assert.equal(promoted.filledFrom, undefined);
+    // Apple's own activity just lost the Strava copy.
+    assert.equal(all[1].alsoFrom, undefined);
+    assert.equal(all[1].track, '??_ibE_ibE');
+});

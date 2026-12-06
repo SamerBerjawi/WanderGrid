@@ -41,7 +41,7 @@ describe('compareSources', () => {
 
 describe('deleting by source', () => {
     const acts = [
-        { id: 'strava-1', source: 'export' as const, ownerId: 'me' },
+        { id: 'strava-1', source: 'export' as const, ownerId: 'me', alsoFrom: [{ id: 'apple-0', source: 'apple' as const, sport: 'Run', startTime: '2026-05-02T07:30:00Z' }] },
         { id: 'strava-2', source: 'strava' as const, ownerId: 'me' },
         { id: 'apple-1', source: 'apple' as const, ownerId: 'me' },
         { id: 'apple-2', source: 'apple' as const, ownerId: 'me' },
@@ -51,13 +51,14 @@ describe('deleting by source', () => {
     it('offers each source the caller has, then all, never counting shared ones', async () => {
         const { deleteChoices, idsToDelete } = await import('../../utils/activitySources');
         expect(deleteChoices(acts, 'me')).toEqual([
-            { scope: 'export', label: 'Strava export', count: 1 },
-            { scope: 'strava', label: 'Strava', count: 1 },
-            { scope: 'apple', label: 'Apple Health', count: 2 },
-            { scope: 'manual', label: 'Added by hand', count: 1 },
-            { scope: 'all', label: 'All activities', count: 5 },
+            { scope: 'export', label: 'Strava export', count: 1, kept: 1 },
+            { scope: 'strava', label: 'Strava', count: 1, kept: 0 },
+            { scope: 'apple', label: 'Apple Health', count: 3, kept: 1 },
+            { scope: 'manual', label: 'Added by hand', count: 1, kept: 0 },
+            { scope: 'all', label: 'All activities', count: 5, kept: 0 },
         ]);
-        expect(idsToDelete(acts, 'apple', 'me')).toEqual(['apple-1', 'apple-2']);
+        // Apple Health's copy merged into a Strava activity counts too: removing Apple Health takes it off that one.
+        expect(idsToDelete(acts, 'apple', 'me')).toEqual(['strava-1', 'apple-1', 'apple-2']);
         expect(idsToDelete(acts, 'all', 'me')).not.toContain('apple-3');
         expect(deleteChoices([], 'me')).toEqual([]);
     });

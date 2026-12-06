@@ -89,4 +89,72 @@ const mergeDuplicate = (stored, incoming, device) => {
     return next;
 };
 
-module.exports = { matchScore, findMatch, mergeDuplicate, knownIds, sportsAgree, MAX_SOURCES, COMPARED_TOTALS };
+const withoutHeartRate = (s) => { const { hr, ...rest } = s; return rest; };
+
+/** The record a source's copy becomes when the stored source is removed: it keeps the owner, sharing and time zone. */
+const promoted = (act, c) => {
+    const next = { id: c.id, sport: c.sport, startTime: c.startTime, source: c.source };
+    if (act.ownerId) next.ownerId = act.ownerId;
+    if (c.externalId) next.externalId = c.externalId;
+    const name = c.name || act.name;
+    if (name) next.name = name;
+    if (act.timezone) next.timezone = act.timezone;
+    if (act.shared) next.shared = act.shared;
+    return next;
+};
+
+/**
+ * The activity without what `source` recorded, or null when no other source is left; `act` itself when `source` is not
+ * one of its sources. Same rules as withoutSource in utils/activityMerge.ts (the next source takes the stored one's
+ * place; what the removed source filled in goes with it).
+ */
+const withoutSource = (act, source) => {
+    const primary = act.source || 'manual';
+    const copies = Array.isArray(act.alsoFrom) ? act.alsoFrom : [];
+    const others = copies.filter(c => c.source !== source);
+    if (primary !== source && others.length === copies.length) return act;
+    if (primary === source && !others.length) return null;
+    const filledFrom = act.filledFrom || {};
+    const keeps = (src) => !!src && src !== source && (src === primary || others.some(c => c.source === src));
+    const next = primary === source ? promoted(act, others[0]) : { ...act };
+    const lead = next.source || 'manual';
+    const filled = {};
+    if (primary === source) {
+        const c = others[0];
+        for (const k of COMPARED_TOTALS) {
+            if (typeof c[k] === 'number') next[k] = c[k];
+            else if (typeof act[k] === 'number' && keeps(filledFrom[k])) { next[k] = act[k]; filled[k] = filledFrom[k]; }
+        }
+        if (act.track && keeps(filledFrom.track)) {
+            next.track = act.track;
+            if (act.bbox) next.bbox = act.bbox;
+            if (act.cells) next.cells = act.cells;
+            filled.track = filledFrom.track;
+        }
+        if (act.streams && keeps(filledFrom.streams)) {
+            next.streams = act.streams;
+            filled.streams = filledFrom.streams;
+            if (filledFrom.heartRateLine) {
+                if (keeps(filledFrom.heartRateLine)) filled.heartRateLine = filledFrom.heartRateLine;
+                else next.streams = withoutHeartRate(act.streams);
+            }
+        }
+        next.alsoFrom = others.slice(1);
+    } else {
+        for (const [k, src] of Object.entries(filledFrom)) {
+            if (src !== source) { filled[k] = src; continue; }
+            if (k === 'track') { delete next.track; delete next.bbox; delete next.cells; }
+            else if (k === 'streams') delete next.streams;
+            else if (k === 'heartRateLine') { if (next.streams) next.streams = withoutHeartRate(next.streams); }
+            else delete next[k];
+        }
+        if (filledFrom.streams === source) delete filled.heartRateLine;
+        next.alsoFrom = others;
+    }
+    for (const k of Object.keys(filled)) if (filled[k] === lead) delete filled[k];
+    if (Object.keys(filled).length) next.filledFrom = filled; else delete next.filledFrom;
+    if (!next.alsoFrom || !next.alsoFrom.length) delete next.alsoFrom;
+    return next;
+};
+
+module.exports = { matchScore, findMatch, mergeDuplicate, withoutSource, knownIds, sportsAgree, MAX_SOURCES, COMPARED_TOTALS };

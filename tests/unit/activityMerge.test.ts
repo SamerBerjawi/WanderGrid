@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 import type { SportActivity } from '../../types';
-import { heartRateByTime, knownIds, mergeDuplicate } from '../../utils/activityMerge';
+import { heartRateByTime, knownIds, mergeDuplicate, withoutSource } from '../../utils/activityMerge';
 import { matchScore } from '../../utils/activityMatch';
 import { buildStreams } from '../../utils/activityStreams';
 import { line } from './activityFixtures';
@@ -49,6 +49,38 @@ describe('mergeDuplicate', () => {
     });
 });
 
+describe('withoutSource', () => {
+    const merged = mergeDuplicate(strava, apple, 'Apple Watch')!;
+    it('removing the other source keeps the stored one and drops what that source filled in', () => {
+        const m = withoutSource(merged, 'apple')!;
+        expect(m.id).toBe('strava-9');
+        expect(m.alsoFrom).toBeUndefined();
+        expect(m.filledFrom).toBeUndefined();
+        expect(m.avgHeartRate).toBeUndefined();
+        expect(m.calories).toBeUndefined();
+        expect(m.streams!.hr).toBeUndefined();
+        expect(m.streams!.d).toEqual(strava.streams!.d);
+        expect(m.track).toBe('abc');
+    });
+    it('removing the stored source makes the next source the activity, without the removed route and streams', () => {
+        const m = withoutSource({ ...merged, ownerId: 'u1', shared: true, version: 3 }, 'export')!;
+        expect(m).toEqual({ id: 'apple-1777707005-run', source: 'apple', sport: 'Run', startTime: '2026-05-02T07:30:05.000Z', name: 'Lunch loop', ownerId: 'u1', shared: true, distanceM: 342, movingTimeS: 95, elapsedTimeS: 100, avgHeartRate: 145, maxHeartRate: 150, calories: 21 });
+    });
+    it('keeps a route another remaining source filled in', () => {
+        const bare: SportActivity = { id: 'apple-1', source: 'apple', sport: 'Walk', startTime: '2026-05-02T07:30:00.000Z', movingTimeS: 100 };
+        const withStrava = mergeDuplicate(bare, strava)!;
+        const withFile = mergeDuplicate(withStrava, { ...strava, id: 'file-1', source: 'file', track: 'zzz' })!;
+        const m = withoutSource(withFile, 'apple')!;
+        expect(m).toMatchObject({ id: 'strava-9', source: 'export', track: 'abc', distanceM: 335 });
+        expect(m.filledFrom).toBeUndefined();
+        expect(m.alsoFrom!.map(c => c.id)).toEqual(['file-1']);
+    });
+    it('returns null when no source is left, and the activity itself for a source it lacks', () => {
+        expect(withoutSource(strava, 'export')).toBeNull();
+        expect(withoutSource(strava, 'apple')).toBe(strava);
+    });
+});
+
 describe('server copy (backend_files/activityMatch.js)', () => {
     const server = createRequire(import.meta.url)('../../backend_files/activityMatch.js');
     const base = { id: 'a', sport: 'Run', startTime: '2026-05-04T05:00:00Z', elapsedTimeS: 2400, distanceM: 8100 };
@@ -72,5 +104,10 @@ describe('server copy (backend_files/activityMatch.js)', () => {
         const { streams: _a, ...applePlain } = apple;
         expect(server.mergeDuplicate(applePlain, plain)).toEqual(mergeDuplicate(applePlain, plain));
         expect(server.mergeDuplicate(plain, applePlain)).toEqual(mergeDuplicate(plain, applePlain));
+    });
+    it('removes a source like the browser', () => {
+        const merged = mergeDuplicate(strava, apple, 'Apple Watch')!;
+        for (const src of ['apple', 'export', 'file'] as const) expect(server.withoutSource(merged, src)).toEqual(withoutSource(merged, src));
+        expect(server.withoutSource(strava, 'export')).toBeNull();
     });
 });

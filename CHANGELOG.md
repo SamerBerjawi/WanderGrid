@@ -10,6 +10,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Fixed
 
+- **Deleting one source deleted the whole workout** when Strava and Apple Health had both recorded it. Removing a source
+  now keeps the activity with its other source (with that source's figures); the activity card asks whether to remove
+  one source or delete it completely, and Delete activities says how many will stay.
 - **A trip showed two or three times on the Calendar** once leave was added for it: the trip, then the leave named after
   it. Leave linked to a trip now shares the trip's bar (marked with a small sun) when it falls within the trip's dates;
   the day's detail shows them as one card, with the leave inside the trip. The Calendar also shows each trip's chosen icon instead of a plain suitcase.
