@@ -9,7 +9,7 @@ import type { SportGroup } from '../../../utils/activityStats';
 
 export type RGB = [number, number, number];
 
-export const GROUP_TOKEN: Record<SportGroup, string> = { run: '--rp-rust', ride: '--rp-green', hike: '--rp-ochre', swim: '--rp-navy', other: '--rp-plum' };
+export const GROUP_TOKEN: Record<SportGroup, string> = { run: '--rp-ochre', ride: '--rp-rust', hike: '--rp-green', swim: '--rp-navy', other: '--rp-plum' };
 
 export const token = (el: Element, name: string, fallback: RGB): RGB => {
     const parts = getComputedStyle(el).getPropertyValue(name).trim().split(/\s+/).map(Number);

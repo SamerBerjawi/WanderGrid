@@ -53,15 +53,15 @@ const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 const GROUPS: { key: SportGroup; label: string; icon: Icon; selected: string }[] = [
-    { key: 'run', label: 'Run', icon: Running, selected: 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' },
-    { key: 'ride', label: 'Ride', icon: Bicycle, selected: 'bg-rp-green text-rp-paper hover:bg-rp-green/90' },
-    { key: 'hike', label: 'Hike & walk', icon: Hiking, selected: 'bg-rp-ochre text-rp-paper hover:bg-rp-ochre/90' },
+    { key: 'run', label: 'Run', icon: Running, selected: 'bg-rp-mustard text-rp-on-mustard hover:bg-rp-mustard/90' },
+    { key: 'ride', label: 'Ride', icon: Bicycle, selected: 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' },
+    { key: 'hike', label: 'Hike & walk', icon: Hiking, selected: 'bg-rp-green text-rp-paper hover:bg-rp-green/90' },
     { key: 'swim', label: 'Swim', icon: Swimming, selected: 'bg-rp-navy text-rp-paper hover:bg-rp-navy/90' },
     { key: 'other', label: 'Other', icon: Workout, selected: 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90' },
 ];
 const GROUP_ICON: Record<SportGroup, Icon> = { run: Running, ride: Bicycle, hike: Hiking, swim: Swimming, other: Workout };
 const GROUP_TINT: Record<SportGroup, string> = {
-    run: 'bg-rp-rust/15 text-rp-rust', ride: 'bg-rp-green/15 text-rp-green', hike: 'bg-rp-ochre/15 text-rp-ochre', swim: 'bg-rp-navy/15 text-rp-navy', other: 'bg-rp-inset text-rp-ink',
+    run: 'bg-rp-mustard/25 text-rp-ochre', ride: 'bg-rp-rust/15 text-rp-rust', hike: 'bg-rp-green/15 text-rp-green', swim: 'bg-rp-navy/15 text-rp-navy', other: 'bg-rp-inset text-rp-ink',
 };
 const sportIcon = (sport: string): Icon => (sport === 'Walk' ? Walking : GROUP_ICON[sportGroup(sport)]);
 
@@ -370,9 +370,9 @@ const ActivityRow: React.FC<{ act: SportActivitySummary; mapTrack?: string; onOp
 };
 
 const LATEST_SKIN: Record<SportGroup, { card: string; muted: string; panel: string }> = {
-    run: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15' },
-    ride: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15' },
-    hike: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10' },
+    run: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10' },
+    ride: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15' },
+    hike: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15' },
     swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10' },
     other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10' },
 };
@@ -429,7 +429,7 @@ const LatestCard: React.FC<{ act: SportActivitySummary; mapTrack?: string; onOpe
     );
 };
 
-const GROUP_SWATCH: Record<SportGroup, string> = { run: 'bg-rp-rust', ride: 'bg-rp-green', hike: 'bg-rp-ochre', swim: 'bg-rp-navy', other: 'bg-rp-plum' };
+const GROUP_SWATCH: Record<SportGroup, string> = { run: 'bg-rp-mustard', ride: 'bg-rp-rust', hike: 'bg-rp-green', swim: 'bg-rp-navy', other: 'bg-rp-plum' };
 const TRAINING_PERIODS = [{ days: 30, label: '30D' }, { days: 90, label: '3M' }, { days: 365, label: '12M' }];
 const TRAINING: Record<TrainingMetric, { label: string; chip: string; suffix: string; accent: 'green' | 'ink' | 'rust'; format: { maximumFractionDigits: number }; text: (v: number) => string }> = {
     distance: { label: 'Distance', chip: 'Distance', suffix: ' km', accent: 'green', format: { maximumFractionDigits: 1 }, text: v => `${v.toLocaleString('en-US', { maximumFractionDigits: 1 })} km` },
