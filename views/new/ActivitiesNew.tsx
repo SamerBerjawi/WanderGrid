@@ -1,6 +1,9 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { SportActivitySummary } from '../../types';
-import { useActivities } from '../../hooks/useActivities';
+import { useActivities, useActivityTracks } from '../../hooks/useActivities';
+import { byMonth, routeThumbPath, searchActivities, trainingSeries, type TrainingMetric } from '../../utils/activityPage';
+import { averageSpeed, formatSpeed, speedStyle, timeOfDay } from '../../utils/activityDetail';
+import { MetricCard } from '../../components/kokonutui/metric-card';
 import { summarizeExploration } from '../../utils/activityCells';
 import {
     dailyCounts, eddington, filterActivities, formatDistance, formatDuration, formatPace, monthlyTotals, records, sportGroup, sportLabel, streaks, totalsOf, yearsOf,
@@ -10,7 +13,7 @@ import { formatDate } from '../../utils/formatters';
 import { RpChip, RpEmpty, RpMoreButton } from '../../components/new/ui';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import {
-    ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Walking, Workout, type Icon,
+    ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Walking, Workout, X, type Icon,
 } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 import { STRAVA_RETURN } from '../../utils/stravaSync';
@@ -66,6 +69,8 @@ const todayUtc = () => new Date().toISOString().slice(0, 10);
 
 export const ActivitiesNew: React.FC = () => {
     const { activities, error, reload } = useActivities();
+    const { tracks, error: tracksError } = useActivityTracks();
+    const [query, setQuery] = useState('');
     const [year, setYear] = useState<number | undefined>(undefined);
     const [group, setGroup] = useState<SportGroup | undefined>(undefined);
     const [importing, setImporting] = useState(false);
@@ -98,6 +103,8 @@ export const ActivitiesNew: React.FC = () => {
     const streak = useMemo(() => streaks(filterActivities(all, { group }), todayUtc()), [all, group]);
     const rideE = useMemo(() => eddington(filterActivities(all, { year, group: 'ride' })), [all, year]);
     const chartYear = year ?? years[0];
+    const listed = useMemo(() => searchActivities(shown, query), [shown, query]);
+    const latest = shown[0];
     const openSummary = open ? all.find(a => a.id === open.id) ?? null : null;
 
     const header = (
@@ -178,6 +185,12 @@ export const ActivitiesNew: React.FC = () => {
                     </div>
                 </div>
 
+                {/* The latest activity and the training trend */}
+                <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-6">
+                    {latest ? <LatestCard act={latest} mapTrack={tracks?.get(latest.id)?.mapTrack} onOpen={openActivity} /> : null}
+                    <TrainingCard acts={filterActivities(all, { group })} />
+                </div>
+
                 {/* Totals */}
                 <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
                     <StatTile><RpKpi accent="green" icon={Path} value={Math.round(totals.distanceM / 100) / 10} format={{ maximumFractionDigits: 1 }} label="Kilometres" /></StatTile>
@@ -187,7 +200,7 @@ export const ActivitiesNew: React.FC = () => {
                 </div>
 
                 <Suspense fallback={<div className={cn(CARD, 'h-[26rem] sm:h-[32rem]')} aria-hidden />}>
-                    <ActivityMap activities={shown} onOpen={openActivity} />
+                    <ActivityMap activities={shown} tracks={tracks} loadError={tracksError} onOpen={openActivity} />
                 </Suspense>
 
                 <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
@@ -230,18 +243,50 @@ export const ActivitiesNew: React.FC = () => {
                     </section>
                 </div>
 
-                {/* The list, newest first */}
+                {/* The list, newest first, by month */}
                 <section aria-labelledby="hbr-list" className={CARD}>
-                    <h2 id="hbr-list" className="text-base font-medium text-rp-ink">Activities <span className="rp-tabular text-sm font-normal text-rp-muted">{shown.length}</span></h2>
-                    {shown.length === 0 ? (
-                        <RpEmpty title="Nothing here">Try another sport or year.</RpEmpty>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 id="hbr-list" className="text-base font-medium text-rp-ink">Activities <span className="rp-tabular text-sm font-normal text-rp-muted">{listed.length}</span></h2>
+                        <label className="relative flex w-full min-w-0 items-center sm:w-64">
+                            <span className="sr-only">Search activities</span>
+                            <MagnifyingGlass size={16} className="pointer-events-none absolute left-4 text-rp-muted" aria-hidden />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={e => setQuery(e.target.value)}
+                                onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } }}
+                                placeholder="Search by name or sport"
+                                className="min-h-11 w-full rounded-full bg-rp-inset pr-10 pl-10 text-sm text-rp-ink outline-none placeholder:text-rp-muted focus-visible:ring-2 focus-visible:ring-rp-muted [&::-webkit-search-cancel-button]:hidden"
+                            />
+                            {query ? (
+                                <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-0 flex size-11 items-center justify-center rounded-full text-rp-muted hover:text-rp-ink">
+                                    <X size={16} aria-hidden />
+                                </button>
+                            ) : null}
+                        </label>
+                    </div>
+                    {listed.length === 0 ? (
+                        <RpEmpty title="Nothing here">{query ? 'No activity matches that search.' : 'Try another sport or year.'}</RpEmpty>
                     ) : (
-                        <ul id="hbr-items" className="mt-2 flex flex-col divide-y divide-rp-line">
-                            {list.map(a => <ActivityRow key={a.id} act={a} onOpen={openActivity} />)}
-                        </ul>
+                        <div id="hbr-items" className="mt-2 flex flex-col gap-4">
+                            {byMonth(showAll || query ? listed : listed.slice(0, LIST_CAP)).map(({ month, items }) => {
+                                const t = totalsOf(listed.filter(a => a.startTime.startsWith(month)));
+                                return (
+                                    <section key={month} aria-label={formatDate(`${month}-01`, 'month-year')}>
+                                        <h3 className="flex items-baseline justify-between gap-3 border-b border-rp-line pb-1.5 text-xs font-medium text-rp-muted">
+                                            <span>{formatDate(`${month}-01`, 'month-year')}</span>
+                                            <span className="rp-tabular">{t.count} · {formatDistance(t.distanceM)} · {formatDuration(t.movingTimeS)}</span>
+                                        </h3>
+                                        <ul className="flex flex-col divide-y divide-rp-line">
+                                            {items.map(a => <ActivityRow key={a.id} act={a} mapTrack={tracks?.get(a.id)?.mapTrack} onOpen={openActivity} />)}
+                                        </ul>
+                                    </section>
+                                );
+                            })}
+                        </div>
                     )}
-                    {shown.length > LIST_CAP ? (
-                        <RpMoreButton count={shown.length - LIST_CAP} noun="activities" expanded={showAll} onToggle={() => setShowAll(v => !v)} controls="hbr-items" className="ml-0 mt-1" />
+                    {listed.length > LIST_CAP && !query ? (
+                        <RpMoreButton count={listed.length - LIST_CAP} noun="activities" expanded={showAll} onToggle={() => setShowAll(v => !v)} controls="hbr-items" className="ml-0 mt-1" />
                     ) : null}
                 </section>
             </div>
@@ -264,10 +309,10 @@ const Fact: React.FC<{ icon: Icon; label: string; value: string }> = ({ icon: Ic
     </div>
 );
 
-const ROW_BTN = 'flex w-full items-center gap-3 rounded-rp-inset text-left outline-none transition-colors duration-150 hover:bg-rp-inset/60 focus-visible:ring-2 focus-visible:ring-rp-muted px-2';
+const ROW_BTN = '-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-rp-inset text-left outline-none transition-colors duration-150 hover:bg-rp-inset/60 focus-visible:ring-2 focus-visible:ring-rp-muted px-2';
 
 const RecordRow: React.FC<{ label: string; value: string; act: Pick<SportActivitySummary, 'id' | 'name' | 'sport' | 'startTime'>; onOpen: (id: string, origin: Origin) => void }> = ({ label, value, act, onOpen }) => (
-    <li className="-mx-2 py-1">
+    <li className="py-1">
         <button type="button" onClick={e => onOpen(act.id, originOf(e.currentTarget))} className={cn(ROW_BTN, 'min-h-12 justify-between py-1.5')}>
             <span className="min-w-0">
                 <span className="block text-sm text-rp-ink">{label}</span>
@@ -278,31 +323,151 @@ const RecordRow: React.FC<{ label: string; value: string; act: Pick<SportActivit
     </li>
 );
 
-const ActivityRow: React.FC<{ act: SportActivitySummary; onOpen: (id: string, origin: Origin) => void }> = ({ act, onOpen }) => {
-    const IconC = sportIcon(act.sport);
+/** A route drawn small in the sport's colour, or the sport's icon when there is none. */
+const RouteThumb: React.FC<{ sport: string; mapTrack?: string; size?: number; className?: string }> = ({ sport, mapTrack, size = 40, className }) => {
+    const d = useMemo(() => routeThumbPath(mapTrack, size, Math.max(4, size / 10)), [mapTrack, size]);
+    const IconC = sportIcon(sport);
+    return (
+        <span className={cn('flex shrink-0 items-center justify-center rounded-rp-inset', GROUP_TINT[sportGroup(sport)], className)} style={{ width: size, height: size }} aria-hidden>
+            {d ? (
+                <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block">
+                    <path d={d} fill="none" stroke="currentColor" strokeWidth={Math.max(1.5, size / 26)} strokeLinejoin="round" strokeLinecap="round" />
+                </svg>
+            ) : <IconC size={Math.round(size * 0.45)} />}
+        </span>
+    );
+};
+
+const ActivityRow: React.FC<{ act: SportActivitySummary; mapTrack?: string; onOpen: (id: string, origin: Origin) => void }> = ({ act, mapTrack, onOpen }) => {
+    const style = speedStyle(act.sport);
+    const v = averageSpeed(act);
     const facts = [
         act.distanceM ? formatDistance(act.distanceM) : null,
         act.movingTimeS ?? act.elapsedTimeS ? formatDuration(act.movingTimeS ?? act.elapsedTimeS) : null,
+        v && act.distanceM ? formatSpeed(v, style) : null,
         act.elevationGainM ? `${Math.round(act.elevationGainM).toLocaleString('en-US')} m up` : null,
     ].filter(Boolean);
     return (
-        <li className="-mx-2 py-1">
+        <li className="py-1">
           <button type="button" onClick={e => onOpen(act.id, originOf(e.currentTarget))} className={cn(ROW_BTN, 'min-h-14 py-2')}>
-            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', GROUP_TINT[sportGroup(act.sport)])}>
-                <IconC size={18} aria-hidden />
-            </span>
+            <RouteThumb sport={act.sport} mapTrack={mapTrack} size={44} />
             <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium text-rp-ink">{act.name || sportLabel(act.sport)}</span>
                 <span className="block truncate text-xs text-rp-muted">
-                    {sportLabel(act.sport)} · {formatDate(act.startTime, 'short-with-year')}
+                    {sportLabel(act.sport)} · {formatDate(act.startTime, 'weekday-short')} · {timeOfDay(act.startTime, act.timezone)}
                     {act.shared ? ' · Shared' : ''}
                     {!act.hasTrack ? ' · No route' : ''}
                 </span>
             </span>
-            <span className="rp-tabular hidden shrink-0 text-sm text-rp-ink sm:block">{facts.join(' · ')}</span>
-            <span className="rp-tabular shrink-0 text-sm text-rp-ink sm:hidden">{facts[0] || ''}</span>
+            <span className="rp-tabular hidden shrink-0 text-sm text-rp-ink md:block">{facts.join(' · ')}</span>
+            <span className="rp-tabular shrink-0 text-right text-sm text-rp-ink md:hidden">
+                <span className="block font-medium">{facts[0] || ''}</span>
+                <span className="block text-xs text-rp-muted">{facts[1] || ''}</span>
+            </span>
           </button>
         </li>
+    );
+};
+
+const LATEST_SKIN: Record<SportGroup, { card: string; muted: string; panel: string }> = {
+    run: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15' },
+    ride: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15' },
+    hike: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10' },
+    swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10' },
+    other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10' },
+};
+
+/** The newest activity shown, as a card in its sport's colour with its route; it opens the details. */
+const LatestCard: React.FC<{ act: SportActivitySummary; mapTrack?: string; onOpen: (id: string, origin: Origin) => void }> = ({ act, mapTrack, onOpen }) => {
+    const skin = LATEST_SKIN[sportGroup(act.sport)];
+    const d = useMemo(() => routeThumbPath(mapTrack, 150, 10), [mapTrack]);
+    const v = averageSpeed(act);
+    const style = speedStyle(act.sport);
+    const IconC = sportIcon(act.sport);
+    const facts = [
+        act.movingTimeS ?? act.elapsedTimeS ? { label: 'Time', value: formatDuration(act.movingTimeS ?? act.elapsedTimeS) } : null,
+        v && act.distanceM ? { label: style === 'speed' ? 'Speed' : 'Pace', value: formatSpeed(v, style) } : null,
+        act.elevationGainM ? { label: 'Climb', value: `${Math.round(act.elevationGainM).toLocaleString('en-US')} m` } : null,
+    ].filter(Boolean) as { label: string; value: string }[];
+    return (
+        <button
+            type="button"
+            onClick={e => onOpen(act.id, originOf(e.currentTarget))}
+            className={cn('group flex min-w-0 flex-col justify-between gap-4 rounded-rp-card p-5 text-left outline-none rp-shadow-rest transition-transform duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted focus-visible:ring-offset-2 focus-visible:ring-offset-rp-canvas active:scale-[0.99] sm:p-6', skin.card)}
+            aria-label={`Latest activity: ${act.name || sportLabel(act.sport)}, open details`}
+        >
+            <span className="flex items-start justify-between gap-3">
+                <span className="min-w-0">
+                    <span className={cn('block text-xs font-medium', skin.muted)}>Latest · {formatDate(act.startTime, 'weekday-short')} · {timeOfDay(act.startTime, act.timezone)}</span>
+                    <span className="mt-1 block truncate text-xl font-medium tracking-tight">{act.name || sportLabel(act.sport)}</span>
+                    <span className={cn('mt-0.5 flex items-center gap-1.5 text-sm', skin.muted)}><IconC size={16} aria-hidden /> {sportLabel(act.sport)}</span>
+                </span>
+                <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-full transition-transform duration-150 group-hover:translate-x-0.5', skin.panel)} aria-hidden><ArrowRight size={18} /></span>
+            </span>
+            <span className="flex items-end justify-between gap-3">
+                <span className="flex items-baseline gap-2">
+                    <span className="rp-tabular text-[3rem] leading-none font-semibold tracking-tight">{act.distanceM ? (act.distanceM / 1000).toFixed(act.distanceM >= 100000 ? 0 : 1) : formatDuration(act.movingTimeS ?? act.elapsedTimeS)}</span>
+                    {act.distanceM ? <span className={cn('text-sm', skin.muted)}>km</span> : null}
+                </span>
+                {d ? (
+                    <svg width={150} height={150} viewBox="0 0 150 150" className="-mb-2 -mr-2 size-28 shrink-0 sm:size-[150px]" aria-hidden>
+                        <path d={d} fill="none" stroke="currentColor" strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+                    </svg>
+                ) : null}
+            </span>
+            {facts.length ? (
+                <span className={cn('grid grid-cols-3 gap-3 rounded-rp-tile p-3', skin.panel)}>
+                    {facts.map(f => (
+                        <span key={f.label} className="min-w-0">
+                            <span className={cn('block text-xs', skin.muted)}>{f.label}</span>
+                            <span className="rp-tabular block truncate text-sm font-semibold">{f.value}</span>
+                        </span>
+                    ))}
+                </span>
+            ) : null}
+        </button>
+    );
+};
+
+const GROUP_SWATCH: Record<SportGroup, string> = { run: 'bg-rp-rust', ride: 'bg-rp-green', hike: 'bg-rp-ochre', swim: 'bg-rp-navy', other: 'bg-rp-plum' };
+const TRAINING_PERIODS = [{ days: 30, label: '30D' }, { days: 90, label: '3M' }, { days: 365, label: '12M' }];
+const TRAINING: Record<TrainingMetric, { label: string; chip: string; suffix: string; accent: 'green' | 'ink' | 'rust'; format: { maximumFractionDigits: number }; text: (v: number) => string }> = {
+    distance: { label: 'Distance', chip: 'Distance', suffix: ' km', accent: 'green', format: { maximumFractionDigits: 1 }, text: v => `${v.toLocaleString('en-US', { maximumFractionDigits: 1 })} km` },
+    time: { label: 'Moving time', chip: 'Time', suffix: ' h', accent: 'ink', format: { maximumFractionDigits: 1 }, text: v => formatDuration(v * 3600) },
+    climb: { label: 'Climb', chip: 'Climb', suffix: ' m', accent: 'rust', format: { maximumFractionDigits: 0 }, text: v => `${Math.round(v).toLocaleString('en-US')} m` },
+};
+
+/** Distance, time or climb over the last 30 days to 12 months, by sport, against the period before: KokonutUI's Metric Card. */
+const TrainingCard: React.FC<{ acts: SportActivitySummary[] }> = ({ acts }) => {
+    const [metric, setMetric] = useState<TrainingMetric>('distance');
+    const config = TRAINING[metric];
+    const today = todayUtc();
+    // Twice the longest period, so the card can compare each period with the one before.
+    const series = useMemo(() => trainingSeries(acts, today, 730, metric), [acts, today, metric]);
+    const chips = (
+        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]" role="group" aria-label="Metric">
+            {(Object.keys(TRAINING) as TrainingMetric[]).map(m => <RpChip key={m} selected={metric === m} onClick={() => setMetric(m)}>{TRAINING[m].chip}</RpChip>)}
+        </div>
+    );
+    return (
+        <section aria-label="Training" className={cn(CARD, 'min-w-0')}>
+            <MetricCard
+                key={metric}
+                label={config.label}
+                headerStart={chips}
+                segments={series.segments}
+                data={series.data}
+                periods={TRAINING_PERIODS}
+                defaultPeriod={90}
+                valueFormat={config.format}
+                suffix={config.suffix}
+                formatValue={config.text}
+                smoothing={p => Math.max(3, Math.round(p / 12))}
+                accent={config.accent}
+                breakdownColumns={2}
+                segmentSwatches={series.groups.map(g => GROUP_SWATCH[g])}
+            />
+        </section>
     );
 };
 

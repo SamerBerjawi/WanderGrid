@@ -40,6 +40,10 @@ const writePrefs = (p: Prefs) => { try { localStorage.setItem(PREF_KEY, JSON.str
 interface Props {
     /** The activities the page shows (filters applied), with their cells. */
     activities: SportActivitySummary[];
+    /** The light route copies by id (useActivityTracks), null while loading. */
+    tracks: Map<string, SportActivityMapItem> | null;
+    /** The route copies could not be loaded. */
+    loadError?: boolean;
     /** Opens an activity's details (the popup over a tapped route has the button). */
     onOpen?: (id: string, origin: { x: number; y: number; width: number }) => void;
     className?: string;
@@ -79,15 +83,13 @@ const readSent = (): Record<string, number> => {
 const writeSent = (sent: Record<string, number>) => { try { localStorage.setItem(PREBUILD_KEY, JSON.stringify(sent)); } catch { /* storage unavailable */ } };
 const QUEUE_POLL_MS = 10_000;
 
-export const ActivityMap: React.FC<Props> = ({ activities, onOpen, className }) => {
+export const ActivityMap: React.FC<Props> = ({ activities, tracks, loadError = false, onOpen, className }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const overlayRef = useRef<MapboxOverlay | null>(null);
     const isDark = useIsDark();
     const [prefs, setPrefs] = useState(readPrefs);
     const [failed, setFailed] = useState(false);
-    const [tracks, setTracks] = useState<Map<string, SportActivityMapItem> | null>(null);
-    const [loadError, setLoadError] = useState(false);
     const [selected, setSelected] = useState<{ id: string; x: number; y: number } | null>(null);
     const [ready, setReady] = useState(false);
     const [styleVersion, setStyleVersion] = useState(0);
@@ -111,22 +113,6 @@ export const ActivityMap: React.FC<Props> = ({ activities, onOpen, className }) 
 
     const updatePrefs = (p: Partial<typeof prefs>) => setPrefs(prev => { const next = { ...prev, ...p }; writePrefs(next); return next; });
 
-    // The light route copies, loaded once and again when activities change.
-    useEffect(() => {
-        let live = true;
-        const load = () => {
-            (dataService.getActivities({ map: true }) as Promise<SportActivityMapItem[]>)
-                .then(list => { if (live) { setTracks(new Map(list.map(a => [a.id, a]))); setLoadError(false); } })
-                .catch(() => { if (live) setLoadError(true); });
-        };
-        load();
-        const onChange = (e: Event) => {
-            const cols = (e as CustomEvent<{ collections?: string[] }>).detail?.collections;
-            if (!cols || cols.includes('activities')) load();
-        };
-        window.addEventListener('wandergrid_db_updated', onChange);
-        return () => { live = false; window.removeEventListener('wandergrid_db_updated', onChange); };
-    }, []);
 
     const paths = useMemo<MapPath[]>(() => {
         if (!tracks) return [];
