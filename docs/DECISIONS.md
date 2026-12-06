@@ -178,4 +178,25 @@ _Nothing open._
   changes nothing else on them. Strava API activities have none for now: fetching streams would cost one request
   each, and is left for when the sync is in use.
 
+### D-12 Hike, Bike, Run: importing an Apple Health export, and one activity per workout across sources
+- **Context:** members want the workouts their iPhone and Apple Watch recorded (walks, gym, yoga, as well as runs and
+  rides), with the watch's heart rate. Apple has no API for a server; the Health app's "Export All Health Data" gives
+  a zip with `export.xml` (every sample ever recorded, often several gigabytes) and one GPX file per workout route.
+  The same workout often also reaches WanderGrid from Strava (the watch syncs it there, or the Strava app writes it
+  to Health), and must not count twice.
+- **Options (reading):** A) unzip and parse in the browser like the Strava export; B) upload the archive to the
+  server and parse it there. **(duplicates):** A) match by id only; B) match by time overlap and sport.
+- **Decision (2026-12-06):** reading A, but never holding the archive: `services/zipReader.ts` reads the zip's table of
+  contents from its end (`utils/zipEntries.ts`, Zip64 included) and then single entries, `export.xml` inflated a piece
+  at a time into a streaming reader (`utils/healthExport.ts` `HealthXmlReader`) that keeps only workouts and
+  heart-rate samples (about 260 MB of XML a second; memory stays flat). Every workout type comes in, mapped to Strava's
+  sport names (`appleSport`; unknown ones keep their own name and fall under Other). Heart rate comes from the
+  workout's statistics, or from the samples taken during it, preferring the workout's own device; route points get
+  the nearest sample, so the charts have a heart-rate line. Ids are `apple-<start seconds>-<sport>` (`source: 'apple'`).
+  Duplicates B (`utils/activityMatch.ts`): two activities of one member are the same when at least half of the shorter
+  overlaps the other, their sports agree (same group, or one is a generic Workout) and their distances are within
+  50%. A workout that matches an activity already stored, or one already taken from the same export, is not added
+  and is counted as "already here from another source". Keeping what the second source adds (heart rate, calories,
+  streams) on the stored activity and showing the differences follow in the next steps.
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

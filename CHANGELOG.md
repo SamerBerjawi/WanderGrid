@@ -46,6 +46,11 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Added
 
+- **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
+  "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,
+  hikes, runs and rides, and also yoga, strength training, HIIT, tennis and the rest, with its route, calories, climb
+  and the watch's heart rate (as a chart line too). A workout that is already here from Strava is not added twice.
+
 - **Leave is its own record.** Time off no longer hides inside trips: each member's leave is an entry with its own dates,
   day length, days worked, leave type, state and note, optionally linked to a trip (its dates can differ from the
   travel dates). Your existing leave moves over by itself when the server starts (and when an older backup is restored).

@@ -1,22 +1,28 @@
 /**
- * Hike, Bike, Run (D-09): imports a Strava bulk export (.zip) or single activity files (.fit, .gpx, .tcx, each
- * optionally .gz) into the activities collection. Everything is read and parsed in the browser; only the finished
+ * Hike, Bike, Run (D-09): imports a Strava bulk export (.zip), an Apple Health export (.zip, D-12) or single
+ * activity files (.fit, .gpx, .tcx, each optionally .gz) into the activities collection. Everything is read and parsed in the browser; only the finished
  * activities go to WanderGrid's own server. Activities already imported are left alone, so a re-import adds only
  * what is new and never undoes the user's edits; the one exception is an activity imported before streams were kept,
  * which gets its streams (charts and splits) from the file and nothing else.
  */
 import { unzip, type Unzipped } from 'fflate';
 import type { ActivityStreams, SportActivity, SportActivitySummary } from '../types';
-import { ACTIVITY_FILE_PATTERN, parseActivityFile, toSportActivity, withinLimits } from '../utils/activityFiles';
+import { ACTIVITY_FILE_PATTERN, parseActivityFile, parseGpx, toSportActivity, withinLimits } from '../utils/activityFiles';
 import { activityFromRow, findArchiveFile, readActivitiesCsv } from '../utils/stravaExport';
 import { withMissingCells } from '../utils/activityCells';
 import { buildStreams } from '../utils/activityStreams';
 import { dataService } from './dataService';
+import { openZip } from './zipReader';
+import { appleActivityId, findRouteFile, HealthXmlReader, withWorkoutExtras, workoutToParsed } from '../utils/healthExport';
+import { ActivityMatcher } from '../utils/activityMatch';
+import type { TrackPoint } from '../utils/activityTrack';
 
 export interface ImportProgress {
     phase: 'reading' | 'parsing' | 'saving';
     done: number;
     total: number;
+    /** What done and total count when not activities (an Apple Health export is read by the megabyte). */
+    unit?: 'MB';
 }
 
 export interface ImportReport {
@@ -25,6 +31,8 @@ export interface ImportReport {
     /** Activities already here that got their streams from this import. */
     enriched: number;
     withoutRoute: number;
+    /** Workouts not added because an activity from another source is the same one (D-12). */
+    matched?: number;
     failed: { name: string; reason: string }[];
 }
 
@@ -148,5 +156,64 @@ export const importActivityFiles = async (files: File[], onProgress?: (p: Import
         }
     }
     await save([...out.values()], streams, report, onProgress);
+    return report;
+};
+
+const MB = 1024 * 1024;
+
+/**
+ * Imports an Apple Health export (D-12): every workout, whatever the sport, with its route and the heart rate the
+ * watch measured during it. The archive is read a piece at a time (exports run to gigabytes) and only export.xml and
+ * the route files are opened. A workout already here (same id) or that duplicates an activity from another source
+ * (same time and sport, `utils/activityMatch.ts`) is not added again.
+ */
+export const importAppleHealth = async (file: Blob, onProgress?: (p: ImportProgress) => void): Promise<ImportReport> => {
+    onProgress?.({ phase: 'reading', done: 0, total: 1 });
+    const zip = await openZip(file);
+    const names = zip.entries.map(e => e.name);
+    const xml = zip.entries.find(e => /(^|\/)export\.xml$/i.test(e.name));
+    if (!xml) throw new Error('This is not an Apple Health export: export.xml is missing.');
+
+    const reader = new HealthXmlReader();
+    const text = new TextDecoder();
+    const totalMb = Math.max(1, Math.round(xml.compressedSize / MB));
+    let lastTick = 0;
+    await zip.stream(xml, chunk => reader.push(text.decode(chunk, { stream: true })), async read => {
+        onProgress?.({ phase: 'reading', done: Math.round(read / MB), total: totalMb, unit: 'MB' });
+        // Let the page repaint now and then; reading itself is already asynchronous.
+        if (read - lastTick >= 32 * MB) { lastTick = read; await tick(); }
+    });
+    reader.push(text.decode());
+    reader.end();
+
+    const known = await existing();
+    const me = myId();
+    const matcher = new ActivityMatcher<SportActivitySummary | SportActivity>([...known.values()].filter(a => !a.ownerId || a.ownerId === me));
+    const report: ImportReport = { added: 0, alreadyThere: 0, enriched: 0, withoutRoute: 0, matched: 0, failed: [] };
+    const out = new Map<string, SportActivity>();
+    const workouts = reader.workouts.sort((a, b) => a.start - b.start);
+    for (let i = 0; i < workouts.length; i++) {
+        const w = workouts[i];
+        if (i % 10 === 0) { onProgress?.({ phase: 'parsing', done: i, total: workouts.length }); await tick(); }
+        const id = appleActivityId(w);
+        if (known.has(id) || out.has(id)) { report.alreadyThere++; continue; }
+        try {
+            let points: TrackPoint[] = [];
+            for (const path of w.routes) {
+                const name = findRouteFile(names, path);
+                const entry = name ? zip.entries.find(e => e.name === name) : undefined;
+                if (entry) points = points.concat(parseGpx(new TextDecoder().decode(await zip.read(entry))).points);
+            }
+            const heartRate = reader.heartRate.between(w.start, w.end, w.sourceName);
+            const act = withinLimits(withWorkoutExtras(toSportActivity(workoutToParsed(w, points, heartRate), { id, source: 'apple' }), w));
+            if (matcher.find(act, me)) { report.matched!++; continue; }
+            if (!act.track) report.withoutRoute++;
+            out.set(id, act);
+            matcher.add(act);
+        } catch (e) {
+            report.failed.push({ name: `${w.type.replace(/^HKWorkoutActivityType/, '')} ${new Date(w.start).toISOString().slice(0, 16).replace('T', ' ')}`, reason: reason(e) });
+        }
+    }
+    await save([...out.values()], new Map(), report, onProgress);
     return report;
 };
