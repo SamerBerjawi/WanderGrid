@@ -1,6 +1,6 @@
 
 import { parseFeedOptions, type FeedOptions } from '../utils/icsContext';
-import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivityMapItem } from '../types';
+import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivityMapItem, StravaStatus, StravaAppInfo } from '../types';
 import { mapTrackOf } from '../utils/activityTrack';
 import type { AreaQueue, CityArea } from '../utils/cityMapStyle';
 import type { BuildPlace } from '../utils/cityMap';
@@ -1871,6 +1871,35 @@ class DataService {
     if (!this._useApi) return null;
     const r = await this.fetchOnce<AreaQueue & { builder?: boolean }>('/map/areas/queue');
     return r?.builder ? { queued: r.queued, running: r.running, done: r.done, failed: r.failed } : null;
+  }
+  /* Hike, Bike, Run: the Strava API sync (backend_files/strava.js). It needs the server: local mode has none. */
+  /** The caller's Strava connection, or null in local mode. */
+  async getStravaStatus(): Promise<StravaStatus | null> {
+    if (!this._useApi && !import.meta.env.PROD) return null;
+    return this.fetchOnce<StravaStatus>('/strava/status');
+  }
+  /** Starts connecting: the Strava page to send the browser to. */
+  async connectStrava(syncFrom: string): Promise<string> {
+    const r = await this.runQuiet(() => this.fetchOnce<{ url: string }>('/strava/connect', { method: 'POST', body: JSON.stringify({ syncFrom }) }));
+    return r.url;
+  }
+  async setStravaSyncFrom(syncFrom: string): Promise<StravaStatus> {
+    return this.runQuiet(() => this.fetchOnce<StravaStatus>('/strava/connection', { method: 'PATCH', body: JSON.stringify({ syncFrom }) }));
+  }
+  /** Asks for a sync now; it runs on the server (poll getStravaStatus for the result). */
+  async syncStravaNow(): Promise<void> {
+    await this.runQuiet(() => this.fetchOnce('/strava/sync', { method: 'POST', body: '{}' }));
+  }
+  async disconnectStrava(): Promise<void> {
+    await this.runQuiet(() => this.fetchOnce('/strava/connection', { method: 'DELETE' }));
+  }
+  /** Admins: the workspace's Strava app and its real-time subscription. */
+  async getStravaApp(): Promise<StravaAppInfo | null> {
+    if (!this._useApi && !import.meta.env.PROD) return null;
+    return this.fetchOnce<StravaAppInfo>('/strava/app');
+  }
+  async setStravaRealtime(on: boolean): Promise<void> {
+    await this.runQuiet(() => this.fetchOnce('/strava/app/webhook', { method: on ? 'POST' : 'DELETE', body: on ? '{}' : undefined }));
   }
   async getWorkspaceSettings(): Promise<WorkspaceSettings> {
     const cached = this.settingsCache;

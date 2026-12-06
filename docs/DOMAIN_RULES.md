@@ -71,6 +71,9 @@
 15a. Sport activities are personal (D-09). Only the owner reads one unless they mark it `shared`; admins are not
     exempt, because a route shows where someone lives and moves. Only the owner changes or deletes one, and the server
     keeps `ownerId`. Admin backups and restores still carry every activity, like every other table.
+15b. Activities synced from the Strava API (D-10) belong to the member who connected Strava. Each Strava activity is
+    stored once, as `strava-<id>`, whether it came from the export or the API; the sync only adds missing ones. Strava
+    tokens stay on the server and out of backups.
 
 ### Data hygiene
 16. Every write is shape-checked by `validateRecord` (ids, dates, list fields, sizes). Rules are thin: unknown

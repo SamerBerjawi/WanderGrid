@@ -8,10 +8,11 @@ import ParticleButton from '../../kokonutui/particle-button';
 import HoldButton from '../../kokonutui/hold-button';
 import { RpChip, RpSheet } from '../ui';
 import { RpField } from '../fields';
-import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, type Icon } from '../../ui/hugeicons';
+import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, Mountains, type Icon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { keyInfo, countKeys, type KeyField } from '../../../utils/settingsModel';
 import { card, FIELD, CANCEL_BTN, PaneHeader, StatusChip } from './SettingsParts';
+import { StravaAppSheet, stravaAppState } from './StravaAppSheet';
 
 interface KeyService {
     id: string;
@@ -214,7 +215,9 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
     const [open, setOpen] = useState<KeyService | null>(null);
     const [results, setResults] = useState<Record<string, TestResult>>({});
     const [testing, setTesting] = useState<string | null>(null);
+    const [stravaOpen, setStravaOpen] = useState(false);
     if (!settings) return null;
+    const strava = stravaAppState(settings);
 
     const record = (id: string, r: TestResult) => setResults(prev => ({ ...prev, [id]: r }));
     const runFree = async (id: KeylessProvider) => {
@@ -259,6 +262,17 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                     footer: isAdmin ? 'Keys stay on the server. Only the last four characters of public ids are shown.' : 'Only admins change keys.',
                 },
                 {
+                    title: 'Hike, Bike, Run',
+                    rows: [{
+                        id: 'strava',
+                        icon: Mountains,
+                        label: 'Strava',
+                        detail: strava.ready ? 'Set up' : 'Not set up',
+                        onSelect: isAdmin ? () => setStravaOpen(true) : undefined,
+                    }],
+                    footer: isAdmin ? 'Your own Strava API app, so members can sync their activities. Each member connects their own account on Hike, Bike, Run.' : 'Only admins set up the Strava app.',
+                },
+                {
                     title: 'Free services',
                     rows: FREE_SERVICES.map(s => ({
                         id: s.id,
@@ -299,6 +313,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                 </ul>
             ) : null}
 
+            {isAdmin ? <StravaAppSheet open={stravaOpen} settings={settings} onClose={() => setStravaOpen(false)} onSave={data.save} /> : null}
             <KeySheet
                 service={open}
                 settings={settings}

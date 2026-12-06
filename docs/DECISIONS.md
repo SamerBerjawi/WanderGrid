@@ -135,4 +135,32 @@ _Nothing open._
   worker. Next steps from the Traquets handoff: open-data area bundles served by the server, then the stylised
   (watercolour) buildings, trees and street detail as a custom layer inside this map.
 
+### D-10 Hike, Bike, Run: syncing activities from the Strava API
+- **Context:** members imported their history from the Strava export (D-09) and want new activities to arrive by
+  themselves, plus the few recorded since their export. WanderGrid is self-hosted, often on a home server, and each
+  workspace brings its own Strava API app, whose default limits (100 read requests per 15 minutes and 1,000 a day,
+  for every athlete together) are small.
+- **Options:** A) sync in the browser while the page is open; B) the server polls Strava; C) Strava's webhook, which
+  needs an https address reachable from the internet; D) B and C together.
+- **Decision (2026-12-06):** D (`backend_files/strava.js`, pure parts in `backend_files/stravaActivity.js`). An admin
+  saves the workspace's Strava app in Settings → Integrations (`stravaClientId` readable, `stravaClientSecret` held
+  like the other server keys and left out of backups; or `INTEGRATIONS_STRAVA_CLIENT_ID` / `_SECRET`). Each member
+  connects their own account (OAuth, scope `read,activity:read_all`, a one-time `state` that names the member,
+  callback `/api/strava/callback`) and picks a day to sync from. The first sync lists everything since that day and
+  adds what is not stored yet; ids are `strava-<id>` like the export, so exported activities are skipped and never
+  overwritten. After that a sync lists from a week before the newest activity it saw (late uploads), and fetches the
+  full route only for new activities with GPS. Tokens live in the `settings` table under `strava_link:<userId>`,
+  never reach a browser and are not in backups; one Strava account feeds one member. Polling runs every
+  `STRAVA_POLL_MINUTES` (default 15). An admin can turn on real-time updates: a Strava push subscription to
+  `/api/strava/webhook` (needs https; `PUBLIC_URL` or the address the admin opened). Then polling drops to every six
+  hours as a safety net, a new activity costs one request, a renamed one none, and a delete is applied only to
+  activities the API added and only once Strava confirms it is gone (events are unsigned; they must also name our
+  subscription id). The sync reads Strava's rate-limit headers and pauses until the window resets when they are
+  nearly used, keeping what it saved; a backfill takes at most 60 detailed activities per run. Disconnecting
+  deauthorizes at Strava and deletes the tokens; synced activities stay. Exploration cells are filled in by the page,
+  as for older imports.
+- **Terms:** Strava's API agreement limits how long API data may be cached (seven days in its 2026 policy). The data
+  here is the member's own, stored on their own server and shown only to them, but the agreement is written for
+  developers serving other athletes; whoever runs the instance accepts Strava's terms with their own app.
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._
