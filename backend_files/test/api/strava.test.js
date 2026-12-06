@@ -63,9 +63,11 @@ beforeEach(async () => {
     await srv.api('PATCH', '/api/settings', { token: admin.token, body: { stravaClientId: '12345', stravaClientSecret: SECRET } });
 });
 
-const waitForSync = async (token) => {
+/** Waits for a sync to finish; with `previous` (an earlier status), for one that started after it. */
+const waitForSync = async (token, previous) => {
     for (let i = 0; i < 200; i++) {
         const s = (await srv.api('GET', '/api/strava/status', { token })).json;
+        if (previous && s.lastResult?.at === previous.lastResult?.at && s.lastError === previous.lastError) { await new Promise(r => setTimeout(r, 20)); continue; }
         if (!s.syncing && (s.lastResult || s.lastError)) return s;
         await new Promise(r => setTimeout(r, 20));
     }
@@ -154,7 +156,7 @@ test('the first sync adds what is missing since the chosen day, skipping activit
     strava.calls = [];
     strava.activities.push(summary(444, '2026-12-01'));
     assert.equal((await srv.api('POST', '/api/strava/sync', { token: member.token })).status, 202);
-    const next = await waitForSync(member.token);
+    const next = await waitForSync(member.token, status);
     assert.equal(next.lastResult.added, 1);
     const after = Number(strava.calls.find(c => c.path === '/api/v3/athlete/activities').query.after);
     assert.equal(after, Date.parse('2026-11-21T08:00:00Z') / 1000 - 7 * 86400);
@@ -183,7 +185,7 @@ test('a Strava activity that is the same workout as one from Apple Health is mer
     // The next sync knows it by its Strava id and asks Strava for nothing more about it.
     strava.calls = [];
     assert.equal((await srv.api('POST', '/api/strava/sync', { token: member.token })).status, 202);
-    const next = await waitForSync(member.token);
+    const next = await waitForSync(member.token, status);
     assert.equal(next.lastResult.added, 0);
     assert.equal(next.lastResult.alreadyThere, 2);
     assert.deepEqual(strava.calls.filter(c => /^\/api\/v3\/activities\//.test(c.path)), []);
