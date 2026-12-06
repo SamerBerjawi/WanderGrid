@@ -14,11 +14,12 @@ import {
 } from '../../../utils/activityDetail';
 import { AreaChart } from '../../bklit/area-chart';
 import {
-    ArrowsClockwise, Flag, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
+    ArrowsClockwise, ArrowsMerge, Flag, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
 } from '../../ui/hugeicons';
 import { useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
 import { sportIcon } from './sportIcon';
+import { compareSources, sourcesLine, type SourceComparison } from '../../../utils/activitySources';
 
 // The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
 const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
@@ -107,6 +108,7 @@ const Body: React.FC<{
     const hero = heroFigure(act);
     const facts = keyFacts(act);
     const title = act.name || `${partOfDay(act.startTime, act.timezone)} ${sportLabel(act.sport).toLowerCase()}`;
+    const sources = compareSources(act);
     const track = full?.track;
     const note = full ? streamsNote(full) : null;
     const chips = [
@@ -131,7 +133,7 @@ const Body: React.FC<{
             <div>
                 <h2 id={titleId} className="text-[2rem] leading-[1.1] font-medium tracking-tight break-words">{title}</h2>
                 <p className={cn('mt-1 flex items-center gap-2 text-base', skin.muted)}>
-                    <SportIcon size={18} aria-hidden /> {sportLabel(act.sport)}{act.source && SOURCE_LABEL[act.source] ? ` · ${SOURCE_LABEL[act.source]}` : ''}
+                    <SportIcon size={18} aria-hidden /> {sportLabel(act.sport)}{sources ? ` · ${sourcesLine(act)}` : act.source && SOURCE_LABEL[act.source] ? ` · ${SOURCE_LABEL[act.source]}` : ''}
                 </p>
             </div>
 
@@ -162,6 +164,8 @@ const Body: React.FC<{
                     ))}
                 </ul>
             ) : null}
+
+            {sources ? <Sources sources={sources} skin={skin} /> : null}
 
             {summary.hasTrack ? (
                 <section className="flex flex-col gap-2">
@@ -242,6 +246,60 @@ const Body: React.FC<{
                 </p>
             ) : null}
         </div>
+    );
+};
+
+/**
+ * D-12: the same workout as each source recorded it, side by side. A figure that differs from the one shown gets its
+ * difference; one the activity took from another source (it had none) is marked as used; what came from where is
+ * said in words underneath.
+ */
+const Sources: React.FC<{ sources: SourceComparison; skin: Skin }> = ({ sources, skin }) => {
+    const { columns, rows, notes } = sources;
+    const extras = (c: SourceComparison['columns'][number]) => [c.hasTrack ? 'route' : null, c.hasStreams ? 'charts' : null].filter(Boolean).join(' and ');
+    return (
+        <section className="flex flex-col gap-2" aria-labelledby="activity-sources-title">
+            <SectionTitle icon={ArrowsMerge} skin={skin} aside={`${columns.length} sources`}><span id="activity-sources-title">Recorded by</span></SectionTitle>
+            <div className={cn('overflow-x-auto rounded-rp-tile p-4', skin.panel)}>
+                <table className="w-full min-w-[18rem] border-collapse text-sm">
+                    <caption className="sr-only">The same workout as each source recorded it</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" className="w-[34%] pb-2 text-left align-bottom text-xs font-normal"><span className="sr-only">Figure</span></th>
+                            {columns.map(c => (
+                                <th key={c.id} scope="col" className="pb-2 pl-3 text-left align-bottom">
+                                    <span className="block font-semibold">{c.name}</span>
+                                    <span className={cn('block text-xs font-normal', skin.muted)}>{[c.device, c.primary ? 'shown' : null].filter(Boolean).join(' · ') || '\u00a0'}</span>
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map(r => (
+                            <tr key={r.key} className={cn('border-t', skin.line)}>
+                                <th scope="row" className={cn('py-2 text-left align-top text-xs font-normal', skin.muted)}>{r.label}</th>
+                                {r.cells.map((cell, i) => (
+                                    <td key={columns[i].id} className="rp-tabular py-2 pl-3 align-top">
+                                        {cell.text ? (
+                                            <>
+                                                <span className={cn('block', (cell.delta || cell.used) && 'font-semibold')}>{cell.text}</span>
+                                                {cell.delta ? <span className={cn('block text-xs', skin.muted)}>{cell.delta}</span> : null}
+                                                {cell.used ? <span className={cn('block text-xs', skin.muted)}>used here</span> : null}
+                                            </>
+                                        ) : <span className={skin.muted} aria-label="Not recorded">–</span>}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                        <tr className={cn('border-t', skin.line)}>
+                            <th scope="row" className={cn('py-2 text-left align-top text-xs font-normal', skin.muted)}>Also has</th>
+                            {columns.map(c => <td key={c.id} className="py-2 pl-3 text-xs">{extras(c) || <span className={skin.muted}>–</span>}</td>)}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            {notes.length ? <p className={cn('flex items-start gap-2.5 text-sm', skin.muted)}><Info size={18} className="mt-0.5 shrink-0" aria-hidden /> {notes.join(' ')} Stored once, so it counts once in your totals.</p> : null}
+        </section>
     );
 };
 

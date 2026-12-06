@@ -152,7 +152,7 @@ export const ActivitiesNew: React.FC = () => {
                             <p role="status" className="px-2 py-8 text-center text-sm text-rp-muted">Loading activities</p>
                         ) : (
                             <RpEmpty title="No activities yet" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => setImporting(true)}><UploadSimple size={16} aria-hidden /> Import activities</button>}>
-                                Bring in your Strava export or FIT, GPX and TCX files, or connect Strava to sync them automatically. Only you see them unless you share one.
+                                Bring in your Strava or Apple Health export or FIT, GPX and TCX files, or connect Strava to sync them automatically. Only you see them unless you share one.
                             </RpEmpty>
                         )}
                     </div>
@@ -355,6 +355,7 @@ const ActivityRow: React.FC<{ act: SportActivitySummary; mapTrack?: string; onOp
                 <span className="block truncate text-xs text-rp-muted">
                     {sportLabel(act.sport)} · {formatDate(act.startTime, 'weekday-short')} · {timeOfDay(act.startTime, act.timezone)}
                     {act.shared ? ' · Shared' : ''}
+                    {act.alsoFrom?.length ? ` · ${act.alsoFrom.length + 1} sources` : ''}
                     {!act.hasTrack ? ' · No route' : ''}
                 </span>
             </span>
