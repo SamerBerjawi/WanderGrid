@@ -1,0 +1,413 @@
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Drawer } from 'vaul';
+import type { SportActivity, SportActivitySummary } from '../../../types';
+import { dataService } from '../../../services/dataService';
+import { formatDate } from '../../../utils/formatters';
+import { formatDuration, sportGroup, sportLabel, type SportGroup } from '../../../utils/activityStats';
+import {
+    bestEfforts, channelAverage, elevationStats, heartRateZones, splitsOf, streamPositions, type Split,
+} from '../../../utils/activityStreams';
+import {
+    averageSpeed, formatClock, formatSpeed, heroFigure, keyFacts, partOfDay, speedChartValues, speedStyle, streamsNote, timeOfDay, zoneMaxHeartRate,
+} from '../../../utils/activityDetail';
+import { AreaChart } from '../../bklit/area-chart';
+import {
+    ArrowsClockwise, Bicycle, Flag, Heart, Hexagon, Hiking, Info, Lightning, MapPin, Mountains, Running, Speedometer, Swimming, Trophy, Walking, Workout, X, type Icon,
+} from '../../ui/hugeicons';
+import { useIsMobile } from '../ui';
+import { cn } from '../../../utils/cn';
+
+// The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
+const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
+
+/**
+ * Hike, Bike, Run: one activity's details, in the trip card's shape (TripDetailsModal): a card in the sport's colour
+ * with the date, a large title, the distance, the key figures and chips, then the route on a map and, for activities
+ * imported from a file, charts of elevation, pace or speed, heart rate, cadence and power along the way that share one
+ * cursor with the map, the splits, heart rate zones and best efforts. A centred modal from tablets up; a bottom sheet
+ * on phones. The summary shows at once; the route and streams load with the whole activity.
+ */
+
+export interface ActivityOrigin { x: number; y: number; width: number }
+
+interface Skin { card: string; muted: string; panel: string; line: string; ring: string; bar: string }
+const SKINS: Record<SportGroup, Skin> = {
+    run: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
+    ride: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
+    hike: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10', line: 'border-rp-on-mustard/15', ring: 'border-rp-on-mustard/30 hover:bg-rp-on-mustard/10', bar: 'bg-rp-on-mustard' },
+    swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
+    other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
+};
+const GROUP_ICON: Record<SportGroup, Icon> = { run: Running, ride: Bicycle, hike: Hiking, swim: Swimming, other: Workout };
+const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', manual: 'Added by hand' };
+const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
+const ZONE_OPACITY = ['opacity-25', 'opacity-40', 'opacity-60', 'opacity-80', 'opacity-100'];
+const SPLITS_SHOWN = 10;
+
+const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : `${(m / 1000).toFixed(1)} km`);
+
+const SectionTitle: React.FC<{ icon: Icon; skin: Skin; children: React.ReactNode; aside?: React.ReactNode }> = ({ icon: IconC, skin, children, aside }) => (
+    <h3 className={cn('flex items-center justify-between gap-3 px-0.5 text-xs font-medium', skin.muted)}>
+        <span className="flex items-center gap-1.5"><IconC size={14} aria-hidden /> {children}</span>
+        {aside ? <span className="rp-tabular">{aside}</span> : null}
+    </h3>
+);
+
+interface ChartDef { key: string; title: string; icon: Icon; values: (number | null)[]; format: (v: number) => string; tick?: (v: number) => string; invert?: boolean; zero?: boolean; clip?: boolean; aside?: string }
+
+const Body: React.FC<{
+    summary: SportActivitySummary;
+    full: SportActivity | null;
+    loading: boolean;
+    loadError: string | null;
+    all: SportActivitySummary[];
+    onClose: () => void;
+    titleId: string;
+}> = ({ summary, full, loading, loadError, all, onClose, titleId }) => {
+    const act = full ?? summary;
+    const group = sportGroup(act.sport);
+    const skin = SKINS[group];
+    const SportIcon = act.sport === 'Walk' ? Walking : GROUP_ICON[group];
+    const [active, setActive] = useState<number | null>(null);
+    const [allSplits, setAllSplits] = useState(false);
+    const streams = full?.streams;
+    const style = speedStyle(act.sport);
+
+    const derived = useMemo(() => {
+        if (!streams) return null;
+        const zoneMax = zoneMaxHeartRate(all, act.maxHeartRate);
+        return {
+            positions: streamPositions(streams),
+            splits: splitsOf(streams, style === 'swim' ? 100 : 1000),
+            zones: zoneMax ? heartRateZones(streams, zoneMax) : null,
+            zoneMax,
+            efforts: group === 'run' ? bestEfforts(streams) : [],
+            elevation: elevationStats(streams),
+            speed: speedChartValues(act),
+            cadence: channelAverage(streams.cad),
+            power: channelAverage(streams.pw),
+        };
+    }, [streams, all, act, group, style]);
+
+    const charts: ChartDef[] = [];
+    if (streams && derived) {
+        if (streams.e) charts.push({ key: 'e', title: 'Elevation', icon: Mountains, values: streams.e, format: v => `${Math.round(v)} m`, aside: derived.elevation ? `${derived.elevation.minM}–${derived.elevation.maxM} m` : undefined });
+        if (derived.speed.some(v => v !== null)) {
+            charts.push(style === 'speed'
+                ? { key: 's', title: 'Speed', icon: Speedometer, values: derived.speed, format: v => `${v.toFixed(1)} km/h`, tick: v => `${Math.round(v)}`, zero: true, clip: true, aside: averageSpeed(act) ? `avg ${formatSpeed(averageSpeed(act), style)}` : undefined }
+                : { key: 's', title: 'Pace', icon: Speedometer, values: derived.speed, format: v => `${formatClock(v * 60)}${style === 'swim' ? ' /100 m' : ' /km'}`, tick: v => formatClock(v * 60), invert: true, clip: true, aside: averageSpeed(act) ? `avg ${formatSpeed(averageSpeed(act), style)}` : undefined });
+        }
+        if (streams.hr) charts.push({ key: 'hr', title: 'Heart rate', icon: Heart, values: streams.hr, format: v => `${Math.round(v)} bpm`, tick: v => `${Math.round(v)}`, aside: act.avgHeartRate ? `avg ${Math.round(act.avgHeartRate)} bpm` : undefined });
+        if (streams.cad) charts.push({ key: 'cad', title: 'Cadence', icon: ArrowsClockwise, values: streams.cad, format: v => `${Math.round(v)}`, aside: derived.cadence ? `avg ${derived.cadence} /min` : undefined });
+        if (streams.pw) charts.push({ key: 'pw', title: 'Power', icon: Lightning, values: streams.pw, format: v => `${Math.round(v)} W`, zero: true, aside: derived.power ? `avg ${derived.power} W` : undefined });
+    }
+
+    const hero = heroFigure(act);
+    const facts = keyFacts(act);
+    const title = act.name || `${partOfDay(act.startTime, act.timezone)} ${sportLabel(act.sport).toLowerCase()}`;
+    const track = full?.track;
+    const note = full ? streamsNote(full) : null;
+    const chips = [
+        summary.cellCount > 0 ? { icon: Hexagon, text: `${summary.cellCount.toLocaleString('en-US')} ${summary.cellCount === 1 ? 'hex' : 'hexes'}` } : null,
+        derived?.elevation ? { icon: Mountains, text: `${derived.elevation.lossM.toLocaleString('en-US')} m down` } : null,
+        derived?.cadence ? { icon: ArrowsClockwise, text: `${derived.cadence} /min cadence` } : null,
+        derived?.power ? { icon: Lightning, text: `${derived.power} W avg` } : null,
+        act.shared ? { icon: Info, text: 'Shared' } : null,
+    ].filter(Boolean) as { icon: Icon; text: string }[];
+
+    const circleBtn = cn('inline-flex size-11 items-center justify-center rounded-full border outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-current', skin.ring);
+
+    return (
+        <div className="flex flex-col gap-5">
+            <div className="flex items-start justify-between gap-3">
+                <p className={cn('rp-tabular pt-3 text-sm', skin.muted)}>
+                    {formatDate(act.startTime, 'weekday-long')} · {timeOfDay(act.startTime, act.timezone)}
+                </p>
+                <button type="button" aria-label="Close" onClick={onClose} className={circleBtn}><X size={18} aria-hidden /></button>
+            </div>
+
+            <div>
+                <h2 id={titleId} className="text-[2rem] leading-[1.1] font-medium tracking-tight break-words">{title}</h2>
+                <p className={cn('mt-1 flex items-center gap-2 text-base', skin.muted)}>
+                    <SportIcon size={18} aria-hidden /> {sportLabel(act.sport)}{act.source && SOURCE_LABEL[act.source] ? ` · ${SOURCE_LABEL[act.source]}` : ''}
+                </p>
+            </div>
+
+            {hero ? (
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="rp-tabular text-[3.5rem] leading-none font-semibold tracking-tight">{hero.value}</span>
+                    <span className={cn('text-sm', skin.muted)}>{hero.unit}</span>
+                </p>
+            ) : null}
+
+            {facts.length ? (
+                <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-4 rounded-rp-tile p-4 sm:grid-cols-3', skin.panel)}>
+                    {facts.map(f => (
+                        <div key={f.label} className="min-w-0">
+                            <dt className={cn('text-xs', skin.muted)}>{f.label}</dt>
+                            <dd className="rp-tabular truncate text-sm font-semibold">{f.value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            ) : null}
+
+            {chips.length ? (
+                <ul className="flex flex-wrap gap-2">
+                    {chips.map(c => (
+                        <li key={c.text} className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium', skin.panel)}>
+                            <c.icon size={14} aria-hidden /> {c.text}
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
+
+            {summary.hasTrack ? (
+                <section className="flex flex-col gap-2">
+                    <SectionTitle icon={MapPin} skin={skin}>Route</SectionTitle>
+                    {track ? (
+                        <Suspense fallback={<div className={cn('h-64 rounded-rp-tile sm:h-80', skin.panel)} aria-hidden />}>
+                            <ActivityRouteMap track={track} sport={act.sport} samples={derived?.positions} activeIndex={active} className="h-64 sm:h-80" />
+                        </Suspense>
+                    ) : (
+                        <div className={cn('flex h-64 items-center justify-center rounded-rp-tile text-sm sm:h-80', skin.panel, skin.muted)} role="status">
+                            {loadError ? 'Couldn’t load the route.' : 'Loading the route'}
+                        </div>
+                    )}
+                </section>
+            ) : null}
+
+            {charts.map(c => (
+                <section key={c.key} className="flex flex-col gap-2">
+                    <SectionTitle icon={c.icon} skin={skin} aside={c.aside}>{c.title}</SectionTitle>
+                    <div className={cn('rounded-rp-tile px-3 pt-1 pb-2', skin.panel)}>
+                        <AreaChart
+                            x={streams!.d}
+                            y={c.values}
+                            color="current"
+                            formatY={c.format}
+                            formatTick={c.tick}
+                            clip={c.clip}
+                            formatX={km}
+                            invert={c.invert}
+                            zero={c.zero}
+                            activeIndex={active}
+                            onActiveChange={setActive}
+                            label={c.title}
+                            className="h-36 sm:h-40"
+                        />
+                    </div>
+                </section>
+            ))}
+
+            {derived && derived.splits.length > 1 ? (
+                <section className="flex flex-col gap-2">
+                    <SectionTitle icon={Flag} skin={skin} aside={`${derived.splits.length} ${style === 'swim' ? '× 100 m' : '× 1 km'}`}>Splits</SectionTitle>
+                    <SplitList splits={allSplits ? derived.splits : derived.splits.slice(0, SPLITS_SHOWN)} best={derived.splits} skin={skin} style={style} />
+                    {derived.splits.length > SPLITS_SHOWN ? (
+                        <button type="button" onClick={() => setAllSplits(v => !v)} aria-expanded={allSplits} className={cn('min-h-11 self-start rounded-full px-1 text-xs font-medium underline-offset-4 hover:underline', skin.muted)}>
+                            {allSplits ? 'Show fewer' : `+${derived.splits.length - SPLITS_SHOWN} more`}
+                        </button>
+                    ) : null}
+                </section>
+            ) : null}
+
+            {derived?.zones && derived.zones.some(z => z > 0) ? (
+                <section className="flex flex-col gap-2">
+                    <SectionTitle icon={Heart} skin={skin} aside={`of ${derived.zoneMax} bpm`}>Heart rate zones</SectionTitle>
+                    <Zones zones={derived.zones} skin={skin} />
+                </section>
+            ) : null}
+
+            {derived && derived.efforts.length ? (
+                <section className="flex flex-col gap-2">
+                    <SectionTitle icon={Trophy} skin={skin}>Best efforts</SectionTitle>
+                    <dl className={cn('grid grid-cols-2 gap-3 rounded-rp-tile p-4 sm:grid-cols-4', skin.panel)}>
+                        {derived.efforts.map(e => (
+                            <div key={e.label} className="min-w-0">
+                                <dt className={cn('text-xs', skin.muted)}>{e.label}</dt>
+                                <dd className="rp-tabular text-sm font-semibold">{formatClock(e.timeS)}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+            ) : null}
+
+            {loading && !full ? <p role="status" className={cn('text-sm', skin.muted)}>Loading charts</p> : null}
+            {loadError ? <p role="alert" className="text-sm">{loadError}</p> : null}
+            {note ? (
+                <p className={cn('flex items-start gap-2.5 text-sm', skin.muted)}>
+                    <Info size={18} className="mt-0.5 shrink-0" aria-hidden /> {note}
+                </p>
+            ) : null}
+        </div>
+    );
+};
+
+/** Splits as rows: the number, the pace or time, a bar as long as the split is fast, the climb and the heart rate. */
+const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: ReturnType<typeof speedStyle> }> = ({ splits, best, skin, style }) => {
+    const speeds = best.filter(s => s.timeS > 0).map(s => s.distanceM / s.timeS);
+    const fastest = Math.max(...speeds, 0.0001);
+    const slowest = Math.min(...speeds, fastest);
+    return (
+        <ol className={cn('flex flex-col rounded-rp-tile px-3', skin.panel)}>
+            {splits.map(s => {
+                const v = s.timeS > 0 ? s.distanceM / s.timeS : 0;
+                // Bars run from a third (the slowest split) to full (the fastest), so small differences still show.
+                const share = fastest > slowest ? 0.33 + (0.67 * (v - slowest)) / (fastest - slowest) : 1;
+                return (
+                    <li key={s.index} className={cn('grid grid-cols-[2rem_5.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 border-t py-2 text-sm first:border-t-0 sm:grid-cols-[2rem_6.5rem_minmax(0,1fr)_4rem_4.5rem]', skin.line)}>
+                        <span className={cn('rp-tabular text-xs', skin.muted)}>{s.distanceM < (style === 'swim' ? 95 : 950) ? `${(s.distanceM / (style === 'swim' ? 100 : 1000)).toFixed(1)}` : s.index}</span>
+                        <span className="rp-tabular font-semibold">{formatSpeed(v, style).replace(/ \/(km|100 m)$/, '')}</span>
+                        <span className="h-2 overflow-hidden rounded-full" aria-hidden><span className={cn('block h-full rounded-full', skin.bar)} style={{ width: `${Math.round(share * 100)}%` }} /></span>
+                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{s.elevationDeltaM !== undefined ? `${s.elevationDeltaM > 0 ? '+' : ''}${s.elevationDeltaM} m` : ''}</span>
+                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{s.avgHeartRate ? `${s.avgHeartRate} bpm` : ''}</span>
+                    </li>
+                );
+            })}
+        </ol>
+    );
+};
+
+/** Time in each heart rate zone: one stacked bar, then a row per zone. */
+const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones, skin }) => {
+    const total = zones.reduce((a, b) => a + b, 0) || 1;
+    return (
+        <div className={cn('flex flex-col gap-3 rounded-rp-tile p-4', skin.panel)}>
+            <div className="flex h-3 overflow-hidden rounded-full" aria-hidden>
+                {zones.map((z, i) => (z > 0 ? <span key={i} className={cn('h-full', skin.bar, ZONE_OPACITY[i])} style={{ width: `${(z / total) * 100}%` }} /> : null))}
+            </div>
+            <ul className="flex flex-col gap-1.5">
+                {zones.map((z, i) => (
+                    <li key={i} className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto_3rem] items-center gap-2 text-sm">
+                        <span className={cn('size-2.5 rounded-full', skin.bar, ZONE_OPACITY[i])} aria-hidden />
+                        <span className="truncate">Z{i + 1} {ZONE_NAMES[i]}</span>
+                        <span className="rp-tabular font-semibold">{formatDuration(z)}</span>
+                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{Math.round((z / total) * 100)}%</span>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+};
+
+/* ------------------------------------------------------------------ */
+/* Frame */
+/* ------------------------------------------------------------------ */
+
+export const ActivityDetail: React.FC<{
+    /** The activity to show, as the list has it; null when closed. */
+    activity: SportActivitySummary | null;
+    origin: ActivityOrigin | null;
+    /** Every activity the page has (the heart rate zones use the highest recorded heart rate). */
+    all: SportActivitySummary[];
+    onClose: () => void;
+}> = ({ activity, origin, all, onClose }) => {
+    const mobile = useIsMobile();
+    const reduce = useReducedMotion();
+    const panelRef = useRef<HTMLDivElement>(null);
+    const returnFocus = useRef<HTMLElement | null>(null);
+    const titleId = 'activity-details-title';
+    const open = Boolean(activity);
+    const [full, setFull] = useState<SportActivity | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
+
+    // The whole activity (route and streams) loads when the card opens.
+    const id = activity?.id;
+    useEffect(() => {
+        setFull(null);
+        setLoadError(null);
+        if (!id) return;
+        let live = true;
+        setLoading(true);
+        dataService.getActivity(id)
+            .then(a => { if (live) { setFull(a); if (!a) setLoadError('This activity is no longer here.'); } })
+            .catch(e => { if (live) setLoadError(e instanceof Error ? e.message : 'Couldn’t load this activity.'); })
+            .finally(() => { if (live) setLoading(false); });
+        return () => { live = false; };
+    }, [id]);
+
+    useEffect(() => {
+        if (!open || mobile) return;
+        returnFocus.current = document.activeElement as HTMLElement | null;
+        const raf = requestAnimationFrame(() => panelRef.current?.focus());
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
+        window.addEventListener('keydown', onKey);
+        return () => {
+            cancelAnimationFrame(raf);
+            window.removeEventListener('keydown', onKey);
+            if (returnFocus.current?.isConnected) returnFocus.current.focus();
+        };
+    }, [open, mobile, onClose]);
+
+    const skin = SKINS[activity ? sportGroup(activity.sport) : 'other'];
+    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} titleId={titleId} /> : null;
+
+    if (mobile) {
+        return (
+            <Drawer.Root open={open} onOpenChange={o => { if (!o) onClose(); }}>
+                <Drawer.Portal>
+                    <Drawer.Overlay className="fixed inset-0 z-modal-backdrop bg-rp-canvas/50 backdrop-blur-md" />
+                    <Drawer.Content
+                        className={cn('rp-root fixed inset-x-0 bottom-0 z-modal flex max-h-[94dvh] flex-col rounded-t-rp-card font-rp rp-shadow-float outline-none', skin.card)}
+                        aria-describedby={undefined}
+                    >
+                        <Drawer.Title className="sr-only">{activity?.name || 'Activity'}</Drawer.Title>
+                        <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-current opacity-25" aria-hidden />
+                        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]" data-vaul-no-drag>
+                            {body}
+                        </div>
+                    </Drawer.Content>
+                </Drawer.Portal>
+            </Drawer.Root>
+        );
+    }
+
+    // Grow from the row that was clicked, then settle in the centre.
+    const from = (() => {
+        if (reduce || !origin || typeof window === 'undefined') return { opacity: 0, scale: 0.96, x: 0, y: 12 };
+        return {
+            opacity: 0,
+            scale: Math.min(0.9, Math.max(0.45, origin.width / 760)),
+            x: origin.x - window.innerWidth / 2,
+            y: origin.y - window.innerHeight / 2,
+        };
+    })();
+
+    return createPortal(
+        <AnimatePresence>
+            {open && activity ? (
+                <div key="activity-details" className="rp-root fixed inset-0 z-modal flex items-center justify-center p-4 font-rp">
+                    <motion.div
+                        className="absolute inset-0 bg-rp-canvas/50 backdrop-blur-md"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.25 }}
+                        onClick={onClose}
+                        aria-hidden
+                    />
+                    <motion.div
+                        ref={panelRef}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={titleId}
+                        tabIndex={-1}
+                        initial={from}
+                        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+                        exit={from}
+                        transition={{ type: 'spring', duration: 0.5, bounce: 0.05 }}
+                        className={cn('custom-scrollbar relative max-h-[90dvh] w-full max-w-[760px] overflow-y-auto rounded-rp-card p-6 outline-none rp-shadow-float sm:p-8', skin.card)}
+                    >
+                        {body}
+                    </motion.div>
+                </div>
+            ) : null}
+        </AnimatePresence>,
+        document.body
+    );
+};
+
+export default ActivityDetail;

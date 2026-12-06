@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { SportActivitySummary } from '../../types';
 import { useActivities } from '../../hooks/useActivities';
 import { summarizeExploration } from '../../utils/activityCells';
@@ -22,6 +22,20 @@ const ActivityImportSheet = lazy(() => import('../../components/new/settings/Act
 const ActivityMap = lazy(() => import('../../components/new/activities/ActivityMap'));
 // The Strava sync sheet (D-10).
 const StravaSheet = lazy(() => import('../../components/new/activities/StravaSheet'));
+// One activity's details (route map and charts), opened from the list, the records or the map.
+const ActivityDetail = lazy(() => import('../../components/new/activities/ActivityDetail'));
+
+type Origin = { x: number; y: number; width: number };
+const originOf = (el: HTMLElement): Origin => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width }; };
+
+/** The open activity lives in the address (?activity=<id>), so a link or a reload opens it again. */
+const readOpenId = () => new URLSearchParams(window.location.search).get('activity');
+const writeOpenId = (id: string | null) => {
+    const params = new URLSearchParams(window.location.search);
+    if (id) params.set('activity', id); else params.delete('activity');
+    const rest = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+};
 
 /**
  * Hike, Bike, Run (D-09): the member's own hikes, rides, runs and walks. Totals, months, exploration on the H3 grid,
@@ -57,6 +71,9 @@ export const ActivitiesNew: React.FC = () => {
     const [importing, setImporting] = useState(false);
     const [stravaOpen, setStravaOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
+    const [open, setOpen] = useState<{ id: string; origin: Origin | null } | null>(() => { const id = readOpenId(); return id ? { id, origin: null } : null; });
+    const openActivity = useCallback((id: string, origin: Origin | null) => { setOpen({ id, origin }); writeOpenId(id); }, []);
+    const closeActivity = useCallback(() => { setOpen(null); writeOpenId(null); }, []);
 
     // Back from Strava (/activities?strava=connected or why not): say how it went, open the sheet, tidy the address.
     useEffect(() => {
@@ -81,6 +98,7 @@ export const ActivitiesNew: React.FC = () => {
     const streak = useMemo(() => streaks(filterActivities(all, { group }), todayUtc()), [all, group]);
     const rideE = useMemo(() => eddington(filterActivities(all, { year, group: 'ride' })), [all, year]);
     const chartYear = year ?? years[0];
+    const openSummary = open ? all.find(a => a.id === open.id) ?? null : null;
 
     const header = (
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -106,6 +124,11 @@ export const ActivitiesNew: React.FC = () => {
             {stravaOpen ? (
                 <Suspense fallback={null}>
                     <StravaSheet open activities={all} onClose={() => { setStravaOpen(false); void reload(); }} />
+                </Suspense>
+            ) : null}
+            {openSummary ? (
+                <Suspense fallback={null}>
+                    <ActivityDetail activity={openSummary} origin={open?.origin ?? null} all={all} onClose={closeActivity} />
                 </Suspense>
             ) : null}
         </>
@@ -164,7 +187,7 @@ export const ActivitiesNew: React.FC = () => {
                 </div>
 
                 <Suspense fallback={<div className={cn(CARD, 'h-[26rem] sm:h-[32rem]')} aria-hidden />}>
-                    <ActivityMap activities={shown} />
+                    <ActivityMap activities={shown} onOpen={openActivity} />
                 </Suspense>
 
                 <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
@@ -190,10 +213,10 @@ export const ActivitiesNew: React.FC = () => {
                     <section aria-labelledby="hbr-records" className={CARD}>
                         <h2 id="hbr-records" className="text-base font-medium text-rp-ink">Records</h2>
                         <ul className="mt-3 flex flex-col divide-y divide-rp-line">
-                            {best.longest ? <RecordRow label="Longest" value={formatDistance(best.longest.distanceM)} act={best.longest} /> : null}
-                            {best.highestClimb ? <RecordRow label="Biggest climb" value={`${best.highestClimb.elevationGainM?.toLocaleString('en-US')} m`} act={best.highestClimb} /> : null}
-                            {best.longestTime ? <RecordRow label="Longest time" value={formatDuration(best.longestTime.movingTimeS ?? best.longestTime.elapsedTimeS)} act={best.longestTime} /> : null}
-                            {best.fastestRun ? <RecordRow label="Fastest run (5 km+)" value={formatPace(best.fastestRun.secondsPerKm)} act={best.fastestRun.activity} /> : null}
+                            {best.longest ? <RecordRow label="Longest" value={formatDistance(best.longest.distanceM)} act={best.longest} onOpen={openActivity} /> : null}
+                            {best.highestClimb ? <RecordRow label="Biggest climb" value={`${best.highestClimb.elevationGainM?.toLocaleString('en-US')} m`} act={best.highestClimb} onOpen={openActivity} /> : null}
+                            {best.longestTime ? <RecordRow label="Longest time" value={formatDuration(best.longestTime.movingTimeS ?? best.longestTime.elapsedTimeS)} act={best.longestTime} onOpen={openActivity} /> : null}
+                            {best.fastestRun ? <RecordRow label="Fastest run (5 km+)" value={formatPace(best.fastestRun.secondsPerKm)} act={best.fastestRun.activity} onOpen={openActivity} /> : null}
                         </ul>
                     </section>
                     <section aria-labelledby="hbr-habits" className={CARD}>
@@ -214,7 +237,7 @@ export const ActivitiesNew: React.FC = () => {
                         <RpEmpty title="Nothing here">Try another sport or year.</RpEmpty>
                     ) : (
                         <ul id="hbr-items" className="mt-2 flex flex-col divide-y divide-rp-line">
-                            {list.map(a => <ActivityRow key={a.id} act={a} />)}
+                            {list.map(a => <ActivityRow key={a.id} act={a} onOpen={openActivity} />)}
                         </ul>
                     )}
                     {shown.length > LIST_CAP ? (
@@ -241,17 +264,21 @@ const Fact: React.FC<{ icon: Icon; label: string; value: string }> = ({ icon: Ic
     </div>
 );
 
-const RecordRow: React.FC<{ label: string; value: string; act: Pick<SportActivitySummary, 'name' | 'sport' | 'startTime'> }> = ({ label, value, act }) => (
-    <li className="flex items-center justify-between gap-3 py-2.5">
-        <div className="min-w-0">
-            <p className="text-sm text-rp-ink">{label}</p>
-            <p className="truncate text-xs text-rp-muted">{act.name || sportLabel(act.sport)} · {formatDate(act.startTime, 'short-with-year')}</p>
-        </div>
-        <span className="rp-tabular shrink-0 text-base font-semibold text-rp-ink">{value}</span>
+const ROW_BTN = 'flex w-full items-center gap-3 rounded-rp-inset text-left outline-none transition-colors duration-150 hover:bg-rp-inset/60 focus-visible:ring-2 focus-visible:ring-rp-muted px-2';
+
+const RecordRow: React.FC<{ label: string; value: string; act: Pick<SportActivitySummary, 'id' | 'name' | 'sport' | 'startTime'>; onOpen: (id: string, origin: Origin) => void }> = ({ label, value, act, onOpen }) => (
+    <li className="-mx-2 py-1">
+        <button type="button" onClick={e => onOpen(act.id, originOf(e.currentTarget))} className={cn(ROW_BTN, 'min-h-12 justify-between py-1.5')}>
+            <span className="min-w-0">
+                <span className="block text-sm text-rp-ink">{label}</span>
+                <span className="block truncate text-xs text-rp-muted">{act.name || sportLabel(act.sport)} · {formatDate(act.startTime, 'short-with-year')}</span>
+            </span>
+            <span className="rp-tabular shrink-0 text-base font-semibold text-rp-ink">{value}</span>
+        </button>
     </li>
 );
 
-const ActivityRow: React.FC<{ act: SportActivitySummary }> = ({ act }) => {
+const ActivityRow: React.FC<{ act: SportActivitySummary; onOpen: (id: string, origin: Origin) => void }> = ({ act, onOpen }) => {
     const IconC = sportIcon(act.sport);
     const facts = [
         act.distanceM ? formatDistance(act.distanceM) : null,
@@ -259,20 +286,22 @@ const ActivityRow: React.FC<{ act: SportActivitySummary }> = ({ act }) => {
         act.elevationGainM ? `${Math.round(act.elevationGainM).toLocaleString('en-US')} m up` : null,
     ].filter(Boolean);
     return (
-        <li className="flex items-center gap-3 py-3">
+        <li className="-mx-2 py-1">
+          <button type="button" onClick={e => onOpen(act.id, originOf(e.currentTarget))} className={cn(ROW_BTN, 'min-h-14 py-2')}>
             <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', GROUP_TINT[sportGroup(act.sport)])}>
                 <IconC size={18} aria-hidden />
             </span>
-            <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-rp-ink">{act.name || sportLabel(act.sport)}</p>
-                <p className="truncate text-xs text-rp-muted">
+            <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-rp-ink">{act.name || sportLabel(act.sport)}</span>
+                <span className="block truncate text-xs text-rp-muted">
                     {sportLabel(act.sport)} · {formatDate(act.startTime, 'short-with-year')}
                     {act.shared ? ' · Shared' : ''}
                     {!act.hasTrack ? ' · No route' : ''}
-                </p>
-            </div>
+                </span>
+            </span>
             <span className="rp-tabular hidden shrink-0 text-sm text-rp-ink sm:block">{facts.join(' · ')}</span>
             <span className="rp-tabular shrink-0 text-sm text-rp-ink sm:hidden">{facts[0] || ''}</span>
+          </button>
         </li>
     );
 };

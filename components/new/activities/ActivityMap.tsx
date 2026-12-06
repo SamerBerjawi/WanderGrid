@@ -5,9 +5,8 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import { PathLayer } from '@deck.gl/layers';
 import type { SportActivityMapItem, SportActivitySummary, VisitedItem } from '../../../types';
 import { dataService } from '../../../services/dataService';
-import { OPENFREEMAP_STYLES, getBasemapTileConfig, withApiAuth, isLightEffectiveBasemap } from '../../../services/mapStyle';
-import { GLYPHS_URL } from '../../../services/airportOverlayStyle';
-import { getEffectiveBasemap, type EffectiveBasemap } from '../../../types/mapAppearance';
+import { withApiAuth, isLightEffectiveBasemap } from '../../../services/mapStyle';
+import { getEffectiveBasemap } from '../../../types/mapAppearance';
 import { initMapLibre } from '../map/mapEngineInit';
 import { ACTIVITY_BASEMAPS, exploredCells, exploredGeoJson, isActivityBasemap, mapPaths, pathsBounds, type ActivityBasemap, type MapPath } from '../../../utils/activityMap';
 import { formatDistance, sportLabel, type SportGroup } from '../../../utils/activityStats';
@@ -17,14 +16,13 @@ import { formatDate } from '../../../utils/formatters';
 import { RpChip } from '../ui';
 import { Hexagon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
+import { GROUP_TOKEN, styleFor, token, useIsDark, type RGB } from './activityMapStyle';
 
 /**
  * Hike, Bike, Run (D-09): the activity map. Routes over the member's basemap, coloured by sport, with the explored
  * H3 hexes as an optional shade (merged into one outline). MapLibre draws the basemap and the explored area, deck.gl
  * the routes, like the main map (components/new/map/RpMapCanvas.tsx) but without its travel layers.
  */
-
-type RGB = [number, number, number];
 
 // The 3D city map (Mapbox GL JS) loads only when chosen.
 const ActivityCityMap = lazy(() => import('./ActivityCityMap'));
@@ -39,44 +37,11 @@ const readPrefs = (): Prefs => {
 };
 const writePrefs = (p: Prefs) => { try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch { /* storage unavailable */ } };
 
-const GROUP_TOKEN: Record<SportGroup, string> = { run: '--rp-rust', ride: '--rp-green', hike: '--rp-ochre', swim: '--rp-navy', other: '--rp-plum' };
-
-const token = (el: Element, name: string, fallback: RGB): RGB => {
-    const parts = getComputedStyle(el).getPropertyValue(name).trim().split(/\s+/).map(Number);
-    return parts.length === 3 && parts.every(Number.isFinite) ? (parts as RGB) : fallback;
-};
-
-const useIsDark = () => {
-    const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
-    useEffect(() => {
-        const o = new MutationObserver(() => setDark(document.documentElement.classList.contains('dark')));
-        o.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-        return () => o.disconnect();
-    }, []);
-    return dark;
-};
-
-const styleFor = (basemap: EffectiveBasemap, failed: boolean, canvas: RGB): string | maplibregl.StyleSpecification => {
-    const light = isLightEffectiveBasemap(basemap);
-    const vector = OPENFREEMAP_STYLES[basemap];
-    // Same backups as the main map: a failed vector style falls back to Esri's grey raster, a failed raster to OpenFreeMap.
-    if (failed && !vector) return OPENFREEMAP_STYLES[light ? 'positron' : 'dark']!;
-    if (vector && !failed) return vector;
-    const { tiles, maxzoom, attribution } = getBasemapTileConfig(failed ? (light ? 'positron' : 'dark') : basemap);
-    return {
-        version: 8,
-        glyphs: GLYPHS_URL,
-        sources: { 'hbr-base': { type: 'raster', tiles, tileSize: 256, maxzoom, attribution } },
-        layers: [
-            { id: 'hbr-background', type: 'background', paint: { 'background-color': `rgb(${canvas.join(',')})` } },
-            { id: 'hbr-base', type: 'raster', source: 'hbr-base' },
-        ],
-    };
-};
-
 interface Props {
     /** The activities the page shows (filters applied), with their cells. */
     activities: SportActivitySummary[];
+    /** Opens an activity's details (the popup over a tapped route has the button). */
+    onOpen?: (id: string, origin: { x: number; y: number; width: number }) => void;
     className?: string;
 }
 
@@ -114,7 +79,7 @@ const readSent = (): Record<string, number> => {
 const writeSent = (sent: Record<string, number>) => { try { localStorage.setItem(PREBUILD_KEY, JSON.stringify(sent)); } catch { /* storage unavailable */ } };
 const QUEUE_POLL_MS = 10_000;
 
-export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
+export const ActivityMap: React.FC<Props> = ({ activities, onOpen, className }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const overlayRef = useRef<MapboxOverlay | null>(null);
@@ -443,16 +408,25 @@ export const ActivityMap: React.FC<Props> = ({ activities, className }) => {
                 {noRoutes ? <p role="status" className="absolute left-3 top-3 rounded-full bg-rp-surface/90 px-3 py-1 text-xs text-rp-muted">No routes for these activities</p> : null}
                 {sel && selected ? (
                     <div
-                        className="pointer-events-none absolute z-popover max-w-[16rem] rounded-rp-inset bg-rp-surface px-3 py-2 text-sm text-rp-ink rp-shadow-rest"
-                        style={{ left: Math.min(selected.x + 12, (containerRef.current?.clientWidth || 300) - 200), top: Math.max(8, selected.y - 56) }}
+                        className={cn('absolute z-popover max-w-[16rem] rounded-rp-inset bg-rp-surface px-3 py-2 text-sm text-rp-ink rp-shadow-rest', onOpen ? 'pointer-events-auto' : 'pointer-events-none')}
+                        style={{ left: Math.min(selected.x + 12, (containerRef.current?.clientWidth || 300) - 200), top: Math.max(8, selected.y - (onOpen ? 96 : 56)) }}
                     >
                         <p className="truncate font-medium">{sel.name || sportLabel(sel.sport)}</p>
                         <p className="text-xs text-rp-muted">{sportLabel(sel.sport)} · {formatDate(sel.startTime, 'short-with-year')}{sel.distanceM ? ` · ${formatDistance(sel.distanceM)}` : ''}</p>
+                        {onOpen ? (
+                            <button
+                                type="button"
+                                onClick={e => { const r = e.currentTarget.getBoundingClientRect(); onOpen(sel.id, { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width }); }}
+                                className="mt-1 inline-flex min-h-11 items-center gap-1 text-xs font-medium text-rp-ink underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                Open details
+                            </button>
+                        ) : null}
                     </div>
                 ) : null}
             </div>
             <p className="text-xs text-rp-muted">
-                Tap a route to see which activity it is. Hexes are the explored ones for the activities shown.
+                Tap a route to see which activity it is and open it. Hexes are the explored ones for the activities shown.
                 {city && cityAreas ? ` ${cityAreaNote(cityAreas)}` : ''}
                 {city ? buildNote(builderState, buildQueue) : ''}
             </p>
