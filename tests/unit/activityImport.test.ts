@@ -67,12 +67,31 @@ describe('activityImport', () => {
         const save = vi.spyOn(dataService, 'saveActivities').mockResolvedValue();
         const report = await importStravaExport(asBlob(archive()));
         // 1004 names a file the archive lacks, so it comes in from the CSV alone, like 1003.
-        expect(report).toEqual({ added: 3, alreadyThere: 1, withoutRoute: 2, failed: [] });
+        // 1002 was imported before streams were kept: it gets them from its file, and nothing else changes.
+        expect(report).toEqual({ added: 3, alreadyThere: 1, enriched: 1, withoutRoute: 2, failed: [] });
+        const enriched = save.mock.calls[1][0];
+        expect(enriched.map(a => a.id)).toEqual(['strava-1002']);
+        expect(enriched[0]).toMatchObject({ sport: 'Run', startTime: '2026-05-03T18:05:10Z' });
+        expect(enriched[0].streams?.d.length).toBe(11);
+        expect(enriched[0].streams?.hr?.[0]).toBe(140);
         const saved = save.mock.calls[0][0];
         expect(saved.map(a => a.id)).toEqual(['strava-1001', 'strava-1003', 'strava-1004']);
         const ride = saved.find(a => a.id === 'strava-1001')!;
         expect(ride).toMatchObject({ name: 'Gravel, then coffee', sport: 'Ride', source: 'export', externalId: '1001', distanceM: 335 });
         expect(ride.track).toBeTruthy();
+    });
+
+    it('leaves activities that already have streams, or belong to someone else, alone', async () => {
+        localStorage.setItem('wandergrid_session_user', JSON.stringify({ id: 'me' }));
+        vi.spyOn(dataService, 'getActivities').mockResolvedValue([
+            { id: 'strava-1001', ownerId: 'someone-else', sport: 'Ride', startTime: '2026-05-02T07:30:00Z', hasTrack: true, cellCount: 1, shared: true },
+            { id: 'strava-1002', ownerId: 'me', sport: 'Run', startTime: '2026-05-03T18:05:10Z', hasTrack: true, cellCount: 1, hasStreams: true },
+        ]);
+        const save = vi.spyOn(dataService, 'saveActivities').mockResolvedValue();
+        const report = await importStravaExport(asBlob(archive()));
+        expect(report.enriched).toBe(0);
+        expect(save.mock.calls.every(([list]) => list.every(a => a.id !== 'strava-1001' && a.id !== 'strava-1002'))).toBe(true);
+        localStorage.removeItem('wandergrid_session_user');
     });
 
     it('refuses an archive without activities.csv', async () => {

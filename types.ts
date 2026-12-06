@@ -695,13 +695,40 @@ export interface SportActivity {
   bbox?: [number, number, number, number];
   /** H3 cells the route passed through (exploration). */
   cells?: string[];
+  /** What the recording held along the way, resampled for charts and splits (only from imported files). */
+  streams?: ActivityStreams;
   shared?: boolean;
   version?: number;
   updatedAt?: string;
 }
 
-/** List-view form of an activity (`?fields=summary`): no track or cells. */
-export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells'> & { hasTrack: boolean; cellCount: number; /** Only with `?fields=cells`. */ cells?: string[] };
+/**
+ * Hike, Bike, Run: an activity's recording resampled to at most a thousand samples (`utils/activityStreams.ts`).
+ * Every array has one value per sample; a channel the device did not record is left out, and a sample it missed is
+ * null. Only imported FIT, GPX and TCX files have streams; the Strava API sync stores totals only.
+ */
+export interface ActivityStreams {
+  v: 1;
+  /** Distance from the start in metres. */
+  d: number[];
+  /** Seconds since the start (elapsed, pauses included). */
+  t?: number[];
+  /** Seconds of moving time since the start (pauses left out), for splits and pace. */
+  m?: number[];
+  /** Elevation in metres. */
+  e?: (number | null)[];
+  /** Heart rate in beats per minute. */
+  hr?: (number | null)[];
+  /** Cadence per minute. */
+  cad?: (number | null)[];
+  /** Power in watts. */
+  pw?: (number | null)[];
+  /** The samples' positions as a Google encoded polyline (precision 5), one point per sample. */
+  p?: string;
+}
+
+/** List-view form of an activity (`?fields=summary`): no track, cells or streams. */
+export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells' | 'streams'> & { hasTrack: boolean; cellCount: number; /** True when the activity has streams (charts and splits). */ hasStreams?: boolean; /** Only with `?fields=cells`. */ cells?: string[] };
 
 /** Map form of an activity (`?fields=map`): a summary with the route simplified to a few thousand characters. */
 export type SportActivityMapItem = SportActivitySummary & { mapTrack?: string };

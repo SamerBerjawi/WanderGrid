@@ -6,7 +6,27 @@ const { LEAVE_STATES } = require('./leaveEntries');
 const { cachedMapTrack } = require('./mapTrack');
 // Hike, Bike, Run (D-09): where an activity came from, and the bounds a stored activity must stay inside.
 const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'manual'];
-const ACTIVITY_LIMITS = { trackChars: 600000, cells: 40000, distanceM: 2e6, durationS: 30 * 86400, elevationM: 30000, heartRate: 300, calories: 100000 };
+const ACTIVITY_LIMITS = { trackChars: 600000, cells: 40000, streamSamples: 2000, streamPathChars: 40000, distanceM: 2e6, durationS: 30 * 86400, elevationM: 30000, heartRate: 300, calories: 100000 };
+// An activity's streams (utils/activityStreams.ts): one number per sample in each channel, the same count in all.
+const STREAM_CHANNELS = { d: false, t: false, m: false, e: true, hr: true, cad: true, pw: true };
+function activityStreamsProblem(s) {
+  const L = ACTIVITY_LIMITS;
+  if (typeof s !== 'object' || Array.isArray(s) || s.v !== 1) return 'streams must be an object with v: 1';
+  if (!Array.isArray(s.d) || s.d.length < 2 || s.d.length > L.streamSamples) return `streams.d must list 2 to ${L.streamSamples} distances`;
+  for (const key of Object.keys(s)) {
+    if (key === 'v') continue;
+    if (key === 'p') {
+      if (typeof s.p !== 'string' || s.p.length > L.streamPathChars) return `streams.p must be an encoded polyline (max ${L.streamPathChars} characters)`;
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(STREAM_CHANNELS, key)) return `streams.${key} is not a known channel`;
+    const list = s[key];
+    if (!Array.isArray(list) || list.length !== s.d.length) return `streams.${key} must have one value per sample`;
+    const gaps = STREAM_CHANNELS[key];
+    if (!list.every(v => (gaps && v === null) || (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e7))) return `streams.${key} must be numbers`;
+  }
+  return null;
+}
 
 module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_PATTERN }) {
   // --- Generic CRUD Handlers & Transactions ---
@@ -134,6 +154,10 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           if (r.cells !== undefined && r.cells !== null) {
               if (!Array.isArray(r.cells) || r.cells.length > L.cells || !r.cells.every(c => typeof c === 'string' && H3_CELL.test(c))) return `cells must be a list of H3 cell ids (max ${L.cells})`;
           }
+          if (r.streams !== undefined && r.streams !== null) {
+              const problem = activityStreamsProblem(r.streams);
+              if (problem) return problem;
+          }
           if (r.shared !== undefined && r.shared !== null && typeof r.shared !== 'boolean') return 'shared must be true or false';
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
@@ -243,8 +267,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
   };
   // A list view needs the summary, not every track and cell list (an activity can be over a megabyte).
   const activitySummary = (rec) => {
-      const { track, cells, ...rest } = rec;
-      return { ...rest, hasTrack: typeof track === 'string' && track.length > 0, cellCount: Array.isArray(cells) ? cells.length : 0 };
+      const { track, cells, streams, ...rest } = rec;
+      return { ...rest, hasTrack: typeof track === 'string' && track.length > 0, cellCount: Array.isArray(cells) ? cells.length : 0, hasStreams: !!(streams && Array.isArray(streams.d) && streams.d.length > 1) };
   };
 
   const forbidden = () => new HttpError(403, 'You do not have permission to change this record');

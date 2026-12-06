@@ -12,7 +12,7 @@
 | Leave entry | `leave` | `memberId` (the member or an admin writes; everyone reads) | Time off for one member: dates, day length, days worked, a leave type or a split, a state (draft, planned, requested, approved, rejected, cancelled), an optional `tripId` and a note |
 | Transport (leg) | embedded in `trip.transports[]` **or** a row in `flights` with `tripId` | `ownerId` on `flights` rows | One flight, train, ferry, bus, car leg. The `flights` table holds every mode, not only flights |
 | Visited item | `visited` | `ownerId` | Atlas entry: a country or city with a residence status |
-| Sport activity | `activities` | `ownerId` (only the owner reads and writes; others read it only when `shared`) | One recorded hike, ride, run, walk or swim (Hike, Bike, Run, D-09): sport, start time, distance, times, elevation, heart rate, an encoded track, its bounding box and the H3 cells it passed through |
+| Sport activity | `activities` | `ownerId` (only the owner reads and writes; others read it only when `shared`) | One recorded hike, ride, run, walk or swim (Hike, Bike, Run, D-09): sport, start time, distance, times, elevation, heart rate, an encoded track, its bounding box, the H3 cells it passed through and, from imported files, resampled streams (D-11) |
 | Entitlement type | `entitlements` | admin-managed | A leave category with accrual and carry-over policy |
 | Config | `configs` | admin-managed | A saved public-holiday calendar |
 | Event | `events` | admin-managed | A custom workspace day (offsite, working Saturday) |

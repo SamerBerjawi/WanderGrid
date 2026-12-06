@@ -163,4 +163,19 @@ _Nothing open._
   here is the member's own, stored on their own server and shown only to them, but the agreement is written for
   developers serving other athletes; whoever runs the instance accepts Strava's terms with their own app.
 
+### D-11 Hike, Bike, Run: streams for an activity's charts and splits
+- **Context:** an activity's detail view needs what happened along the way (elevation, pace, heart rate, splits),
+  but only totals and a route were stored. Imported FIT, GPX and TCX files hold that data point by point; the Strava
+  API holds it too, but as extra requests per activity (and API access now needs a Strava subscription).
+- **Options:** A) store the full recording (a few hundred kB to MBs each); B) store it resampled; C) work it out from
+  the files again each time (they are not kept).
+- **Decision (2026-12-06):** B. `streams` on the activity (`utils/activityStreams.ts`): at most 1,000 samples evenly
+  spaced by distance, each with distance, elapsed and moving time, and the averages of elevation, heart rate,
+  cadence and power over its stretch, plus the samples' positions as an encoded polyline (about 30 to 50 kB).
+  Splits, pace, heart rate zones and best efforts are worked out from it in the browser. Lists never carry streams
+  (`?fields=` summaries say `hasStreams`); `GET /api/activities/:id` returns one whole activity, and answers 404 for
+  one the caller may not read. Re-importing an export or file adds streams to activities imported before this and
+  changes nothing else on them. Strava API activities have none for now: fetching streams would cost one request
+  each, and is left for when the sync is in use.
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._
