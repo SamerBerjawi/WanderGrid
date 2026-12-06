@@ -172,8 +172,9 @@ export const speedSeries = (s: ActivityStreams | undefined): (number | null)[] =
     if (!s?.t) return [];
     const time = s.m && s.m[s.m.length - 1] > 0 ? s.m : s.t;
     const total = s.d[s.d.length - 1];
-    const half = Math.min(300, Math.max(30, total / 300));
     const n = s.d.length;
+    // At least a sample and a half each side, so sparse recordings (a point every 30 m) still have a speed.
+    const half = Math.max(Math.min(300, Math.max(30, total / 300)), (1.5 * total) / Math.max(1, n - 1));
     const out: (number | null)[] = new Array(n);
     let lo = 0, hi = 0;
     for (let i = 0; i < n; i++) {

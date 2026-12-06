@@ -90,6 +90,8 @@ describe('derived from streams', () => {
     it('works out speed over a window', () => {
         const v = speedSeries(buildStreams(run(600, 4)));
         expect(v[100]).toBeCloseTo(4, 1);
+        // A sparse recording (a point every 33 m) still has a speed at every sample.
+        expect(speedSeries(buildStreams(line())).every(x => x !== null && x > 3 && x < 3.6)).toBe(true);
     });
 
     it('puts time into heart rate zones', () => {
