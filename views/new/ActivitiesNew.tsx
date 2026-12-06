@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { SportActivitySummary } from '../../types';
 import { useActivities } from '../../hooks/useActivities';
 import { summarizeExploration } from '../../utils/activityCells';
@@ -10,14 +10,18 @@ import { formatDate } from '../../utils/formatters';
 import { RpChip, RpEmpty, RpMoreButton } from '../../components/new/ui';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import {
-    Bicycle, Clock, Flame, Hexagon, Hiking, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Walking, Workout, type Icon,
+    ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Walking, Workout, type Icon,
 } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
+import { STRAVA_RETURN } from '../../utils/stravaSync';
+import { toast } from '../../services/toast';
 
 // The importer (and its file readers) load only when it is opened.
 const ActivityImportSheet = lazy(() => import('../../components/new/settings/ActivityImportSheet'));
 // The map (MapLibre and deck.gl) loads with its own chunk.
 const ActivityMap = lazy(() => import('../../components/new/activities/ActivityMap'));
+// The Strava sync sheet (D-10).
+const StravaSheet = lazy(() => import('../../components/new/activities/StravaSheet'));
 
 /**
  * Hike, Bike, Run (D-09): the member's own hikes, rides, runs and walks. Totals, months, exploration on the H3 grid,
@@ -51,7 +55,21 @@ export const ActivitiesNew: React.FC = () => {
     const [year, setYear] = useState<number | undefined>(undefined);
     const [group, setGroup] = useState<SportGroup | undefined>(undefined);
     const [importing, setImporting] = useState(false);
+    const [stravaOpen, setStravaOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
+
+    // Back from Strava (/activities?strava=connected or why not): say how it went, open the sheet, tidy the address.
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get('strava');
+        if (!code) return;
+        const result = STRAVA_RETURN[code] || STRAVA_RETURN.error;
+        if (result.ok) toast.success(result.message); else toast.error(result.message);
+        setStravaOpen(true);
+        params.delete('strava');
+        const rest = params.toString();
+        window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
+    }, []);
 
     const all = activities || [];
     const years = useMemo(() => yearsOf(all), [all]);
@@ -67,17 +85,31 @@ export const ActivitiesNew: React.FC = () => {
     const header = (
         <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Hike, Bike, Run</h1>
-            <button type="button" onClick={() => setImporting(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}>
-                <UploadSimple size={16} aria-hidden /> Import
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => setStravaOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                    <ArrowsClockwise size={16} aria-hidden /> Strava
+                </button>
+                <button type="button" onClick={() => setImporting(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}>
+                    <UploadSimple size={16} aria-hidden /> Import
+                </button>
+            </div>
         </div>
     );
 
-    const sheet = importing ? (
-        <Suspense fallback={null}>
-            <ActivityImportSheet open onClose={() => { setImporting(false); void reload(); }} />
-        </Suspense>
-    ) : null;
+    const sheet = (
+        <>
+            {importing ? (
+                <Suspense fallback={null}>
+                    <ActivityImportSheet open onClose={() => { setImporting(false); void reload(); }} />
+                </Suspense>
+            ) : null}
+            {stravaOpen ? (
+                <Suspense fallback={null}>
+                    <StravaSheet open activities={all} onClose={() => { setStravaOpen(false); void reload(); }} />
+                </Suspense>
+            ) : null}
+        </>
+    );
 
     if (activities === null || all.length === 0) {
         return (
@@ -91,7 +123,7 @@ export const ActivitiesNew: React.FC = () => {
                             <p role="status" className="px-2 py-8 text-center text-sm text-rp-muted">Loading activities</p>
                         ) : (
                             <RpEmpty title="No activities yet" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => setImporting(true)}><UploadSimple size={16} aria-hidden /> Import activities</button>}>
-                                Bring in your Strava export or FIT, GPX and TCX files. Only you see them unless you share one.
+                                Bring in your Strava export or FIT, GPX and TCX files, or connect Strava to sync them automatically. Only you see them unless you share one.
                             </RpEmpty>
                         )}
                     </div>

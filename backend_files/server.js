@@ -26,6 +26,7 @@ const registerRecordRoutes = require('./recordRoutes');
 const registerAuthRoutes = require('./auth');
 const registerSettingsRoutes = require('./settings');
 const registerMapAreaRoutes = require('./mapAreas');
+const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerProxyRoutes = require('./proxy');
 const createInitDb = require('./dbSchema');
@@ -199,7 +200,7 @@ function toPublicUser(user) {
 }
 
 // Paid third-party API keys never leave the server in backups (decision C-5).
-const SECRET_SETTING_KEYS_LOWER = new Set(['aviationstackapikey', 'aerodataboxapikey', 'openaipapikey']);
+const SECRET_SETTING_KEYS_LOWER = new Set(['aviationstackapikey', 'aerodataboxapikey', 'openaipapikey', 'stravaclientsecret']);
 
 function removeSensitiveData(obj) {
     if (obj === null || obj === undefined) {
@@ -234,7 +235,10 @@ function authenticateToken(req, res, next) {
         '/api/auth/register',
         '/api/auth/setup-status',
         '/api/auth/demo',
-        '/api/auth/reset-password'
+        '/api/auth/reset-password',
+        // Strava sends the browser back with a one-time state, and its webhook carries no session (strava.js).
+        '/api/strava/callback',
+        '/api/strava/webhook'
     ];
     
     const fullPath = req.baseUrl + req.path;
@@ -728,6 +732,7 @@ const startBackgroundScheduler = () => {
     }
   }, refreshIntervalMs);
   if (schedulerInterval.unref) schedulerInterval.unref();
+  strava.startPolling();
 };
 
 let refreshedAtBoot = false;
@@ -954,6 +959,11 @@ registerAuthRoutes(app, {
 // Record collections and /api/batch: see recordRoutes.js
 registerRecordRoutes(app, { store, requireAdmin, sharedTrip, sendError, pool, HttpError });
 
+// Strava API sync for Hike, Bike, Run (connect, sync from a day, webhook or polling): see strava.js
+const strava = registerStravaRoutes(app, {
+    pool, store, requireAdmin, sendError, HttpError, BoundedMap, readWorkspaceSettings, workspaceSecret, EXTERNAL_FETCH_TIMEOUT_MS,
+});
+
 // Background jobs, backup, restore and wipe: see jobs.js
 const { activeJobs } = registerJobRoutes(app, {
     pool, sendError, requireAdmin, withTransaction, bulkUpsert, loadGlobalData, refreshAllGlobalDatasets, repairAfterRefresh, tripKind,
@@ -988,7 +998,7 @@ const start = (port = PORT) => {
 };
 if (require.main === module) start();
 
-const stopBackgroundTasks = () => { backgroundTasksStopped = true; if (schedulerInterval) clearInterval(schedulerInterval); };
+const stopBackgroundTasks = () => { backgroundTasksStopped = true; if (schedulerInterval) clearInterval(schedulerInterval); strava.stopPolling(); };
 
 module.exports = { app, pool, ready, start, stopBackgroundTasks };
 
@@ -1039,4 +1049,4 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 module.exports.gracefulShutdown = gracefulShutdown;
 // Internals exercised directly by the API test-suite.
-module.exports.__test = { BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };
+module.exports.__test = { strava, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };

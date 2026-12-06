@@ -9,12 +9,13 @@ module.exports = function registerSettingsRoutes(app, {
   // Paid API keys are write-only for clients: GET returns a mask when a key is set, PUT keeps the
   // stored key when it receives the mask, and the /api/proxy/* routes inject keys server-side.
   // (The Brandfetch key is a public client identifier used in image URLs and stays readable.)
-  const SECRET_SETTING_KEYS = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'openAipApiKey'];
+  const SECRET_SETTING_KEYS = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'openAipApiKey', 'stravaClientSecret'];
   const SECRET_MASK = '••••••••';
   const SECRET_ENV_FALLBACKS = {
       aviationStackApiKey: 'INTEGRATIONS_AVIATION_STACK_KEY',
       aeroDataBoxApiKey: 'INTEGRATIONS_AERO_DATA_BOX_KEY',
       openAipApiKey: 'INTEGRATIONS_OPEN_AIP_KEY',
+      stravaClientSecret: 'INTEGRATIONS_STRAVA_CLIENT_SECRET',
   };
   // Keys of integrations that were removed. Workspaces and backups made before may still carry them: they are
   // ignored, never sent to a client, and dropped the next time the settings are saved.
@@ -51,6 +52,14 @@ module.exports = function registerSettingsRoutes(app, {
       return isPublicMapboxToken(v) ? null : 'Use a public Mapbox token (it starts with pk.). Secret tokens (sk.) are refused.';
   };
 
+  // The Strava app's client id (Hike, Bike, Run sync, strava.js) is a number; its secret is held like the keys above.
+  const stravaClientIdError = (body) => {
+      const v = body && body.stravaClientId;
+      if (v === undefined || v === null || String(v).trim() === '') return null;
+      return /^\d{1,12}$/.test(String(v).trim()) ? null : 'The Strava client id is a number (strava.com/settings/api).';
+  };
+  const settingsError = (body) => mapboxTokenError(body) || stravaClientIdError(body);
+
   let secretsCache = { value: null, expiresAt: 0 };
   const invalidateSecretsCache = () => { secretsCache = { value: null, expiresAt: 0 }; };
   async function workspaceSecret(key) {
@@ -70,7 +79,7 @@ module.exports = function registerSettingsRoutes(app, {
 
   app.put('/api/settings', requireAdmin, async (req, res) => {
       try {
-          const tokenError = mapboxTokenError(req.body);
+          const tokenError = settingsError(req.body);
           if (tokenError) return res.status(400).json({ error: tokenError });
           const incoming = dropObsoleteSettings({ ...(req.body || {}) });
           delete incoming.configuredKeys;
@@ -100,7 +109,7 @@ module.exports = function registerSettingsRoutes(app, {
   // Settings page) editing different fields can't silently undo each other (REL-005).
   app.patch('/api/settings', requireAdmin, async (req, res) => {
       try {
-          const tokenError = mapboxTokenError(req.body);
+          const tokenError = settingsError(req.body);
           if (tokenError) return res.status(400).json({ error: tokenError });
           const changes = dropObsoleteSettings({ ...(req.body || {}) });
           delete changes.configuredKeys;

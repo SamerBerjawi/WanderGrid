@@ -613,6 +613,9 @@ export interface WorkspaceSettings {
     brandfetchApiKey?: string;
     /** Public Mapbox token (pk.) for the 3D city map on Hike, Bike, Run; readable by members, like the Brandfetch id. */
     mapboxAccessToken?: string;
+    /** The workspace's Strava app (strava.com/settings/api) for the Hike, Bike, Run sync. The id is readable; the secret is held by the server. */
+    stravaClientId?: string;
+    stravaClientSecret?: string;
     masterPackingList?: PackingItem[]; // Global packing list template
     carriers?: Carrier[]; // Manageable custom carriers list
     defaultTravelClass?: 'Economy' | 'Premium Economy' | 'Business' | 'First';
@@ -622,9 +625,41 @@ export interface WorkspaceSettings {
     defaultBasemapDark?: 'citylights' | 'ocean' | 'satellite' | 'onyx';
     allowSelfRegistration?: boolean; // Public "Sign Up" after the first admin exists (default off; ALLOW_SIGNUP=true on the server flips the default)
     savedCompanions?: TripCompanion[]; // Workspace-wide people/payers without accounts (family, partner, friend, employer)
-    configuredKeys?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey', boolean>>; // Read-only, from the server
+    configuredKeys?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret', boolean>>; // Read-only, from the server
     /** Read-only, from the server: where each key comes from (saved in the workspace, or the host's environment). */
-    keySources?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey', 'workspace' | 'env' | 'none'>>;
+    keySources?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret', 'workspace' | 'env' | 'none'>>;
+}
+
+/** A member's Strava connection (GET /api/strava/status, backend_files/strava.js). Tokens never reach the browser. */
+export interface StravaStatus {
+    /** The workspace has a Strava app (client id and secret). */
+    available: boolean;
+    connected: boolean;
+    /** Strava refused the stored access (revoked on strava.com): connect again. */
+    revoked: boolean;
+    athleteName: string | null;
+    /** YYYY-MM-DD: activities from this day on are synced. */
+    syncFrom: string | null;
+    lastSyncAt: string | null;
+    lastResult: { added: number; alreadyThere: number; at: string } | null;
+    lastError: string | null;
+    syncing: boolean;
+    /** A backfill paused for Strava's rate limit and carries on by itself. */
+    pendingMore: boolean;
+    /** New activities arrive by Strava's webhook; else every `pollMinutes`. */
+    realtime: boolean;
+    pollMinutes: number;
+}
+
+/** The workspace's Strava app as admins see it (GET /api/strava/app). */
+export interface StravaAppInfo {
+    configured: boolean;
+    /** What to enter as "Authorization Callback Domain" on strava.com/settings/api. */
+    callbackDomain: string;
+    webhookUrl: string;
+    realtime: boolean;
+    subscribedUrl: string | null;
+    pollMinutes: number;
 }
 
 /** Where a sport activity came from: a Strava bulk export, the Strava API, a single FIT/GPX/TCX file, or typed in. */
