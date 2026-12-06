@@ -36,13 +36,18 @@ const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
 
 export interface ActivityOrigin { x: number; y: number; width: number }
 
-interface Skin { card: string; muted: string; panel: string; line: string; ring: string; bar: string; /** Re-tunes the figure colours for this card (new.css). */ hues: string }
+interface Skin { card: string; muted: string; panel: string; line: string; ring: string; bar: string; /** The sport's colour, for its badge and the stripe on top. */ accent: string; stripe: string }
+/**
+ * The card is a neutral sheet (the page's surface, light or dark); the sport's colour is an accent: a stripe on top
+ * and the sport badge. The figures and charts carry their own colours (UI decision 348).
+ */
+const NEUTRAL = { card: 'bg-rp-surface text-rp-ink', muted: 'text-rp-muted', panel: 'bg-rp-inset', line: 'border-rp-line', ring: 'border-rp-line hover:bg-rp-inset', bar: 'bg-rp-ink' };
 const SKINS: Record<SportGroup, Skin> = {
-    run: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10', line: 'border-rp-on-mustard/15', ring: 'border-rp-on-mustard/30 hover:bg-rp-on-mustard/10', bar: 'bg-rp-on-mustard', hues: 'rp-hues-mustard' },
-    ride: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper', hues: 'rp-hues-rust' },
-    hike: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper', hues: 'rp-hues-green' },
-    swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink', hues: 'rp-hues-ink' },
-    other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink', hues: 'rp-hues-ink' },
+    run: { ...NEUTRAL, stripe: 'border-rp-mustard', accent: 'bg-rp-mustard text-rp-on-mustard' },
+    ride: { ...NEUTRAL, stripe: 'border-rp-rust', accent: 'bg-rp-rust text-rp-paper' },
+    hike: { ...NEUTRAL, stripe: 'border-rp-green', accent: 'bg-rp-green text-rp-paper' },
+    swim: { ...NEUTRAL, stripe: 'border-rp-sea', accent: 'bg-rp-sea text-rp-paper' },
+    other: { ...NEUTRAL, stripe: 'border-rp-ink', accent: 'bg-rp-ink text-rp-on-ink' },
 };
 const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', apple: 'From Apple Health', manual: 'Added by hand' };
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
@@ -52,7 +57,7 @@ const ZONE_FILL = ['bg-rp-navy', 'bg-rp-sea', 'bg-rp-green', 'bg-rp-mustard', 'b
 /**
  * One colour per kind of figure, the same in the key figures, the chart titles and the charts (UI decision 348):
  * time navy, pace and speed sea, climb and elevation green, heart rate rust, calories and cadence plum, power
- * ochre. They sit on the card's own tint; each card re-tunes them (`rp-hues-*` in new.css) so they read on its colour.
+ * ochre, on the neutral card's inset panels.
  */
 type Hue = 'navy' | 'sea' | 'green' | 'rust' | 'mustard' | 'plum' | 'ochre';
 const HUE_DOT: Record<Hue, string> = {
@@ -199,8 +204,8 @@ const Body: React.FC<{
 
             <div>
                 <h2 id={titleId} className="text-[2rem] leading-[1.1] font-medium tracking-tight break-words">{title}</h2>
-                <p className={cn('mt-1 flex items-center gap-2 text-base', skin.muted)}>
-                    <SportIcon size={18} aria-hidden /> {sportLabel(act.sport)}{sources ? ` · ${sourcesLine(act)}` : act.source && SOURCE_LABEL[act.source] ? ` · ${SOURCE_LABEL[act.source]}` : ''}
+                <p className={cn('mt-2 flex flex-wrap items-center gap-2 text-base', skin.muted)}>
+                    <span className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium', skin.accent)}><SportIcon size={16} aria-hidden /> {sportLabel(act.sport)}</span>{sources ? sourcesLine(act) : act.source && SOURCE_LABEL[act.source] ? SOURCE_LABEL[act.source] : ''}
                 </p>
             </div>
 
@@ -212,7 +217,7 @@ const Body: React.FC<{
             ) : null}
 
             {facts.length ? (
-                <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-4 rounded-rp-tile p-4 sm:grid-cols-3', skin.panel, skin.hues)}>
+                <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-4 rounded-rp-tile p-4 sm:grid-cols-3', skin.panel)}>
                     {facts.map(f => {
                         const look = FACT_STYLE[f.label];
                         return (
@@ -256,7 +261,7 @@ const Body: React.FC<{
             ) : null}
 
             {charts.map(c => (
-                <section key={c.key} className={cn('flex flex-col gap-2', skin.hues)}>
+                <section key={c.key} className="flex flex-col gap-2">
                     <SectionTitle icon={c.icon} skin={skin} aside={c.aside} hue={c.hue}>{c.title}</SectionTitle>
                     <div className={cn('rounded-rp-tile px-3 pt-1 pb-2', skin.panel)}>
                         <AreaChart
@@ -279,7 +284,7 @@ const Body: React.FC<{
             ))}
 
             {derived && derived.splits.length > 1 ? (
-                <section className={cn('flex flex-col gap-2', skin.hues)}>
+                <section className="flex flex-col gap-2">
                     <SectionTitle icon={Flag} skin={skin} hue="sea" aside={`${derived.splits.length} ${style === 'swim' ? '× 100 m' : '× 1 km'}`}>Splits</SectionTitle>
                     <SplitList splits={allSplits ? derived.splits : derived.splits.slice(0, SPLITS_SHOWN)} best={derived.splits} skin={skin} style={style} />
                     {derived.splits.length > SPLITS_SHOWN ? (
@@ -291,14 +296,14 @@ const Body: React.FC<{
             ) : null}
 
             {derived?.zones && derived.zones.some(z => z > 0) ? (
-                <section className={cn('flex flex-col gap-2', skin.hues)}>
+                <section className="flex flex-col gap-2">
                     <SectionTitle icon={Heart} skin={skin} hue="rust" aside={`of ${derived.zoneMax} bpm`}>Heart rate zones</SectionTitle>
                     <Zones zones={derived.zones} skin={skin} />
                 </section>
             ) : null}
 
             {derived && derived.efforts.length ? (
-                <section className={cn('flex flex-col gap-2', skin.hues)}>
+                <section className="flex flex-col gap-2">
                     <SectionTitle icon={Trophy} skin={skin} hue="ochre">Best efforts</SectionTitle>
                     <dl className={cn('grid grid-cols-2 gap-3 rounded-rp-tile p-4 sm:grid-cols-4', skin.panel)}>
                         {derived.efforts.map(e => (
@@ -420,7 +425,7 @@ const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: R
                     <li key={s.index} className={cn('grid grid-cols-[2rem_5.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 border-t py-2 text-sm first:border-t-0 sm:grid-cols-[2rem_6.5rem_minmax(0,1fr)_4rem_4.5rem]', skin.line)}>
                         <span className={cn('rp-tabular text-xs', skin.muted)}>{s.distanceM < (style === 'swim' ? 95 : 950) ? `${(s.distanceM / (style === 'swim' ? 100 : 1000)).toFixed(1)}` : s.index}</span>
                         <span className={cn('rp-tabular font-semibold', top && 'text-rp-ochre')}>{formatSpeed(v, style).replace(/ \/(km|100 m)$/, '')}{top ? <span className="sr-only"> (fastest)</span> : null}</span>
-                        <span className="h-2 overflow-hidden rounded-full bg-rp-inset" aria-hidden><span className={cn('block h-full rounded-full', top ? 'bg-rp-mustard' : 'bg-rp-sea')} style={{ width: `${Math.round(share * 100)}%` }} /></span>
+                        <span className="h-2 overflow-hidden rounded-full bg-rp-line" aria-hidden><span className={cn('block h-full rounded-full', top ? 'bg-rp-mustard' : 'bg-rp-sea')} style={{ width: `${Math.round(share * 100)}%` }} /></span>
                         <span className={cn('rp-tabular text-right text-xs', climb === undefined || climb === 0 ? skin.muted : climb > 0 ? 'text-rp-ochre' : 'text-rp-sea')}>{climb !== undefined ? `${climb > 0 ? '+' : ''}${climb} m` : ''}</span>
                         <span className="rp-tabular text-right text-xs text-rp-rust">{s.avgHeartRate ? `${s.avgHeartRate} bpm` : ''}</span>
                     </li>
@@ -444,7 +449,7 @@ const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones, skin }) => {
                     <li key={i} className="grid grid-cols-[0.75rem_minmax(0,7rem)_minmax(0,1fr)_auto_3rem] items-center gap-2 text-sm">
                         <span className={cn('size-2.5 rounded-full', ZONE_FILL[i])} aria-hidden />
                         <span className="truncate">Z{i + 1} {ZONE_NAMES[i]}</span>
-                        <span className="h-1.5 overflow-hidden rounded-full bg-rp-inset" aria-hidden><span className={cn('block h-full rounded-full', ZONE_FILL[i])} style={{ width: `${(z / most) * 100}%` }} /></span>
+                        <span className="h-1.5 overflow-hidden rounded-full bg-rp-line" aria-hidden><span className={cn('block h-full rounded-full', ZONE_FILL[i])} style={{ width: `${(z / most) * 100}%` }} /></span>
                         <span className="rp-tabular font-semibold">{formatDuration(z)}</span>
                         <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{Math.round((z / total) * 100)}%</span>
                     </li>
@@ -515,7 +520,7 @@ export const ActivityDetail: React.FC<{
                 <Drawer.Portal>
                     <Drawer.Overlay className="fixed inset-0 z-modal-backdrop bg-rp-canvas/50 backdrop-blur-md" />
                     <Drawer.Content
-                        className={cn('rp-root fixed inset-x-0 bottom-0 z-modal flex max-h-[94dvh] flex-col rounded-t-rp-card font-rp rp-shadow-float outline-none', skin.card)}
+                        className={cn('rp-root fixed inset-x-0 bottom-0 z-modal flex max-h-[94dvh] flex-col rounded-t-rp-card border-t-8 font-rp rp-shadow-float outline-none', skin.card, skin.stripe)}
                         aria-describedby={undefined}
                     >
                         <Drawer.Title className="sr-only">{activity?.name || 'Activity'}</Drawer.Title>
@@ -563,7 +568,7 @@ export const ActivityDetail: React.FC<{
                         animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
                         exit={from}
                         transition={{ type: 'spring', duration: 0.5, bounce: 0.05 }}
-                        className={cn('custom-scrollbar relative max-h-[90dvh] w-full max-w-[760px] overflow-y-auto rounded-rp-card p-6 outline-none rp-shadow-float sm:p-8', skin.card)}
+                        className={cn('custom-scrollbar relative max-h-[90dvh] w-full max-w-[760px] overflow-y-auto rounded-rp-card border-t-8 p-6 outline-none rp-shadow-float sm:p-8', skin.card, skin.stripe)}
                     >
                         {body}
                     </motion.div>

@@ -39,7 +39,8 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Changed
 
-- **The activity card has colour.** Each kind of figure has its own colour (time, pace, climb, heart rate, calories,
+- **The activity card is a neutral sheet with colour where it counts.** The sport's colour is now an accent (a stripe
+  and a badge); each kind of figure has its own colour (time, pace, climb, heart rate, calories,
   cadence, power) in the key figures, chart titles and charts; heart rate zones run cool to hot and the fastest split
   stands out.
 - **New date pickers everywhere.** Every date field (trips, stays, legs, activities, leave, events, holidays,
