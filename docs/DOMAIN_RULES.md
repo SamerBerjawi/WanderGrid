@@ -74,6 +74,12 @@
 15b. Activities synced from the Strava API (D-10) belong to the member who connected Strava. Each Strava activity is
     stored once, as `strava-<id>`, whether it came from the export or the API; the sync only adds missing ones. Strava
     tokens stay on the server and out of backups.
+15c. One workout is one activity, whatever its sources (D-12). An imported workout whose time mostly overlaps one of
+    the member's stored activities, with an agreeing sport, is that activity and is not added again
+    (`utils/activityMatch.ts`); it is merged into it instead (`utils/activityMerge.ts`, server copy
+    `backend_files/activityMatch.js` for the Strava sync): the stored activity keeps its own figures and edits, takes
+    only what it lacks (`filledFrom` says from where), and keeps the other source's figures in `alsoFrom`, whose ids
+    count as its own. Apple Health workouts are stored as `apple-<start seconds>-<sport>`.
 
 ### Data hygiene
 16. Every write is shape-checked by `validateRecord` (ids, dates, list fields, sizes). Rules are thin: unknown

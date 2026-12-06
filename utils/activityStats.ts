@@ -148,5 +148,9 @@ const SPORT_LABELS: Record<string, string> = {
     Run: 'Run', TrailRun: 'Trail run', VirtualRun: 'Virtual run', Ride: 'Ride', EBike: 'E-bike', GravelRide: 'Gravel ride',
     MountainBikeRide: 'Mountain bike', VirtualRide: 'Virtual ride', Hike: 'Hike', Walk: 'Walk', Swim: 'Swim',
     NordicSki: 'Nordic ski', AlpineSki: 'Alpine ski', Snowshoe: 'Snowshoe', Mountaineering: 'Mountaineering', Workout: 'Workout', Other: 'Other',
+    // Apple Health workouts (D-12).
+    WeightTraining: 'Strength training', HIIT: 'HIIT', Crossfit: 'Cross training', StairStepper: 'Stair stepper', RockClimbing: 'Climbing',
+    Kayaking: 'Paddling', Sail: 'Sailing', IceSkate: 'Skating', MartialArts: 'Martial arts', TableTennis: 'Table tennis', DiscGolf: 'Disc sports',
+    StandUpPaddling: 'Stand-up paddling', Wheelchair: 'Wheelchair', Handcycle: 'Handcycle', WaterSport: 'Water sports', Multisport: 'Multisport',
 };
-export const sportLabel = (sport: string): string => SPORT_LABELS[sport] || sport.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+export const sportLabel = (sport: string): string => SPORT_LABELS[sport] || sport.replace(/([a-z])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`).replace(/^./, c => c.toUpperCase());

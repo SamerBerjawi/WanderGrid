@@ -30,7 +30,7 @@ const KEY_SERVICES: KeyService[] = [
     { id: 'aviationstack', label: 'AviationStack', purpose: 'Flight lookup by number and date', icon: Airplane, field: 'aviationStackApiKey', secret: true, test: 'aviationstack', docs: 'https://aviationstack.com' },
     { id: 'aerodatabox', label: 'AeroDataBox', purpose: 'Gates, terminals, schedules and aircraft', icon: Database, field: 'aeroDataBoxApiKey', secret: true, test: 'aerodatabox', docs: 'https://aerodatabox.com' },
     { id: 'openaip', label: 'OpenAIP', purpose: 'Airspaces and navigation aids on the map', icon: Compass, field: 'openAipApiKey', secret: true, test: 'openaip', docs: 'https://www.openaip.net' },
-    { id: 'mapbox', label: 'Mapbox', purpose: '3D city map on Hike, Bike, Run. Use a public token (pk.) restricted to this site', icon: MapPin, field: 'mapboxAccessToken', secret: false, docs: 'https://account.mapbox.com/access-tokens/' },
+    { id: 'mapbox', label: 'Mapbox', purpose: '3D city map on Moves. Use a public token (pk.) restricted to this site', icon: MapPin, field: 'mapboxAccessToken', secret: false, docs: 'https://account.mapbox.com/access-tokens/' },
     { id: 'brandfetch', label: 'Brandfetch', purpose: 'Airline and hotel logos', icon: Globe, field: 'brandfetchApiKey', secret: false, test: 'brandfetch', docs: 'https://brandfetch.com/developers' },
 ];
 
@@ -262,7 +262,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                     footer: isAdmin ? 'Keys stay on the server. Only the last four characters of public ids are shown.' : 'Only admins change keys.',
                 },
                 {
-                    title: 'Hike, Bike, Run',
+                    title: 'Moves',
                     rows: [{
                         id: 'strava',
                         icon: Mountains,
@@ -270,7 +270,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                         detail: strava.ready ? 'Set up' : 'Not set up',
                         onSelect: isAdmin ? () => setStravaOpen(true) : undefined,
                     }],
-                    footer: isAdmin ? 'Your own Strava API app, so members can sync their activities. Each member connects their own account on Hike, Bike, Run.' : 'Only admins set up the Strava app.',
+                    footer: isAdmin ? 'Your own Strava API app, so members can sync their activities. Each member connects their own account on Moves.' : 'Only admins set up the Strava app.',
                 },
                 {
                     title: 'Free services',
