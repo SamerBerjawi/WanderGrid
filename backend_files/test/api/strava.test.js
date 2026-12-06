@@ -63,9 +63,11 @@ beforeEach(async () => {
     await srv.api('PATCH', '/api/settings', { token: admin.token, body: { stravaClientId: '12345', stravaClientSecret: SECRET } });
 });
 
-const waitForSync = async (token) => {
+/** Waits for a sync to finish; with `previous` (an earlier status), for one that started after it. */
+const waitForSync = async (token, previous) => {
     for (let i = 0; i < 200; i++) {
         const s = (await srv.api('GET', '/api/strava/status', { token })).json;
+        if (previous && s.lastResult?.at === previous.lastResult?.at && s.lastError === previous.lastError) { await new Promise(r => setTimeout(r, 20)); continue; }
         if (!s.syncing && (s.lastResult || s.lastError)) return s;
         await new Promise(r => setTimeout(r, 20));
     }
@@ -154,11 +156,55 @@ test('the first sync adds what is missing since the chosen day, skipping activit
     strava.calls = [];
     strava.activities.push(summary(444, '2026-12-01'));
     assert.equal((await srv.api('POST', '/api/strava/sync', { token: member.token })).status, 202);
-    const next = await waitForSync(member.token);
+    const next = await waitForSync(member.token, status);
     assert.equal(next.lastResult.added, 1);
     const after = Number(strava.calls.find(c => c.path === '/api/v3/athlete/activities').query.after);
     assert.equal(after, Date.parse('2026-11-21T08:00:00Z') / 1000 - 7 * 86400);
     assert.deepEqual(strava.calls.filter(c => /^\/api\/v3\/activities\//.test(c.path)).map(c => c.path), ['/api/v3/activities/444']);
+});
+
+test('a Strava activity that is the same workout as one from Apple Health is merged into it, not added (D-12)', async () => {
+    // Recorded on the watch, imported from Apple Health first: 26 minutes from 07:59:30, no route, heart rate.
+    const apple = { id: 'apple-1795247970-run', sport: 'Run', startTime: '2026-11-21T07:59:30.000Z', source: 'apple', elapsedTimeS: 1620, movingTimeS: 1560, distanceM: 5050, avgHeartRate: 151, maxHeartRate: 170 };
+    assert.equal((await srv.api('POST', '/api/activities', { token: member.token, body: apple })).status, 201);
+    strava.activities = [summary(222, '2026-11-20'), summary(333, '2026-11-21')];
+    await connect(member.token, '2026-11-01');
+    const status = await waitForSync(member.token);
+    assert.equal(status.lastError, null);
+    assert.equal(status.lastResult.added, 1);
+    assert.equal(status.lastResult.matched, 1);
+    assert.deepEqual(await ids(member.token), ['apple-1795247970-run', 'strava-222'], 'the Strava copy is not stored twice');
+    const merged = (await srv.api('GET', '/api/activities/apple-1795247970-run', { token: member.token })).json;
+    assert.equal(merged.distanceM, 5050, "the stored activity's own figures stay");
+    assert.equal(merged.track, route, 'the route it lacked comes from Strava');
+    assert.equal(merged.calories, 300);
+    assert.deepEqual(merged.filledFrom, { calories: 'strava', track: 'strava' });
+    assert.equal(merged.alsoFrom.length, 1);
+    assert.deepEqual({ ...merged.alsoFrom[0] }, { id: 'strava-333', source: 'strava', externalId: '333', name: 'Activity 333', sport: 'Run', startTime: '2026-11-21T08:00:00.000Z', distanceM: 5000, movingTimeS: 1500, elapsedTimeS: 1600, calories: 300, hasTrack: true, hasStreams: false });
+
+    // The next sync knows it by its Strava id and asks Strava for nothing more about it.
+    strava.calls = [];
+    assert.equal((await srv.api('POST', '/api/strava/sync', { token: member.token })).status, 202);
+    const next = await waitForSync(member.token, status);
+    assert.equal(next.lastResult.added, 0);
+    assert.equal(next.lastResult.alreadyThere, 2);
+    assert.deepEqual(strava.calls.filter(c => /^\/api\/v3\/activities\//.test(c.path)), []);
+    assert.equal((await srv.api('GET', '/api/activities/apple-1795247970-run', { token: member.token })).json.alsoFrom.length, 1);
+});
+
+test('alsoFrom and filledFrom are checked like the rest of an activity', async () => {
+    const base = { id: 'apple-1', sport: 'Walk', startTime: '2026-11-21T08:00:00Z', source: 'apple' };
+    const bad = [
+        { alsoFrom: 'strava-1' },
+        { alsoFrom: [{ id: 'strava-1', source: 'garmin', sport: 'Run', startTime: '2026-11-21T08:00:00Z' }] },
+        { alsoFrom: [{ id: 'strava-1', source: 'strava', sport: 'Run', startTime: '2026-11-21T08:00:00Z', distanceM: -5 }] },
+        { alsoFrom: Array.from({ length: 9 }, (_, i) => ({ id: `strava-${i}`, source: 'strava', sport: 'Run', startTime: '2026-11-21T08:00:00Z' })) },
+        { filledFrom: { name: 'strava' } },
+        { filledFrom: { track: 'somewhere' } },
+    ];
+    for (const extra of bad) assert.equal((await srv.api('POST', '/api/activities', { token: member.token, body: { ...base, ...extra } })).status, 400, JSON.stringify(extra));
+    const ok = { ...base, alsoFrom: [{ id: 'strava-1', source: 'strava', sport: 'Run', startTime: '2026-11-21T08:00:00Z', distanceM: 5000, hasTrack: true, device: 'Made-up Watch' }], filledFrom: { track: 'strava', heartRateLine: 'apple' } };
+    assert.equal((await srv.api('POST', '/api/activities', { token: member.token, body: ok })).status, 201);
 });
 
 test('moving the sync-from day earlier backfills only what is missing', async () => {

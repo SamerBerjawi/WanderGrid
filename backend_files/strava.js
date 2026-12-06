@@ -3,7 +3,8 @@
  * Hike, Bike, Run (D-09, D-10): activities from the Strava API. Each member connects their own Strava account (OAuth)
  * and picks a day to sync from; WanderGrid then adds every activity from that day on that it does not have yet, and
  * after that only new ones. Activities from the Strava export use the same id (strava-<id>), so nothing is added
- * twice. New activities arrive by Strava's webhook when the instance is reachable from the internet and an admin
+ * twice; one that is the same workout as an activity from another source (Apple Health, a file) is merged into it
+ * instead of added (D-12, activityMatch.js). New activities arrive by Strava's webhook when the instance is reachable from the internet and an admin
  * turned real-time updates on, else by polling every STRAVA_POLL_MINUTES (default 15).
  *
  * The workspace's Strava app (client id and secret, Settings > Integrations) is the admin's own app from
@@ -19,6 +20,7 @@ const crypto = require('crypto');
 const {
     stravaActivityId, toStoredActivity, hasRoute, syncFromError, listAfter, pauseUntil,
 } = require('./stravaActivity');
+const { findMatch, mergeDuplicate, knownIds } = require('./activityMatch');
 
 const STRAVA = 'https://www.strava.com';
 const SCOPE = 'read,activity:read_all';
@@ -162,6 +164,41 @@ module.exports = function registerStravaRoutes(app, {
         }
     };
 
+    const DAY_MS = 864e5;
+    /**
+     * The member's stored activities that start between two times, without tracks or streams: what a new Strava
+     * activity is matched against (D-12). Start times are stored as UTC ISO strings, so they compare as text.
+     */
+    const ownActivitiesBetween = async (userId, fromMs, toMs) => {
+        if (!Number.isFinite(fromMs) || !Number.isFinite(toMs)) return [];
+        const { rows } = await pool.query(
+            `SELECT id, data->>'sport' AS sport, data->>'startTime' AS "startTime", data->'elapsedTimeS' AS "elapsedTimeS",
+                    data->'movingTimeS' AS "movingTimeS", data->'distanceM' AS "distanceM", data->'alsoFrom' AS "alsoFrom"
+             FROM activities WHERE data->>'ownerId' = $1 AND data->>'startTime' >= $2 AND data->>'startTime' <= $3`,
+            [userId, new Date(fromMs - DAY_MS).toISOString(), new Date(toMs + DAY_MS).toISOString()]);
+        return rows.map(r => ({ ...r, elapsedTimeS: Number(r.elapsedTimeS) || undefined, movingTimeS: Number(r.movingTimeS) || undefined, distanceM: Number(r.distanceM) || undefined, alsoFrom: Array.isArray(r.alsoFrom) ? r.alsoFrom : undefined }));
+    };
+
+    /** Merges Strava activities into the stored activities they duplicate. Returns how many stored activities changed. */
+    const applyMerges = async (userId, merges) => {
+        let changed = 0;
+        for (const { storedId, incoming } of merges) {
+            try {
+                const { rows } = await pool.query('SELECT data FROM activities WHERE id = $1', [storedId]);
+                const current = rows[0]?.data;
+                if (!current || current.ownerId !== userId) continue;
+                const next = mergeDuplicate(current, incoming);
+                if (!next) continue;
+                delete next.version;
+                await store.withTransaction(client => store.guardedBulkUpsert(client, 'activities', [next], { id: userId, role: 'Member' }));
+                changed++;
+            } catch (err) {
+                console.error('[STRAVA] Merge failed:', err.message);
+            }
+        }
+        return changed;
+    };
+
     /** Lists the member's activities since their cursor and adds the ones WanderGrid doesn't have. */
     const runSync = async (userId) => {
         const creds = await appCredentials();
@@ -182,7 +219,10 @@ module.exports = function registerStravaRoutes(app, {
             }
             listed.sort((a, b) => String(a.start_date).localeCompare(String(b.start_date)));
             const known = await existingIds(listed.map(a => stravaActivityId(a.id)));
+            const starts = listed.map(a => Date.parse(a.start_date)).filter(Number.isFinite);
+            const candidates = starts.length ? await ownActivitiesBetween(userId, Math.min(...starts), Math.max(...starts)) : [];
             const fresh = [];
+            const merges = [];
             let processedUntil = null;
             let details = 0;
             let stopped = null;
@@ -190,13 +230,22 @@ module.exports = function registerStravaRoutes(app, {
                 const startS = Math.floor(Date.parse(summary.start_date) / 1000);
                 if (known.has(stravaActivityId(summary.id))) { report.alreadyThere++; processedUntil = startS; continue; }
                 try {
+                    // The same workout from another source (D-12): merged into it, never added a second time.
+                    let match;
+                    try { match = findMatch(toStoredActivity(summary), candidates); } catch { match = undefined; }
+                    if (match && knownIds(match).includes(stravaActivityId(summary.id))) { report.alreadyThere++; processedUntil = startS; continue; }
                     let full = summary;
                     if (hasRoute(summary)) {
                         if (details >= MAX_DETAILS_PER_RUN) { stopped = 'more next time'; break; }
                         full = await stravaFetch('GET', `/api/v3/activities/${encodeURIComponent(summary.id)}`, { token: link.accessToken });
                         details++;
                     }
-                    fresh.push(toStoredActivity(full));
+                    const act = toStoredActivity(full);
+                    if (match) {
+                        merges.push({ storedId: match.id, incoming: act });
+                        match.alsoFrom = [...(match.alsoFrom || []), { id: act.id }];
+                        report.matched = (report.matched || 0) + 1;
+                    } else fresh.push(act);
                     processedUntil = startS;
                 } catch (err) {
                     if (err instanceof PausedError) { stopped = err; break; }
@@ -205,6 +254,7 @@ module.exports = function registerStravaRoutes(app, {
                 }
             }
             report.added = await saveActivities(userId, fresh);
+            await applyMerges(userId, merges);
             if (Number.isFinite(processedUntil)) changes.cursor = Math.max(Number(link.cursor) || 0, processedUntil);
             changes.lastResult = report;
             if (stopped instanceof Error) throw stopped;
@@ -250,6 +300,14 @@ module.exports = function registerStravaRoutes(app, {
         const full = await stravaFetch('GET', `/api/v3/activities/${encodeURIComponent(activityId)}`, { token: fresh.accessToken });
         const act = toStoredActivity(full);
         if (act.startTime.slice(0, 10) < link.syncFrom) return;
+        const start = Date.parse(act.startTime);
+        const match = findMatch(act, await ownActivitiesBetween(link.userId, start, start));
+        if (match) {
+            if (knownIds(match).includes(act.id)) return;
+            await applyMerges(link.userId, [{ storedId: match.id, incoming: act }]);
+            await updateLink(link.userId, { lastSyncAt: new Date().toISOString(), lastError: null, lastResult: { added: 0, alreadyThere: 0, matched: 1, at: new Date().toISOString() } });
+            return;
+        }
         const added = await saveActivities(link.userId, [act]);
         await updateLink(link.userId, { lastSyncAt: new Date().toISOString(), lastError: null, lastResult: { added, alreadyThere: 0, at: new Date().toISOString() } });
     };

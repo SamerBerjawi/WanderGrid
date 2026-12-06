@@ -14,10 +14,11 @@ import {
 } from '../../../utils/activityDetail';
 import { AreaChart } from '../../bklit/area-chart';
 import {
-    ArrowsClockwise, Bicycle, Flag, Heart, Hexagon, Hiking, Info, Lightning, MapPin, Mountains, Running, Speedometer, Swimming, Trophy, Walking, Workout, X, type Icon,
+    ArrowsClockwise, Flag, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
 } from '../../ui/hugeicons';
 import { useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
+import { sportIcon } from './sportIcon';
 
 // The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
 const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
@@ -40,8 +41,7 @@ const SKINS: Record<SportGroup, Skin> = {
     swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
     other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
 };
-const GROUP_ICON: Record<SportGroup, Icon> = { run: Running, ride: Bicycle, hike: Hiking, swim: Swimming, other: Workout };
-const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', manual: 'Added by hand' };
+const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', apple: 'From Apple Health', manual: 'Added by hand' };
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
 const ZONE_OPACITY = ['opacity-25', 'opacity-40', 'opacity-60', 'opacity-80', 'opacity-100'];
 const SPLITS_SHOWN = 10;
@@ -69,7 +69,7 @@ const Body: React.FC<{
     const act = full ?? summary;
     const group = sportGroup(act.sport);
     const skin = SKINS[group];
-    const SportIcon = act.sport === 'Walk' ? Walking : GROUP_ICON[group];
+    const SportIcon = sportIcon(act.sport);
     const [active, setActive] = useState<number | null>(null);
     const [allSplits, setAllSplits] = useState(false);
     const streams = full?.streams;

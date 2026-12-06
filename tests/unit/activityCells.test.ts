@@ -109,6 +109,7 @@ describe('activityStats', () => {
         expect(formatDuration(3900)).toBe('1h 05m');
         expect(formatPace(302)).toBe('5:02 /km');
         expect(sportLabel('EBike')).toBe('E-bike');
-        expect(sportLabel('StandUpPaddling')).toBe('Stand Up Paddling');
+        expect(sportLabel('StandUpPaddling')).toBe('Stand-up paddling');
+        expect(sportLabel('AlpineSnowSport')).toBe('Alpine snow sport');
     });
 });
