@@ -796,6 +796,14 @@ function buildGround(THREE, data, heightAt, pal, opts) {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = anisotropy;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
+    // Once on the GPU the canvas is not needed: free its memory (a repaint makes a new one).
+    if (opts.freeCanvas) {
+      tex.onUpdate = () => {
+        tex.onUpdate = null;
+        canvas.width = 1;
+        canvas.height = 1;
+      };
+    }
     if (tile.mesh.material.map) tile.mesh.material.map.dispose();
     tile.mesh.material.map = tex;
     tile.mesh.material.needsUpdate = true;
@@ -873,7 +881,7 @@ function buildGround(THREE, data, heightAt, pal, opts) {
     }
     return false;
   };
-  return { group, tiles, refine };
+  return { group, tiles, refine, paint, basePpm: ppm };
 }
 
 function buildBuildings(THREE, data, heightAt, pal) {
@@ -1008,7 +1016,8 @@ function buildTrees(THREE, data, heightAt, pal) {
   trunks.castShadow = true;
   let ti = 0;
 
-  const make = (list, geo, conifer) => {
+  const far = [];
+  const make = (list, geo, conifer, farGeo) => {
     if (!list.length) return null;
     const mesh = new THREE.InstancedMesh(geo, crownMat, list.length);
     mesh.castShadow = true;
@@ -1040,14 +1049,32 @@ function buildTrees(THREE, data, heightAt, pal) {
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     group.add(mesh);
+    // Far copy: the same instances with a plain crown (about a seventh of the triangles), for distant squares.
+    const lo = new THREE.InstancedMesh(farGeo, crownMat, list.length);
+    lo.instanceMatrix = mesh.instanceMatrix;
+    lo.instanceColor = mesh.instanceColor;
+    lo.visible = false;
+    group.add(lo);
+    far.push([mesh, lo]);
     return mesh;
   };
-  make(broad, makeBroadleafCrown(THREE), false);
-  make(coni, makeConiferCrown(THREE), true);
+  make(broad, makeBroadleafCrown(THREE), false, mergeSimple(THREE, [new THREE.IcosahedronGeometry(1, 0)]));
+  make(coni, makeConiferCrown(THREE), true, mergeSimple(THREE, [new THREE.ConeGeometry(1, 2, 5)]));
   trunks.count = ti;
   trunks.instanceMatrix.needsUpdate = true;
   group.add(trunks);
-  return { group, count: trees.length };
+  let near = true;
+  // near = false: plain crowns and no trunks (too small to see from afar).
+  const setDetail = (on) => {
+    if (on === near) return;
+    near = on;
+    for (const [hi, lo] of far) {
+      hi.visible = on;
+      lo.visible = !on;
+    }
+    trunks.visible = on;
+  };
+  return { group, count: trees.length, setDetail };
 }
 
 // Street furniture, lamps, shelters, stops, raised fences and give-way signs, as two
@@ -1466,6 +1493,12 @@ export function createStylisedMap(THREE, data, opts = {}) {
     palette: pal,
     // Sharpen the ground around `target` (a Vector3); returns true while work remains.
     refineGround: (target) => ground.refine(target),
+    // The ground tiles ({ view, ppm }) and paintTile(tile, pxPerMetre), for a caller that schedules detail itself.
+    groundTiles: ground.tiles,
+    paintTile: ground.paint,
+    groundPxPerMetre: ground.basePpm,
+    // false: distant trees with plain crowns.
+    setTreeDetail: trees.setDetail,
     stats: {
       buildingTriangles: buildings.triangles,
       trees: trees.count,

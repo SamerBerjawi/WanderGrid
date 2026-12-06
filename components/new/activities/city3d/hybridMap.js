@@ -85,28 +85,44 @@ export function pickAreas(areas, view, lng, lat, zoom, minZoom = 14, max = 9) {
 export function attachHybrid({
   map, mapboxgl, areas, loadBundle, minZoom = 14, useHostLandmarks = true, theme = "watercolour", lightPreset = "day",
   layers = { ground: true, buildings: true, trees: true, street: true }, onCoverage, onStats, onError,
-  beforeId, // our layers go under this map layer (for example the activities) when it exists
+  beforeId, // our layer goes under this map layer (for example the activities) when it exists
   maxAreas = 9, // squares drawn at once: everything on screen at street level
-  keepAreas = 16, // loaded squares kept in memory for panning back
+  keepAreas = 12, // built squares kept in memory for panning back
+  layerId = "hybrid-city",
 }) {
   const visible = { ...layers };
-  const built = new Map(); // area key -> { area, handle, layerId, used }
+  const used = new Map(); // key of a square in the scene -> { area, used }
   const loading = new Set();
   let shown = []; // areas drawn now, nearest to the centre first
   let current = null; // the area under the centre (caption), else the nearest drawn one
   let enabled = true;
-  let modPromise = null;
+  let scene = null;
+  let scenePromise = null;
   let failedAt = new Map(); // area key -> time of the last failed load (retry on a later move)
 
-  const layerModule = () => (modPromise ||= import("./cityHybrid.js"));
   // An area that was built again (new `built` time in the list) gets a fresh bundle, not the one loaded before.
   const keyOf = (area) => `${area.id}@${area.built || ""}`;
-  const layerIdOf = (area) => `hybrid-${area.id}`;
 
-  function attach(entry) {
-    if (!enabled || !shown.some((a) => keyOf(a) === keyOf(entry.area))) return;
-    if (!map.getLayer(entry.layerId)) map.addLayer(entry.handle.layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
-    for (const [k, on] of Object.entries(visible)) entry.handle.setVisible(k, on);
+  // The one layer that draws every square (cityHybrid.js and three.js load on first use).
+  const getScene = () =>
+    (scenePromise ||= import("./cityHybrid.js").then((mod) => {
+      scene = mod.createHybridScene({
+        mapboxgl, id: layerId, theme, useHostLandmarks, lightPreset,
+        onStats: (key, st) => {
+          const e = used.get(key);
+          if (e) onStats?.(e.area, st);
+        },
+      });
+      for (const [k, on] of Object.entries(visible)) scene.setVisible(k, on);
+      ensureLayer();
+      return scene;
+    }));
+
+  function ensureLayer() {
+    if (!scene || map.getLayer(layerId)) return;
+    map.addLayer(scene.layer, beforeId && map.getLayer(beforeId) ? beforeId : undefined);
+    // A new layer (after a style change) starts empty.
+    used.clear();
   }
 
   async function load(area) {
@@ -114,44 +130,41 @@ export function attachHybrid({
     if (loading.has(key) || Date.now() - (failedAt.get(key) || 0) < 15000) return;
     loading.add(key);
     let bundle = null;
-    let mod = null;
+    let sc = null;
     try {
-      [bundle, mod] = await Promise.all([loadBundle(area), layerModule()]);
+      [bundle, sc] = await Promise.all([loadBundle(area), getScene()]);
     } catch (err) {
       onError?.(`Could not load ${area.id}: ${err?.message || err}`);
     }
     loading.delete(key);
-    if (!bundle || !mod) {
+    if (!bundle || !sc) {
       if (bundle === null) onError?.(`No bundle for ${area.id}`);
       failedAt.set(key, Date.now());
       return;
     }
     failedAt.delete(key);
+    ensureLayer();
     // Drop an older build of the same square.
-    for (const [k, e] of built) {
+    for (const [k, e] of used) {
       if (k !== key && e.area.id === area.id) {
-        if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
-        built.delete(k);
+        sc.remove(k);
+        used.delete(k);
       }
     }
-    const handle = mod.createHybridLayer({
-      mapboxgl, area: bundle, theme, useHostLandmarks, lightPreset, id: layerIdOf(area), clip: areaCellBounds(area),
-      onStats: (st) => onStats?.(area, st),
-    });
-    const entry = { area, handle, layerId: handle.layer.id, used: Date.now() };
-    built.set(key, entry);
-    attach(entry);
+    sc.add(key, bundle, { origin: area.origin, clip: areaCellBounds(area) });
+    used.set(key, { area, used: Date.now() });
     trim();
+    sc.setDrawn(shown.map(keyOf));
   }
 
-  // Keep at most keepAreas loaded; the least recently drawn ones go first.
+  // Keep at most keepAreas squares; the least recently drawn ones go first.
   function trim() {
-    if (built.size <= keepAreas) return;
+    if (used.size <= keepAreas) return;
     const drawn = new Set(shown.map(keyOf));
-    const old = [...built.entries()].filter(([k]) => !drawn.has(k)).sort((p, q) => p[1].used - q[1].used);
-    for (const [k, e] of old.slice(0, built.size - keepAreas)) {
-      if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
-      built.delete(k);
+    const old = [...used.entries()].filter(([k]) => !drawn.has(k)).sort((p, q) => p[1].used - q[1].used);
+    for (const [k] of old.slice(0, used.size - keepAreas)) {
+      scene?.remove(k);
+      used.delete(k);
     }
   }
 
@@ -160,24 +173,18 @@ export function attachHybrid({
     const b = map.getBounds();
     const view = b ? [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] : [c.lng, c.lat, c.lng, c.lat];
     shown = enabled ? pickAreas(areas, view, c.lng, c.lat, map.getZoom(), minZoom, maxAreas) : [];
-    const drawn = new Set(shown.map(keyOf));
-    for (const [k, e] of built) {
-      if (!drawn.has(k) && map.getLayer(e.layerId)) map.removeLayer(e.layerId);
-    }
     const next = pickArea(shown, c.lng, c.lat, map.getZoom(), minZoom) || shown[0] || null;
     if ((next?.id ?? null) !== (current?.id ?? null) || (next && !current) || (!next && current)) {
       current = next;
       onCoverage?.(next);
     }
+    if (scene) ensureLayer();
     for (const a of shown) {
-      const e = built.get(keyOf(a));
-      if (e) {
-        e.used = Date.now();
-        attach(e);
-      } else {
-        load(a);
-      }
+      const e = used.get(keyOf(a));
+      if (e) e.used = Date.now();
+      else load(a);
     }
+    scene?.setDrawn(shown.map(keyOf));
   }
 
   const onMove = () => update();
@@ -200,11 +207,11 @@ export function attachHybrid({
     // Follow Mapbox Standard's lightPreset (day, dawn, dusk, night).
     setLightPreset(name) {
       lightPreset = name;
-      for (const e of built.values()) e.handle.setLightPreset(name);
+      scene?.setLightPreset(name);
     },
     setVisible(key, on) {
       visible[key] = on;
-      for (const e of built.values()) e.handle.setVisible(key, on);
+      scene?.setVisible(key, on);
     },
     refresh: () => {
       failedAt = new Map();
@@ -212,8 +219,8 @@ export function attachHybrid({
     },
     destroy() {
       map.off("moveend", onMove);
-      for (const e of built.values()) if (map.getLayer(e.layerId)) map.removeLayer(e.layerId);
-      built.clear();
+      if (map.getLayer(layerId)) map.removeLayer(layerId);
+      used.clear();
     },
   };
 }

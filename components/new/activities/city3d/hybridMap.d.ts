@@ -25,6 +25,7 @@ export interface HybridOptions<A extends HybridArea> {
     beforeId?: string;
     maxAreas?: number;
     keepAreas?: number;
+    layerId?: string;
 }
 
 export interface Hybrid<A extends HybridArea> {

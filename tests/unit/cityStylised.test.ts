@@ -104,3 +104,14 @@ describe('city areas in the 3D city map', () => {
         expect(standardConfig('night')).toMatchObject({ show3dBuildings: true, show3dFacades: true, show3dTrees: true, lightPreset: 'night' });
     });
 });
+
+describe('ground detail across squares', () => {
+    it('sharpens the nearest tiles first, within the radii and tile budgets', async () => {
+      const { planGroundDetail } = await import('../../components/new/activities/city3d/cityHybrid.js');
+      const detail = { base: 2, mid: 4, midTiles: 2, midRadius: 500, hi: 9, hiTiles: 1, hiRadius: 100 };
+      const d = [900, 0, 50, 300, 400, 450, Infinity];
+      const want = planGroundDetail(d.map((x) => ({ d: x })), detail);
+      // 0 m: the one hi tile; 50 m: hi budget used, so mid; 300 m: mid; 400 m: mid budget used; far and hidden: base.
+      expect(want).toEqual([2, 9, 4, 4, 2, 2, 2]);
+    });
+});
