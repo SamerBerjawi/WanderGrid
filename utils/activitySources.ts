@@ -110,3 +110,23 @@ export const sourcesLine = (act: Pick<Act, 'source' | 'alsoFrom'>): string => {
     const names = [sourceName(act.source), ...(act.alsoFrom || []).map(c => sourceName(c.source))];
     return list([...new Set(names)]);
 };
+
+/* ---------------------------------------------------------- deleting by source ---------------------------------------------------------- */
+
+/** What Settings > Data > Delete activities can remove: one source's activities, or all. */
+export type DeleteScope = SportActivitySource | 'all';
+const DELETE_ORDER: SportActivitySource[] = ['export', 'strava', 'apple', 'file', 'manual'];
+
+type Owned = Pick<SportActivitySummary, 'id' | 'source' | 'ownerId'>;
+const mine = (a: Owned, me: string | undefined) => !a.ownerId || a.ownerId === me;
+
+/** The caller's activities to delete for a scope (never someone else's shared ones). */
+export const idsToDelete = (acts: Owned[], scope: DeleteScope, me: string | undefined): string[] =>
+    acts.filter(a => mine(a, me) && (scope === 'all' || (a.source || 'manual') === scope)).map(a => a.id);
+
+/** The choices with how many activities each would delete: every source the caller has, then All. */
+export const deleteChoices = (acts: Owned[], me: string | undefined): { scope: DeleteScope; label: string; count: number }[] => {
+    const own = acts.filter(a => mine(a, me));
+    const bySource = DELETE_ORDER.map(s => ({ scope: s as DeleteScope, label: sourceName(s), count: own.filter(a => (a.source || 'manual') === s).length })).filter(c => c.count > 0);
+    return own.length ? [...bySource, { scope: 'all', label: 'All activities', count: own.length }] : [];
+};

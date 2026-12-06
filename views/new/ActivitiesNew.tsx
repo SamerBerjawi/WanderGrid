@@ -22,6 +22,7 @@ import { sportIcon } from '../../components/new/activities/sportIcon';
 
 // The importer (and its file readers) load only when it is opened.
 const ActivityImportSheet = lazy(() => import('../../components/new/settings/ActivityImportSheet'));
+const ActivityDeleteSheet = lazy(() => import('../../components/new/settings/ActivityDeleteSheet'));
 // The map (MapLibre and deck.gl) loads with its own chunk.
 const ActivityMap = lazy(() => import('../../components/new/activities/ActivityMap'));
 // The Strava sync sheet (D-10).
@@ -73,6 +74,7 @@ export const ActivitiesNew: React.FC = () => {
     const [year, setYear] = useState<number | undefined>(undefined);
     const [group, setGroup] = useState<SportGroup | undefined>(undefined);
     const [importing, setImporting] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [stravaOpen, setStravaOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
     const [open, setOpen] = useState<{ id: string; origin: Origin | null } | null>(() => { const id = readOpenId(); return id ? { id, origin: null } : null; });
@@ -124,7 +126,12 @@ export const ActivitiesNew: React.FC = () => {
         <>
             {importing ? (
                 <Suspense fallback={null}>
-                    <ActivityImportSheet open onClose={() => { setImporting(false); void reload(); }} />
+                    <ActivityImportSheet open onClose={() => { setImporting(false); void reload(); }} onDelete={() => { setImporting(false); setDeleting(true); }} />
+                </Suspense>
+            ) : null}
+            {deleting ? (
+                <Suspense fallback={null}>
+                    <ActivityDeleteSheet open onClose={() => { setDeleting(false); void reload(); }} />
                 </Suspense>
             ) : null}
             {stravaOpen ? (
@@ -134,7 +141,7 @@ export const ActivitiesNew: React.FC = () => {
             ) : null}
             {openSummary ? (
                 <Suspense fallback={null}>
-                    <ActivityDetail activity={openSummary} origin={open?.origin ?? null} all={all} onClose={closeActivity} />
+                    <ActivityDetail activity={openSummary} origin={open?.origin ?? null} all={all} onClose={closeActivity} onDeleted={() => { closeActivity(); void reload(); }} />
                 </Suspense>
             ) : null}
         </>

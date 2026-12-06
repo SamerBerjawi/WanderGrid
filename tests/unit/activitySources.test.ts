@@ -38,3 +38,27 @@ describe('compareSources', () => {
         expect(c.rows.find(r => r.key === 'avgHeartRate')!.cells).toEqual([{ text: '151 bpm', used: false }, { used: false }]);
     });
 });
+
+describe('deleting by source', () => {
+    const acts = [
+        { id: 'strava-1', source: 'export' as const, ownerId: 'me' },
+        { id: 'strava-2', source: 'strava' as const, ownerId: 'me' },
+        { id: 'apple-1', source: 'apple' as const, ownerId: 'me' },
+        { id: 'apple-2', source: 'apple' as const, ownerId: 'me' },
+        { id: 'apple-3', source: 'apple' as const, ownerId: 'someone' },
+        { id: 'm-1', ownerId: 'me' },
+    ];
+    it('offers each source the caller has, then all, never counting shared ones', async () => {
+        const { deleteChoices, idsToDelete } = await import('../../utils/activitySources');
+        expect(deleteChoices(acts, 'me')).toEqual([
+            { scope: 'export', label: 'Strava export', count: 1 },
+            { scope: 'strava', label: 'Strava', count: 1 },
+            { scope: 'apple', label: 'Apple Health', count: 2 },
+            { scope: 'manual', label: 'Added by hand', count: 1 },
+            { scope: 'all', label: 'All activities', count: 5 },
+        ]);
+        expect(idsToDelete(acts, 'apple', 'me')).toEqual(['apple-1', 'apple-2']);
+        expect(idsToDelete(acts, 'all', 'me')).not.toContain('apple-3');
+        expect(deleteChoices([], 'me')).toEqual([]);
+    });
+});

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { RpSheet } from '../ui';
 import { errorMessage } from '../../../services/toast';
-import { UploadSimple } from '../../ui/hugeicons';
+import { Trash, UploadSimple } from '../../ui/hugeicons';
 import type { ImportProgress, ImportReport } from '../../../services/activityImport';
 import { CANCEL_BTN } from './SettingsParts';
 
@@ -23,7 +23,7 @@ export const importSummary = (r: ImportReport): string => {
  * Hike, Bike, Run (D-09, D-12): imports a Strava bulk export, an Apple Health export or single FIT, GPX and TCX files. Files are read in this
  * browser; only the finished activities are saved, privately, to this workspace.
  */
-export const ActivityImportSheet: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
+export const ActivityImportSheet: React.FC<{ open: boolean; onClose: () => void; /** Opens Delete activities instead of this sheet. */ onDelete?: () => void }> = ({ open, onClose, onDelete }) => {
     const zipRef = useRef<HTMLInputElement>(null);
     const appleRef = useRef<HTMLInputElement>(null);
     const filesRef = useRef<HTMLInputElement>(null);
@@ -55,7 +55,12 @@ export const ActivityImportSheet: React.FC<{ open: boolean; onClose: () => void 
             onClose={busy ? () => undefined : onClose}
             title="Import activities"
             subtitle="Hikes, rides, runs, walks and other workouts from a Strava or Apple Health export, or from FIT, GPX and TCX files. They are read in this browser and saved privately: only you see them unless you share one."
-            footer={<button type="button" onClick={onClose} disabled={busy} className={CANCEL_BTN}>{report ? 'Done' : 'Close'}</button>}
+            footer={(
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    {onDelete ? <button type="button" onClick={onDelete} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-full px-2 text-sm font-medium text-rp-rust outline-none hover:underline focus-visible:ring-2 focus-visible:ring-rp-rust disabled:opacity-50"><Trash size={16} aria-hidden /> Delete activities</button> : <span />}
+                    <button type="button" onClick={onClose} disabled={busy} className={CANCEL_BTN}>{report ? 'Done' : 'Close'}</button>
+                </div>
+            )}
         >
             <div className="flex flex-col gap-3">
                 <button type="button" disabled={busy} onClick={() => zipRef.current?.click()} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
