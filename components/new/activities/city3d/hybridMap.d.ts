@@ -42,4 +42,5 @@ export function attachHybrid<A extends HybridArea>(options: HybridOptions<A>): H
 export function areaLngLatBounds(area: HybridArea): [number, number, number, number];
 export function pickArea<A extends HybridArea>(areas: A[], lng: number, lat: number, zoom: number, minZoom?: number): A | null;
 export function areaCellBounds(area: HybridArea): [number, number, number, number] | null;
+export function cellIdFor(lat: number, lon: number): string;
 export function pickAreas<A extends HybridArea>(areas: A[], view: [number, number, number, number], lng: number, lat: number, zoom: number, minZoom?: number, max?: number): A[];

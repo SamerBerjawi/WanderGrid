@@ -51,14 +51,27 @@ export function areaCellBounds(area) {
   return [iLon * dLon, (iLat * CELL_M) / M_PER_DEG, (iLon + 1) * dLon, ((iLat + 1) * CELL_M) / M_PER_DEG];
 }
 
+// The id of the grid square that contains (lat, lon), as areaCellFor in utils/cityMapStyle.ts makes it.
+export function cellIdFor(lat, lon) {
+  const part = (i) => (i < 0 ? `m${-i}` : `${i}`);
+  const iLat = Math.floor((lat * M_PER_DEG) / CELL_M);
+  const cLat = ((iLat + 0.5) * CELL_M) / M_PER_DEG;
+  const iLon = Math.floor(lon / (CELL_M / (M_PER_DEG * Math.cos((cLat * Math.PI) / 180))));
+  return `c${part(iLat)}_${part(iLon)}`;
+}
+
 // The areas that reach into the view [west, south, east, north], nearest to (lng, lat) first, at most `max`.
-// A grid square whose centre lies inside a hand-made area that is shown is left out (the two would overlap).
+// A hand-made area is left out once the grid square at its centre is built (the grid squares replace it; drawn
+// together, the two grounds would overlap and flicker). A grid square whose centre lies inside a hand-made area
+// that is shown is left out.
 export function pickAreas(areas, view, lng, lat, zoom, minZoom = 14, max = 9) {
   if (zoom < minZoom) return [];
   const [vw, vs, ve, vn] = view;
   const k = Math.cos((lat * Math.PI) / 180);
+  const gridIds = new Set(areas.filter((a) => GRID_ID.test(String(a.id))).map((a) => String(a.id)));
   const hits = [];
   for (const a of areas) {
+    if (!GRID_ID.test(String(a.id)) && gridIds.has(cellIdFor(a.origin[0], a.origin[1]))) continue;
     const [w, s, e, n] = areaCellBounds(a) || a.lngLatBounds || areaLngLatBounds(a);
     if (e < vw || w > ve || n < vs || s > vn) continue;
     const dx = Math.max(w - lng, 0, lng - e) * k;

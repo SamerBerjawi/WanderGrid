@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import assert from 'node:assert/strict';
 import { canopyTrees, indexGroundFeatures, makeTerrainSampler, ndviFromRampPixel } from '../../components/new/activities/city3d/stylisedMap.js';
 import { areaData, flattenAreaData, makeLatLonToLocal, withoutNamedBuildings } from '../../components/new/activities/city3d/stylisedArea.js';
-import { areaCellBounds, areaLngLatBounds, pickArea, pickAreas } from '../../components/new/activities/city3d/hybridMap.js';
+import { areaCellBounds, areaLngLatBounds, cellIdFor, pickArea, pickAreas } from '../../components/new/activities/city3d/hybridMap.js';
 import { areaCellFor } from '../../utils/cityMapStyle';
 import { standardConfig } from '../../utils/cityMap';
 
@@ -79,6 +79,16 @@ describe('city areas in the 3D city map', () => {
         expect(pickAreas([far, east, a], view, a.origin[1], a.origin[0], 16).map((x) => x.id)).toEqual([a.id, east.id]);
         expect(pickAreas([far, east, a], view, a.origin[1], a.origin[0], 12)).toEqual([]);
         expect(pickAreas([east, a], view, a.origin[1], a.origin[0], 16, 14, 1).map((x) => x.id)).toEqual([a.id]);
+    });
+
+    it('replaces a hand-made area with the grid square built at its centre', () => {
+        for (const [la, lo] of [[50.8418, 4.3622], [-33.86, 151.21], [40.7, -74.0]]) expect(cellIdFor(la, lo)).toBe(areaCellFor(la, lo).id);
+        const c = areaCellFor(10.001, 20.001);
+        const grid = { id: c.id, origin: [c.lat, c.lon] as [number, number], bounds: [-c.half, c.half, -c.half, c.half] as [number, number, number, number] };
+        const hand = { id: 'old', origin: [10.0012, 20.0012] as [number, number], bounds: [-700, 700, -700, 700] as [number, number, number, number] };
+        const view: [number, number, number, number] = [19.99, 9.99, 20.02, 10.02];
+        expect(pickAreas([hand], view, 20.001, 10.001, 16).map((x) => x.id)).toEqual(['old']);
+        expect(pickAreas([hand, grid], view, 20.001, 10.001, 16).map((x) => x.id)).toEqual([c.id]);
     });
 
     it('keeps named sets apart, drops them for Mapbox landmarks, and flattens to the ground', () => {
