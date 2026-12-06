@@ -545,6 +545,18 @@ export function paintGroundTile(ctx, data, index, view, pal = DEFAULT_PALETTE, o
   // 3b. Watercolour: uneven pigment on greens and water, a faint grain on the paper.
   if (pal.wash) paintWash(ctx, [...pick(index.lawns), ...pick(index.woods), ...water], view);
 
+  // 3c. Footpaths and steps, under the streets: a footpath that crosses a road (footway=crossing) would
+  // otherwise paint a pale band over the carriageway and hide the zebra stripes.
+  const paths = pick(index.paths);
+  strokeLines(paths, pal.pathEdge, (p) => (p.width || 1.5) + 0.5);
+  for (const p of paths) {
+    const gravel = /gravel|dirt|ground|earth|unpaved|fine|compacted|grass|sand/.test(p.material || "");
+    strokeLines([p], gravel ? pal.pathGravel : pal.pathPaved, () => p.width || 1.5);
+  }
+  const steps = pick(index.steps);
+  strokeLines(steps, pal.pathEdge, (p) => (p.width || 2) + 0.5);
+  strokeLines(steps, pal.pathPaved, (p) => p.width || 2);
+
   // 4. Streets: casing strokes first, then fills, so seams between polygons vanish.
   // Road centre lines (areas without UrbIS street surfaces): casing, then fill.
   const roads = pick(index.roads);
@@ -587,16 +599,7 @@ export function paintGroundTile(ctx, data, index, view, pal = DEFAULT_PALETTE, o
   // 5b. Road paint: arrows, sharrows, give-way teeth, 30 zones, speed tables, parking bays.
   for (const m of pick(index.paint)) drawRoadPaint(ctx, m, pal);
 
-  // 6. Footpaths, steps and bridges.
-  const paths = pick(index.paths);
-  strokeLines(paths, pal.pathEdge, (p) => (p.width || 1.5) + 0.5);
-  for (const p of paths) {
-    const gravel = /gravel|dirt|ground|earth|unpaved|fine|compacted|grass|sand/.test(p.material || "");
-    strokeLines([p], gravel ? pal.pathGravel : pal.pathPaved, () => p.width || 1.5);
-  }
-  const steps = pick(index.steps);
-  strokeLines(steps, pal.pathEdge, (p) => (p.width || 2) + 0.5);
-  strokeLines(steps, pal.pathPaved, (p) => p.width || 2);
+  // 6. Bridges, over the streets.
   const bridges = pick(index.bridges);
   strokeLines(bridges, pal.pathEdge, (p) => (p.width || 3) + 0.7);
   strokeLines(bridges, pal.bridge, (p) => p.width || 3);
