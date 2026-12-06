@@ -13,14 +13,16 @@ import { formatDate } from '../../utils/formatters';
 import { RpChip, RpEmpty, RpMoreButton } from '../../components/new/ui';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import {
-    ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Walking, Workout, X, type Icon,
+    ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Workout, X, type Icon,
 } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 import { STRAVA_RETURN } from '../../utils/stravaSync';
 import { toast } from '../../services/toast';
+import { sportIcon } from '../../components/new/activities/sportIcon';
 
 // The importer (and its file readers) load only when it is opened.
 const ActivityImportSheet = lazy(() => import('../../components/new/settings/ActivityImportSheet'));
+const ActivityDeleteSheet = lazy(() => import('../../components/new/settings/ActivityDeleteSheet'));
 // The map (MapLibre and deck.gl) loads with its own chunk.
 const ActivityMap = lazy(() => import('../../components/new/activities/ActivityMap'));
 // The Strava sync sheet (D-10).
@@ -59,11 +61,9 @@ const GROUPS: { key: SportGroup; label: string; icon: Icon; selected: string }[]
     { key: 'swim', label: 'Swim', icon: Swimming, selected: 'bg-rp-navy text-rp-paper hover:bg-rp-navy/90' },
     { key: 'other', label: 'Other', icon: Workout, selected: 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90' },
 ];
-const GROUP_ICON: Record<SportGroup, Icon> = { run: Running, ride: Bicycle, hike: Hiking, swim: Swimming, other: Workout };
 const GROUP_TINT: Record<SportGroup, string> = {
     run: 'bg-rp-mustard/25 text-rp-ochre', ride: 'bg-rp-rust/15 text-rp-rust', hike: 'bg-rp-green/15 text-rp-green', swim: 'bg-rp-navy/15 text-rp-navy', other: 'bg-rp-inset text-rp-ink',
 };
-const sportIcon = (sport: string): Icon => (sport === 'Walk' ? Walking : GROUP_ICON[sportGroup(sport)]);
 
 const todayUtc = () => new Date().toISOString().slice(0, 10);
 
@@ -74,6 +74,7 @@ export const ActivitiesNew: React.FC = () => {
     const [year, setYear] = useState<number | undefined>(undefined);
     const [group, setGroup] = useState<SportGroup | undefined>(undefined);
     const [importing, setImporting] = useState(false);
+    const [deleting, setDeleting] = useState(false);
     const [stravaOpen, setStravaOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
     const [open, setOpen] = useState<{ id: string; origin: Origin | null } | null>(() => { const id = readOpenId(); return id ? { id, origin: null } : null; });
@@ -125,7 +126,12 @@ export const ActivitiesNew: React.FC = () => {
         <>
             {importing ? (
                 <Suspense fallback={null}>
-                    <ActivityImportSheet open onClose={() => { setImporting(false); void reload(); }} />
+                    <ActivityImportSheet open onClose={() => { setImporting(false); void reload(); }} onDelete={() => { setImporting(false); setDeleting(true); }} />
+                </Suspense>
+            ) : null}
+            {deleting ? (
+                <Suspense fallback={null}>
+                    <ActivityDeleteSheet open onClose={() => { setDeleting(false); void reload(); }} />
                 </Suspense>
             ) : null}
             {stravaOpen ? (
@@ -135,7 +141,7 @@ export const ActivitiesNew: React.FC = () => {
             ) : null}
             {openSummary ? (
                 <Suspense fallback={null}>
-                    <ActivityDetail activity={openSummary} origin={open?.origin ?? null} all={all} onClose={closeActivity} />
+                    <ActivityDetail activity={openSummary} origin={open?.origin ?? null} all={all} onClose={closeActivity} onDeleted={() => { closeActivity(); void reload(); }} />
                 </Suspense>
             ) : null}
         </>
@@ -153,7 +159,7 @@ export const ActivitiesNew: React.FC = () => {
                             <p role="status" className="px-2 py-8 text-center text-sm text-rp-muted">Loading activities</p>
                         ) : (
                             <RpEmpty title="No activities yet" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => setImporting(true)}><UploadSimple size={16} aria-hidden /> Import activities</button>}>
-                                Bring in your Strava export or FIT, GPX and TCX files, or connect Strava to sync them automatically. Only you see them unless you share one.
+                                Bring in your Strava or Apple Health export or FIT, GPX and TCX files, or connect Strava to sync them automatically. Only you see them unless you share one.
                             </RpEmpty>
                         )}
                     </div>
@@ -356,6 +362,7 @@ const ActivityRow: React.FC<{ act: SportActivitySummary; mapTrack?: string; onOp
                 <span className="block truncate text-xs text-rp-muted">
                     {sportLabel(act.sport)} · {formatDate(act.startTime, 'weekday-short')} · {timeOfDay(act.startTime, act.timezone)}
                     {act.shared ? ' · Shared' : ''}
+                    {act.alsoFrom?.length ? ` · ${act.alsoFrom.length + 1} sources` : ''}
                     {!act.hasTrack ? ' · No route' : ''}
                 </span>
             </span>

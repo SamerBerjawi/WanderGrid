@@ -14,10 +14,14 @@ import {
 } from '../../../utils/activityDetail';
 import { AreaChart } from '../../bklit/area-chart';
 import {
-    ArrowsClockwise, Bicycle, Flag, Heart, Hexagon, Hiking, Info, Lightning, MapPin, Mountains, Running, Speedometer, Swimming, Trophy, Walking, Workout, X, type Icon,
+    ArrowsClockwise, ArrowsMerge, Flag, Trash, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
 } from '../../ui/hugeicons';
 import { useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
+import { sportIcon } from './sportIcon';
+import { confirmDialog } from '../../../services/confirm';
+import { errorMessage, toast } from '../../../services/toast';
+import { compareSources, sourcesLine, type SourceComparison } from '../../../utils/activitySources';
 
 // The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
 const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
@@ -40,11 +44,16 @@ const SKINS: Record<SportGroup, Skin> = {
     swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
     other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
 };
-const GROUP_ICON: Record<SportGroup, Icon> = { run: Running, ride: Bicycle, hike: Hiking, swim: Swimming, other: Workout };
-const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', manual: 'Added by hand' };
+const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', apple: 'From Apple Health', manual: 'Added by hand' };
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
 const ZONE_OPACITY = ['opacity-25', 'opacity-40', 'opacity-60', 'opacity-80', 'opacity-100'];
 const SPLITS_SHOWN = 10;
+
+/** The caller's own activity (local mode has no owners), so it may be deleted. */
+const isMine = (a: { ownerId?: string }) => {
+    if (!a.ownerId) return true;
+    try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id === a.ownerId; } catch { return false; }
+};
 
 const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : `${(m / 1000).toFixed(1)} km`);
 
@@ -64,12 +73,13 @@ const Body: React.FC<{
     loadError: string | null;
     all: SportActivitySummary[];
     onClose: () => void;
+    onDeleted?: () => void;
     titleId: string;
-}> = ({ summary, full, loading, loadError, all, onClose, titleId }) => {
+}> = ({ summary, full, loading, loadError, all, onClose, onDeleted, titleId }) => {
     const act = full ?? summary;
     const group = sportGroup(act.sport);
     const skin = SKINS[group];
-    const SportIcon = act.sport === 'Walk' ? Walking : GROUP_ICON[group];
+    const SportIcon = sportIcon(act.sport);
     const [active, setActive] = useState<number | null>(null);
     const [allSplits, setAllSplits] = useState(false);
     const streams = full?.streams;
@@ -107,6 +117,26 @@ const Body: React.FC<{
     const hero = heroFigure(act);
     const facts = keyFacts(act);
     const title = act.name || `${partOfDay(act.startTime, act.timezone)} ${sportLabel(act.sport).toLowerCase()}`;
+    const sources = compareSources(act);
+    const [deleting, setDeleting] = useState(false);
+    const remove = async () => {
+        const ok = await confirmDialog({
+            title: 'Delete this activity?',
+            message: `${title} goes, with its route, charts and explored hexes${act.alsoFrom?.length ? ', and what the other sources recorded for it' : ''}. Nothing changes on Strava or in Apple Health, so you can import it again.`,
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!ok) return;
+        setDeleting(true);
+        try {
+            await dataService.deleteActivity(act.id);
+            toast.success('Activity deleted');
+            onDeleted?.();
+        } catch (e) {
+            toast.error(errorMessage(e, "Couldn't delete the activity."));
+            setDeleting(false);
+        }
+    };
     const track = full?.track;
     const note = full ? streamsNote(full) : null;
     const chips = [
@@ -131,7 +161,7 @@ const Body: React.FC<{
             <div>
                 <h2 id={titleId} className="text-[2rem] leading-[1.1] font-medium tracking-tight break-words">{title}</h2>
                 <p className={cn('mt-1 flex items-center gap-2 text-base', skin.muted)}>
-                    <SportIcon size={18} aria-hidden /> {sportLabel(act.sport)}{act.source && SOURCE_LABEL[act.source] ? ` · ${SOURCE_LABEL[act.source]}` : ''}
+                    <SportIcon size={18} aria-hidden /> {sportLabel(act.sport)}{sources ? ` · ${sourcesLine(act)}` : act.source && SOURCE_LABEL[act.source] ? ` · ${SOURCE_LABEL[act.source]}` : ''}
                 </p>
             </div>
 
@@ -162,6 +192,8 @@ const Body: React.FC<{
                     ))}
                 </ul>
             ) : null}
+
+            {sources ? <Sources sources={sources} skin={skin} /> : null}
 
             {summary.hasTrack ? (
                 <section className="flex flex-col gap-2">
@@ -241,7 +273,66 @@ const Body: React.FC<{
                     <Info size={18} className="mt-0.5 shrink-0" aria-hidden /> {note}
                 </p>
             ) : null}
+            {onDeleted && isMine(act) ? (
+                <button type="button" onClick={() => void remove()} disabled={deleting} className={cn('inline-flex min-h-11 items-center gap-2 self-start rounded-full border px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50', skin.ring)}>
+                    <Trash size={16} aria-hidden /> {deleting ? 'Deleting' : 'Delete activity'}
+                </button>
+            ) : null}
         </div>
+    );
+};
+
+/**
+ * D-12: the same workout as each source recorded it, side by side. A figure that differs from the one shown gets its
+ * difference; one the activity took from another source (it had none) is marked as used; what came from where is
+ * said in words underneath.
+ */
+const Sources: React.FC<{ sources: SourceComparison; skin: Skin }> = ({ sources, skin }) => {
+    const { columns, rows, notes } = sources;
+    const extras = (c: SourceComparison['columns'][number]) => [c.hasTrack ? 'route' : null, c.hasStreams ? 'charts' : null].filter(Boolean).join(' and ');
+    return (
+        <section className="flex flex-col gap-2" aria-labelledby="activity-sources-title">
+            <SectionTitle icon={ArrowsMerge} skin={skin} aside={`${columns.length} sources`}><span id="activity-sources-title">Recorded by</span></SectionTitle>
+            <div className={cn('overflow-x-auto rounded-rp-tile p-4', skin.panel)}>
+                <table className="w-full min-w-[18rem] border-collapse text-sm">
+                    <caption className="sr-only">The same workout as each source recorded it</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col" className="w-[34%] pb-2 text-left align-bottom text-xs font-normal"><span className="sr-only">Figure</span></th>
+                            {columns.map(c => (
+                                <th key={c.id} scope="col" className="pb-2 pl-3 text-left align-bottom">
+                                    <span className="block font-semibold">{c.name}</span>
+                                    <span className={cn('block text-xs font-normal', skin.muted)}>{[c.device, c.primary ? 'shown' : null].filter(Boolean).join(' · ') || '\u00a0'}</span>
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {rows.map(r => (
+                            <tr key={r.key} className={cn('border-t', skin.line)}>
+                                <th scope="row" className={cn('py-2 text-left align-top text-xs font-normal', skin.muted)}>{r.label}</th>
+                                {r.cells.map((cell, i) => (
+                                    <td key={columns[i].id} className="rp-tabular py-2 pl-3 align-top">
+                                        {cell.text ? (
+                                            <>
+                                                <span className={cn('block', (cell.delta || cell.used) && 'font-semibold')}>{cell.text}</span>
+                                                {cell.delta ? <span className={cn('block text-xs', skin.muted)}>{cell.delta}</span> : null}
+                                                {cell.used ? <span className={cn('block text-xs', skin.muted)}>used here</span> : null}
+                                            </>
+                                        ) : <span className={skin.muted} aria-label="Not recorded">–</span>}
+                                    </td>
+                                ))}
+                            </tr>
+                        ))}
+                        <tr className={cn('border-t', skin.line)}>
+                            <th scope="row" className={cn('py-2 text-left align-top text-xs font-normal', skin.muted)}>Also has</th>
+                            {columns.map(c => <td key={c.id} className="py-2 pl-3 text-xs">{extras(c) || <span className={skin.muted}>–</span>}</td>)}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            {notes.length ? <p className={cn('flex items-start gap-2.5 text-sm', skin.muted)}><Info size={18} className="mt-0.5 shrink-0" aria-hidden /> {notes.join(' ')} Stored once, so it counts once in your totals.</p> : null}
+        </section>
     );
 };
 
@@ -303,7 +394,9 @@ export const ActivityDetail: React.FC<{
     /** Every activity the page has (the heart rate zones use the highest recorded heart rate). */
     all: SportActivitySummary[];
     onClose: () => void;
-}> = ({ activity, origin, all, onClose }) => {
+    /** Called after the member deleted the activity from the card; without it the card offers no delete. */
+    onDeleted?: () => void;
+}> = ({ activity, origin, all, onClose, onDeleted }) => {
     const mobile = useIsMobile();
     const reduce = useReducedMotion();
     const panelRef = useRef<HTMLDivElement>(null);
@@ -343,7 +436,7 @@ export const ActivityDetail: React.FC<{
     }, [open, mobile, onClose]);
 
     const skin = SKINS[activity ? sportGroup(activity.sport) : 'other'];
-    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} titleId={titleId} /> : null;
+    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} onDeleted={onDeleted} titleId={titleId} /> : null;
 
     if (mobile) {
         return (

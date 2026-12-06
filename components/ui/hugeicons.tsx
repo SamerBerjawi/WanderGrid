@@ -136,6 +136,11 @@ import {
   HikingIcon,
   SwimmingIcon,
   WalkingIcon,
+  YogaIcon,
+  Dumbbell01Icon,
+  TennisBallIcon,
+  FootballIcon,
+  KayakIcon,
   WorkoutSportIcon,
   MountainSnowIcon,
   MapingIcon,
@@ -353,6 +358,11 @@ export const Running = make(WorkoutRunIcon, 'Running');
 export const Hiking = make(HikingIcon, 'Hiking');
 export const Swimming = make(SwimmingIcon, 'Swimming');
 export const Walking = make(WalkingIcon, 'Walking');
+export const Yoga = make(YogaIcon, 'Yoga');
+export const Dumbbell = make(Dumbbell01Icon, 'Dumbbell');
+export const TennisBall = make(TennisBallIcon, 'TennisBall');
+export const Football = make(FootballIcon, 'Football');
+export const Kayak = make(KayakIcon, 'Kayak');
 export const Workout = make(WorkoutSportIcon, 'Workout');
 export const Hourglass = make(HourglassIcon, 'Hourglass');
 export const House = make(Home01Icon, 'House');

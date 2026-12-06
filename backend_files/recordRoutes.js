@@ -209,4 +209,18 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
   });
   app.put('/api/activities/:id', updateResource('activities'));
   app.delete('/api/activities/:id', deleteResource('activities'));
+  // Deletes many of the caller's activities at once (Settings > Data > Delete activities), all or none: one that is
+  // not theirs refuses the whole request. Ids that are already gone are skipped.
+  app.post('/api/activities/delete', async (req, res) => {
+      const ids = req.body && req.body.ids;
+      if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && id && id.length <= 200)) return res.status(400).json({ error: 'ids must be a list of activity ids' });
+      if (ids.length > MAX_ACTIVITY_BULK) return res.status(413).json({ error: `At most ${MAX_ACTIVITY_BULK} activities per request` });
+      try {
+          await withTransaction(async (client) => { for (const id of new Set(ids)) await guardedDelete(client, 'activities', id, req.user); });
+          res.json({ success: true, count: new Set(ids).size });
+      } catch (err) {
+          if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+          sendError(res, err, 500, 'Failed to delete activities');
+      }
+  });
 };

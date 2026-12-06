@@ -158,3 +158,22 @@ test('streams are checked for shape', async () => {
     ];
     for (const [i, s] of bad.entries()) assert.equal((await srv.api('POST', '/api/activities', { token: partner.token, body: activity(`bs${i}`, { streams: s }) })).status, 400, `case ${i}`);
 });
+
+test('deleting many activities at once: all the owner\'s or none', async () => {
+    await srv.api('POST', '/api/activities/bulk', { token: partner.token, body: [activity('p1'), activity('p2', { source: 'apple' }), activity('p3')] });
+    await srv.api('POST', '/api/activities', { token: admin.token, body: activity('x1') });
+    const list = async (token) => (await srv.api('GET', '/api/activities?fields=summary', { token })).json.map(a => a.id).sort();
+
+    // One that isn't theirs refuses the whole request.
+    assert.equal((await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: ['p1', 'x1'] } })).status, 403);
+    assert.deepEqual(await list(partner.token), ['p1', 'p2', 'p3']);
+    assert.deepEqual(await list(admin.token), ['x1']);
+
+    for (const body of [{}, { ids: 'p1' }, { ids: [1] }]) assert.equal((await srv.api('POST', '/api/activities/delete', { token: partner.token, body })).status, 400);
+    assert.equal((await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: Array.from({ length: 501 }, (_, i) => `n${i}`) } })).status, 413);
+
+    const done = await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: ['p1', 'p2', 'gone'] } });
+    assert.equal(done.status, 200);
+    assert.deepEqual(await list(partner.token), ['p3']);
+    assert.deepEqual(await list(admin.token), ['x1']);
+});

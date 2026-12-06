@@ -20,6 +20,7 @@ import type { Trip } from '../../../types';
 // The trip importer carries the file checks (zod); it loads when first opened.
 const TripImportSheet = lazy(() => import('../trips/TripImportSheet'));
 const ActivityImportSheet = lazy(() => import('./ActivityImportSheet'));
+const ActivityDeleteSheet = lazy(() => import('./ActivityDeleteSheet'));
 const StravaSheet = lazy(() => import('../activities/StravaSheet'));
 import { cn } from '../../../utils/cn';
 import { card, CANCEL_BTN, HoldSheet, PaneHeader } from './SettingsParts';
@@ -274,7 +275,7 @@ const RefreshSheet: React.FC<{ open: boolean; onClose: () => void; onDone: (mess
 };
 
 export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string) => void }> = ({ data, onNavigate }) => {
-    const [sheet, setSheet] = useState<'backup' | 'refresh' | 'wipe' | 'ai' | 'activities' | 'strava' | null>(null);
+    const [sheet, setSheet] = useState<'backup' | 'refresh' | 'wipe' | 'ai' | 'activities' | 'delete-activities' | 'strava' | null>(null);
     const [importing, setImporting] = useState<'closed' | 'open' | 'mounted'>('closed');
     const undo = useUndoToast();
     // The trips to import into: read when the importer opens, and again after an import.
@@ -339,10 +340,11 @@ export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string)
                 {
                     title: 'Hike, Bike, Run',
                     rows: [
-                        { id: 'import-activities', icon: Mountains, label: 'Import activities', detail: 'Strava export, FIT, GPX, TCX', onSelect: () => setSheet('activities') },
+                        { id: 'import-activities', icon: Mountains, label: 'Import activities', detail: 'Strava, Apple Health, FIT, GPX, TCX', onSelect: () => setSheet('activities') },
                         { id: 'strava', icon: ArrowsClockwise, label: 'Sync with Strava', detail: hasServer() ? 'Automatic' : 'Needs the server', onSelect: () => setSheet('strava') },
+                        { id: 'delete-activities', icon: Trash, label: 'Delete activities', detail: 'By source', tone: 'danger' as const, onSelect: () => setSheet('delete-activities') },
                     ],
-                    footer: 'Activities are private: only you see yours unless you share one. Importing or syncing again adds only what is new.',
+                    footer: 'Activities are private: only you see yours unless you share one. Importing or syncing again adds only what is new, and a workout from two sources is kept once.',
                 },
                 {
                     title: 'Lists',
@@ -379,7 +381,12 @@ export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string)
             {undo.host}
             {sheet === 'activities' ? (
                 <Suspense fallback={null}>
-                    <ActivityImportSheet open onClose={() => setSheet(null)} />
+                    <ActivityImportSheet open onClose={() => setSheet(null)} onDelete={() => setSheet('delete-activities')} />
+                </Suspense>
+            ) : null}
+            {sheet === 'delete-activities' ? (
+                <Suspense fallback={null}>
+                    <ActivityDeleteSheet open onClose={() => setSheet(null)} />
                 </Suspense>
             ) : null}
             {sheet === 'strava' ? (
