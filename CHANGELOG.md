@@ -54,6 +54,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   (or a file) is stored once. The activity already here stays as it is and takes what the other source adds: the
   watch's heart rate (also as a chart line on a phone recording), calories, a route it lacked. Each source's own
   figures are kept with it. This works in every import and in the Strava sync.
+- **Delete activities.** An activity's details card has **Delete activity**, and **Delete activities** (in the Import
+  sheet and Settings > Data) removes all of yours from one source (Strava export, Strava sync, Apple Health, files) or
+  all of them, for instance to import again from scratch. Nothing changes on Strava or in Apple Health.
 
 - **Leave is its own record.** Time off no longer hides inside trips: each member's leave is an entry with its own dates,
   day length, days worked, leave type, state and note, optionally linked to a trip (its dates can differ from the

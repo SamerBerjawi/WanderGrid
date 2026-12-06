@@ -14,11 +14,13 @@ import {
 } from '../../../utils/activityDetail';
 import { AreaChart } from '../../bklit/area-chart';
 import {
-    ArrowsClockwise, ArrowsMerge, Flag, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
+    ArrowsClockwise, ArrowsMerge, Flag, Trash, Heart, Hexagon, Info, Lightning, MapPin, Mountains, Speedometer, Trophy, X, type Icon,
 } from '../../ui/hugeicons';
 import { useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
 import { sportIcon } from './sportIcon';
+import { confirmDialog } from '../../../services/confirm';
+import { errorMessage, toast } from '../../../services/toast';
 import { compareSources, sourcesLine, type SourceComparison } from '../../../utils/activitySources';
 
 // The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
@@ -47,6 +49,12 @@ const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
 const ZONE_OPACITY = ['opacity-25', 'opacity-40', 'opacity-60', 'opacity-80', 'opacity-100'];
 const SPLITS_SHOWN = 10;
 
+/** The caller's own activity (local mode has no owners), so it may be deleted. */
+const isMine = (a: { ownerId?: string }) => {
+    if (!a.ownerId) return true;
+    try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id === a.ownerId; } catch { return false; }
+};
+
 const km = (m: number) => (m >= 10000 ? `${Math.round(m / 1000)} km` : `${(m / 1000).toFixed(1)} km`);
 
 const SectionTitle: React.FC<{ icon: Icon; skin: Skin; children: React.ReactNode; aside?: React.ReactNode }> = ({ icon: IconC, skin, children, aside }) => (
@@ -65,8 +73,9 @@ const Body: React.FC<{
     loadError: string | null;
     all: SportActivitySummary[];
     onClose: () => void;
+    onDeleted?: () => void;
     titleId: string;
-}> = ({ summary, full, loading, loadError, all, onClose, titleId }) => {
+}> = ({ summary, full, loading, loadError, all, onClose, onDeleted, titleId }) => {
     const act = full ?? summary;
     const group = sportGroup(act.sport);
     const skin = SKINS[group];
@@ -109,6 +118,25 @@ const Body: React.FC<{
     const facts = keyFacts(act);
     const title = act.name || `${partOfDay(act.startTime, act.timezone)} ${sportLabel(act.sport).toLowerCase()}`;
     const sources = compareSources(act);
+    const [deleting, setDeleting] = useState(false);
+    const remove = async () => {
+        const ok = await confirmDialog({
+            title: 'Delete this activity?',
+            message: `${title} goes, with its route, charts and explored hexes${act.alsoFrom?.length ? ', and what the other sources recorded for it' : ''}. Nothing changes on Strava or in Apple Health, so you can import it again.`,
+            confirmLabel: 'Delete',
+            danger: true,
+        });
+        if (!ok) return;
+        setDeleting(true);
+        try {
+            await dataService.deleteActivity(act.id);
+            toast.success('Activity deleted');
+            onDeleted?.();
+        } catch (e) {
+            toast.error(errorMessage(e, "Couldn't delete the activity."));
+            setDeleting(false);
+        }
+    };
     const track = full?.track;
     const note = full ? streamsNote(full) : null;
     const chips = [
@@ -245,6 +273,11 @@ const Body: React.FC<{
                     <Info size={18} className="mt-0.5 shrink-0" aria-hidden /> {note}
                 </p>
             ) : null}
+            {onDeleted && isMine(act) ? (
+                <button type="button" onClick={() => void remove()} disabled={deleting} className={cn('inline-flex min-h-11 items-center gap-2 self-start rounded-full border px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50', skin.ring)}>
+                    <Trash size={16} aria-hidden /> {deleting ? 'Deleting' : 'Delete activity'}
+                </button>
+            ) : null}
         </div>
     );
 };
@@ -361,7 +394,9 @@ export const ActivityDetail: React.FC<{
     /** Every activity the page has (the heart rate zones use the highest recorded heart rate). */
     all: SportActivitySummary[];
     onClose: () => void;
-}> = ({ activity, origin, all, onClose }) => {
+    /** Called after the member deleted the activity from the card; without it the card offers no delete. */
+    onDeleted?: () => void;
+}> = ({ activity, origin, all, onClose, onDeleted }) => {
     const mobile = useIsMobile();
     const reduce = useReducedMotion();
     const panelRef = useRef<HTMLDivElement>(null);
@@ -401,7 +436,7 @@ export const ActivityDetail: React.FC<{
     }, [open, mobile, onClose]);
 
     const skin = SKINS[activity ? sportGroup(activity.sport) : 'other'];
-    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} titleId={titleId} /> : null;
+    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} onDeleted={onDeleted} titleId={titleId} /> : null;
 
     if (mobile) {
         return (

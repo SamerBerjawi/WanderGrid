@@ -799,6 +799,14 @@ class DataService {
           }
       }
 
+      if (endpoint === '/activities/delete' && method === 'POST') {
+          const ids = new Set((body as { ids: string[] }).ids);
+          const list = getCachedStorage<any[]>(key('activities'), []);
+          setCachedStorage(key('activities'), list.filter((a: any) => !ids.has(a.id)));
+          try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['activities'] } })); } catch (e) {}
+          return { success: true, count: ids.size } as unknown as T;
+      }
+
       if (endpoint === '/activities/bulk' && method === 'POST') {
           const list = getCachedStorage<any[]>(key('activities'), []);
           const byId = new Map(list.map((i: any) => [i.id, i]));
@@ -1572,6 +1580,13 @@ class DataService {
     return (await this.versionedPut('activities', activity)) || activity;
   }
   async deleteActivity(id: string): Promise<void> { await this.fetch(`/activities/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  /** Deletes many of the caller's activities, 500 per request (each request all or none). */
+  async deleteActivities(ids: string[], onProgress?: (deleted: number) => void): Promise<void> {
+    for (let i = 0; i < ids.length; i += 500) {
+      await this.fetch('/activities/delete', { method: 'POST', body: JSON.stringify({ ids: ids.slice(i, i + 500) }) });
+      onProgress?.(Math.min(ids.length, i + 500));
+    }
+  }
 
   /* ----------------------------- leave entries ----------------------------- */
 
