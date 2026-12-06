@@ -4,7 +4,7 @@ import { MorphicNavbar } from '../kokonutui/split-nav';
 import SwitchButton from '../kokonutui/switch-button';
 import {
     Airplane, CalendarBlank, DotsThreeOutline, Gear, Globe, House, MapTrifold, SignOut, Suitcase, UserCircle, type Icon,
-    Hiking,
+    RunningShoes,
 } from '../ui/hugeicons';
 import type { User } from '../../types';
 import { RpSheet } from './ui';
@@ -34,7 +34,7 @@ export const SHELL_NAV: ShellNavItem[] = [
     { path: '/flights', label: 'Flights', icon: Airplane },
     { path: '/calendar', label: 'Calendar', icon: CalendarBlank },
     { path: '/atlas', label: 'Atlas', icon: Globe },
-    { path: '/activities', label: 'Hike, Bike, Run', shortLabel: 'Activities', icon: Hiking },
+    { path: '/activities', label: 'Moves', icon: RunningShoes },
     { path: '/map', label: 'Map', icon: MapTrifold },
 ];
 

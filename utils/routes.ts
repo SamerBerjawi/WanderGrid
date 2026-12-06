@@ -63,6 +63,7 @@ const NEW_STATIC: Record<string, { page: NewPage; to?: string }> = {
     '/atlas-new': { page: 'atlas', to: '/atlas' },
     '/activities': { page: 'activities' },
     '/hike-bike-run': { page: 'activities', to: '/activities' },
+    '/moves': { page: 'activities', to: '/activities' },
     '/calendar': { page: 'calendar' },
     '/vacation-calendar': { page: 'calendar' },
     '/calendar-new': { page: 'calendar', to: '/calendar' },

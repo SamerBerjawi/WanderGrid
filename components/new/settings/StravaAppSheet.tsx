@@ -60,7 +60,7 @@ export const StravaAppSheet: React.FC<{
             open={open}
             onClose={onClose}
             title="Strava"
-            subtitle="The workspace's Strava app. Each member then connects their own Strava account on Hike, Bike, Run."
+            subtitle="The workspace's Strava app. Each member then connects their own Strava account on Moves."
             footer={
                 <>
                     <button type="button" onClick={onClose} className={CANCEL_BTN}>Close</button>

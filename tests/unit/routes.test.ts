@@ -42,7 +42,7 @@ describe('legacy aliases keep resolving', () => {
 describe('-new URLs redirect to their canonical path', () => {
     it.each([
         ['/dashboard-new', '/dashboard'], ['/trips-new', '/trips'], ['/flights-new', '/flights'], ['/roadtrips-new', '/roadtrips'],
-        ['/map-new', '/map'], ['/atlas-new', '/atlas'], ['/hike-bike-run', '/activities'], ['/calendar-new', '/calendar'], ['/settings-new', '/settings'], ['/auth-new', '/'], ['/auth', '/'],
+        ['/map-new', '/map'], ['/atlas-new', '/atlas'], ['/hike-bike-run', '/activities'], ['/moves', '/activities'], ['/calendar-new', '/calendar'], ['/settings-new', '/settings'], ['/auth-new', '/'], ['/auth', '/'],
     ])('%s -> %s', (path, to) => {
         expect(page(path).redirectTo).toBe(to);
     });

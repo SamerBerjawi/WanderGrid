@@ -54,6 +54,8 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   (or a file) is stored once. The activity already here stays as it is and takes what the other source adds: the
   watch's heart rate (also as a chart line on a phone recording), calories, a route it lacked. Each source's own
   figures are kept with it. This works in every import and in the Strava sync.
+- **Hike, Bike, Run is now Moves**, with a running-shoes icon in the top bar; the page's heading reads "Run, Bike, Hike,
+  and More!". Its address stays /activities, and /moves opens it too.
 - **Delete activities.** An activity's details card has **Delete activity**, and **Delete activities** (in the Import
   sheet and Settings > Data) removes all of yours from one source (Strava export, Strava sync, Apple Health, files) or
   all of them, for instance to import again from scratch. Nothing changes on Strava or in Apple Health.
