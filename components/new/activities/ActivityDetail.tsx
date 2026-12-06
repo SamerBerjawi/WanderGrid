@@ -2,7 +2,7 @@ import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'rea
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Drawer } from 'vaul';
-import type { SportActivity, SportActivitySummary } from '../../../types';
+import type { SportActivity, SportActivitySource, SportActivitySummary } from '../../../types';
 import { dataService } from '../../../services/dataService';
 import { formatDate } from '../../../utils/formatters';
 import { formatDuration, sportGroup, sportLabel, type SportGroup } from '../../../utils/activityStats';
@@ -21,7 +21,7 @@ import { cn } from '../../../utils/cn';
 import { sportIcon } from './sportIcon';
 import { confirmDialog } from '../../../services/confirm';
 import { errorMessage, toast } from '../../../services/toast';
-import { compareSources, sourcesLine, type SourceComparison } from '../../../utils/activitySources';
+import { compareSources, list, sourceName, sourcesLine, sourcesOf, type SourceComparison } from '../../../utils/activitySources';
 
 // The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
 const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
@@ -50,6 +50,8 @@ const ZONE_OPACITY = ['opacity-25', 'opacity-40', 'opacity-60', 'opacity-80', 'o
 const SPLITS_SHOWN = 10;
 
 /** The caller's own activity (local mode has no owners), so it may be deleted. */
+const deleteBtn = 'inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50';
+
 const isMine = (a: { ownerId?: string }) => {
     if (!a.ownerId) return true;
     try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id === a.ownerId; } catch { return false; }
@@ -119,18 +121,28 @@ const Body: React.FC<{
     const title = act.name || `${partOfDay(act.startTime, act.timezone)} ${sportLabel(act.sport).toLowerCase()}`;
     const sources = compareSources(act);
     const [deleting, setDeleting] = useState(false);
-    const remove = async () => {
-        const ok = await confirmDialog({
-            title: 'Delete this activity?',
-            message: `${title} goes, with its route, charts and explored hexes${act.alsoFrom?.length ? ', and what the other sources recorded for it' : ''}. Nothing changes on Strava or in Apple Health, so you can import it again.`,
-            confirmLabel: 'Delete',
-            danger: true,
-        });
-        if (!ok) return;
+    const [choosing, setChoosing] = useState(false);
+    const recordedBy = sourcesOf(act);
+    /** With a source, only what it recorded goes; the activity stays with the others (D-12). */
+    const remove = async (source?: SportActivitySource) => {
+        if (!source) {
+            const ok = await confirmDialog({
+                title: 'Delete this activity?',
+                message: `${title} goes, with its route, charts and explored hexes${recordedBy.length > 1 ? `, for every source (${sourcesLine(act)})` : ''}. Nothing changes on Strava or in Apple Health, so you can import it again.`,
+                confirmLabel: 'Delete',
+                danger: true,
+            });
+            if (!ok) return;
+        }
         setDeleting(true);
         try {
-            await dataService.deleteActivity(act.id);
-            toast.success('Activity deleted');
+            if (source) {
+                await dataService.deleteActivities([act.id], undefined, source);
+                toast.success(`Removed ${sourceName(source)}; the activity stays with ${list(recordedBy.filter(s => s !== source).map(sourceName))}`);
+            } else {
+                await dataService.deleteActivity(act.id);
+                toast.success('Activity deleted');
+            }
             onDeleted?.();
         } catch (e) {
             toast.error(errorMessage(e, "Couldn't delete the activity."));
@@ -274,9 +286,28 @@ const Body: React.FC<{
                 </p>
             ) : null}
             {onDeleted && isMine(act) ? (
-                <button type="button" onClick={() => void remove()} disabled={deleting} className={cn('inline-flex min-h-11 items-center gap-2 self-start rounded-full border px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50', skin.ring)}>
-                    <Trash size={16} aria-hidden /> {deleting ? 'Deleting' : 'Delete activity'}
-                </button>
+                choosing ? (
+                    <div role="group" aria-label="What to delete" className={cn('flex flex-col gap-3 rounded-2xl p-4', skin.panel)}>
+                        <p className="text-sm">{`${sourcesLine(act)} ${recordedBy.length === 2 ? 'both' : 'all'} recorded this workout. Remove one source and the activity stays with the other${recordedBy.length > 2 ? 's' : ''}, or delete it completely.`}</p>
+                        <div className="flex flex-wrap gap-2">
+                            {recordedBy.map(s => (
+                                <button key={s} type="button" onClick={() => void remove(s)} disabled={deleting} className={cn(deleteBtn, skin.ring)}>
+                                    {`Remove ${sourceName(s)}`}
+                                </button>
+                            ))}
+                            <button type="button" onClick={() => void remove()} disabled={deleting} className={cn(deleteBtn, skin.ring)}>
+                                <Trash size={16} aria-hidden /> Delete completely
+                            </button>
+                            <button type="button" onClick={() => setChoosing(false)} disabled={deleting} className={cn(deleteBtn, 'border-transparent underline-offset-4 hover:underline')}>
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                ) : (
+                    <button type="button" onClick={() => (recordedBy.length > 1 ? setChoosing(true) : void remove())} disabled={deleting} className={cn(deleteBtn, 'self-start', skin.ring)}>
+                        <Trash size={16} aria-hidden /> {deleting ? 'Deleting' : 'Delete activity'}
+                    </button>
+                )
             ) : null}
         </div>
     );
