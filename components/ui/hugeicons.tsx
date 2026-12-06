@@ -136,6 +136,7 @@ import {
   HikingIcon,
   SwimmingIcon,
   WalkingIcon,
+  RunningShoesIcon,
   YogaIcon,
   Dumbbell01Icon,
   TennisBallIcon,
@@ -358,6 +359,7 @@ export const Running = make(WorkoutRunIcon, 'Running');
 export const Hiking = make(HikingIcon, 'Hiking');
 export const Swimming = make(SwimmingIcon, 'Swimming');
 export const Walking = make(WalkingIcon, 'Walking');
+export const RunningShoes = make(RunningShoesIcon, 'RunningShoes');
 export const Yoga = make(YogaIcon, 'Yoga');
 export const Dumbbell = make(Dumbbell01Icon, 'Dumbbell');
 export const TennisBall = make(TennisBallIcon, 'TennisBall');

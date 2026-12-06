@@ -110,7 +110,7 @@ export const ActivitiesNew: React.FC = () => {
 
     const header = (
         <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Hike, Bike, Run</h1>
+            <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Run, Bike, Hike, and More!</h1>
             <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => setStravaOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
                     <ArrowsClockwise size={16} aria-hidden /> Strava

@@ -338,7 +338,7 @@ export const DataPane: React.FC<{ data: SettingsData; onNavigate: (path: string)
                     footer: 'Plan a whole trip with ChatGPT, Claude or another AI assistant, then import it as a trip: days, stays to consider, transport and a budget estimate. Nothing is marked as booked.',
                 },
                 {
-                    title: 'Hike, Bike, Run',
+                    title: 'Moves',
                     rows: [
                         { id: 'import-activities', icon: Mountains, label: 'Import activities', detail: 'Strava, Apple Health, FIT, GPX, TCX', onSelect: () => setSheet('activities') },
                         { id: 'strava', icon: ArrowsClockwise, label: 'Sync with Strava', detail: hasServer() ? 'Automatic' : 'Needs the server', onSelect: () => setSheet('strava') },
