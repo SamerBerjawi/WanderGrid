@@ -11,6 +11,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export const importSummary = (r: ImportReport): string => {
     const parts = [`Added ${plural(r.added, 'activity', 'activities')}.`];
     if (r.alreadyThere) parts.push(`${plural(r.alreadyThere, 'was', 'were')} already here.`);
+    if (r.enriched) parts.push(`${plural(r.enriched, 'of those now has', 'of those now have')} charts and splits.`);
     if (r.withoutRoute) parts.push(`${plural(r.withoutRoute, 'has', 'have')} no route (indoor or entered by hand).`);
     if (r.failed.length) parts.push(`${plural(r.failed.length, 'file', 'files')} couldn't be read.`);
     return parts.join(' ');

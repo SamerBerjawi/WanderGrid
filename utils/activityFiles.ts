@@ -7,6 +7,7 @@ import { gunzipSync, strFromU8 } from 'fflate';
 import type { SportActivity, SportActivitySource } from '../types';
 import { compactTrack, isValidPoint, summarizeTrack, type TrackPoint } from './activityTrack';
 import { activityCells } from './activityCells';
+import { buildStreams } from './activityStreams';
 
 export interface ParsedActivity {
     sport: string;
@@ -119,6 +120,8 @@ export const parseGpx = (text: string): ParsedActivity => {
         t: time(textOf(el, 'time')),
         ele: num(textOf(el, 'ele')),
         hr: num(textOf(el, 'hr')),
+        cad: num(textOf(el, 'cad')),
+        pw: num(textOf(el, 'power')),
     })).filter(isValidPoint);
     return {
         sport: normalizeSport(trk ? textOf(trk, 'type') : undefined),
@@ -145,6 +148,8 @@ export const parseTcx = (text: string): ParsedActivity => {
             t: time(textOf(tp, 'Time')),
             ele: num(textOf(tp, 'AltitudeMeters')),
             hr: hrEl ? num(textOf(hrEl, 'Value')) : undefined,
+            cad: num(textOf(tp, 'Cadence')) ?? num(textOf(tp, 'RunCadence')),
+            pw: num(textOf(tp, 'Watts')),
         });
     }
     const laps = all(activity, 'Lap');
@@ -192,9 +197,9 @@ const BASE: Record<number, [number, Reader]> = {
 // The "no value" marker of each base type.
 const INVALID: Record<number, number> = { 0x00: 0xff, 0x01: 0x7f, 0x02: 0xff, 0x03: 0x7fff, 0x04: 0xffff, 0x05: 0x7fffffff, 0x06: 0xffffffff, 0x0a: 0, 0x0b: 0, 0x0c: 0, 0x0d: 0xff };
 const RECORD = 20, SESSION = 18, SPORT = 12;
-// The fields read per message: record (position, altitude, heart rate, time), session (totals), sport (sport, name).
+// The fields read per message: record (position, altitude, heart rate, cadence, power, time), session (totals), sport (sport, name).
 const WANTED: Record<number, Set<number>> = {
-    [RECORD]: new Set([0, 1, 2, 3, 78, 253]),
+    [RECORD]: new Set([0, 1, 2, 3, 4, 7, 78, 253]),
     [SESSION]: new Set([2, 5, 7, 8, 9, 11, 16, 17, 22]),
     [SPORT]: new Set([0, 3]),
 };
@@ -291,6 +296,8 @@ export const parseFit = (bytes: Uint8Array): ParsedActivity => {
                     t: ts !== undefined ? (ts + FIT_EPOCH_S) * 1000 : undefined,
                     ele: alt !== undefined ? alt / 5 - 500 : undefined,
                     hr: n(3),
+                    cad: n(4),
+                    pw: n(7),
                 });
             }
         } else if (def.global === SESSION) {
@@ -370,6 +377,7 @@ export const toSportActivity = (
         track: track || undefined,
         bbox: s.bbox,
         cells: track ? activityCells(track) : undefined,
+        streams: buildStreams(parsed.points),
     }) as SportActivity;
 };
 

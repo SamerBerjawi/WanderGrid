@@ -13,6 +13,10 @@ export interface TrackPoint {
     ele?: number;
     /** Heart rate in beats per minute. */
     hr?: number;
+    /** Cadence: revolutions (rides) or steps of one foot (runs) per minute, as devices record it. */
+    cad?: number;
+    /** Power in watts. */
+    pw?: number;
 }
 
 export interface TrackSummary {

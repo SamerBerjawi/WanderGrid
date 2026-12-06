@@ -195,6 +195,18 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
           sendError(res, err, 500, 'Failed to save activities');
       }
   });
+  // One whole activity (track and streams) for its detail view. A record the caller may not read is "not found",
+  // so the answer does not tell whether someone else's private activity exists.
+  app.get('/api/activities/:id', async (req, res) => {
+      try {
+          const { rows } = await pool.query('SELECT data FROM activities WHERE id = $1', [req.params.id]);
+          const rec = rows[0] && rows[0].data;
+          if (!rec || !OWNERSHIP.activities.canRead(rec, req.user)) return res.status(404).json({ error: 'Activity not found' });
+          res.json(rec);
+      } catch (err) {
+          sendError(res, err, 500, 'Failed to retrieve the activity');
+      }
+  });
   app.put('/api/activities/:id', updateResource('activities'));
   app.delete('/api/activities/:id', deleteResource('activities'));
 };

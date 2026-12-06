@@ -117,3 +117,44 @@ test('activities go into backups and come back on restore', async () => {
     const { rows } = await srv.pool.query('SELECT data FROM activities');
     assert.deepEqual(rows.map(r => r.data.id), ['kept']);
 });
+
+// Made-up streams: three samples along the same fake line.
+const streams = (extra = {}) => ({ v: 1, d: [0, 500, 1000], t: [0, 160, 330], m: [0, 160, 320], e: [10, null, 14], hr: [140, 150, null], p: '??_ibE_ibE', ...extra });
+
+test('one activity reads whole, with its streams; lists leave the streams out', async () => {
+    await srv.api('POST', '/api/activities', { token: partner.token, body: activity('s1', { streams: streams() }) });
+    const one = await srv.api('GET', '/api/activities/s1', { token: partner.token });
+    assert.equal(one.status, 200);
+    assert.deepEqual(one.json.streams, streams());
+    assert.equal(one.json.track, '??_ibE_ibE');
+    for (const fields of ['summary', 'cells', 'map']) {
+        const list = (await srv.api('GET', `/api/activities?fields=${fields}`, { token: partner.token })).json;
+        assert.equal(list[0].streams, undefined, fields);
+        assert.equal(list[0].hasStreams, true, fields);
+    }
+});
+
+test("someone else's private activity is not found, a shared one is", async () => {
+    await srv.api('POST', '/api/activities', { token: partner.token, body: activity('hidden') });
+    await srv.api('POST', '/api/activities', { token: partner.token, body: activity('seen', { shared: true }) });
+    assert.equal((await srv.api('GET', '/api/activities/hidden', { token: admin.token })).status, 404);
+    assert.equal((await srv.api('GET', '/api/activities/nope', { token: partner.token })).status, 404);
+    assert.equal((await srv.api('GET', '/api/activities/seen', { token: admin.token })).status, 200);
+    assert.equal((await srv.api('GET', '/api/activities/hidden')).status, 401);
+});
+
+test('streams are checked for shape', async () => {
+    const bad = [
+        streams({ v: 2 }),
+        streams({ d: [0] }),
+        streams({ d: Array(2001).fill(0) }),
+        streams({ t: [0, 1] }),
+        streams({ t: [0, null, 2] }),
+        streams({ hr: [1, 'x', 2] }),
+        streams({ speed: [1, 2, 3] }),
+        streams({ toString: [1, 2, 3] }),
+        streams({ p: 'x'.repeat(40001) }),
+        [1, 2, 3],
+    ];
+    for (const [i, s] of bad.entries()) assert.equal((await srv.api('POST', '/api/activities', { token: partner.token, body: activity(`bs${i}`, { streams: s }) })).status, 400, `case ${i}`);
+});

@@ -1520,11 +1520,22 @@ class DataService {
     const fields = options.map ? 'map' : options.cells ? 'cells' : options.summary ? 'summary' : '';
     const list = (await this.fetch<any[]>(fields && this._useApi ? `/activities?fields=${fields}` : '/activities')) || [];
     if (!fields || this._useApi) return list;
-    return list.map(({ track, cells, ...rest }: SportActivity) => ({
-      ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0,
+    return list.map(({ track, cells, streams, ...rest }: SportActivity) => ({
+      ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0, hasStreams: !!(streams && streams.d?.length > 1),
       ...(options.cells ? { cells: cells || [] } : {}),
       ...(options.map ? { mapTrack: mapTrackOf(track) } : {}),
     }));
+  }
+  /** One whole activity, with its track and streams (the detail view); null when it is gone or not the caller's to see. */
+  async getActivity(id: string): Promise<SportActivity | null> {
+    if (this._useApi) {
+      try { return (await this.fetch<SportActivity>(`/activities/${encodeURIComponent(id)}`)) || null; } catch (e) {
+        if (e instanceof Error && /not found|404/i.test(e.message)) return null;
+        throw e;
+      }
+    }
+    const list = ((await this.fetch<SportActivity[]>('/activities')) || []) as SportActivity[];
+    return list.find(a => a.id === id) || null;
   }
   async addActivity(activity: SportActivity): Promise<SportActivity> {
     const saved = await this.fetch<SportActivity>('/activities', { method: 'POST', body: JSON.stringify(activity) });
