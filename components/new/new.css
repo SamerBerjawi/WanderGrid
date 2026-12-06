@@ -166,3 +166,33 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Moves: the activity card's figure colours (UI decision 348). The card is the sport's colour, so inside it the
+ * figure colours, the chart's ticks and grid, and the bar tracks are re-tuned per card: deep hues on the light mustard
+ * card, bright hues on the rust, green and ink cards. Set on the card's content, never on the card itself (its own
+ * background is one of these tokens).
+ */
+.rp-hues-mustard {
+  --rp-navy: 46 70 140; --rp-sea: 16 100 122; --rp-green: 34 86 70; --rp-rust: 180 52 18;
+  --rp-plum: 110 56 98; --rp-ochre: 118 84 0; --rp-mustard: 118 84 0;
+  --rp-surface: 240 201 76; --rp-ink: 24 26 26; --rp-muted: 89 79 46; --rp-line: 208 175 68; --rp-inset: 214 177 66;
+  --rp-dot-ink: 255 255 255;
+}
+.rp-hues-rust, .rp-hues-green, .rp-hues-ink {
+  --rp-navy: 170 190 255; --rp-sea: 130 215 235; --rp-green: 150 225 195; --rp-rust: 255 170 140;
+  --rp-plum: 240 180 225; --rp-ochre: 255 215 110; --rp-mustard: 255 215 110;
+  --rp-ink: 255 255 255; --rp-dot-ink: 24 26 26;
+}
+.rp-hues-rust { --rp-surface: 199 68 30; --rp-muted: 243 218 210; --rp-line: 226 140 115; --rp-inset: 170 52 20; }
+.rp-hues-green { --rp-surface: 44 93 79; --rp-muted: 213 225 220; --rp-line: 110 150 138; --rp-inset: 32 70 58; }
+:root.dark .rp-hues-green { --rp-surface: 59 116 100; --rp-inset: 44 92 78; }
+.rp-hues-ink { --rp-surface: 24 26 26; --rp-muted: 190 192 190; --rp-line: 75 78 76; --rp-inset: 10 11 11; }
+/* In dark mode the ink card is light, so it takes the deep hues. */
+:root.dark .rp-hues-ink {
+  --rp-navy: 46 70 140; --rp-sea: 16 100 122; --rp-green: 34 86 70; --rp-rust: 180 52 18;
+  --rp-plum: 110 56 98; --rp-ochre: 118 84 0; --rp-mustard: 118 84 0;
+  --rp-surface: 241 238 232; --rp-ink: 24 26 26; --rp-muted: 85 87 85; --rp-line: 205 202 196; --rp-inset: 218 215 208;
+  --rp-dot-ink: 255 255 255;
+}
+.rp-hue-dot { color: rgb(var(--rp-dot-ink)); }

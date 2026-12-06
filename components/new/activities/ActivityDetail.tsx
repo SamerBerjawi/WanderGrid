@@ -36,13 +36,13 @@ const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
 
 export interface ActivityOrigin { x: number; y: number; width: number }
 
-interface Skin { card: string; muted: string; panel: string; line: string; ring: string; bar: string }
+interface Skin { card: string; muted: string; panel: string; line: string; ring: string; bar: string; /** Re-tunes the figure colours for this card (new.css). */ hues: string }
 const SKINS: Record<SportGroup, Skin> = {
-    run: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10', line: 'border-rp-on-mustard/15', ring: 'border-rp-on-mustard/30 hover:bg-rp-on-mustard/10', bar: 'bg-rp-on-mustard' },
-    ride: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
-    hike: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper' },
-    swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
-    other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink' },
+    run: { card: 'bg-rp-mustard text-rp-on-mustard', muted: 'text-rp-on-mustard/70', panel: 'bg-rp-on-mustard/10', line: 'border-rp-on-mustard/15', ring: 'border-rp-on-mustard/30 hover:bg-rp-on-mustard/10', bar: 'bg-rp-on-mustard', hues: 'rp-hues-mustard' },
+    ride: { card: 'bg-rp-rust text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper', hues: 'rp-hues-rust' },
+    hike: { card: 'bg-rp-green text-rp-paper', muted: 'text-rp-paper/80', panel: 'bg-rp-paper/15', line: 'border-rp-paper/20', ring: 'border-rp-paper/35 hover:bg-rp-paper/15', bar: 'bg-rp-paper', hues: 'rp-hues-green' },
+    swim: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink', hues: 'rp-hues-ink' },
+    other: { card: 'bg-rp-ink text-rp-on-ink', muted: 'text-rp-on-ink/70', panel: 'bg-rp-on-ink/10', line: 'border-rp-on-ink/15', ring: 'border-rp-on-ink/30 hover:bg-rp-on-ink/10', bar: 'bg-rp-on-ink', hues: 'rp-hues-ink' },
 };
 const SOURCE_LABEL: Record<string, string> = { export: 'From the Strava export', strava: 'Synced from Strava', file: 'Imported file', apple: 'From Apple Health', manual: 'Added by hand' };
 const ZONE_NAMES = ['Recovery', 'Endurance', 'Tempo', 'Threshold', 'Maximum'];
@@ -52,12 +52,11 @@ const ZONE_FILL = ['bg-rp-navy', 'bg-rp-sea', 'bg-rp-green', 'bg-rp-mustard', 'b
 /**
  * One colour per kind of figure, the same in the key figures, the chart titles and the charts (UI decision 348):
  * time navy, pace and speed sea, climb and elevation green, heart rate rust, calories and cadence plum, power
- * ochre. Charts, splits, zones and best efforts sit on surface panels so the colours read on every sport's card.
+ * ochre. They sit on the card's own tint; each card re-tunes them (`rp-hues-*` in new.css) so they read on its colour.
  */
 type Hue = 'navy' | 'sea' | 'green' | 'rust' | 'mustard' | 'plum' | 'ochre';
 const HUE_DOT: Record<Hue, string> = {
-    navy: 'bg-rp-navy text-rp-paper', sea: 'bg-rp-sea text-rp-paper', green: 'bg-rp-green text-rp-paper', rust: 'bg-rp-rust text-rp-paper',
-    mustard: 'bg-rp-mustard text-rp-on-mustard', plum: 'bg-rp-plum text-rp-paper', ochre: 'bg-rp-ochre text-rp-paper',
+    navy: 'bg-rp-navy', sea: 'bg-rp-sea', green: 'bg-rp-green', rust: 'bg-rp-rust', mustard: 'bg-rp-mustard', plum: 'bg-rp-plum', ochre: 'bg-rp-ochre',
 };
 const FACT_STYLE: Record<string, { icon: Icon; hue: Hue }> = {
     'Moving time': { icon: Clock, hue: 'navy' },
@@ -69,11 +68,9 @@ const FACT_STYLE: Record<string, { icon: Icon; hue: Hue }> = {
     'Max heart rate': { icon: Pulse, hue: 'rust' },
     Calories: { icon: Flame, hue: 'plum' },
 };
-/** A surface panel inside the card: ink text on the page's surface colour, so chart colours keep their contrast. */
-const PANE = 'bg-rp-surface text-rp-ink';
-/** A small filled circle with an icon, in a figure's colour (a paper ring keeps it apart from a card of the same colour). */
+/** A small filled circle with an icon, in a figure's colour. */
 const HueDot: React.FC<{ icon: Icon; hue: Hue; size?: 'sm' | 'md' }> = ({ icon: IconC, hue, size = 'md' }) => (
-    <span className={cn('inline-flex shrink-0 items-center justify-center rounded-full ring-2 ring-rp-paper/40', HUE_DOT[hue], size === 'sm' ? 'size-6' : 'size-9')} aria-hidden>
+    <span className={cn('rp-hue-dot inline-flex shrink-0 items-center justify-center rounded-full', HUE_DOT[hue], size === 'sm' ? 'size-6' : 'size-9')} aria-hidden>
         <IconC size={size === 'sm' ? 13 : 17} />
     </span>
 );
@@ -215,7 +212,7 @@ const Body: React.FC<{
             ) : null}
 
             {facts.length ? (
-                <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-4 rounded-rp-tile p-4 sm:grid-cols-3', skin.panel)}>
+                <dl className={cn('grid grid-cols-2 gap-x-3 gap-y-4 rounded-rp-tile p-4 sm:grid-cols-3', skin.panel, skin.hues)}>
                     {facts.map(f => {
                         const look = FACT_STYLE[f.label];
                         return (
@@ -259,9 +256,9 @@ const Body: React.FC<{
             ) : null}
 
             {charts.map(c => (
-                <section key={c.key} className="flex flex-col gap-2">
+                <section key={c.key} className={cn('flex flex-col gap-2', skin.hues)}>
                     <SectionTitle icon={c.icon} skin={skin} aside={c.aside} hue={c.hue}>{c.title}</SectionTitle>
-                    <div className={cn('rounded-rp-tile px-3 pt-1 pb-2', PANE)}>
+                    <div className={cn('rounded-rp-tile px-3 pt-1 pb-2', skin.panel)}>
                         <AreaChart
                             x={streams!.d}
                             y={c.values}
@@ -282,7 +279,7 @@ const Body: React.FC<{
             ))}
 
             {derived && derived.splits.length > 1 ? (
-                <section className="flex flex-col gap-2">
+                <section className={cn('flex flex-col gap-2', skin.hues)}>
                     <SectionTitle icon={Flag} skin={skin} hue="sea" aside={`${derived.splits.length} ${style === 'swim' ? '× 100 m' : '× 1 km'}`}>Splits</SectionTitle>
                     <SplitList splits={allSplits ? derived.splits : derived.splits.slice(0, SPLITS_SHOWN)} best={derived.splits} skin={skin} style={style} />
                     {derived.splits.length > SPLITS_SHOWN ? (
@@ -294,19 +291,19 @@ const Body: React.FC<{
             ) : null}
 
             {derived?.zones && derived.zones.some(z => z > 0) ? (
-                <section className="flex flex-col gap-2">
+                <section className={cn('flex flex-col gap-2', skin.hues)}>
                     <SectionTitle icon={Heart} skin={skin} hue="rust" aside={`of ${derived.zoneMax} bpm`}>Heart rate zones</SectionTitle>
                     <Zones zones={derived.zones} skin={skin} />
                 </section>
             ) : null}
 
             {derived && derived.efforts.length ? (
-                <section className="flex flex-col gap-2">
+                <section className={cn('flex flex-col gap-2', skin.hues)}>
                     <SectionTitle icon={Trophy} skin={skin} hue="ochre">Best efforts</SectionTitle>
-                    <dl className={cn('grid grid-cols-2 gap-3 rounded-rp-tile p-4 sm:grid-cols-4', PANE)}>
+                    <dl className={cn('grid grid-cols-2 gap-3 rounded-rp-tile p-4 sm:grid-cols-4', skin.panel)}>
                         {derived.efforts.map(e => (
                             <div key={e.label} className="min-w-0 border-l-2 border-rp-ochre pl-3">
-                                <dt className="text-xs text-rp-muted">{e.label}</dt>
+                                <dt className={cn('text-xs', skin.muted)}>{e.label}</dt>
                                 <dd className="rp-tabular text-sm font-semibold">{formatClock(e.timeS)}</dd>
                             </div>
                         ))}
@@ -407,12 +404,12 @@ const Sources: React.FC<{ sources: SourceComparison; skin: Skin }> = ({ sources,
  * Splits as rows: the number, the pace or time, a bar as long as the split is fast (sea; the fastest split mustard), the
  * climb (ochre up, sea down) and the heart rate (rust).
  */
-const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: ReturnType<typeof speedStyle> }> = ({ splits, best, style }) => {
+const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: ReturnType<typeof speedStyle> }> = ({ splits, best, skin, style }) => {
     const speeds = best.filter(s => s.timeS > 0).map(s => s.distanceM / s.timeS);
     const fastest = Math.max(...speeds, 0.0001);
     const slowest = Math.min(...speeds, fastest);
     return (
-        <ol className={cn('flex flex-col rounded-rp-tile px-3', PANE)}>
+        <ol className={cn('flex flex-col rounded-rp-tile px-3', skin.panel)}>
             {splits.map(s => {
                 const v = s.timeS > 0 ? s.distanceM / s.timeS : 0;
                 const top = speeds.length > 1 && v === fastest;
@@ -420,11 +417,11 @@ const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: R
                 const share = fastest > slowest ? 0.33 + (0.67 * (v - slowest)) / (fastest - slowest) : 1;
                 const climb = s.elevationDeltaM;
                 return (
-                    <li key={s.index} className="grid grid-cols-[2rem_5.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 border-t border-rp-line py-2 text-sm first:border-t-0 sm:grid-cols-[2rem_6.5rem_minmax(0,1fr)_4rem_4.5rem]">
-                        <span className="rp-tabular text-xs text-rp-muted">{s.distanceM < (style === 'swim' ? 95 : 950) ? `${(s.distanceM / (style === 'swim' ? 100 : 1000)).toFixed(1)}` : s.index}</span>
+                    <li key={s.index} className={cn('grid grid-cols-[2rem_5.5rem_minmax(0,1fr)_3.5rem_3.5rem] items-center gap-2 border-t py-2 text-sm first:border-t-0 sm:grid-cols-[2rem_6.5rem_minmax(0,1fr)_4rem_4.5rem]', skin.line)}>
+                        <span className={cn('rp-tabular text-xs', skin.muted)}>{s.distanceM < (style === 'swim' ? 95 : 950) ? `${(s.distanceM / (style === 'swim' ? 100 : 1000)).toFixed(1)}` : s.index}</span>
                         <span className={cn('rp-tabular font-semibold', top && 'text-rp-ochre')}>{formatSpeed(v, style).replace(/ \/(km|100 m)$/, '')}{top ? <span className="sr-only"> (fastest)</span> : null}</span>
                         <span className="h-2 overflow-hidden rounded-full bg-rp-inset" aria-hidden><span className={cn('block h-full rounded-full', top ? 'bg-rp-mustard' : 'bg-rp-sea')} style={{ width: `${Math.round(share * 100)}%` }} /></span>
-                        <span className={cn('rp-tabular text-right text-xs', climb === undefined || climb === 0 ? 'text-rp-muted' : climb > 0 ? 'text-rp-ochre' : 'text-rp-sea')}>{climb !== undefined ? `${climb > 0 ? '+' : ''}${climb} m` : ''}</span>
+                        <span className={cn('rp-tabular text-right text-xs', climb === undefined || climb === 0 ? skin.muted : climb > 0 ? 'text-rp-ochre' : 'text-rp-sea')}>{climb !== undefined ? `${climb > 0 ? '+' : ''}${climb} m` : ''}</span>
                         <span className="rp-tabular text-right text-xs text-rp-rust">{s.avgHeartRate ? `${s.avgHeartRate} bpm` : ''}</span>
                     </li>
                 );
@@ -434,11 +431,11 @@ const SplitList: React.FC<{ splits: Split[]; best: Split[]; skin: Skin; style: R
 };
 
 /** Time in each heart rate zone: one stacked bar, then a row per zone with its own bar, cool to hot. */
-const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones }) => {
+const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones, skin }) => {
     const total = zones.reduce((a, b) => a + b, 0) || 1;
     const most = Math.max(...zones, 1);
     return (
-        <div className={cn('flex flex-col gap-3 rounded-rp-tile p-4', PANE)}>
+        <div className={cn('flex flex-col gap-3 rounded-rp-tile p-4', skin.panel)}>
             <div className="flex h-3 gap-0.5 overflow-hidden rounded-full" aria-hidden>
                 {zones.map((z, i) => (z > 0 ? <span key={i} className={cn('h-full', ZONE_FILL[i])} style={{ width: `${(z / total) * 100}%` }} /> : null))}
             </div>
@@ -449,7 +446,7 @@ const Zones: React.FC<{ zones: number[]; skin: Skin }> = ({ zones }) => {
                         <span className="truncate">Z{i + 1} {ZONE_NAMES[i]}</span>
                         <span className="h-1.5 overflow-hidden rounded-full bg-rp-inset" aria-hidden><span className={cn('block h-full rounded-full', ZONE_FILL[i])} style={{ width: `${(z / most) * 100}%` }} /></span>
                         <span className="rp-tabular font-semibold">{formatDuration(z)}</span>
-                        <span className="rp-tabular text-right text-xs text-rp-muted">{Math.round((z / total) * 100)}%</span>
+                        <span className={cn('rp-tabular text-right text-xs', skin.muted)}>{Math.round((z / total) * 100)}%</span>
                     </li>
                 ))}
             </ul>
