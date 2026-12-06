@@ -213,6 +213,25 @@ describe('importAppleHealth', () => {
         expect(walk.streams?.hr?.filter(v => v !== null).length).toBeGreaterThan(0);
         expect(saved[1]).toMatchObject({ sport: 'Yoga', movingTimeS: 1800, calories: 90, avgHeartRate: 95, maxHeartRate: 121 });
         expect(saved[1].track).toBeUndefined();
+        // The Strava run is kept once, with the Health copy's figures beside its own.
+        const merged = save.mock.calls[1][0];
+        expect(merged.map(a => a.id)).toEqual(['strava-77']);
+        expect(merged[0].alsoFrom).toEqual([{ id: 'apple-1777870830-run', source: 'apple', sport: 'Run', startTime: '2026-05-04T05:00:30.000Z', distanceM: 8000, movingTimeS: 2400, elapsedTimeS: 2430, hasTrack: false, hasStreams: false }]);
+        expect(merged[0].filledFrom).toEqual({ movingTimeS: 'apple' });
+    });
+
+    it('merges into a workout taken earlier in the same export, and a re-import adds nothing', async () => {
+        vi.spyOn(dataService, 'getActivities').mockResolvedValue([]);
+        const save = vi.spyOn(dataService, 'saveActivities').mockResolvedValue();
+        await importAppleHealth(asFile(archive()));
+        const first = save.mock.calls[0][0];
+        expect(first.map(a => a.id)).toEqual(['apple-1777707000-walk', 'apple-1777824000-yoga', 'apple-1777870830-run', 'apple-1777957200-fencing']);
+        vi.restoreAllMocks();
+        vi.spyOn(dataService, 'getActivities').mockResolvedValue(first.map(a => ({ ...a, hasTrack: !!a.track, cellCount: 0 })) as never);
+        const again = vi.spyOn(dataService, 'saveActivities').mockResolvedValue();
+        const report = await importAppleHealth(asFile(archive()));
+        expect(report).toMatchObject({ added: 0, alreadyThere: 4, matched: 0 });
+        expect(again.mock.calls.flatMap(c => c[0])).toEqual([]);
     });
 
     it('says so when the archive is not a Health export', async () => {

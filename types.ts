@@ -641,7 +641,7 @@ export interface StravaStatus {
     /** YYYY-MM-DD: activities from this day on are synced. */
     syncFrom: string | null;
     lastSyncAt: string | null;
-    lastResult: { added: number; alreadyThere: number; at: string } | null;
+    lastResult: { added: number; alreadyThere: number; /** Merged into an activity from another source (D-12). */ matched?: number; at: string } | null;
     lastError: string | null;
     syncing: boolean;
     /** A backfill paused for Strava's rate limit and carries on by itself. */
@@ -697,9 +697,38 @@ export interface SportActivity {
   cells?: string[];
   /** What the recording held along the way, resampled for charts and splits (only from imported files). */
   streams?: ActivityStreams;
+  /** The same workout as other sources recorded it (D-12): it is stored once, here, with their figures kept. */
+  alsoFrom?: ActivitySourceCopy[];
+  /** What this activity took from another source because it had none itself (a total, the route, the streams, a heart-rate line). */
+  filledFrom?: Partial<Record<ActivityFillable, SportActivitySource>>;
   shared?: boolean;
   version?: number;
   updatedAt?: string;
+}
+
+/** What a merged duplicate can fill in on an activity (D-12). */
+export type ActivityFillable = 'distanceM' | 'movingTimeS' | 'elapsedTimeS' | 'elevationGainM' | 'avgHeartRate' | 'maxHeartRate' | 'calories' | 'track' | 'streams' | 'heartRateLine';
+
+/** Hike, Bike, Run (D-12): another source's copy of a stored activity's workout, with its own figures. */
+export interface ActivitySourceCopy {
+  /** The id the activity would have had from that source (strava-123, apple-…), so a re-import knows it. */
+  id: string;
+  source: SportActivitySource;
+  externalId?: string;
+  name?: string;
+  sport: string;
+  startTime: string;
+  distanceM?: number;
+  movingTimeS?: number;
+  elapsedTimeS?: number;
+  elevationGainM?: number;
+  avgHeartRate?: number;
+  maxHeartRate?: number;
+  calories?: number;
+  hasTrack?: boolean;
+  hasStreams?: boolean;
+  /** The watch or app that recorded it, when the source says ("Apple Watch"). */
+  device?: string;
 }
 
 /**

@@ -28,6 +28,32 @@ function activityStreamsProblem(s) {
   return null;
 }
 
+// D-12: another source's copy of an activity's workout (utils/activityMerge.ts), and what the activity took from it.
+const ACTIVITY_FILLABLE = ['distanceM', 'movingTimeS', 'elapsedTimeS', 'elevationGainM', 'avgHeartRate', 'maxHeartRate', 'calories', 'track', 'streams', 'heartRateLine'];
+const MAX_ACTIVITY_SOURCES = 8;
+function activitySourcesProblem(r) {
+  const L = ACTIVITY_LIMITS;
+  const text = (v, max) => v === undefined || v === null || (typeof v === 'string' && v.length <= max);
+  const inRange = (v, max) => v === undefined || v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max);
+  if (r.alsoFrom !== undefined && r.alsoFrom !== null) {
+    if (!Array.isArray(r.alsoFrom) || r.alsoFrom.length > MAX_ACTIVITY_SOURCES) return `alsoFrom must be a list of at most ${MAX_ACTIVITY_SOURCES} sources`;
+    for (const c of r.alsoFrom) {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) return 'alsoFrom entries must be objects';
+      if (typeof c.id !== 'string' || !c.id || c.id.length > 200 || !ACTIVITY_SOURCES.includes(c.source)) return 'alsoFrom entries need an id and a known source';
+      if (typeof c.sport !== 'string' || c.sport.length > 50 || typeof c.startTime !== 'string' || isNaN(new Date(c.startTime).getTime())) return 'alsoFrom entries need a sport and a start time';
+      if (!text(c.name, 500) || !text(c.externalId, 200) || !text(c.device, 100)) return 'alsoFrom name/externalId/device must be text';
+      if (!inRange(c.distanceM, L.distanceM) || !inRange(c.movingTimeS, L.durationS) || !inRange(c.elapsedTimeS, L.durationS) || !inRange(c.elevationGainM, L.elevationM)
+          || !inRange(c.avgHeartRate, L.heartRate) || !inRange(c.maxHeartRate, L.heartRate) || !inRange(c.calories, L.calories)) return 'alsoFrom totals are out of range';
+      for (const flag of ['hasTrack', 'hasStreams']) if (c[flag] !== undefined && typeof c[flag] !== 'boolean') return `alsoFrom ${flag} must be true or false`;
+    }
+  }
+  if (r.filledFrom !== undefined && r.filledFrom !== null) {
+    if (typeof r.filledFrom !== 'object' || Array.isArray(r.filledFrom)) return 'filledFrom must be an object';
+    for (const [k, v] of Object.entries(r.filledFrom)) if (!ACTIVITY_FILLABLE.includes(k) || !ACTIVITY_SOURCES.includes(v)) return 'filledFrom must name known fields and sources';
+  }
+  return null;
+}
+
 module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_PATTERN }) {
   // --- Generic CRUD Handlers & Transactions ---
 
@@ -158,6 +184,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
               const problem = activityStreamsProblem(r.streams);
               if (problem) return problem;
           }
+          const sourcesProblem = activitySourcesProblem(r);
+          if (sourcesProblem) return sourcesProblem;
           if (r.shared !== undefined && r.shared !== null && typeof r.shared !== 'boolean') return 'shared must be true or false';
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
