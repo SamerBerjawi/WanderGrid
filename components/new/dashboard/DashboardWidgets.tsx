@@ -585,6 +585,7 @@ export const WhereNextWidget: React.FC<{ data: DashboardData }> = ({ data }) => 
                 <RpChip selected={view === 'ideas'} onClick={() => chooseView('ideas')}>For your days off</RpChip>
                 <RpChip selected={view === 'deck'} onClick={() => chooseView('deck')}>Wishlist</RpChip>
             </div>
+            {view === 'ideas' && <p className="shrink-0 text-xs text-rp-muted">Budget and season are unchecked.</p>}
             {view === 'deck' ? <div className="min-h-0 flex-1">{deck}</div> : (
                 <ul className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" aria-label="Ideas for your coming days off">
                     {ideas.map(idea => (

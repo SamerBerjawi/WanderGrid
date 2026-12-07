@@ -10,9 +10,16 @@ import { affectsCollections } from './useWanderSync';
 export const useLeaveEntries = () => {
     const [leave, setLeave] = useState<LeaveEntry[]>([]);
     const [loaded, setLoaded] = useState(false);
+    const [available, setAvailable] = useState(false);
 
     const load = useCallback(async () => {
-        try { setLeave(await dataService.getLeave()); } catch (e) { console.warn('Leave: failed to load', e); }
+        try {
+            setLeave(await dataService.getLeave());
+            setAvailable(true);
+        } catch (e) {
+            setAvailable(false);
+            console.warn('Leave: failed to load', e);
+        }
         finally { setLoaded(true); }
     }, []);
 
@@ -23,5 +30,5 @@ export const useLeaveEntries = () => {
         return () => window.removeEventListener('wandergrid_db_updated', onUpdate);
     }, [load]);
 
-    return { leave, loaded, reload: load, setLeave };
+    return { leave, loaded, available, reload: load, setLeave };
 };
