@@ -31,6 +31,20 @@ describe('where the trip is', () => {
 });
 
 describe('map tiles', () => {
+    it('warms both sides of the date line without fetching tiles near Greenwich', () => {
+        const box = boxOf(trip({ transports: [], accommodations: [], activities: [
+            { id: 'west', title: 'West', date: '2027-03-22', time: '10:00', coordinates: { lat: 0, lng: 179 } },
+            { id: 'east', title: 'East', date: '2027-03-23', time: '10:00', coordinates: { lat: 0, lng: -179 } },
+        ] }))!;
+        expect(box.west).toBe(178.5);
+        expect(box.east).toBe(-178.5);
+        expect(tileCountAt(box, 0)).toBe(1);
+        const tiles = tilesFor(box, 3, 10, 300);
+        expect(tiles.some(tile => tile.z === 10 && tile.x === 0)).toBe(true);
+        expect(tiles.some(tile => tile.z === 10 && tile.x === 1023)).toBe(true);
+        expect(tiles.some(tile => tile.x === 2 ** (tile.z - 1))).toBe(false);
+    });
+
     it('finds the tile that holds a position', () => {
         // Greenwich is on the boundary of the middle column at zoom 1; the north pole side is row 0.
         expect(tileOf(51.48, 0, 1)).toEqual({ x: 1, y: 0 });
