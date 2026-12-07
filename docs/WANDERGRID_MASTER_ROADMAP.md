@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** Proposed / awaiting execution approval  
+> **Status:** In execution. WG-00 is READY (baseline review presented 2026-12-07); no package is approved for implementation yet  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -105,6 +105,20 @@ The December 7 review was static repository inspection, not a running-app audit.
 
 **Repository references:** [README](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/README.md), [Domain rules](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/DOMAIN_RULES.md), [Trip Studio](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/TRIP_STUDIO.md), [Interchange](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/TRIP_INTERCHANGE.md), [Decisions](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/DECISIONS.md).
 
+### WG-00 re-verified baseline (2026-12-07)
+
+Read-only check by Claude (Opus 5.5) on GitHub `main` at `06df290` (PR #164), 6 commits ahead of the drafting snapshot `8822e99`. Tests were run on a clean clone of that commit; the user's NAS deployment was not inspected.
+
+| Area | Finding | Evidence |
+|---|---|---|
+| GitHub `main` | `06df290`. Since `abe3cfe`: local commits `0ba2a28` (Live Travel Mode), `9296c01` (shared travel dates), `8822e99` (this roadmap), then PRs #159–#164. No open PRs. CI on `main` green (test, backend-postgres, build-and-push) | `git log`, GitHub API |
+| User's local checkout | Branch `feat/map-2-0` = `8822e99` plus ~2.6k lines of **uncommitted** Map 2.0 work (20 modified files, 9 new) and a second living plan `docs/MAP_2_0_ROADMAP.md` (Gemini; its Phase 0–1 DONE, Phase 2 IN PROGRESS). Local `main` is 6 commits behind GitHub. Two old stashes. Left untouched | `git status`, `git stash list` |
+| Trip Studio | Phases 1–3 done, phase 4 built (D-14; Tripadvisor key still a placeholder, Viator left out), open sources/Read more/Editor's picks (D-15), draft duplicate; packs `jp` and `lb`; phase 5 (optional AI) not started; optional image cache deferred. Open product question in the Studio thread: which region pack next (Basque Country recommended) | `docs/TRIP_STUDIO.md` §6, D-13–D-15 |
+| Existing audits | Principal-architect audit F-01–F-18 done (`docs/AUDIT_STATUS.md`); deliberate leaves only. `docs/SMOKE_TEST.md` (Docker/live upstream) still not run | `docs/AUDIT_STATUS.md` |
+| Regression baseline | `npx tsc --noEmit` 0 errors (after `tests/e2e` deps installed); `npm run lint:tokens` 214 files clean; `npm test` 839/839; `cd backend_files && npm test` 388 pass, 1 skipped, 0 fail (pg-mem); `npx vite build` ok; Playwright e2e 70/70 (desktop + mobile, pg-mem). Run on Node 22 (CI uses 20); root `xlsx` installed as 0.18.5 because the sheetjs CDN is blocked in the agent sandbox. Not run: real PostgreSQL locally (CI covers it), Docker, NAS, live upstreams, NAS/phone performance | commands above |
+
+**Interfaces inventory (summary).** Records are `(id TEXT, data JSONB)` collections behind generic versioned REST (`version`, 409 on stale) and `/api/batch`; access rules in `OWNERSHIP`/`requireRole`; additive schema via `initDb()` + numbered migrations (0001–0006). Identities today: trip `id`, `LocationEntry.id` (route stops, per trip), `Activity.id`, `Transport.id`, `Accommodation.id`, `VisitedItem.id` (country/city, `ownerId`), `SportActivity.id` (`strava-<id>`, `apple-…`), Studio `catalog_entities` ids (pack-scoped, stable across pack versions) and `catalog_links` (provider ids per pack place), `studio_drafts.id`, interchange `external_id` + per-record fingerprints. There is **no** cross-trip place identity: a stop or activity carries a name + `GeoCoordinates` snapshot only; Atlas cities and Studio places are separate registries. Visits exist only as Atlas country/city rows (no POI visit). Activities are owner-only (D-09). There is **no attachment or file storage** of any kind (booking imports and activity files are parsed and discarded). Offline packs are localStorage trip snapshots plus service-worker map prefetch. `useWanderSync` is a 5 s read cache, not a write queue. Undo exists per flow (import, booking import, Atlas merge, deletes), not as a shared contract. Duplicated status logic was consolidated by the audit (`utils/tripsModel.ts`).
+
 ### Trip Studio sequencing and overlap
 
 The reviewed design contract described Studio Phase 1 (catalog/drafts) and Phase 2 (deterministic planner) as done, Phase 3 commit/reopen implemented on the documented branch with other Phase 3 items outstanding, Phase 4 commercial enrichment not started, and Phase 5 optional AI not started. Verify actual branch/deployment status. The README may lag the implementation.
@@ -149,6 +163,24 @@ Baseline status describes implementation coverage, NOT package progress. `Existi
 | A13 | PostGIS evaluation | Evaluate | WG-02 | Benchmark and document decision; adoption only if justified |
 | A14 | Contextual help center | Partial | WG-28 | Searchable help, contextual links and onboarding |
 
+### WG-00 reclassification (2026-12-07)
+
+Original baseline column above is kept as drafted. Changes found by WG-00 (all other IDs: classification confirmed):
+
+| ID | Was | Now | Evidence and remaining gap |
+|---|---|---|---|
+| T03 | Partial | Partial (larger) | PR #164 `utils/tripShift.ts` + `TripSheets.tsx`: "Move the plan N days too" shifts legs, stays, activities, stops, plan days and **linked leave** on a start-date change. Gap vs WG-10: booked/timed items and leave move without locks, preview, conflict list or undo (see R-D16) |
+| L01 | Partial | Partial (larger) | `0ba2a28`: `views/new/LiveTravel.tsx`, `utils/liveTravel.ts` (trip-local next item by time zone, current stay), e2e `live-travel.spec.ts`. Gap: visit confirm/skip, tickets, essentials |
+| L02 | Existing | Existing | `services/offlinePack.ts`, `utils/offlinePack.ts`: localStorage snapshots per member, refresh/staleness; Live Travel reads them. Gap as drafted (IndexedDB, documents, POIs) |
+| P04 | Partial | Partial (small) | Only `normalizeGoogleMapsLocation` in `services/geocoding.ts` (name from `/place/` or `?q=`); no coordinates/DMS/Plus Code/CSV/KML parsing, short links not resolved |
+| P05 | Partial | Partial (larger) | Beyond geocoding: Studio provider registry (Tripadvisor, Google Places, Wikipedia; D-14) and open-source registry (Wikivoyage, Open-Meteo, FCDO/US advisories, Nager.Date, OSM via Overpass, Commons, Transitous; D-15), server-side with credits and TTLs. WG-06 must extend these registries, not add a third |
+| M05 | Existing | Existing | `services/activityImport.ts`, `services/zipReader.ts`, `utils/activityFiles.ts`, D-09–D-12. Original files are not retained (no storage exists) |
+| M07 | Partial | New (for subnational) | Atlas "regions" are continents (`utils/atlasModel.ts` `regionOf`); ISO 3166-2 appears only in holiday calendars |
+| A14 | Partial | Partial | `IosInstallHelp.tsx`, `ItineraryAiGuide.tsx`, `PWAInstallBanner.tsx`, Settings > Data hints; no help index or search |
+| A01 | Partial | Partial | Only the calendar feed token and public trip share tokens; no OpenAPI, no scoped API credentials |
+| A09 | Partial | New | No module registry or per-module visibility; CLAUDE.md states "there are no feature flags" (see R-D13) |
+| A07 | Partial | Partial | JSON interchange only; `services/zipReader.ts` reads ZIPs (activity imports) but nothing writes them |
+
 ## 5. Master execution tracker (authoritative)
 
 **Agent maintenance:** Update the row's status, date and evidence link/short reference on each transition; add detail to the execution log (§10). The detailed checkboxes in §7 track package substeps. Do not mark the checkbox next to a package acceptance criterion until actually verified. A `DONE` package must have evidence and user sign-off. Counts are derived from tracker rows; don't maintain a competing hand-written progress count. All initial statuses are BACKLOG; no code has been authorized by this document.
@@ -157,7 +189,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 
 | Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
 |---|---:|---|---|---|---|---|---|---|
-| WG-00 | 0 | — | Baseline audit & architecture review | None | M | BACKLOG | — | — |
+| WG-00 | 0 | — | Baseline audit & architecture review | None | M | READY | 2026-12-07 | §3 re-verified baseline; §10 entry 2026-12-07; awaiting sign-off of baseline and R-D15–R-D17 |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | BACKLOG | — | — |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
@@ -261,15 +293,25 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Goal:** Agree a verified starting point and shared design contracts. This is a review-first package, not permission to implement all subsequent features or fix every discovered issue.
 
-- [ ] Verify current HEAD, deployed version if supplied, active branches/PRs, ongoing audits and Trip Studio status; reclassify all 31 feature gaps with code/test references.
-- [ ] Inventory trip, itinerary, place, Atlas, activity, leave, member, ownership, schema/migration, routing, media, storage and synchronization interfaces. Identify duplicated data models and risky coupling.
-- [ ] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner.
-- [ ] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly.
-- [ ] Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
-- [ ] Identify migration risks, package boundaries, parallel opportunities, and choices requiring user approval; update §3–5 and §9 with evidence.
-- [ ] Present a baseline review and proposed next package for explicit approval; no unrequested application changes.
+- [x] Verify current HEAD, deployed version if supplied, active branches/PRs, ongoing audits and Trip Studio status; reclassify all 31 feature gaps with code/test references. _(2026-12-07: §3 re-verified baseline, §4 reclassification; deployed NAS version not supplied)_
+- [x] Inventory trip, itinerary, place, Atlas, activity, leave, member, ownership, schema/migration, routing, media, storage and synchronization interfaces. Identify duplicated data models and risky coupling. _(2026-12-07: §3 interfaces inventory; risky overlap = Map 2.0 workstream, R-D15)_
+- [ ] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner. _(Proposed in R-D01, awaiting the user)_
+- [ ] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly. _(Automated suites green at `06df290`, see §3. Not done: Docker fresh install/upgrade, `docs/SMOKE_TEST.md`, NAS/phone performance)_
+- [ ] _(Drafted below as C-01–C-07, awaiting agreement)_ Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
+- [x] Identify migration risks, package boundaries, parallel opportunities, and choices requiring user approval; update §3–5 and §9 with evidence. _(2026-12-07)_
+- [x] Present a baseline review and proposed next package for explicit approval; no unrequested application changes. _(2026-12-07, project thread; no application files changed)_
 
 **Acceptance:** User agrees the baseline and architectural direction, known blockers are documented, dependency gates are actionable. Any unresolved existing defects that block work are explicitly listed, not waved away.
+
+**Proposed shared contracts (WG-00 draft, 2026-12-07; agree now, implement only inside approved packages):**
+
+- **C-01 Identity.** Every new entity gets an opaque, never-reused string id (`<kind>-<uuid>`), never derived from a name. External identities are `{ provider, externalId, retrieved }` pairs held beside it (pattern of `catalog_links` and interchange `external_id`). Trip items keep their readable snapshot (name, coordinates) and gain an optional `placeId`; a missing or removed place never breaks the item.
+- **C-02 Member access.** Reuse `OWNERSHIP` policies: personal data (visits, journal, saved places' notes, location history, attachments) is owner-only like activities (D-09), admins not exempt; trip-bound data follows trip participants; shared reference data (catalog, canonical place facts) is read by members and written by admins/jobs. No new rule outside `records.js`/`server.js`.
+- **C-03 Reservation locks.** An item is fixed when `plan.bookingStatus` is `booked`/`paid`, or it has a booking reference, number or clock time, or the user locked it (`plan.locked`). Automated changes (shift, replan, AI) never move a fixed item or approved leave; they list it as a conflict for the user to resolve.
+- **C-04 Proposal and undo.** One structured proposal shape `{ id, target ids + base versions, operations, before/after, reasons, conflicts, expiresAt }`, validated deterministically, applied through `/api/batch` with version checks, recorded so undo reverts only fields still equal to the applied value (later edits survive). Built in WG-10, reused by WG-17/WG-27.
+- **C-05 Versioned operations.** Every queued or replayed write carries a client operation id; the server stores applied ids for a retention window so a retry is a no-op. Built in WG-16.
+- **C-06 Attachments and media.** Table `attachments (id, owner_id, entity_kind, entity_id, media_type, bytes, sha256, storage_key, created_at)`; files stored under a configured volume path by `storage_key` (never a user-supplied path), size/type allow-lists, sniffed content type, download only through an authorized route, deleted with their entity or explicitly, excluded from backups and exports unless chosen (R-D06). First built by whichever of WG-09/WG-21 is approved first.
+- **C-07 Provider provenance.** Every outside fact carries `{ source, sourceId, retrieved, licence, credit, persist: none|id-only|ttl|stored }`, extending the D-13/D-14/D-15 registries; unknown stays null.
 
 ### Phase 1 — Platform foundations
 
@@ -707,7 +749,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 
 | ID | Decision / question | Proposed direction | Status | Affected packages |
 |---|---|---|---|---|
-| R-D01 | Studio and audit baseline | Verify and stabilize core phases, coordinate overlap rather than duplicate | PROPOSED | WG-00/06/10/17/27 |
+| R-D01 | Studio and audit baseline | Verified 2026-12-07: Studio phases 1–3 done, 4 built, audits closed. Proposed baseline = `main` at `06df290`; no Studio work is a prerequisite. Studio phase 5 (AI) is folded into WG-27; new region packs (e.g. Basque Country) stay Studio work outside this roadmap; Studio's provider registries are WG-06's starting point | PROPOSED (awaiting user) | WG-00/06/10/17/27 |
 | R-D02 | Canonical place storage and migration | Add stable reference layer, retain readable snapshots and existing Atlas history | PROPOSED | WG-03/04/05 |
 | R-D03 | Spatial database | Benchmark current PostgreSQL/H3 vs PostGIS; adoption conditional | OPEN | WG-02/03/06/07/23 |
 | R-D04 | Provider licensing and caching | Open/free first, source-specific provenance and storage policies | PROPOSED | WG-06/07/11/12/13 |
@@ -721,6 +763,9 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D12 | Archive/export | Extend existing interchange; privacy-aware media and PDF templates | PROPOSED | WG-25/26 |
 | R-D13 | Module settings | Lightweight registry; not a public plugin system | PROPOSED | WG-01 and later modules |
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
+| R-D15 | Map 2.0 workstream overlap | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
+| R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
+| R-D17 | Where roadmap tracking lives | The roadmap is on `main`. Proposed: tracking-only edits go in small docs PRs (this WG-00 update on branch `docs/wg-00-baseline`), package tracking travels on the package's own branch | OPEN | All |
 
 ### Blocker register
 
@@ -728,7 +773,9 @@ No implementation blockers have been verified at initial drafting; the static re
 
 | Blocker ID | Package | Description | Owner / required decision | Next action | Status |
 |---|---|---|---|---|---|
-| — | — | No verified blockers recorded yet | — | Begin WG-00 read-only inspection | — |
+| B-01 | WG-03 and later place/map work | Local checkout carries uncommitted Map 2.0 work on `feat/map-2-0`; branching or editing there risks mixing it into roadmap work | User / Map 2.0 owner (R-D15) | Commit or park the Map 2.0 work; roadmap work uses its own branch from GitHub `main` | OPEN |
+| B-02 | WG-09, WG-14, WG-15, WG-18, WG-19, WG-21, WG-25, WG-26 | No attachment/file storage exists; these depend on C-06 | User agrees C-06 (R-D06) | Agree C-06 at WG-00 sign-off; first implementation inside the first approved dependent package | OPEN |
+| B-03 | WG-00 regression item | Docker fresh install/upgrade, `SMOKE_TEST.md` and NAS/phone performance not runnable from the agent sandbox | User (NAS access) | Run `SMOKE_TEST.md` on the NAS image when convenient, or accept CI + pg-mem baseline | OPEN |
 
 ## 10. Execution log and handoff
 
@@ -741,6 +788,21 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - **Scope:** All 31 selected IDs retained; 29 packages, WG-00 plus 28 delivery packages. Phase sequencing, decisions, estimates and proposed acceptance details require validation.
 - **Status:** All packages BACKLOG. No implementation authorized by this document; no application code, schema, repository, PR or deployment changes made during drafting.
 - **Next action:** Execute the read-only discovery portion of WG-00, present findings and obtain approval before application code changes or any implementation.
+
+### 2026-12-07 — WG-00 — baseline review presented
+- State: BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5), project thread "Run the WanderGrid master roadmap"; read-only on GitHub `main` `06df290`; roadmap edit on `docs/wg-00-baseline` (not pushed)
+- Approval evidence: user's execution prompt of 2026-12-07 authorises the read-only WG-00 investigation and roadmap updates; no implementation approval
+- Dependencies verified: none required
+- Current-state findings and existing functionality: §3 "WG-00 re-verified baseline", §4 "WG-00 reclassification"
+- Decisions / scope changes: proposed R-D01 update, new R-D15–R-D17, contracts C-01–C-07; no scope change
+- Completed checklist items: WG-00 items 1, 2, 6, 7
+- Files/components changed: `docs/WANDERGRID_MASTER_ROADMAP.md` only
+- Tests and actual results: `npx tsc --noEmit` 0 errors; `npm run lint:tokens` clean (214 files); `npm test` 839/839; backend `npm test` 388 pass / 1 skipped / 0 fail; `npx vite build` ok; `tests/e2e` Playwright 70/70. Node 22, pg-mem
+- UI verification / migration / security evidence as applicable: none (read-only)
+- Limitations or blockers: B-01–B-03; NAS deployment version not checked; local `main` 6 commits behind GitHub
+- Review/PR/commit references: none pushed
+- Next action and decision required: user signs off WG-00 (baseline, R-D01, R-D15–R-D17, C-01–C-07) and picks the next package to plan. Recommended: WG-02 (critical path to WG-03; benchmark/decision only, no app code)
 
 ### Entry template (copy for each transition or material checkpoint)
 
