@@ -1,7 +1,7 @@
 # Spatial evaluation (roadmap WG-02)
 
-> Status: measured 2026-12-07 in the agent sandbox; the NAS repeat is pending. Recommendation awaiting the owner's
-> choice as decision D-16 in [DECISIONS.md](DECISIONS.md). Tool and method: [tools/spatial-bench](../tools/spatial-bench/README.md).
+> Status: measured 2026-12-07 in the agent sandbox; the NAS repeat is pending. The owner chose the recommendation
+> (decision D-16 in [DECISIONS.md](DECISIONS.md), 2026-12-07). Tool and method: [tools/spatial-bench](../tools/spatial-bench/README.md).
 
 ## Question
 

@@ -8,6 +8,10 @@
 
 ## Open
 
+_Nothing open._
+
+## Decided
+
 ### D-16 Spatial queries: plain PostgreSQL or PostGIS
 - **Context:** roadmap WG-02. Places, discovery, route corridors and the regional Atlas will need location queries
   on the server; there are none today. Measured in [SPATIAL_EVALUATION.md](SPATIAL_EVALUATION.md) with
@@ -20,9 +24,9 @@
   faster for route corridors, which stay fast enough with A at household scale (8–18 ms at 10k places). H3 and
   earthdistance were never the best choice. D would change the database image of every install and stop the API
   tests from running on pg-mem.
-- **Status:** Open, awaiting the owner. NAS repeat of the benchmark pending.
-
-## Decided
+- **Decision (2026-12-07):** A, chosen by the owner. Places use plain columns and a B-tree; PostGIS gets its own
+  migration sub-plan only when a trigger above is met. NAS repeat of the benchmark pending (it can only confirm or
+  move the triggers).
 
 
 ### D-02 What is a member allowed to see?
