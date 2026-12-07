@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Trip } from '../../../types';
 import { dataService } from '../../../services/mockDb';
 import { errorMessage } from '../../../services/toast';
@@ -75,7 +75,9 @@ export const TripImportSheet: React.FC<{
     onOpenTrip?: (id: string) => void;
     /** Opens the guide to making a trip file with an AI assistant. */
     onShowGuide?: () => void;
-}> = ({ open, trips, onClose, onImported, tripId: presetTripId, onOpenTrip, onShowGuide }) => {
+    /** A file made in the app (Trip Studio's plan): checked as soon as the sheet opens, so it starts at the preview. */
+    initialText?: string;
+}> = ({ open, trips, onClose, onImported, tripId: presetTripId, onOpenTrip, onShowGuide, initialText }) => {
     const fileInput = useRef<HTMLInputElement>(null);
     const mobile = useIsMobile();
     const newTripId = useRef(newId());
@@ -97,7 +99,7 @@ export const TripImportSheet: React.FC<{
         setStep('source'); setText(''); setFileName(''); setFileText(''); setError(''); setIssues([]); setAdapted(null);
         setTarget(NEW); setExcluded(new Set()); setChoices({}); setTab('days'); setDone(null); newTripId.current = newId();
     };
-    const close = () => { reset(); onClose(); };
+    const close = () => { reset(); handedOver.current = null; onClose(); };
 
     const usable = useMemo(() => trips.filter(t => !t.archived && t.status !== 'Cancelled').sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '')), [trips]);
     const chosenTrip = target === NEW ? undefined : trips.find(t => t.id === target);
@@ -119,9 +121,9 @@ export const TripImportSheet: React.FC<{
         }
     };
 
-    const check = async () => {
+    const check = async (input?: string) => {
         setError('');
-        const result = readInterchange(fileText || text);
+        const result = readInterchange(input ?? (fileText || text));
         if (!result.ok) { setIssues(result.errors); setError("This file can't be imported. Fix these and try again:"); return; }
         // The workspace currency decides whether the budget can be the trip's target; read it from the settings, since
         // the cache getActiveCurrency reads may still be empty when this page opened first.
@@ -136,6 +138,16 @@ export const TripImportSheet: React.FC<{
         setTab(a.errors.length ? 'warnings' : 'days');
         setStep('preview');
     };
+
+    // A file handed over by the app is checked at once: the person starts at the preview.
+    const handedOver = useRef<string | null>(null);
+    useEffect(() => {
+        if (!open || !initialText || handedOver.current === initialText) return;
+        handedOver.current = initialText;
+        reset();
+        setText(initialText);
+        void check(initialText);
+    }, [open, initialText]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const toggle = (k: string) => setExcluded(ex => { const n = new Set(ex); if (n.has(k)) n.delete(k); else n.add(k); return n; });
     const optionalKeys = adapted?.entries.filter(e => e.optional).map(e => e.key) || [];

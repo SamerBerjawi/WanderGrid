@@ -151,7 +151,7 @@ local mode), through the same `packCore.mjs` functions.
 | --- | --- | --- | --- |
 | 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **Done** (PR 154, 2026-12-07) |
 | 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **Done** (section 9): planner (PR 155), routed transfers and Atlas visits |
-| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | Not started |
+| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | **Commit and re-open on this branch** (section 10); catalog admin refresh/export, image cache and the accessibility pass later |
 | 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
 | 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
 
@@ -260,6 +260,22 @@ closed, no time at this pace); a Must do left out is a warning. Other warnings: 
 
 **Alternatives.** The same draft at each pace (places, left out, free hours) to compare; choosing one sets the pace.
 
-Not yet: opening times within a day (the plan has an order and hours, not clock times), and committing the plan
-into a trip (phase 3).
+Not yet: opening times within a day (the plan has an order and hours, not clock times).
+
+## 10. Plan into a trip (phase 3)
+
+**Make a trip** on the planner writes the plan as an itinerary interchange file (`utils/studioTrip.ts`,
+`planToInterchange`; docs/TRIP_INTERCHANGE.md) and opens the ordinary **Import itinerary** sheet with it already checked,
+so the person sees the preview by day, stays, transport and hidden gems, picks a new or existing trip, settles conflicts
+and saves in one atomic write (with undo on the trip pages). Nothing new stores trips.
+
+- `trip.external_id` is `trip-studio-<draft id>`: making the trip again finds the same trip, updates what nobody edited,
+  keeps what the person changed or booked (conflicts listed), and adds no copies. The draft keeps `tripId`; the planner
+  then says **Update the trip** and offers **Open <trip>**, and the trip's menu offers **Open in Trip Studio**.
+- Mapping: stays → route stops and unbooked stay plans (no hotel, so no accommodation); days → day plans titled by base
+  or "Day trip to"; places → unscheduled activities in visit order, Must do as planned and Save as recommended, with the
+  estimate, "Needs booking" and the planner's reasons in the description; hidden gems flagged; legs between stays →
+  proposed Train (or Personal Car) legs with the time's source in the notes; day trips → a round-trip leg and a day-trip
+  plan. The trip's notes name the pack and version and say that times are estimates.
+- Nothing is booked, priced or timed: no costs, no clock times, no flights (the person adds those in the trip).
 

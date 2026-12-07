@@ -69,6 +69,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   to a day to move it. Everything comes from the installed pack. Travel between stays uses real rail or road routes
   when the server has them (or your own time), and every leg says where its time comes from. Destinations near a city
   in your Atlas say "Been here", and the list can hide them.
+- **Make a trip from a Trip Studio plan.** The plan becomes an ordinary trip (stops, unbooked stays, days with the places
+  in order, proposed train or car legs and day trips), shown in the itinerary import preview before anything is saved.
+  Making it again updates the same trip and keeps your own changes; the trip links back to its plan.
 
 - **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
   "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,

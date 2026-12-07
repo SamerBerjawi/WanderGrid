@@ -391,7 +391,7 @@ export const planTrip = (input, catalog, options = {}) => {
     let cursor = dates.start;
     alloc.forEach((a, i) => {
         const dest = idx.destinations.get(a.id);
-        stays.push({ destinationId: a.id, name: dest.name, lat: dest.lat ?? null, lon: dest.lon ?? null, nights: a.nights, from: cursor, to: addDays(cursor, a.nights), reason: a.reason, dayTrips: dayTrips.filter(t => t.from === a.id).map(t => { const td = idx.destinations.get(t.id); return { destinationId: t.id, name: td.name, lat: td.lat ?? null, lon: td.lon ?? null, reason: t.reason }; }) });
+        stays.push({ destinationId: a.id, name: dest.name, countryCode: dest.countryCode ?? null, lat: dest.lat ?? null, lon: dest.lon ?? null, nights: a.nights, from: cursor, to: addDays(cursor, a.nights), reason: a.reason, dayTrips: dayTrips.filter(t => t.from === a.id).map(t => { const td = idx.destinations.get(t.id); return { destinationId: t.id, name: td.name, lat: td.lat ?? null, lon: td.lon ?? null, reason: t.reason }; }) });
         if (i > 0) {
             const prev = idx.destinations.get(alloc[i - 1].id);
             const est = legEstimate(prev, dest, legOpts);
@@ -499,7 +499,7 @@ export const planTrip = (input, catalog, options = {}) => {
         if (c.state === 'must' && c.place.priority === 'iconic') why.push('Iconic');
         if (!c.known) why.push('Time to allow is not in the pack: 2 h assumed');
         if (f.open === 'unknown') why.push(c.place.openingHours?.osm ? `Hours: ${c.place.openingHours.osm} (check before you go)` : 'Hours unknown');
-        const entry = { placeId: c.place.id, name: placeLabel(c.place), state: c.state, destinationId: c.place.destinationId, hours: c.hours, lat: c.place.lat ?? null, lon: c.place.lon ?? null, booking: c.place.booking ?? null, why };
+        const entry = { placeId: c.place.id, name: placeLabel(c.place), state: c.state, priority: c.place.priority ?? null, destinationId: c.place.destinationId, hours: c.hours, lat: c.place.lat ?? null, lon: c.place.lon ?? null, booking: c.place.booking ?? null, why };
         d.items.push(entry);
         itemOf.set(c.place.id, entry);
         d.used = quarter(d.used + c.hours + MOVE_ALLOW);

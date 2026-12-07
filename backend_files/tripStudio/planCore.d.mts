@@ -22,12 +22,12 @@ export interface PlanCatalog { destinations: Destination[]; places: Place[]; sea
 
 export interface Estimate { km: number | null; hours: number; basis: 'own' | 'routed' | 'estimate' | 'unknown'; note: string; mode?: 'rail' | 'road' }
 export interface PlanStay {
-    destinationId: string; name: string; lat: number | null; lon: number | null; nights: number; from: string; to: string; reason: string;
+    destinationId: string; name: string; countryCode: string | null; lat: number | null; lon: number | null; nights: number; from: string; to: string; reason: string;
     dayTrips: { destinationId: string; name: string; lat: number | null; lon: number | null; reason: string }[];
 }
 export interface PlanTransfer extends Estimate { from: string; to: string; date: string }
 export interface PlanItem {
-    placeId: string; name: string; state: 'must' | 'saved'; destinationId: string; hours: number;
+    placeId: string; name: string; state: 'must' | 'saved'; priority: string | null; destinationId: string; hours: number;
     lat: number | null; lon: number | null; booking: string | null; why: string[];
 }
 export interface PlanDay {
