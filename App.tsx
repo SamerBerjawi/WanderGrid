@@ -284,7 +284,7 @@ export default function App() {
                 {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
                 {page === 'activities' ? <ActivitiesNew /> : null}
                 {page === 'trips' ? <TripsNew onTripClick={openTripNew} onOpenStudio={() => navigateTo(PATHS.studio)} /> : null}
-                {page === 'studio' ? <StudioNew key={route.id ?? ''} draftId={route.id} /> : null}
+                {page === 'studio' ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
                 {page === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
                 {page === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
                 {page === 'roadtrips' ? <RoadTripsNew onTripClick={openTripNew} /> : null}
@@ -304,7 +304,7 @@ export default function App() {
                   />
                 ) : null}
                 {page === 'trip' && route.id ? (
-                  <TripNew key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} />
+                  <TripNew key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
                 ) : null}
                 {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
               </Suspense>

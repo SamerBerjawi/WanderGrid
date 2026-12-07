@@ -74,6 +74,8 @@ export interface StudioDraft {
     pins?: { placeId: string; date: string }[];
     /** Times the person set between two destinations, hours (either direction). */
     transferTimes?: { from: string; to: string; hours: number }[];
+    /** The trip made from this draft's plan (phase 3), if any. */
+    tripId?: string;
     createdAt?: string;
     updatedAt?: string;
     version?: number;

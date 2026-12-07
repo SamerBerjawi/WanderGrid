@@ -209,6 +209,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           }
           if (!isArrayOrMissing(r.custom) || (r.custom || []).length > 200) return 'custom must be a list (max 200)';
           if (!isArrayOrMissing(r.pins) || (r.pins || []).length > 500) return 'pins must be a list (max 500)';
+          if (!isStringOrMissing(r.tripId, 200)) return 'tripId must be text';
           if (!isArrayOrMissing(r.transferTimes) || (r.transferTimes || []).length > 200) return 'transferTimes must be a list (max 200)';
           for (const t of r.transferTimes || []) {
               if (!t || typeof t !== 'object' || typeof t.from !== 'string' || typeof t.to !== 'string' || !isNumberInRange(t.hours, 0, 48)) return 'each transfer time needs from, to and hours (0-48)';

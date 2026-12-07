@@ -7,13 +7,18 @@ import { errorMessage } from '../../../services/toast';
 import { useLeaveRules } from '../../../hooks/useLeaveRules';
 import { RpChip } from '../ui';
 import { RpDatePicker } from '../DateFields';
-import { ArrowLeft, BookmarkSimple, Clock, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
+import { ArrowLeft, ArrowUpRight, BookmarkSimple, Clock, Suitcase, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
 import { MONTH_NAMES, totalNights } from '../../../utils/studioDraft';
 import { formatDate } from '../../../utils/formatters';
 import { cn } from '../../../utils/cn';
-import type { User } from '../../../types';
+import type { Trip, User } from '../../../types';
+import { dataService } from '../../../services/dataService';
+import { planToInterchange, studioExternalId } from '../../../utils/studioTrip';
+import type { TripImportResult } from '../trips/TripImportSheet';
 
 const StudioMap = lazy(() => import('./StudioMap'));
+// The importer (zod checks) loads when a trip is first made.
+const TripImportSheet = lazy(() => import('../trips/TripImportSheet'));
 
 /**
  * Trip Studio planner (docs/TRIP_STUDIO.md, phase 2): the draft's brief (dates, pace, needs), the twelve months and
@@ -38,7 +43,10 @@ export const StudioPlanner: React.FC<{
     onChange: (draft: StudioDraft) => void;
     onBack: () => void;
     onOpenPlace: (placeId: string) => void;
-}> = ({ draft, onChange, onBack, onOpenPlace }) => {
+    /** Opens a trip's page (after making it from the plan). */
+    onOpenTrip?: (tripId: string) => void;
+    packTitle?: string;
+}> = ({ draft, onChange, onBack, onOpenPlace, onOpenTrip, packTitle }) => {
     const brief = draft.brief || {};
     const rules = useLeaveRules();
     const [result, setResult] = useState<PlanResponse | null>(null);
@@ -85,6 +93,22 @@ export const StudioPlanner: React.FC<{
     }, [requestKey, poll]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const plan = result?.plan;
+
+    // Phase 3: the plan becomes a trip through the itinerary import (preview, merge into the same trip next time, undo).
+    const [making, setMaking] = useState<{ text: string; trips: Trip[] } | null>(null);
+    const [trips, setTrips] = useState<Trip[] | null>(null);
+    useEffect(() => { dataService.getTrips().then(t => setTrips(t || [])).catch(() => setTrips([])); }, []);
+    const madeTrip = useMemo(() => (trips || []).find(t => t.plan?.source?.externalId === studioExternalId(draft.id) && !t.archived) || null, [trips, draft.id]);
+    const makeTrip = async () => {
+        if (!plan?.ok) return;
+        const list = await dataService.getTrips().catch(() => trips || []);
+        const doc = planToInterchange(draft, plan, { id: draft.packId, title: packTitle, version: result?.pack?.version ?? draft.packVersion ?? null }, new Date().toISOString());
+        setMaking({ text: JSON.stringify(doc), trips: list || [] });
+    };
+    const made = (r: TripImportResult) => {
+        setTrips(list => [r.trip, ...(list || []).filter(t => t.id !== r.trip.id)]);
+        if (draft.tripId !== r.trip.id) onChange({ ...draft, tripId: r.trip.id });
+    };
     const pin = (placeId: string, date: string | null) => {
         const rest = (draft.pins || []).filter(p => p.placeId !== placeId);
         onChange({ ...draft, pins: date ? [...rest, { placeId, date }] : rest });
@@ -225,6 +249,13 @@ export const StudioPlanner: React.FC<{
             {plan?.ok ? (
                 <>
                     <section aria-label="Plan summary" className={cn(CARD, 'flex flex-col gap-3 p-4')}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button type="button" onClick={() => void makeTrip()} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}>
+                                <Suitcase size={16} aria-hidden />{madeTrip ? 'Update the trip' : 'Make a trip'}
+                            </button>
+                            {madeTrip && onOpenTrip ? <button type="button" onClick={() => onOpenTrip(madeTrip.id)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Open {madeTrip.name}<ArrowUpRight size={14} aria-hidden /></button> : null}
+                            <p className="text-xs text-rp-muted">{madeTrip ? 'Shows what changes before anything is saved, and keeps what you added to the trip.' : 'A normal trip with the stays, days, places and legs; nothing is booked. You see it before it is saved.'}</p>
+                        </div>
                         <p className="rp-tabular text-sm text-rp-ink">
                             {plan.summary.nights} nights · {plan.summary.stays} {plan.summary.stays === 1 ? 'stay' : 'stays'}{plan.summary.dayTrips ? ` · ${plan.summary.dayTrips} day ${plan.summary.dayTrips === 1 ? 'trip' : 'trips'}` : ''} · {plan.summary.placed} places · {plan.summary.mustPlaced} of {plan.summary.mustTotal} Must do · about {hoursText(plan.summary.travelHours)} between stays
                         </p>
@@ -303,6 +334,13 @@ export const StudioPlanner: React.FC<{
                                 ))}
                             </ul>
                         </section>
+                    ) : null}
+
+                    {making ? (
+                        <Suspense fallback={null}>
+                            <TripImportSheet open trips={making.trips} initialText={making.text} onClose={() => setMaking(null)} onImported={made}
+                                onOpenTrip={onOpenTrip ? (id) => { setMaking(null); onOpenTrip(id); } : undefined} />
+                        </Suspense>
                     ) : null}
 
                     <p className="px-1 text-xs text-rp-muted">

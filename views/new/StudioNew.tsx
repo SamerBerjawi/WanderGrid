@@ -58,7 +58,7 @@ const writeUrl = (draftId: string | null, params: Record<string, string | null>)
     window.history.replaceState(window.history.state, '', `${path}${rest ? `?${rest}` : ''}`);
 };
 
-export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftId }) => {
+export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: string) => void }> = ({ draftId: routeDraftId, onOpenTrip }) => {
     const mobile = useIsMobile();
     const isAdmin = useMemo(sessionIsAdmin, []);
     const [packs, setPacks] = useState<StudioPackRow[] | null>(null);
@@ -263,7 +263,8 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
                             <main className="min-w-0">
                                 {planning && draft ? (
                                     <Suspense fallback={<div className={cn(CARD, 'h-40')} />}>
-                                        <StudioPlanner draft={draft} onChange={change} onBack={() => openPlanner(false)} onOpenPlace={openPlace} />
+                                        <StudioPlanner draft={draft} onChange={change} onBack={() => openPlanner(false)} onOpenPlace={openPlace} onOpenTrip={onOpenTrip}
+                                            packTitle={readyPacks.find(p => p.id === draft.packId)?.manifest?.title} />
                                     </Suspense>
                                 ) : openDest ? (
                                     <DestinationView
