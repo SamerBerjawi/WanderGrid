@@ -402,8 +402,15 @@ class DataService {
   async waitForJob(jobId: string, timeoutMs = 10 * 60 * 1000, onProgress?: (percent: number) => void): Promise<any> {
     const deadline = Date.now() + timeoutMs;
     let delay = 300;
+    let failedPolls = 0;
     while (Date.now() < deadline) {
-        const job = await this.fetch<any>(`/jobs/status/${jobId}`);
+        const job = await this.fetch<any>(`/jobs/status/${jobId}`).then(result => {
+            failedPolls = 0;
+            return result;
+        }, error => {
+            if (++failedPolls >= 3 || (error.status >= 400 && error.status < 500 && error.status !== 429)) throw error;
+            return null;
+        });
         if (typeof job?.progress === 'number') onProgress?.(job.progress);
         if (job?.status === 'Completed') return job.result;
         if (job?.status === 'Failed') throw new Error(job.error || 'The job failed');
@@ -413,11 +420,15 @@ class DataService {
     throw new Error('Timed out waiting for the server to finish');
   }
 
+  private async startServerJob(path: '/jobs/refresh' | '/jobs/backup'): Promise<string> {
+    const started = await this.fetch<{ jobId?: string }>(path, { method: 'POST' });
+    if (!started?.jobId) throw new Error('The server did not start the job');
+    return started.jobId;
+  }
+
   /** Starts a background job on the server (POST, answered with 202 and a jobId) and waits for it, reporting progress. */
   async runServerJob(path: '/jobs/refresh' | '/jobs/backup', onProgress?: (percent: number) => void): Promise<any> {
-    const started = await this.fetch<any>(path, { method: 'POST' });
-    if (!started?.jobId) throw new Error('The server did not start the job');
-    return this.waitForJob(started.jobId, 10 * 60 * 1000, onProgress);
+    return this.waitForJob(await this.startServerJob(path), 10 * 60 * 1000, onProgress);
   }
 
   /** Asks the server whether a stored API key works (admin only). The key itself is never returned. */
@@ -684,7 +695,7 @@ class DataService {
               clearTimeout(timeoutId);
               
               if (!res.ok) {
-                  if (res.status === 404) throw new Error("API Route Not Found");
+                  if (res.status === 404) throw Object.assign(new Error("API Route Not Found"), { status: 404 });
                   // 401 = missing/invalid session -> sign out. 403 = signed in but not allowed -> plain error.
                   if (res.status === 401) {
                       try {
@@ -1915,12 +1926,14 @@ class DataService {
           } catch (e) {}
       }
 
-      // With the server, the tables are read by a background job (AGENTS.md §3); without one, or if the job route is missing, read them directly.
-      let dbState: any = null;
-      if (this._useApi) {
-          try { dbState = await this.runServerJob('/jobs/backup', onProgress); } catch (e) { dbState = null; }
-      }
-      if (!dbState) dbState = await this.fetch<any>('/backup');
+      // Older servers can lack the job route. Once a job exists, only poll that job.
+      const jobId = this._useApi ? await this.startServerJob('/jobs/backup').catch(error => {
+          if (error.status !== 404) throw error;
+          return null;
+      }) : null;
+      const dbState = jobId
+          ? await this.waitForJob(jobId, 10 * 60 * 1000, onProgress)
+          : await this.fetch<any>('/backup');
       const cleanDbState = removeSensitiveData(dbState) || {};
 
       // Filter trips according to granularity
