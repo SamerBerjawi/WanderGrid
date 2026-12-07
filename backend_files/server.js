@@ -31,6 +31,7 @@ const { registerMapLibraryRoutes } = require('./mapLibrary');
 const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
+const registerPlaceRoutes = require('./places/routes');
 const { registerProviderRoutes: registerStudioProviderRoutes } = require('./tripStudio/providers');
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
@@ -997,6 +998,14 @@ app.post('/api/studio/drafts', store.createResource('studio_drafts'));
 app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));
 app.delete('/api/studio/drafts/:id', store.deleteResource('studio_drafts'));
 ready.then(() => studio.recoverInterrupted());
+
+// Places (WG-03): shared place identities, nearby search, match preview and merge (places/routes.js), and each
+// member's own saved places (owner-only, generic record routes).
+registerPlaceRoutes(app, { pool, sendError, withTransaction: store.withTransaction, HttpError });
+app.get('/api/saved-places', store.getResources('saved_places'));
+app.post('/api/saved-places', store.createResource('saved_places'));
+app.put('/api/saved-places/:id', store.updateResource('saved_places'));
+app.delete('/api/saved-places/:id', store.deleteResource('saved_places'));
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.
