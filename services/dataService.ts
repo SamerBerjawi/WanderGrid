@@ -463,6 +463,8 @@ class DataService {
   /** Revoke this session on the server. Uses a bare fetch so a 401 can't re-trigger the sign-out flow. */
   async logout(): Promise<void> {
     this.settingsCache = null;
+    this.tripRead = null;
+    this.inflightReads.clear();
     const token = localStorage.getItem('wandergrid_session_token');
     if (!token) return;
     try {
@@ -627,6 +629,7 @@ class DataService {
 
   /** GETs in flight, by endpoint: pages that ask for the same collection at once share one request (audit F-08). */
   private inflightReads = new Map<string, Promise<unknown>>();
+  private tripRead: { token: string; expiresAt: number; data: unknown } | null = null;
 
   /**
    * Workspace settings are read by most pages, so the last answer is kept for a short while instead of being
@@ -640,15 +643,33 @@ class DataService {
       const method = (options?.method || 'GET').toUpperCase();
       if (method !== 'GET' || options?.signal) {
           // A write makes any read already in flight stale, so the next read must go to the server again.
-          if (method !== 'GET') { this.inflightReads.clear(); this.settingsCache = null; }
+          if (method !== 'GET') {
+              this.inflightReads.clear();
+              this.settingsCache = null;
+              this.tripRead = null;
+          }
           return this.fetchOnce<T>(endpoint, options);
       }
-      let pending = this.inflightReads.get(endpoint) as Promise<T> | undefined;
+      const token = this._useApi ? safeStorage.getItem('wandergrid_session_token') : null;
+      // Dashboard, Atlas and Calendar share this short-lived read of the same authenticated collection.
+      const cacheTrips = endpoint === '/trips' && token;
+      const cachedTrips = this.tripRead;
+      if (cacheTrips && cachedTrips?.token === token && cachedTrips.expiresAt > Date.now()) {
+          return structuredClone(cachedTrips.data) as T;
+      }
+      const key = JSON.stringify([token, endpoint]);
+      let pending = this.inflightReads.get(key) as Promise<T> | undefined;
       if (!pending) {
-          pending = this.fetchOnce<T>(endpoint, options).finally(() => {
-              if (this.inflightReads.get(endpoint) === pending) this.inflightReads.delete(endpoint);
+          pending = this.fetchOnce<T>(endpoint, options).then(result => {
+              if (cacheTrips && this.inflightReads.get(key) === pending &&
+                  token === safeStorage.getItem('wandergrid_session_token')) {
+                  this.tripRead = { token, data: result, expiresAt: Date.now() + 5000 };
+              }
+              return result;
+          }).finally(() => {
+              if (this.inflightReads.get(key) === pending) this.inflightReads.delete(key);
           });
-          this.inflightReads.set(endpoint, pending);
+          this.inflightReads.set(key, pending);
       }
       // Each caller gets its own copy, so one view changing its list cannot change another's.
       return pending.then(result => (result !== null && typeof result === 'object' ? structuredClone(result) : result));
@@ -1436,6 +1457,8 @@ class DataService {
         return result.savedTrip;
       } catch (error) {
         // A dropped acknowledgement can arrive as a network error, or as a missing source on retry.
+        this.tripRead = null;
+        this.inflightReads.delete(JSON.stringify([safeStorage.getItem('wandergrid_session_token'), '/trips']));
         const committed = await this.getTrip(trip.id).catch(() => undefined);
         if (committed?.flightAdoptionId !== adoptionId) throw error;
         return committed;

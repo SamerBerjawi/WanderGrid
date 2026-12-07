@@ -40,3 +40,42 @@ describe('dataService reads', () => {
     expect(calls.filter(c => c === 'GET /api/visited')).toHaveLength(2);
   });
 });
+
+describe('shared trip collection reads', () => {
+  afterEach(() => {
+    localStorage.removeItem('wandergrid_session_token');
+    api.tripRead = null;
+    api.inflightReads.clear();
+  });
+
+  it('shares recent reads across pages and isolates a different session', async () => {
+    api._useApi = true;
+    localStorage.setItem('wandergrid_session_token', 'alice-token');
+    const read = vi.spyOn(api, 'fetchOnce').mockResolvedValue([{ id: 'alice-trip' }]);
+    expect(await api.fetch('/trips')).toEqual([{ id: 'alice-trip' }]);
+    expect(await api.fetch('/trips')).toEqual([{ id: 'alice-trip' }]);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem('wandergrid_session_token', 'bob-token');
+    read.mockResolvedValue([{ id: 'bob-trip' }]);
+    expect(await api.fetch('/trips')).toEqual([{ id: 'bob-trip' }]);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not repopulate the cache with a response that started before a write', async () => {
+    api._useApi = true;
+    localStorage.setItem('wandergrid_session_token', 'member-token');
+    const late = Promise.withResolvers<unknown>();
+    const read = vi.spyOn(api, 'fetchOnce')
+        .mockReturnValueOnce(late.promise)
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce([{ id: 'updated' }]);
+    const old = api.fetch('/trips');
+    await api.fetch('/trips/updated', { method: 'PUT' });
+    expect(await api.fetch('/trips')).toEqual([{ id: 'updated' }]);
+    late.resolve([{ id: 'outdated' }]);
+    await old;
+    expect(await api.fetch('/trips')).toEqual([{ id: 'updated' }]);
+    expect(read).toHaveBeenCalledTimes(3);
+  });
+});
