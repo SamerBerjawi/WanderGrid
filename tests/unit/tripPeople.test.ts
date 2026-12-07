@@ -25,6 +25,8 @@ import { balances, includedExpenses, settle, totals } from '../../utils/expenses
 import { TripSheet } from '../../components/new/trips/TripSheets';
 import { CostsPanel } from '../../components/new/trip/TripPanels';
 import { MembersPane } from '../../components/new/settings/MembersPane';
+import { TripsNew } from '../../views/new/TripsNew';
+import { savePack } from '../../services/offlinePack';
 import { TripNew } from '../../views/new/TripNew';
 import { dataService } from '../../services/mockDb';
 
@@ -433,6 +435,39 @@ describe('TripSheet and CostsPanel UI integration', () => {
         unmount();
     });
 
+    it('hides an open saved-trip detail when another tab signs out', async () => {
+        const session = JSON.stringify(userMe);
+        localStorage.setItem('wandergrid_session_user', session);
+        await savePack(userMe.id, makeTrip({ notes: 'Private arrival instructions' }), { warm: false });
+        vi.spyOn(dataService, 'getTrips').mockRejectedValue(new Error('Offline'));
+        vi.spyOn(dataService, 'getUsers').mockResolvedValue([userMe]);
+        vi.spyOn(dataService, 'getWorkspaceSettings').mockResolvedValue({} as WorkspaceSettings);
+        vi.spyOn(dataService, 'getEntitlementTypes').mockResolvedValue([]);
+        vi.spyOn(dataService, 'getLeave').mockResolvedValue([]);
+        const { unmount } = mount(React.createElement(TripsNew, { memberId: userMe.id, onTripClick: vi.fn() }));
+        const click = async (label: string) => {
+            const button = Array.from(document.querySelectorAll('button')).find(b => b.textContent?.trim() === label);
+            expect(button, label).toBeDefined();
+            await act(async () => button!.click());
+        };
+        try {
+            await act(async () => {});
+            await click('Open saved trips');
+            await click('Open');
+            expect(document.body.textContent).toContain('Private arrival instructions');
+            localStorage.removeItem('wandergrid_session_user');
+            await act(async () => {
+                window.dispatchEvent(new StorageEvent('storage', {
+                    key: 'wandergrid_session_user', oldValue: session, newValue: null, storageArea: localStorage,
+                }));
+            });
+            expect(document.body.textContent).not.toContain('Private arrival instructions');
+        } finally {
+            unmount();
+            localStorage.clear();
+        }
+    });
+
     it('renders TripNew cleanly from loading into a loaded trip without a hooks-order crash', async () => {
         const trip = makeTrip({ id: 't_tripnew', name: 'Paris Escape' });
         const spyTrips = vi.spyOn(dataService, 'getTrips').mockResolvedValue([trip]);
@@ -445,6 +480,7 @@ describe('TripSheet and CostsPanel UI integration', () => {
 
         try {
             const { container, unmount } = mount(React.createElement(TripNew, {
+                memberId: userMe.id,
                 tripId: 't_tripnew',
                 onBack: vi.fn(),
             }));

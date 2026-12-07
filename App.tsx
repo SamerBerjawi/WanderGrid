@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { LiveTravel } from './views/new/LiveTravel';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { User } from './types';
 import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
@@ -54,6 +55,10 @@ const ViewLoader: React.FC<{ view?: string; fullScreen?: boolean }> = ({ view = 
     <ViewSkeleton view={view} fullScreen={fullScreen} />
 );
 
+const sessionId = (raw: string | null): string | undefined => {
+    try { return JSON.parse(raw || 'null')?.id; } catch { return undefined; }
+};
+
 export default function App() {
   const [route, setRoute] = useState<Route>(readRoute);
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>('dark');
@@ -98,6 +103,19 @@ export default function App() {
   }, []);
     
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+        if (event.storageArea !== localStorage) return;
+        if (event.key === null || (event.key === 'wandergrid_session_user' && sessionId(event.oldValue) !== sessionId(event.newValue))) {
+            setCurrentUser(null);
+            setIsAuthReady(true);
+            if (localStorage.getItem('wandergrid_session_user')) window.location.reload();
+        }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1' && !localStorage.getItem('wandergrid_session_user')) {
       const demoUser = { id: 'admin-auto', name: 'Admin User', email: 'admin@wandergrid.app', role: 'Admin' as const };
@@ -110,7 +128,13 @@ export default function App() {
     if (storedUserStr) {
         try {
             const parsedUser = JSON.parse(storedUserStr);
+            if (route.page === 'travel' && !navigator.onLine && parsedUser?.id &&
+                (!dataService.isDatabaseMode() || localStorage.getItem('wandergrid_session_token'))) {
+                setCurrentUser(parsedUser);
+                setIsAuthReady(true);
+            }
             dataService.getSessionUser(parsedUser).then(matched => {
+                if (sessionId(localStorage.getItem('wandergrid_session_user')) !== parsedUser.id) return;
                 if (matched) {
                     setCurrentUser(matched);
                     localStorage.setItem('wandergrid_session_user', JSON.stringify(matched));
@@ -122,6 +146,7 @@ export default function App() {
                 }
                 setIsAuthReady(true);
             }).catch(err => {
+                if (sessionId(localStorage.getItem('wandergrid_session_user')) !== parsedUser.id) return;
                 console.warn("Roster validation offline, logging in from cache:", err);
                 setCurrentUser(parsedUser);
                 setIsAuthReady(true);
@@ -197,6 +222,7 @@ export default function App() {
   const handleLogout = (options?: { keepLocation?: boolean }) => {
       void dataService.logout(); // reads the token synchronously before it is cleared below
       setCurrentUser(null);
+      setIsAuthReady(true);
       localStorage.removeItem('wandergrid_session_user');
       localStorage.removeItem('wandergrid_session_token');
       if (!options?.keepLocation) navigateTo(PATHS.home);
@@ -262,12 +288,23 @@ export default function App() {
       );
   }
 
+  if (route.page === 'travel' && route.id) {
+      const id = route.id;
+      return (
+          <AppErrorBoundary routeKey={PATHS.travel(id)} onResetToDashboard={() => navigateTo(PATHS.trips)}>
+              <LiveTravel key={`${currentUser.id}:${id}`} tripId={id} memberId={currentUser.id}
+                  onBack={() => navigateTo(navigator.onLine ? PATHS.trip(id) : PATHS.trips)} />
+          </AppErrorBoundary>
+      );
+  }
+
   const isDarkMode = theme === 'dark' || (theme === 'auto' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   const page = route.page;
   return (
         <Suspense fallback={<ViewLoader view={page} fullScreen />}>
           <ShellNew
+            key={currentUser.id}
             currentPath={navPathFor(page)}
             onNavigate={navigateTo}
             user={currentUser}
@@ -283,7 +320,7 @@ export default function App() {
                 {page === 'map' ? <MapNew onTripClick={openTripNew} onThemeChange={t => handleThemeChange(t)} /> : null}
                 {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
                 {page === 'activities' ? <ActivitiesNew /> : null}
-                {page === 'trips' ? <TripsNew onTripClick={openTripNew} onOpenStudio={() => navigateTo(PATHS.studio)} /> : null}
+                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={() => navigateTo(PATHS.studio)} /> : null}
                 {page === 'studio' ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
                 {page === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
                 {page === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
@@ -304,7 +341,7 @@ export default function App() {
                   />
                 ) : null}
                 {page === 'trip' && route.id ? (
-                  <TripNew key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
+                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
                 ) : null}
                 {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
               </Suspense>

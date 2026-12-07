@@ -90,28 +90,29 @@ module.exports = function registerJobRoutes(app, {
       res.json(job);
   });
 
-  // Immediately acknowledges the request with 'Processing' state while compiling heavy table states
-  app.post('/api/jobs/backup', (req, res) => {
-      const jobId = runBackgroundJob('DATABASE_BACKUP', async (progress) => {
+  async function exportBackup(progress = () => {}) {
+      const backup = await withTransaction(async (client) => {
+          // A move between collections must appear entirely before or entirely after this export.
+          await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
           const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
-          const backup = {};
-          
+          const snapshot = {};
           for (let i = 0; i < tables.length; i++) {
               const table = tables[i];
-              const { rows } = await pool.query(`SELECT data FROM ${table}`);
-              backup[table] = rows.map(r => r.data);
-              progress(Math.round(20 + (i / tables.length) * 60)); // Stagger progress metric
+              const { rows } = await client.query(`SELECT data FROM ${table}`);
+              snapshot[table] = rows.map(r => r.data);
+              progress(Math.round(20 + (i / tables.length) * 60));
           }
-          
-          const settingsRes = await pool.query(`SELECT data FROM settings WHERE key = 'workspace'`);
-          backup.workspaceSettings = dropObsoleteSettings(settingsRes.rows.length > 0 ? { ...settingsRes.rows[0].data } : {});
-          progress(90);
-          
-          const cleanBackup = removeSensitiveData(backup);
-          progress(100);
-          return cleanBackup;
+          const { rows } = await client.query("SELECT data FROM settings WHERE key = 'workspace'");
+          snapshot.workspaceSettings = dropObsoleteSettings({ ...rows[0]?.data });
+          return snapshot;
       });
-      
+      progress(90);
+      return removeSensitiveData(backup);
+  }
+
+  app.post('/api/jobs/backup', (req, res) => {
+      const jobId = runBackgroundJob('DATABASE_BACKUP', exportBackup);
+
       res.status(202).json({
           success: true,
           message: 'Database backup offloaded to background worker.',
@@ -151,19 +152,7 @@ module.exports = function registerJobRoutes(app, {
   // Import/Export Full State
   app.get('/api/backup', requireAdmin, async (req, res) => {
       try {
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
-          const backup = {};
-          
-          for (const table of tables) {
-              const { rows } = await pool.query(`SELECT data FROM ${table}`);
-              backup[table] = rows.map(r => r.data);
-          }
-          
-          const settingsRes = await pool.query(`SELECT data FROM settings WHERE key = 'workspace'`);
-          backup.workspaceSettings = dropObsoleteSettings(settingsRes.rows.length > 0 ? { ...settingsRes.rows[0].data } : {});
-          
-          const cleanBackup = removeSensitiveData(backup);
-          res.json(cleanBackup);
+          res.json(await exportBackup());
       } catch (err) {
           sendError(res, err, 500, 'Failed to generate database backup');
       }

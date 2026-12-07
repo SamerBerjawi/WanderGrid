@@ -36,6 +36,7 @@ export interface OptimizerInput {
     maxLeave?: number;
     /** Working days already booked as leave: they are not asked for again. */
     booked?: Set<string>;
+    canUseLeave?: (dates: string[]) => boolean;
 }
 
 interface Run { start: string; end: string; len: number; holidays: string[]; onWorkday: boolean }
@@ -69,7 +70,7 @@ const gapDays = (a: Run, b: Run): string[] => eachDay(addDaysISO(a.end, 1), addD
 
 const KIND_ORDER: Record<BreakSuggestion['kind'], number> = { value: 0, longest: 1, free: 2 };
 
-export const suggestBreaks = ({ from, to, workingDays, holidays, maxLeave = 5, booked = new Set() }: OptimizerInput): BreakSuggestion[] => {
+export const suggestBreaks = ({ from, to, workingDays, holidays, maxLeave = 5, booked = new Set(), canUseLeave = () => true }: OptimizerInput): BreakSuggestion[] => {
     // Look a little beyond both ends so a break that starts before `from` or ends after `to` is measured whole.
     const runs = daysOffRuns(addDaysISO(from, -10), addDaysISO(to, 10), workingDays, holidays);
     const out: BreakSuggestion[] = [];
@@ -92,7 +93,7 @@ export const suggestBreaks = ({ from, to, workingDays, holidays, maxLeave = 5, b
             const days = daysBetween(c.start, c.end) + 1;
             const leave = c.leave.filter(d => !booked.has(d));
             return { ...c, days, leaveDates: leave, ratio: leave.length === 0 ? Infinity : days / leave.length, names: [...new Set(c.runs.flatMap(r => r.holidays))] };
-        }).filter(c => c.days >= 4);
+        }).filter(c => c.days >= 4 && canUseLeave(c.leaveDates));
 
         const mk = (c: (typeof measured)[number], kind: BreakSuggestion['kind']): BreakSuggestion => ({
             id: `${kind}:${c.start}:${c.end}`, start: c.start, end: c.end, leaveDates: c.leaveDates, daysOff: c.days, holidays: c.names, ratio: c.ratio, kind,

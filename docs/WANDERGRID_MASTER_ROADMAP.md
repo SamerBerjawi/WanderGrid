@@ -1,0 +1,799 @@
+# WanderGrid — Master Development Roadmap
+
+> **Status:** Proposed / awaiting execution approval  
+> **Prepared:** 2026-12-07  
+> **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
+> **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
+> **Scope:** 31 selected competitor-inspired features, organized into 29 development packages (including WG-00), across Phase 0 and eight delivery phases.  
+> **Authority:** This document is the master roadmap, execution checklist, decision register and progress tracker for this program. It supplements, rather than replaces, existing project design contracts and domain rules.
+
+## 1. Purpose and product direction
+
+Evolve WanderGrid from a private trip planner, flight log, Atlas and leave manager into a complete, self-hosted travel platform spanning discovery, planning, preparation, active travel, memories and reflection. Preserve the existing strengths: flight management, multimodal routing, travel history, leave optimization, the customizable dashboard and Trip Studio's deterministic travel planning.
+
+The program draws inspiration from [AdventureLog](https://adventurelog.app/), [TREK](https://github.com/liketrek/TREK), [TRIP](https://github.com/itskovacs/trip) and [Pocket Travel](https://github.com/abjelosevic88/pocket-homelab-travel). These are functional references, not source-code dependencies. The desired combination is TREK's breadth and offline capability, TRIP's simplicity and map-first interaction, AdventureLog's reusable places and personal memories, and Pocket Travel's interoperability.
+
+### Product principles
+
+- Self-hosted, privacy-first and suitable for a NAS and ordinary mobile devices.
+- Essential features work without AI, paid API subscriptions or optional third-party services. Network-dependent discovery and routing should degrade honestly when offline; never promise universal offline upstream access.
+- Prefer free/open data and independently replaceable providers. Commercial enrichment is optional and requires verified access, terms and explicit configuration.
+- Reuse the existing React/TypeScript, Node/Express, PostgreSQL, MapLibre/deck.gl and PWA architecture unless an approved decision justifies changing it.
+- Preserve existing records, user edits, permissions, backup/restore and working workflows. Avoid duplicate modules and competing sources of truth.
+- One coherent trip lifecycle: discover → save → plan → prepare → experience → remember → reflect.
+- Never conflate an estimated cost with an expense, a candidate with a reservation, or a planned stop with an actual visit.
+- Maintain a clear, accessible interface; add optional modules without cluttering the core experience.
+
+## 2. Execution protocol — mandatory for Claude and other coding agents
+
+This section is operational, not merely advisory. The user owns all scope and architectural decisions. Read this entire file at the start of every execution session. Read the actual repository and applicable instructions before proposing or making changes.
+
+### 2.1 Sources of truth and repository preflight
+
+1. Verify the repository, current branch, HEAD, working tree, open work, and any relevant unfinished audits/Trip Studio changes. Never assume the baseline snapshot is still current. Do not discard or overwrite user changes or another agent's work.
+2. Read `AGENTS.md`, `CLAUDE.md`, `UI_UX_DESIGN_REFERENCE.md`, `docs/DOMAIN_RULES.md`, `docs/DECISIONS.md`, `docs/TRIP_STUDIO.md`, `docs/TRIP_INTERCHANGE.md`, `docs/OPERATIONS.md`, `docs/AI_RULES.md` and applicable package instructions; inspect actual implementation/tests. If a file moved, locate its replacement. Check repository-defined commands instead of assuming they are unchanged.
+3. Compare the selected package's stated baseline with the actual current implementation. If functionality already exists, do not rebuild it: identify what is complete, what remains, and what tests establish that conclusion. If a feature is fully complete, propose verification-only closure with evidence and obtain approval before marking it done.
+4. Identify conflicts with existing contracts, branch work or security rules; propose a resolution and obtain approval for substantive changes. Never override higher-priority repository policies or user instructions. The roadmap is not a license to rewrite unrelated code.
+5. The master tracker in §5 is the single source of truth for package status. Update it in this file, not in an independent competing tracker. Existing project decision/design documents must still be updated where required by repository conventions. The roadmap is a living record, not a substitute for them.
+
+### 2.2 Package status lifecycle
+
+Use exactly these package states in the master tracker:
+
+| State | Meaning |
+|---|---|
+| `BACKLOG` | Not authorized or started. |
+| `READY` | Dependencies verified and investigation/plan presented; awaiting explicit approval. |
+| `APPROVED` | User approved this exact package plan or a specifically named batch. |
+| `IN_PROGRESS` | Approved work is actively being implemented or verified. |
+| `IN_REVIEW` | Implementation is complete enough for review; acceptance evidence is recorded, but final review/sign-off is outstanding. |
+| `DONE` | All applicable acceptance criteria passed, dependencies satisfied, documentation updated and user sign-off received. |
+| `BLOCKED` | Cannot proceed safely; blocker, next action and decision owner recorded. |
+| `DEFERRED` | User explicitly postponed the package or approved a scope split. |
+
+Allowed normal transition: `BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW → DONE`. A blocked package may resume its appropriate previous state after resolution; record why. Never claim DONE from a plan, screenshot, generated code, passing lint alone, or a PR merely being opened. A user-approved verification-only package can follow the same lifecycle without application code changes. Reopen DONE only when a regression or incomplete criterion is documented.
+
+### 2.3 Required workflow for each package
+
+**Investigate and plan first.** Choose the earliest dependency-ready unfinished package (unless the user chooses another ready package). Read its detailed specification in §7. Present:
+
+- Current implementation findings with file paths/symbols and status of existing features.
+- Proposed implementation and alternatives, especially meaningful tradeoffs and changes to existing design decisions.
+- Data model, migration, ownership/privacy, permissions, external provider policies and offline behavior as relevant.
+- UI flows for desktop/mobile, accessibility, empty/loading/error states and reuse of existing design primitives.
+- Dependencies, anticipated files/components, risks, test plan and explicit acceptance criteria.
+- Anything already complete, unnecessary, blocked or outside scope; questions requiring a user decision.
+
+Mark `READY` and add a dated plan entry to §10 if documentation editing is authorized. **Stop for explicit user approval before application code, schema, dependencies, configuration, CI, or deployment changes.** Merely approving this roadmap is not approval to implement all packages. Read-only inspection and roadmap tracking are permitted by the execution prompt; confirm any additional action not covered by the user's authorization.
+
+**Implement only approved scope.** Record approval and mark `APPROVED`, then `IN_PROGRESS` before beginning work. Update package checklist items as each is actually completed. Use additive/backward-compatible migrations, existing conventions, and small reviewable changes. Do not start a later package without a separate approval or an explicitly approved named batch. If a new material decision or scope expansion is needed, stop, record it, and obtain approval; do not silently make the decision. Avoid opportunistic unrelated refactoring.
+
+**Verify and hand off.** Run the relevant tests and repository-required checks. Record actual commands, outcomes, test coverage, unresolved limitations, migration/rollback notes, and references to changes/PRs. Check every acceptance criterion; mark `IN_REVIEW` and present a concise review summary and any blockers. On explicit user sign-off, mark `DONE`, record the date and evidence, update the tracker, and identify the next eligible package. Do not automatically start implementing it.
+
+**Maintain continuity.** On restart, read §5, §9 and §10 before selecting work. Resume an `IN_PROGRESS` package rather than opening duplicate work; if approval evidence is absent or ambiguous, ask before writing code. Keep the master file on the same branch as its corresponding work when appropriate; do not claim changes are merged/deployed unless verified. After merges, reconcile progress in the authoritative roadmap on the agreed integration branch, avoiding overwrites of concurrent edits.
+
+### 2.4 Execution and quality guardrails
+
+- Do not use blanket approval, autonomous all-roadmap implementation, unrequested pushes/merges, production deployment, or destructive migrations. Follow user and repo branch/PR rules. Separate implementation completion from merge and deployment status.
+- Each package should be a bounded change set; use smaller substeps if needed, recording them under that package. Do not create dozens of speculative branches or issues.
+- Keep existing tests passing. For critical behavior add focused unit/integration tests and end-to-end coverage where appropriate. Baseline commands documented at the reviewed snapshot include `npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, `cd backend_files && npm test`, and `npx vite build`; verify current equivalents. Use exact commands/results in the log; report environmental blockers rather than claiming success.
+- For migrations test fresh install, upgrade with existing data, backup/restore and rollback or documented safe recovery. No destructive changes to production data. Protect user edits and stable IDs.
+- Reuse project UI components, tokens, navigation, command palette, light/dark themes and responsive patterns. Test keyboard use, focus, touch, reduced motion and error recovery. Use real UI verification where available; state when not performed.
+- External services need timeouts, rate limits, quotas, retry/backoff, capability checks, attribution, storage policies and safe failure. Never invent credentials or API access; test with fixtures if live credentials are unavailable and label that limitation.
+- Keep secrets out of logs, exports, frontend bundles and the roadmap. Use server-side adapters, least privilege and per-member authorization; prevent SSRF in link resolution and integration URLs, account for private self-hosted endpoints through explicit admin-configured allowlists, and sanitize imported data.
+- Preserve deterministic core logic shared between browser/local mode and backend where that is an existing design contract. AI suggestions are opt-in, structured, reviewable and never privileged direct database writes.
+- Documentation, accessibility, performance and privacy are part of each package's definition of done, not cleanup postponed to the end.
+
+## 3. Verified baseline and limitations
+
+The December 7 review was static repository inspection, not a running-app audit. It did not execute tests, inspect the user's deployed NAS or all active branches, benchmark workloads, or independently test competitor workflows. The following is historical evidence; recheck it in WG-00 and before each package.
+
+| Area | Reviewed implementation | Implication |
+|---|---|---|
+| Place search | `services/placeSearch.ts`, `backend_files/geocodingChain.js`: local index, parallel providers, proximity bias, scoring, normalized results; Open-Meteo, Photon, Nominatim | Extend the existing search; don't create another geocoder |
+| Atlas | `utils/atlasModel.ts`, `utils/atlasSources.ts`, `utils/atlasMergePlan.ts`, `components/new/atlas/`: country/city status, wishlist, deduplication, trip/flight-derived history | Preserve existing history and merge rules; add POI identities and confirmed visits |
+| Trip Studio | `docs/TRIP_STUDIO.md`, `backend_files/tripStudio/`, `components/new/studio/`: destination packs, field provenance, deterministic planning, locks, alternatives, commit/reopen on documented branch | Preserve WanderEngine and the ordinary trip target; integrate discovery/replanning with it |
+| Trips | `views/new/TripNew.tsx`, `components/new/trip/TripCanvas.tsx`, `TripMapPanel.tsx`, `RoutePlanner.tsx`, `TripPanels.tsx` | Existing itinerary, map, draggable Canvas, routing, bookings, gear and notes are reusable |
+| Booking import | `utils/bookingParser.ts`, `utils/bookingImport.ts`, `components/new/trips/BookingImportSheet.tsx`, `services/pdfText.ts` | Email, MIME, structured Schema.org, text and PDF input already exist; KItinerary is an enhancement candidate |
+| Offline packs | `services/offlinePack.ts`, `utils/offlinePack.ts`, `hooks/useOfflinePacks.ts`, `vite.config.ts` | Trip snapshots in localStorage, map prefetch through service worker and refresh/staleness support; not full offline editing |
+| State and writes | `hooks/useWanderSync.ts`, `backend_files/recordRoutes.js`, existing ownership and versioned writes | Reactive cache and atomic batch writes exist; not a persistent mutation queue. Batch coverage may need extension |
+| Outdoor activities | `services/activityImport.ts`, `utils/activityMatch.ts`, `utils/activityMerge.ts`, `utils/activityStreams.ts`, `docs/DECISIONS.md` D-09–D-12 | Existing Hike/Bike/Run, GPX/FIT/TCX, Apple Health/Strava import, cross-source dedup, H3 cells and streams |
+| Achievements | `utils/achievements.ts`, `hooks/useAchievements.ts`, `components/new/atlas/AchievementsSheet.tsx` | Deterministic stamps and levels already exist; extend them |
+| Interchange | `docs/TRIP_INTERCHANGE.md`, `utils/tripInterchange.ts`, `utils/tripInterchangeSchema.ts`, `components/new/trips/TripImportSheet.tsx` | JSON interchange, preview, merge/conflicts, batch commit and undo; reuse for proposals and archives |
+| API | Existing REST, JWT, ownership, private calendar feed token | Not equivalent to generic scoped API credentials or OpenAPI |
+| Help/settings | Workspace/Integrations settings, `ItineraryAiGuide.tsx`, `IosInstallHelp.tsx`, project docs | Consolidate rather than duplicate |
+
+**Repository references:** [README](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/README.md), [Domain rules](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/DOMAIN_RULES.md), [Trip Studio](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/TRIP_STUDIO.md), [Interchange](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/TRIP_INTERCHANGE.md), [Decisions](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/DECISIONS.md).
+
+### Trip Studio sequencing and overlap
+
+The reviewed design contract described Studio Phase 1 (catalog/drafts) and Phase 2 (deterministic planner) as done, Phase 3 commit/reopen implemented on the documented branch with other Phase 3 items outstanding, Phase 4 commercial enrichment not started, and Phase 5 optional AI not started. Verify actual branch/deployment status. The README may lag the implementation.
+
+Roadmap phase numbering is independent of Trip Studio's internal numbering. In WG-00, agree how to finish the existing audits and stabilize the Studio baseline, including remaining Phase 3 work. Do not require completion of commercial enrichment or optional AI as a prerequisite to this roadmap: WG-06 overlaps provider-policy work, WG-10/WG-17 establish proposal infrastructure, and WG-27 overlaps optional AI. Reconcile these in `docs/TRIP_STUDIO.md`; do not implement two versions of them. Preserve the existing pack-first, no-AI design and don't make catalog-wide PostGIS migration a prerequisite without evidence.
+
+## 4. Selected feature inventory (31)
+
+Baseline status describes implementation coverage, NOT package progress. `Existing` = substantial core already exists, enhancement remains. `Partial` = related implementation exists, target incomplete. `New` = no dedicated implementation identified. `Evaluate` = architectural decision required. Reclassify in WG-00 when evidence warrants it, retaining all original selected IDs.
+
+| ID | Feature | Baseline | Package | Target / gap |
+|---|---|---|---|---|
+| P01 | Universal Places Library | Partial | WG-03 | Persistent canonical POIs, provider identities, dedup and cross-trip references |
+| P02 | Smart collections | Partial | WG-04 | Named manual collections and dynamic rules beyond Atlas wishlist/Studio draft |
+| P03 | Visit history | Partial | WG-04 | Confirmed member-specific POI visits, repeats, ratings and provenance |
+| P04 | Universal place capture | Partial | WG-05 | Map links, coordinates, Plus Codes, CSV/KML/KMZ and batch imports |
+| P05 | Multi-provider places engine | Partial | WG-06 | Extend existing geocoding/catalog with POI providers, enrichment and fallbacks |
+| P06 | Nearby and route corridor discovery | New | WG-07 | Radius, map viewport and route buffer search with real detour estimates |
+| T01 | Map-first planning workspace | Partial | WG-08 | Integrated map and editable itinerary, building on Canvas/Studio |
+| T02 | Booking document extraction | Existing | WG-09 | Benchmark current email/PDF parser; wallet passes and optional KItinerary |
+| T03 | Intelligent date shifting | Partial | WG-10 | Full-trip shift, reservation locks, preview and conflicts |
+| T04 | City Walk Builder | New | WG-11 | Themed pedestrian routes with duration, hours and constraints |
+| T05 | Hiking & outdoor planner | Partial | WG-12 | Planned routes, elevation, difficulty, GPX and alternatives |
+| T06 | EV road trip planning | New | WG-13 | Vehicle energy model, charging-aware routes and alternatives |
+| L01 | Live Trip Mode | Partial | WG-14 | Mobile Today view, navigation, booking and visit confirmation |
+| L02 | Offline travel packs | Existing | WG-15 | Extend current snapshot/maps with documents, POIs and robust storage |
+| L03 | Offline editing and synchronization | New | WG-16 | Persistent operation queue, idempotency and conflicts |
+| L04 | Dynamic itinerary replanning | Partial | WG-17 | Replan remaining active-trip activities safely |
+| L05 | Quick access to tickets | Partial | WG-14 | Unified actual ticket/document access and offline support |
+| M01 | Travel journal | Partial | WG-18 | Daily entries, moods, stories and highlights beyond notes |
+| M02 | Immich integration | New | WG-19 | Photo associations by date and location |
+| M03 | Dawarich integration | New | WG-20 | Recorded GPS routes and suggested visits |
+| M04 | Automatic daily recap | New | WG-22 | Deterministic synthesis of itinerary, visits, media, GPS and expenses |
+| M05 | GPX/FIT activity imports | Existing | WG-21 | Opt-in original-file retention and trip/day/place associations |
+| M07 | Regional Atlas | Partial | WG-23 | Subnational boundaries and regional visit coverage |
+| M08 | Travel achievements | Existing | WG-24 | Extend existing stamps for heritage, nature, regional and family milestones |
+| M09 | Travel Book and Field Guide | New | WG-26 | Printable guides, maps, bookings and memory books |
+| A01 | Scoped API tokens and OpenAPI | Partial | WG-01 | Scoped, revocable API credentials and discoverable contract |
+| A03 | AI approval and undo framework | Partial | WG-27 | Extend existing preview/undo; optional provider adapters and proposals |
+| A07 | Portable trip archives | Partial | WG-25 | ZIP with structured data, referenced entities and authorized attachments/media |
+| A09 | Modular feature settings | Partial | WG-01 | Module visibility, dependencies and consistent enforcement |
+| A13 | PostGIS evaluation | Evaluate | WG-02 | Benchmark and document decision; adoption only if justified |
+| A14 | Contextual help center | Partial | WG-28 | Searchable help, contextual links and onboarding |
+
+## 5. Master execution tracker (authoritative)
+
+**Agent maintenance:** Update the row's status, date and evidence link/short reference on each transition; add detail to the execution log (§10). The detailed checkboxes in §7 track package substeps. Do not mark the checkbox next to a package acceptance criterion until actually verified. A `DONE` package must have evidence and user sign-off. Counts are derived from tracker rows; don't maintain a competing hand-written progress count. All initial statuses are BACKLOG; no code has been authorized by this document.
+
+Dependencies below are hard delivery gates unless noted. WG-00 gates new implementation. An approved design contract or explicitly scoped partial deliverable may satisfy a dependency before its parent package is DONE, but only with a documented decision, compatibility tests and user approval. Package IDs are stable; do not renumber. Parallel execution is optional, not default, and overlapping files/schema require coordination.
+
+| Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
+|---|---:|---|---|---|---|---|---|---|
+| WG-00 | 0 | — | Baseline audit & architecture review | None | M | BACKLOG | — | — |
+| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | BACKLOG | — | — |
+| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
+| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
+| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
+| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
+| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
+| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
+| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | BACKLOG | — | — |
+| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
+| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
+| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
+| WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | BACKLOG | — | — |
+| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
+| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
+| WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | BACKLOG | — | — |
+| WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | BACKLOG | — | — |
+| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | BACKLOG | — | — |
+| WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | BACKLOG | — | — |
+| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | BACKLOG | — | — |
+| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | BACKLOG | — | — |
+| WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | BACKLOG | — | — |
+| WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | BACKLOG | — | — |
+| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23, existing achievements | M | BACKLOG | — | — |
+| WG-25 | 8 | A07 | Portable trip archives | WG-04, WG-09, WG-18, WG-21, stable media interfaces | L–XL | BACKLOG | — | — |
+| WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | BACKLOG | — | — |
+| WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | BACKLOG | — | — |
+| WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | BACKLOG | — | — |
+
+Effort is relative, not a time estimate: S = small, M = moderate, L = large, XL = major architectural/engineering work. Re-estimate after inspection. External integrations are optional at runtime; dependencies on their interfaces are not requirements to install those services or have live credentials.
+
+## 6. Phases, dependency strategy and release milestones
+
+| Phase | Goal | Packages | Selected IDs | Exit gate |
+|---|---|---|---|---|
+| 0 | Stabilization | WG-00 | 0 | Audits/Studio baseline, evidence, design decisions and regression plan agreed |
+| 1 | Platform foundations | WG-01–02 | 3 | Scoped API/module contract; measured spatial decision |
+| 2 | Places & Visits | WG-03–05 | 4 | Stable place identity across trips, repeat visits, collections, safe imports and migration |
+| 3 | Discovery | WG-06–07 | 2 | Multiple sources, fallback, provenance, nearby/corridor queries; installed packs still work offline |
+| 4 | Advanced planning | WG-08–13 | 6 | All tools use ordinary trip records; safe reservation handling; no mandatory AI |
+| 5 | Live and offline travel | WG-14–17 | 5 | Download and access a trip; record changes offline; reconnect without duplicates or data loss; conflicts tested |
+| 6 | Memories & integrations | WG-18–22 | 5 | Reconstruct an actual day with correctable associations and optional external inputs |
+| 7 | Atlas & achievements | WG-23–24 | 2 | Accurate subnational coverage and reproducible milestones based on trustworthy data |
+| 8 | Publishing & intelligence | WG-25–28 | 4 | Portable archives, usable printable guides, validated AI proposals and contextual help |
+
+```mermaid
+flowchart TD
+  B[WG-00 Baseline] --> A[WG-01 API and modules]
+  B --> S[WG-02 Spatial evaluation]
+  S --> P[WG-03 Canonical Places]
+  P --> V[WG-04 Visits and collections]
+  P --> I[WG-05 Capture]
+  P --> D[WG-06 Discovery]
+  D --> C[WG-07 Nearby and corridors]
+  C --> MAP[WG-08 Map workspace]
+  B --> BK[WG-09 Booking enhancement]
+  B --> PR[WG-10 Date shift and proposals]
+  C --> OUT[WG-11/12/13 Walks, hiking, EV]
+  PR --> OUT
+  V --> L[WG-14 Live and tickets]
+  BK --> L
+  L --> OFF[WG-15 Offline packs]
+  OFF --> SY[WG-16 Offline editing]
+  L --> RP[WG-17 Replanning]
+  PR --> RP
+  V --> J[WG-18 Journal]
+  L --> J
+  A --> IM[WG-19/20 Immich and Dawarich]
+  J --> IM
+  P --> GP[WG-21 Activity import enhancement]
+  J --> R[WG-22 Recaps]
+  IM --> R
+  GP --> R
+  V --> REG[WG-23/24 Atlas and achievements]
+  J --> AR[WG-25 Archives]
+  AR --> PDF[WG-26 Books]
+  A --> AI[WG-27 AI approvals]
+  RP --> AI
+  PDF --> H[WG-28 Help consolidation]
+  AI --> H
+```
+
+This diagram is simplified; the tracker dependency column is authoritative. Phase numbers indicate the default delivery sequence, not a requirement to serialize all independent work. WG-09 and WG-10 can run early after WG-00; WG-21 can start once its data/attachment prerequisites exist; WG-23/24 can proceed once visits and boundaries are stable. A read-only Today view can be introduced early if approved and if it uses the eventual shared models. WG-16 can first support visits and expenses; journal queue operations are enabled once WG-18 exists. WG-17 may initially be online-only; do not require a fully offline routing engine. No provider or AI dependency is allowed to break the base planner.
+
+### Provisional product releases
+
+1. **WanderGrid Discover** (Phases 1–3): foundation, reusable places, collections, visits, capture, discovery.
+2. **WanderGrid Explore** (Phase 4): map workspace, reservations, date shifting, city walks, hiking, EV routing.
+3. **WanderGrid Live** (Phase 5): Today, tickets, offline resilience, dynamic replanning.
+4. **WanderGrid Memories** (Phases 6–8): journals, connected media/location history, recap, Atlas, achievements, portable archives, books and optional AI.
+
+Release names are placeholders, not approved branding or release dates. Ship smaller coherent slices when useful. Merge and deploy only with separate authorization consistent with the user's workflow.
+
+## 7. Detailed development packages and acceptance checklists
+
+Each package has a stable ID matching §5. Checkboxes track completion of the stated deliverables, not approval of the entire package. Refine them after the approved implementation plan, preserving the original intent and a record of any scope change. All acceptance items are initially unchecked. Applicable cross-cutting gates in §2 and §8 also apply. A documented, approved alternative can satisfy a criterion; do not silently delete a criterion or mark it complete without evidence.
+
+### Phase 0 — Stabilization
+
+#### WG-00 — Baseline audit & architecture review
+
+**Goal:** Agree a verified starting point and shared design contracts. This is a review-first package, not permission to implement all subsequent features or fix every discovered issue.
+
+- [ ] Verify current HEAD, deployed version if supplied, active branches/PRs, ongoing audits and Trip Studio status; reclassify all 31 feature gaps with code/test references.
+- [ ] Inventory trip, itinerary, place, Atlas, activity, leave, member, ownership, schema/migration, routing, media, storage and synchronization interfaces. Identify duplicated data models and risky coupling.
+- [ ] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner.
+- [ ] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly.
+- [ ] Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
+- [ ] Identify migration risks, package boundaries, parallel opportunities, and choices requiring user approval; update §3–5 and §9 with evidence.
+- [ ] Present a baseline review and proposed next package for explicit approval; no unrequested application changes.
+
+**Acceptance:** User agrees the baseline and architectural direction, known blockers are documented, dependency gates are actionable. Any unresolved existing defects that block work are explicitly listed, not waved away.
+
+### Phase 1 — Platform foundations
+
+#### WG-01 — API platform & module registry (A01, A09)
+
+**Reuse:** REST, JWT sessions, existing ownership checks, versioned writes, workspace/integration settings and calendar tokens. A calendar token is not a general API token.
+
+- [ ] Define a versioned API contract covering existing endpoints and new domains incrementally; preserve compatibility for current clients.
+- [ ] Add scoped, user-bound API credentials with least privilege, one-time token display, hashed-at-rest secrets, expiration, revocation and last-used metadata. Example scopes: `trips:read/write`, `places:read/write`, `visits:read`, `activities:read`, `media:read`, `exports:read`; add scopes only when their resource exists.
+- [ ] Enforce scopes AND existing workspace/member/record access rules on the server. Test denied cross-user, cross-workspace, disabled/expired/revoked and insufficient-scope requests; no secrets in logs or URLs.
+- [ ] Add an OpenAPI specification with documented auth/errors/pagination/versioning, and protected or explicitly enabled interactive docs; validate spec against actual responses.
+- [ ] Implement a small internal module registry for optional features, dependencies, availability, configuration and navigation visibility. Separate workspace-level availability from personal UI preference. Enforce disabled actions server-side where relevant; keep data readable/exportable under approved policy and never delete data on disable.
+- [ ] Add Settings UI, accessibility and management documentation. Preserve core Trips/Atlas/leave/flight navigation; no plugin marketplace or MCP in scope.
+
+**Acceptance:** A scoped token cannot perform actions the issuing user cannot perform, revocation works, documentation matches reality, and toggling a module preserves its data and doesn't break dependent modules.
+
+#### WG-02 — Geospatial architecture evaluation (A13)
+
+**Reuse:** PostgreSQL, bounded Studio queries, existing H3 exploration and route tools. This is an evaluation, not automatic adoption of PostGIS.
+
+- [ ] Define expected datasets and representative workloads, including 10k, 100k and 1m synthetic or appropriately licensed POIs where practical.
+- [ ] Compare existing PostgreSQL/indexes and H3/bounding-box approaches against PostGIS geography/geometry indexes, using radius search, viewport search, polyline corridor, nearest-neighbor and administrative containment queries.
+- [ ] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements.
+- [ ] Evaluate antimeridian, poles, coordinate ordering, geometry validity, distance units and large polygon handling.
+- [ ] Record an architectural decision: retain existing approach, introduce a bounded spatial extension, or defer migration until a measurable trigger. Preserve current pack design unless a justified change is approved.
+- [ ] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production.
+
+**Acceptance:** Reproducible benchmark or documented blocker, clear recommendation and user-approved spatial contract for subsequent packages.
+
+### Phase 2 — Places and Visits Foundation
+
+#### Shared domain model (proposed, to validate in WG-00/WG-03)
+
+| Entity | Responsibility |
+|---|---|
+| `CatalogPlace` | Source-specific, versioned reference data in existing destination packs or provider caches; license and provenance remain attached. |
+| `CanonicalPlace` | Stable geographic identity (name, aliases, coordinates, category, provider IDs, locality, source references). Not a personal visit. |
+| `SavedPlace` | Member/workspace association, personal notes, tags, preference and visibility. Do not mix private metadata into globally shared catalog data. |
+| `Collection` | Named manual lists or validated saved filter queries, with ownership and membership. |
+| `ItineraryActivity` | Existing trip activity with optional place reference, scheduled day/time, status and booking metadata; retains a readable snapshot. |
+| `Visit` | Separate actual occurrence with stable ID, member(s) as authorized, place, time/date, trip/day association, notes/rating, source and confirmation state. |
+
+These are conceptual names, not mandatory table/class names. Reuse existing structures where possible. Catalog removal must never delete saved entities or orphan itineraries/history. Use stable IDs and external ID mappings; store only provider facts permitted to persist. Plan/booking/visit/recorded workout are separate. A saved place may be planned in multiple trips; a visit may be repeated or occur without a planned activity. Planned, skipped, canceled, unconfirmed, inferred and confirmed actual records must be distinguishable. Personal ratings and notes belong to the relevant personal association or visit, not to the global provider rating.
+
+#### WG-03 — Canonical Places Library (P01)
+
+**Reuse:** Atlas city registry, geocoder, merge tools, catalog packs and trip locations. Design the smallest compatible canonical identity layer; no replacement of the Atlas or WanderEngine.
+
+- [ ] Define canonical identity, provider IDs, aliases, coordinates, category, provenance, ownership, visibility and safe snapshot rules. Avoid identity collisions between same-name places and near-duplicate branches.
+- [ ] Define match confidence using exact provider IDs, name/alias, geography, category and locality. Flag ambiguous candidates for review rather than merging silently.
+- [ ] Create/add/link saved POIs from existing trip activities, stops and Studio results; provide list/map/search/filter/detail and merge/unmerge or safe merge recovery.
+- [ ] Migrate existing records additively and idempotently; keep IDs, historical dates and readable snapshots; account for unresolved references and catalogs that are updated/uninstalled.
+- [ ] Update existing place picker and Atlas integration; retain current city/country workflows, duplicate handling, and user-cleared flags.
+- [ ] Validate access control, reference deletion behavior, backups, import/export compatibility and performance for realistic POI counts.
+
+**Acceptance:** One location can be referenced by multiple trips without duplication; same-name distinct POIs are not merged; updating/removing a pack or provider cannot erase user data; previous trips remain readable.
+
+#### WG-04 — Visits & smart collections (P02, P03)
+
+**Reuse:** Atlas wishlist, visit dates, source tracking and Studio draft collection. Preserve existing inferred country/city history without promoting it to falsely confirmed POI visits.
+
+- [ ] Create member-scoped visit records with confirmed/unconfirmed distinction, date/time and timezone precision, optional itinerary/place links, ratings and notes. Support repeats and independent visits; distinguish actual from planned, skipped/canceled states.
+- [ ] Provide quick confirm/edit/remove flows, visit timeline and per-place personal history; preserve attribution for historical/inferred data and manual overrides.
+- [ ] Add named manual collections and smart collections with versioned, validated filter criteria (categories, tags, country, visited state, season, distance and other available fields). Dynamic membership must not create duplicates.
+- [ ] Integrate save/collection actions into Studio, Atlas and itinerary; allow collections to supply candidate places to the planner, not become separate trip records.
+- [ ] Test cross-member access, repeat visits, cancellations, deleted/merged places, import/migration and recalculation. Date passing alone cannot confirm a new POI visit.
+
+**Acceptance:** A user can save one place, put it into manual/dynamic collections, visit twice on different trips, rate each visit, and retain correct results after edits or catalog updates.
+
+#### WG-05 — Universal place capture (P04)
+
+**Reuse:** Existing place search, route imports and structured import previews.
+
+- [ ] Support map share links (Google Maps and Apple Maps where feasible), decimal/DMS coordinates, Plus Codes with required locality, batch place names, CSV and KML/KMZ. Accept supported share URLs/coordinates without scraping protected content; unsupported links fail clearly.
+- [ ] Design safe server-side resolution: scheme/host allowlists, redirect limits, DNS/private-IP protections, file parsing limits and no credentials in requests. Do not confuse geographic coordinates or infer an unverified place.
+- [ ] Import with source provenance, preview, deduplication, user choices for ambiguous matches and transactional commit or documented partial result behavior.
+- [ ] Add mobile share-target or copy/paste entry when platform support permits, with clear fallback. Reuse existing place picker and import patterns.
+- [ ] Test malformed links, unsafe archive entries, invalid coordinates, empty rows, same-name places, repeated imports and partial upstream failure.
+
+**Acceptance:** A supported shared map link or list of locations can be saved into the canonical library/collection with correct references; repeating the import cannot create duplicates.
+
+### Phase 3 — Travel discovery engine
+
+#### WG-06 — Multi-provider discovery engine (P05)
+
+**Reuse:** `services/placeSearch.ts`, geocoding chain, WanderEngine, catalog packs and source registry. Keep installed packs as an offline, deterministic knowledge source. Do not build an independent competing planner.
+
+- [ ] Define normalized POI and enrichment interfaces, provider capability registry, query contexts, error/availability states, source-level IDs and per-field provenance (retrieved date, source, license, confidence, permitted persistence).
+- [ ] Reuse current Open-Meteo/Photon/Nominatim search as applicable; extend discovery and curated knowledge through Wikivoyage, Wikidata, OSM and regional Overture extracts first. Evaluate optional Geoapify/OpenTripMap and existing Studio commercial-provider plans under approved terms; don't register or purchase services without permission.
+- [ ] Choose providers on measurable coverage, relevance, latency, license, cost, cacheability and usefulness for hidden gems; use regionally diverse test cases. Hosted TREK API is not assumed to be available to third-party apps.
+- [ ] Implement backend-mediated queries, quotas, TTLs, caching where permitted, retry/backoff, fallback, partial results and attribution. Honor OSM/ODbL and other source-specific terms and separation where needed; no unlicensed content copying or prohibited bulk caching.
+- [ ] Match results against canonical identities; preserve editorial tags and explain ranking. Distinguish iconic/highlight/standard/hidden gem and actual experience concepts from ordinary POIs; unknown remains unknown. Do not manufacture popularity, opening hours, ratings or prices.
+- [ ] Connect search/enrichment to Studio and Places Library. External data enriches the existing catalog without modifying the deterministic pack contract or requiring live APIs for installed packs.
+- [ ] Test provider outages, quota exhaustion, duplicates, language/region ambiguity, attribution, stale data and pack-only mode. Benchmark before importing global-scale datasets; regional packs/on-demand extracts first.
+
+**Acceptance:** A destination can produce useful multi-source results, save/merge them with canonical IDs, explain provenance and remain usable if one or all live providers fail. No mandatory paid API or AI.
+
+#### WG-07 — Nearby & route corridor discovery (P06)
+
+**Reuse:** WG-06, spatial decision, existing road/rail/walking routing, map components. The existing flight corridor aggregation is not a tourist-POI corridor engine.
+
+- [ ] Support point/radius, current map viewport and route geometry/corridor queries; filter by category, tags, saved/visited state and practical suitability where data exists.
+- [ ] Use geographic distance or buffer to shortlist candidates; compute actual routed detour time/distance where supported, clearly distinguishing estimates and unavailable results. Cap expensive requests and cache appropriately.
+- [ ] Present results with place source, distance/detour, visit duration, confidence and one-action save/add-to-day. Consider opening hours/season only when verified or explicitly estimated.
+- [ ] Test long routes, antimeridian, dense cities, sparse destinations, duplicate results and missing routes. Ensure fair-use and rate limits.
+
+**Acceptance:** Users can discover places near a hotel, inside a map area and along a road route; actual detours are distinguished from straight-line proximity, and additions reuse existing trip records.
+
+### Phase 4 — Advanced trip planning
+
+#### WG-08 — Map-first planning workspace (T01)
+
+**Reuse:** TripNew, TripMapPanel, TripCanvas, RoutePlanner, StudioMap and existing trip editor.
+
+- [ ] Compare existing map/itinerary interactions and select a coherent view within the current trip or Studio workflow; no competing itinerary data model.
+- [ ] Desktop: coordinated itinerary/day panel, map and discovery/detail panel, with responsive/resizable layout where useful. Mobile: map plus accessible bottom sheet, not a squeezed desktop grid.
+- [ ] Implement two-way selection, day filtering, visible routes, map-based place creation, contextual nearby/corridor discovery, drag/drop or keyboard alternatives, and add saved places to an itinerary day.
+- [ ] Display route estimates, locks, unscheduled items and proposal/conflict states through existing components. Reuse Canvas/Route Planner; navigation and edits remain consistent across views.
+- [ ] Test editing from both views, unsaved changes, mobile/touch, keyboard, large itineraries, map loading and provider failures.
+
+**Acceptance:** Planning a day from the map requires no redundant re-entry; edits appear consistently in ordinary itinerary, Canvas, routes and bookings.
+
+#### WG-09 — Reservation extraction enhancement (T02)
+
+**Reuse:** Existing deterministic booking parser, `.eml`/HTML/text/PDF import, review, trip matching and undo. Do not replace working extraction by default.
+
+- [ ] Build an anonymized test corpus of flights, hotels, trains, ferries, car rentals, events and mixed confirmations, including ambiguous/canceled bookings and multiple languages as relevant.
+- [ ] Measure the current parser against known expected results; evaluate [KDE KItinerary](https://github.com/KDE/kitinerary) extraction coverage, accuracy, CLI/sidecar/container cost, licensing and security. Decide whether an optional adapter is justified.
+- [ ] Extend supported inputs to wallet passes and additional ticket formats/barcodes where technically feasible. Preserve existing `.eml`/PDF workflows; identify scanned PDFs or unsupported inputs honestly. No mailbox auto-access or AI requirement.
+- [ ] Normalize extracted reservations to existing trip entities; preserve unknown fields, review competing results and trip matches, deduplicate re-imports, and keep booked vs candidate distinction.
+- [ ] Implement optional original attachment retention using the shared contract; private storage, size/type checks, safe parsing, scoped download, deletion and redacted logs.
+- [ ] Test false positives, malformed PDFs/archives, ambiguous dates, timezone, cancellation, duplicate imports and partial extraction.
+
+**Acceptance:** An uploaded supported booking becomes a reviewed, correct trip item without duplicate entry; existing tests do not regress. KItinerary is adopted only if the comparison justifies it or an alternative is approved.
+
+#### WG-10 — Intelligent date shifting & proposal framework (T03)
+
+**Reuse:** Canvas item dragging, `shiftDate`, trip leave rules, Studio locks and interchange diff/undo.
+
+- [ ] Define a shared structured change proposal (target IDs, base versions, actions, before/after, reason, conflicts, validation and expiry). Reuse existing preview, batch and undo where suitable; expand batch coverage only as needed.
+- [ ] Allow whole-trip shifting by relative dates; preserve durations and relative order for flexible items. Fixed/paid/timed reservations remain unchanged until the user resolves them. Do not imply external bookings were actually changed.
+- [ ] Preview shifted and unchanged items, outside-trip bookings, accommodation gaps, transport sequence, opening hours, season, leave implications and timezone/DST effects. Require explicit user confirmation.
+- [ ] Atomic version-checked commit, audit history and safe undo that cannot erase intervening edits. No automatic changes to approved leave or real bookings.
+- [ ] Test zero-day shift, forward/backward shifts, overnight legs, multi-timezone/DST/leap dates, fixed reservation conflicts, stale proposals, rollback and concurrent edits.
+
+**Acceptance:** Flexible itinerary changes are previewed and applied safely, booked items stay protected, and undo is conflict-aware. The proposal contract is usable by WG-17 and WG-27.
+
+#### WG-11 — City Walk Builder (T04)
+
+**Reuse:** canonical POIs, provider discovery, walking route capability and deterministic planner.
+
+- [ ] Support themes (historic architecture, photography, street food, hidden gems, gardens, family walks), start/end, available time, walking distance, visit durations and optional locked stops.
+- [ ] Optimize walking order with actual pedestrian routing where supported; account for hours, seasonal availability, breaks, accessibility and uncertain facts. Never fabricate route metrics.
+- [ ] Offer route preview, per-stop reasoning, alternatives, total walking vs visit time, map and GPX export if supported.
+- [ ] Save as ordinary trip activities or a reusable planned walk, with stable place IDs and a review before committing.
+- [ ] Test too-short time budget, closed stops, disconnected pedestrian routes, inaccessible segments, locked stops and fallback behavior.
+
+**Acceptance:** A user can build a feasible themed walk, inspect its route and time assumptions and add it to an ordinary itinerary without a second trip model.
+
+#### WG-12 — Hiking & outdoor planner (T05)
+
+**Reuse:** existing Hike/Bike/Run recorded activities, GPS maps, H3 exploration, elevation charts and import services. Keep planned route separate from completed workout.
+
+- [ ] Add a planned route model with optional place/trip/day reference and link to a completed activity; use shared route geometry and existing map controls.
+- [ ] Start with hiking: trail selection/creation, elevation profile, distance, ascent/descent, surface, grade/difficulty estimate, duration and alternatives. Label provenance, unknown conditions and route limitations; do not present map data as a safety guarantee.
+- [ ] Evaluate routing/elevation data providers, allowed offline storage and route availability; account for route type, closure/access uncertainty and elevation quality. Add running/cycling only through approved scope, not seven sports at once.
+- [ ] Support GPX import/export for planned routes; do not treat GPX tracks as completed activities without user intent. Link existing completed workouts where authorized.
+- [ ] Test missing elevation, unroutable trails, large tracks, route loops, privacy and offline read access.
+
+**Acceptance:** Plan a hike, see sourced or explicitly estimated metrics, export a route and later link an existing recorded workout without creating a duplicate activity.
+
+#### WG-13 — EV road trip planner (T06)
+
+**Reuse:** existing road-trip routes and WG-07 corridor discovery. Candidate charging data: Open Charge Map and OSM; validate current terms, coverage and capabilities before adoption.
+
+- [ ] Design configurable vehicle profiles: usable battery, initial/target/minimum SoC, consumption assumptions, charging curve/power limits, connector compatibility, optional elevation/speed/weather adjustments with uncertainty. Avoid binding to one manufacturer.
+- [ ] Discover compatible stations along route; include power, network, access, source, detour and data age. Show live availability only from a reliable authorized source; otherwise unknown.
+- [ ] Implement transparent energy/charge-stop optimization, alternative stops, estimated SoC and charge duration, travel time and failure/low-reserve warnings. Never guarantee arrival or charger availability.
+- [ ] Allow adjustment of conservative range assumptions and manual locked charging stops; write approved stops into the existing road-trip itinerary.
+- [ ] Test insufficient range, no chargers, incompatible connectors, unreliable data, different charging curves, reserve limits, large detours and manual override.
+
+**Acceptance:** Produce a reproducible route with charging alternatives, realistic labeled estimates and reserve constraints; failure is explicit if no feasible plan exists. No automatic purchase or charging-session booking.
+
+### Phase 5 — Live & offline travel
+
+#### WG-14 — Live Trip Mode & quick tickets (L01, L05)
+
+**Reuse:** current-trip detection, itinerary, next-flight cards, bookings and boarding-pass views. The new mode is a mobile-first view of ordinary trips.
+
+- [ ] Build a Today view based on trip-local dates and traveler context: next action, chronological items, local weather if available, flexible vs fixed, completed/skipped/unconfirmed states and navigation shortcuts.
+- [ ] Mark actual visits explicitly and associate them to planned activity/place/member. Support skip/cancel and manual corrections; do not confirm solely on elapsed dates.
+- [ ] Provide unified ticket/booking/document access by referencing existing reservation records and authorized attachments, including boarding passes and wallet/PDF files where supported. No second booking database.
+- [ ] Include essentials, accommodation/contact information, upcoming transfers, nearby discovery and links to journal/expenses when available; optional modules must not block core use.
+- [ ] Prepare storage interfaces for WG-15; test across time zones, overnight legs, multiple simultaneous trips, canceled items, permissions, poor connectivity and accessible mobile navigation.
+
+**Acceptance:** A traveler can open the current day quickly, find the next activity and reservation, navigate, and confirm or skip visits without altering booked facts.
+
+#### WG-15 — Offline travel packs enhancement (L02)
+
+**Reuse:** current localStorage snapshots, `services/offlinePack.ts`, map prefetch and service worker. Distinguish existing local/demo mode from actual offline use of a server-backed account.
+
+- [ ] Design a versioned offline bundle with IndexedDB or justified equivalent, migration from existing snapshots, account isolation, storage quota/eviction and integrity checks.
+- [ ] Include selected trip itinerary, bookings, approved ticket files, accommodations, saved POIs, cached routes, permitted map tiles and essential info. Separate optional sensitive attachments and allow selected download/remove.
+- [ ] Respect tile/provider storage licenses; show region/zoom limits, estimated size, progress, completeness, failures, last sync and stale status. Don't promise maps/navigation beyond downloaded coverage.
+- [ ] Support robust refresh and atomic replacement of a good snapshot; partial downloads cannot destroy the prior offline copy. Handle low space and interrupted downloads.
+- [ ] Provide offline readiness/test mode and clear login/logout/device storage policy; isolate accounts, purge sensitive data on logout where technically possible, document browser limitations.
+- [ ] Test installed PWA in airplane mode, server unavailable, refresh, browser storage pressure, account switching and interrupted downloads.
+
+**Acceptance:** A downloaded trip and opted-in documents remain usable during loss of connectivity, with visible coverage/completeness and no unauthorized leakage between accounts.
+
+#### WG-16 — Offline editing & synchronization (L03)
+
+**Reuse:** existing versioned REST writes, batch API, reactive cache; `useWanderSync` is not a durable queue.
+
+- [ ] Design persistent account-bound operation queue with stable idempotency IDs, target ID, base version, dependencies, retry/error state and local optimistic view. Define server-side replay/idempotency guarantees and retention.
+- [ ] Start with confirmed visits and append-only expenses; add journal entries once WG-18 exists. Extend to more complex itinerary edits only after safe sync is proven and explicitly approved.
+- [ ] Reconnect with ordered replay, deduplication, version checks, retries/backoff and clear pending/sync/conflict/error states. A timeout after commit must not lead to double application.
+- [ ] Resolve conflicts without last-write-wins data loss; show differences and preserve user work. Handle revoked access, deleted records, changed permissions, missing dependencies and logout safely.
+- [ ] Test reconnect after restart, network flapping, duplicate requests, two devices editing, partial failures, out-of-order events and rejected writes. Provide recovery/export of permitted pending changes where safe.
+
+**Acceptance:** Offline actions survive refresh/restart and apply at most once after reconnect. Concurrent edits produce a reviewable conflict rather than silent data loss; unauthorized operations never replay successfully.
+
+#### WG-17 — Dynamic itinerary replanning (L04)
+
+**Reuse:** deterministic Studio schedule, visit model, provider discovery and WG-10 proposal contract.
+
+- [ ] Plan only the remaining active-trip interval using actual progress, current local time, user-selected pace, weather/closure data where available and nearby alternatives.
+- [ ] Preserve completed/skipped history and all fixed reservations, check-in deadlines, flight/transport commitments and user locks; flag conflicts instead of silently rescheduling.
+- [ ] Offer alternative feasible plans, explain tradeoffs (time, walking, transfers, missed highlights) and validate routes, durations, opening hours, seasonal fit and unknown data.
+- [ ] Generate preview/diff and require user approval; commit with version checks and safe undo. Reuse ordinary trip entities, not a parallel live itinerary.
+- [ ] Test delays, skipped activities, unavailable weather/provider, itinerary exhausted, no feasible alternative, multi-day spillover and offline limitations. Cached estimates may be used only with clear labels.
+
+**Acceptance:** A delayed traveler can request a revised remaining day, inspect exact changes, approve a feasible alternative and undo safely; booked/actual history is unchanged.
+
+### Phase 6 — Memories & external integrations
+
+#### WG-18 — Travel journal (M01)
+
+**Reuse:** trip notes, confirmed visits and existing member permissions. Journal is not a new trip database.
+
+- [ ] Add structured daily journal entries, title/body, optional mood, favorite highlights, place/visit/activity links, dates/timezones and authorship. Preserve existing notes; migration or linking requires clear user choice.
+- [ ] Add Journal/Memories view and quick entry from Today/place/visit; private by default, granular sharing only under existing approved permission rules.
+- [ ] Define attachment/media associations and accessible day/photo timeline; support editing, deletion and export. Do not silently duplicate media.
+- [ ] Connect journal operations to offline queue from WG-16 when available; test conflict handling, partial records and multiple member access.
+
+**Acceptance:** A traveler can add, edit and export a private daily memory linked to actual visits and trip day without exposing it through ordinary trip sharing.
+
+#### WG-19 — Immich integration (M02)
+
+**Reuse:** optional integration settings, scoped authorization, journal/media association. Immich remains the photo source of truth.
+
+- [ ] Verify Immich API version, authorization scopes, supported asset/search capabilities and self-hosted connection security. Per-user opt-in; secrets server-side; mock fixtures if live instance absent.
+- [ ] Suggest assets by capture date/timezone and GPS proximity to trip days/places; present uncertain matches for review and allow manual associations and cover selection.
+- [ ] Reference original assets and permitted thumbnails; avoid unnecessary copies. Explicit permission for any media download, offline cache or export. Handle revoked credentials, deleted assets, albums, location-less images and permission changes.
+- [ ] Add daily gallery/visit associations and sync/refresh controls without exposing private EXIF, exact location or photos to unrelated users. Support deletion of associations without deleting original Immich assets.
+
+**Acceptance:** Authorized photos can be associated with the correct trip/day/visit; removing the association or disconnecting Immich does not destroy original media or leak it to unauthorized users.
+
+#### WG-20 — Dawarich integration (M03)
+
+**Reuse:** canonical geography, routing/map layers, visit confirmation and scoped permissions.
+
+- [ ] Verify available Dawarich API/auth, pagination, time window, permissions, rate limits and data-use terms. Member-specific opt-in, explicit instance configuration and restricted server connection.
+- [ ] Import/reference permitted time-bounded location history, preserve timestamps/timezones/source, deduplicate, handle GPS noise/gaps and identify potential stops based on configurable distance/dwell criteria.
+- [ ] Display recorded vs planned route layers, actual distance with method/limitations, and suggested place/visit matches. Suggestions must not auto-confirm visits or assume a member was at every place.
+- [ ] Support masking sensitive locations, retention/deletion controls, exclusion from sharing/exports by default, disconnect and clear separation between members.
+- [ ] Test overlapping trips, midnight/timezones, sparse GPS, inaccurate stops, revisits, deleted/withdrawn data, failures and repeat sync.
+
+**Acceptance:** An opted-in member can compare recorded and planned travel, review suggested stops and confirm or reject them. No native continuous tracking app is required; raw history is not public by default.
+
+#### WG-21 — Activity import enhancements (M05)
+
+**Reuse:** existing GPX/FIT/TCX/Strava/Apple Health import, activity merge/dedup, streams and H3 tracks. Do not rebuild existing parsers or add unselected Strava/Wanderer features.
+
+- [ ] Add opt-in original-file preservation under the shared attachment contract, checksum, format/source metadata, storage limits and explicit deletion/export permissions. Original files may contain GPS and fitness data; preserve current privacy.
+- [ ] Associate a recorded workout with a trip/day/place and optionally a planned route (WG-12 when available). Match by date/time/geometry, offer review, never fabricate a visit or workout.
+- [ ] Preserve canonical activity ID, edited fields, source-copy/merge semantics and existing import compatibility; re-import remains idempotent across sources.
+- [ ] Provide source-file export where available and explain missing originals for older records; ensure removal of a source does not incorrectly remove other merged sources.
+- [ ] Test multiple sources of same workout, file limits, archive safety, large tracks, permissions, activity/source deletion and migration.
+
+**Acceptance:** Existing imports continue to work; authorized originals and normalized tracks can be retrieved, linked to a trip and deduplicated without losing prior edits.
+
+#### WG-22 — Automatic daily recaps (M04)
+
+**Reuse:** journal, ordinary trip expenses, confirmed visits, recorded activity and optional external inputs. Crystal integration is explicitly excluded.
+
+- [ ] Define deterministic recap generation per trip/day/member timezone: planned itinerary, actual confirmed visits, skipped/missed items, authorized media, recorded GPS routes, workouts and existing expenses.
+- [ ] Use confidence-aware time/geographic matching and deduplication; differentiate actual route distance, workout distance and estimated route distance. Avoid double-counting activity or expenditure.
+- [ ] Label unavailable inputs, suggested matches and uncertainty. Work with no Immich/Dawarich installed; provider outages cannot prevent core recap.
+- [ ] Add review/edit/reject flow and save approved associations into the journal; respect ownership and source permissions, support recompute and corrections.
+- [ ] Test travel across timezones, overlapping trips, gaps, duplicated photos/expenses/tracks, refunds, no GPS/media and disabled optional modules.
+
+**Acceptance:** A day can be reconstructed from available records without generative AI, and the traveler can correct every uncertain association before saving it.
+
+### Phase 7 — Atlas & achievements
+
+#### WG-23 — Regional Atlas (M07)
+
+**Reuse:** country/city Atlas, existing region grouping and status inference, canonical places and spatial strategy. Do not confuse continents/subregions with administrative boundaries.
+
+- [ ] Evaluate geoBoundaries, OSM and/or Overture administrative polygons for coverage, licensing, versioning, disputed territories and country-specific admin levels. Select stable IDs and appropriate denominators.
+- [ ] Support subnational coverage (e.g. Belgian provinces, Japanese prefectures, US states, French regions) using reviewed boundaries and spatial containment. Distinguish point visit, transit, residence and ambiguous evidence.
+- [ ] Preserve historical Atlas country/city records; derive regional history only from valid source records, with user correction and provenance. Do not count mere route crossings as confirmed visits without an approved rule.
+- [ ] Add country detail map, visited/total regions, progress, regional filters and member scope. Display boundary coverage limitations and avoid implying complete geographic coverage when data is missing.
+- [ ] Test points on borders, disputed regions, multipolygons, boundary version changes, deleted visits and performance on the NAS.
+
+**Acceptance:** Confirmed visits produce traceable, accurate regional coverage and recalculation after correction, while existing Atlas behavior remains intact.
+
+#### WG-24 — Travel achievements enhancement (M08)
+
+**Reuse:** deterministic `utils/achievements.ts` stamps, levels, dashboards and member passports.
+
+- [ ] Inventory existing achievement rules and avoid duplicates. Add approved new categories for regional coverage, heritage/UNESCO, nature/national parks, outdoor milestones, repeat visits and family travel.
+- [ ] Define eligibility, source evidence, thresholds and denominator for each stamp. Preserve meaningful distinction between planned and actual; support member/family aggregation only with correct participation data.
+- [ ] Recompute from underlying records after edits/deletion; avoid permanent inaccurate awards or double counting. Keep sustainability achievements grounded in measurable behavior, not invented emissions.
+- [ ] Integrate with existing achievements view, dashboard and passport, test boundary cases, old records, optional module disabled and cross-member privacy.
+
+**Acceptance:** New stamps appear consistently, reflect real evidence and can be recalculated deterministically; existing achievements continue to work.
+
+### Phase 8 — Publishing, portability & optional intelligence
+
+#### WG-25 — Portable trip archives (A07)
+
+**Reuse:** existing `wandergrid-trip-interchange` JSON, import preview, merge/conflicts, batch commit and undo; do not replace backup/restore or introduce a conflicting importer.
+
+- [ ] Design versioned ZIP container with manifest/checksums, `trip.json`, `places.json`, permitted `visits.json` and `journal.json`, selected `attachments/`, `media/`, `routes/`, `licenses.json` (conceptual filenames). Preserve existing JSON compatibility; separate private archive from shareable export.
+- [ ] Export authorized referenced entities and optional files; exclude secrets/tokens, restricted source data, private GPS/media and sensitive booking references unless explicitly permitted. Show export contents/size/rights and missing media.
+- [ ] Validate schema versions, checksums, safe archive paths, file count/size/decompression limits, content types, duplicate IDs and authorization. Never unpack arbitrary paths or execute content.
+- [ ] Import with preview, canonical matching, conflict resolution, atomic/rollback behavior and idempotency. Handle staged media upload cleanup if a commit fails.
+- [ ] Test round trip between instances, old JSON-only imports, duplicate archive re-import, malicious archive, missing media, interrupted import, access rules and partial export.
+
+**Acceptance:** A selected trip can move between instances with its permitted records/attachments, no duplication, no hidden data leakage and no regression of existing interchange.
+
+#### WG-26 — Travel Book & Field Guide (M09)
+
+**Reuse:** existing trip records, collections, journal/media and archive/export infrastructure. Start with template-driven PDFs, not a full photo-book editor.
+
+- [ ] Implement a shared print/rendering system supporting Trip Book (itinerary, reservations, maps), Field Guide (collections, walks, local research), Memories (journal/photos/actual experiences), and Essentials (tickets, contacts, practical info). Deliver in approved slices if necessary.
+- [ ] Add selectable sections, cover/typography/layout templates, date/locale/currency, map credits, source attribution and privacy/redaction controls. Distinguish private Essentials from shareable books.
+- [ ] Respect tile/image/media licenses and data permissions; provide fallback for unavailable photos/maps. Ensure generated output requires no AI and handles long itineraries and pagination.
+- [ ] Use existing background-job patterns for expensive rendering if justified; avoid blocking the NAS, limit media size, and handle failed jobs.
+- [ ] Verify actual PDF outputs across short/long trips, missing data, special characters, readable page breaks, map labels, sensitive-data exclusion and portable viewing/printing.
+
+**Acceptance:** Users can generate readable, attractive travel guides and memory documents from existing records, select private content, and export without AI or a full design studio.
+
+#### WG-27 — Optional AI approval & undo (A03)
+
+**Reuse:** Studio Phase 5 contract, manual AI interchange, WG-10/17 deterministic proposal validation, scoped APIs and existing undo. MCP server not selected.
+
+- [ ] Define approved provider capabilities and opt-in settings (e.g., OpenAI, Gemini, Anthropic, compatible local models only where verified); keys server-side, data minimization, explicit sharing/consent and provider-specific costs/terms.
+- [ ] AI output is a constrained structured proposal referencing allowed IDs/actions, not executable code or arbitrary DB calls. Validate schema, ownership, source facts, booking locks, timing, conflicts, route feasibility and provenance deterministically.
+- [ ] Present clear before/after diff, reason, warnings and exact data to be changed. Allow reject/edit/select/approve; no silent edits or external bookings.
+- [ ] Commit atomically with base version checks, history and safe undo that preserves subsequent changes; protect against prompt injection from external travel content and unauthorized tool calls.
+- [ ] Core planner must remain usable with no AI key or provider outage. Test malformed outputs, hallucinated IDs, locked reservations, stale proposals, malicious content, timeout, denied scope and cost controls.
+
+**Acceptance:** AI can suggest a valid change, the user reviews and explicitly approves it, deterministic validation prevents unsafe or invented changes, and undo is conflict-aware. No mandatory AI; no MCP implementation.
+
+#### WG-28 — Contextual help center (A14)
+
+**Reuse:** current help, installation hints, AI import guide, project documentation and existing design components. Maintain help during every package; consolidate here.
+
+- [ ] Create searchable, version-aware in-app help with contextual entry points for major workflows, accessible navigation and onboarding. Hide or explain help for disabled modules.
+- [ ] Include feature usage, supported formats, integrations, provider quotas/attribution, security/privacy, offline readiness, synchronization conflicts, backups, export and troubleshooting.
+- [ ] Reuse existing documentation where possible and link to authoritative detail; avoid a competing manual. Ensure screenshots/examples represent real functionality and no secrets.
+- [ ] Provide empty/error states with practical next actions and concise contextual tips, not intrusive tutorials. Test desktop/mobile, keyboard/screen reader and stale/broken links.
+
+**Acceptance:** Users can discover how to use and troubleshoot each delivered feature from its context; help reflects actual capabilities and known limitations.
+
+## 8. Cross-cutting architectural constraints and scope control
+
+### 8.1 Invariants and acceptance gates
+
+These apply to every package where relevant. WG-00 should turn them into precise contracts that complement existing domain rules.
+
+| Invariant | Required behavior |
+|---|---|
+| Geographic identity | Stable canonical place references; no indiscriminate merging, no catalog deletion cascade into user history |
+| Planned vs. actual | Proposals, confirmed reservations, estimated budgets, expenses, visits and recorded workouts remain semantically distinct |
+| AI independence | Base functionality works without any AI or paid provider; unsupported facts are unknown, not invented |
+| Provider independence | Replaceable adapters, per-source capability/storage policy, timeouts, quotas, fallback and licensing |
+| Provenance | Track source IDs, retrieved dates, license/credit and confidence on imported facts; respect original source restrictions |
+| Privacy | Member-scoped access; location history, journal, fitness, tickets and photographs private by default; opt-in sensitive downloads/exports |
+| Authorization | API scopes and record permissions are both enforced server-side; optional modules never bypass ownership rules |
+| Idempotency | Repeat imports, queued operations and sync must not create duplicates; preserve edits and stable IDs |
+| Concurrency | Version checks, atomic writes where appropriate, visible conflicts, safe undo and recovery after partial failure |
+| Compatibility | Fresh installs and upgrades work; no unapproved destructive migration; existing data remains readable |
+| Offline resilience | Durable authorized local data and queue, explicit sync status and limitations; no silent loss or exposure across accounts |
+| Modularity | Disabled optional features don't delete their data; graceful degradation when integrations are absent |
+| UX | Existing design tokens, responsive navigation and accessibility; no unnecessary duplicate pages or excessive feature clutter |
+| Performance | Bounded queries and imports, pagination, lazy loading, background jobs and cache management; NAS/mobile constraints |
+| Portability | Versioned schemas and safe archive processing; omit restricted/sensitive data by default |
+| Evidence | Actual test commands/results, known gaps, documentation updates and user sign-off before DONE |
+
+### 8.2 External reference and feasibility register
+
+References are candidates to investigate, not approved dependencies or assertions that current API terms allow any particular use. Verify official docs, actual versions, quotas, licenses and allowed storage/redistribution during the relevant package; record the result in §9. Do not copy GPL/AGPL project code without an explicit licensing review. Functional inspiration and independently implemented features are preferred. This roadmap does not authorize direct reuse of competitor code.
+
+| Reference | Intended investigation | Package |
+|---|---|---|
+| [AdventureLog](https://github.com/seanmorley15/AdventureLog) | Places, visits, trip lifecycle, media and archives | WG-03/04/14/18/25/26 |
+| [TREK](https://github.com/liketrek/TREK) | Search federation, offline architecture, walking/outdoor routing, booking extraction, proposals | WG-06/09/11/12/15/16/27 |
+| [TRIP](https://github.com/itskovacs/trip) | Map-first workflows and place capture | WG-05/08 |
+| [Pocket Travel](https://github.com/abjelosevic88/pocket-homelab-travel) | Integration design and actual trip history | WG-19/20/22 |
+| [Overture Maps](https://overturemaps.org/) | Regional POI/boundary extracts, open dataset coverage and license | WG-02/06/23 |
+| [OpenStreetMap / Overpass](https://wiki.openstreetmap.org/wiki/Overpass_API) | POI, facility, landmark and route data; public endpoint fair-use | WG-06/07/11/12/13/23 |
+| [Wikivoyage](https://en.wikivoyage.org/) / [MediaWiki API](https://www.mediawiki.org/wiki/API:Main_page) | Editorial knowledge and attribution | WG-06 |
+| [Wikidata](https://www.wikidata.org/) / [Commons](https://commons.wikimedia.org/) | Identity, heritage and appropriately licensed photos | WG-06/24/26 |
+| [Geoapify](https://www.geoapify.com/) / [OpenTripMap](https://opentripmap.com/) | Optional discovery providers, cache/usage policies | WG-06 |
+| [UNESCO](https://whc.unesco.org/) | Heritage enrichment and achievements, source terms | WG-06/24 |
+| [KItinerary](https://github.com/KDE/kitinerary) | Local reservation extraction CLI/sidecar, accuracy comparison | WG-09 |
+| [Open Charge Map](https://openchargemap.org/) | Charging-station dataset and access | WG-13 |
+| [IndexedDB](https://developer.mozilla.org/en-US/docs/Web/API/IndexedDB_API) | Durable offline snapshots and operations | WG-15/16 |
+| [Immich](https://immich.app/) | Authorized media association | WG-19 |
+| [Dawarich](https://dawarich.app/) | Opt-in actual location history | WG-20 |
+| [geoBoundaries](https://www.geoboundaries.org/) | Administrative polygons | WG-23 |
+| [PostGIS](https://postgis.net/) | Optional spatial extension; benchmark before adoption | WG-02 |
+
+### 8.3 Explicit exclusions
+
+These are not selected and must not silently enter implementation plans. Existing functionality in any of these areas must be preserved, not removed.
+
+- Crystal or other external finance synchronization, financial reconciliation/forecast integration, advanced expense splitting (use existing WanderGrid expenses for M04).
+- New Strava/Wanderer/Endurain integration expansion (preserve existing Strava/Apple Health support; M05 enhances existing imports).
+- MCP server, general third-party plugin marketplace/SDK, cross-app event bus or webhooks.
+- Real-time collaboration expansion, voting/comments, public travel stories, itinerary cloning, competitor migration assistants.
+- Full photo-book design studio, native mobile applications, native continuous GPS tracker, new photo-management platform.
+- School holiday expansion, Transitous/public transport expansion beyond existing routing, packing overhaul, passkeys/OIDC/MFA expansion, saved-map-view module, independent practical-suitability module, and other non-selected competitor features. Existing suitability metadata may be reused within selected features.
+- Mandatory commercial providers, mandatory AI, unlicensed scraping, global-scale POI import by default, unconditional PostGIS migration.
+
+Any new feature or expansion must be proposed separately, user-approved and explicitly tracked. Do not silently reinterpret dependencies as authorization to build an excluded module.
+
+## 9. Decision register & blockers
+
+The following are proposed choices, not final approvals. WG-00 verifies them. For every material decision add date, status, options considered, chosen option, rationale, approval evidence and affected packages. Link to existing `docs/DECISIONS.md` entries where appropriate; do not overwrite project decision history.
+
+| ID | Decision / question | Proposed direction | Status | Affected packages |
+|---|---|---|---|---|
+| R-D01 | Studio and audit baseline | Verify and stabilize core phases, coordinate overlap rather than duplicate | PROPOSED | WG-00/06/10/17/27 |
+| R-D02 | Canonical place storage and migration | Add stable reference layer, retain readable snapshots and existing Atlas history | PROPOSED | WG-03/04/05 |
+| R-D03 | Spatial database | Benchmark current PostgreSQL/H3 vs PostGIS; adoption conditional | OPEN | WG-02/03/06/07/23 |
+| R-D04 | Provider licensing and caching | Open/free first, source-specific provenance and storage policies | PROPOSED | WG-06/07/11/12/13 |
+| R-D05 | Reservations and actual visits | Locks by default for fixed bookings; confirmed visits explicit | PROPOSED | WG-04/10/14/17 |
+| R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
+| R-D07 | Offline storage and replay | Durable account-isolated IndexedDB, idempotency and conflicts | PROPOSED | WG-15/16/18 |
+| R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo | PROPOSED | WG-10/17/27 |
+| R-D09 | KItinerary | Compare with existing parser; optional adoption only if useful | OPEN | WG-09 |
+| R-D10 | Integrations | Immich/Dawarich optional, opt-in and member-scoped | PROPOSED | WG-19/20/22 |
+| R-D11 | External API | Scoped hashed credentials plus existing permission checks | PROPOSED | WG-01/19/20/27 |
+| R-D12 | Archive/export | Extend existing interchange; privacy-aware media and PDF templates | PROPOSED | WG-25/26 |
+| R-D13 | Module settings | Lightweight registry; not a public plugin system | PROPOSED | WG-01 and later modules |
+| R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
+
+### Blocker register
+
+No implementation blockers have been verified at initial drafting; the static review cannot establish the state of active branches or installed services. Record actual blockers here as they are discovered.
+
+| Blocker ID | Package | Description | Owner / required decision | Next action | Status |
+|---|---|---|---|---|---|
+| — | — | No verified blockers recorded yet | — | Begin WG-00 read-only inspection | — |
+
+## 10. Execution log and handoff
+
+Append entries as work happens. Never backdate approval or manufacture test results. A status change must also update the authoritative row in §5. Record no private secrets, tokens, personal documents or raw GPS data here.
+
+### Initial entry — 2026-12-07
+
+- **Event:** Master roadmap drafted from the approved-for-planning feature selection and previous repository review.
+- **Baseline:** Static inspection at `abe3cfe66dfe8c689deb173ff0080478504584eb`; actual current HEAD and deployed version not yet verified by the executing agent.
+- **Scope:** All 31 selected IDs retained; 29 packages, WG-00 plus 28 delivery packages. Phase sequencing, decisions, estimates and proposed acceptance details require validation.
+- **Status:** All packages BACKLOG. No implementation authorized by this document; no application code, schema, repository, PR or deployment changes made during drafting.
+- **Next action:** Execute the read-only discovery portion of WG-00, present findings and obtain approval before application code changes or any implementation.
+
+### Entry template (copy for each transition or material checkpoint)
+
+```markdown
+### YYYY-MM-DD — WG-XX — short event title
+- State: BACKLOG → READY (or relevant transition)
+- Agent / branch / HEAD:
+- Approval evidence: user message or other agreed reference; pending if none
+- Dependencies verified:
+- Current-state findings and existing functionality:
+- Decisions / scope changes: decision IDs; none if not applicable
+- Completed checklist items:
+- Files/components changed: none for read-only inspection
+- Tests and actual results: commands, pass/fail, skipped reasons
+- UI verification / migration / security evidence as applicable:
+- Limitations or blockers:
+- Review/PR/commit references: distinguish local, merged and deployed status
+- Next action and decision required:
+```
+
+### Session handoff template
+
+At the end of each Claude/Codex/Gemini session, provide a compact handoff in the conversation and append the substantive details here:
+
+```markdown
+- Current package and status:
+- What is already done (evidence):
+- Remaining checklist items:
+- Pending decisions/blockers:
+- Tests executed and actual outcomes:
+- Branch / commits / PR / deployment status:
+- Next eligible package or next action:
+- Explicit approval needed: yes/no and for what
+```
+
+## 11. Reusable Claude execution prompt
+
+Copy the prompt below into Claude Code from the WanderGrid project root after placing this document at `docs/WANDERGRID_MASTER_ROADMAP.md` (or substitute its actual path). Use the same prompt for a new session; the roadmap and its log determine what is next. The prompt does not authorize repository writes outside the agreed tracking document or implementation of any unapproved package.
+
+```text
+You are the lead engineering agent for WanderGrid. Work from the repository root.
+
+Read docs/WANDERGRID_MASTER_ROADMAP.md IN FULL before doing anything else. It is the authoritative roadmap, package tracker, acceptance checklist, decision register and execution log for this program. Follow its execution protocol exactly. Also read AGENTS.md, CLAUDE.md and the relevant project design, domain, UI, security and testing documentation. Inspect the actual repository; do not assume the documented baseline is still current.
+
+Your task is to execute this roadmap incrementally with me, not implement all 31 features in a single run. Use the existing architecture and extend existing features rather than duplicating them. Keep Trip Studio deterministic, the core self-hosted and usable without mandatory AI or paid services, and preserve existing data, permissions, UX and working functionality.
+
+1. Check current branch, HEAD, working tree, active work and the master tracker. Identify the earliest dependency-ready unfinished package, or resume the active one. If this is the first run, start WG-00 with read-only investigation. Do not modify or discard existing user/agent work.
+2. Investigate current implementation and compare it with the package specification. Identify existing functionality, missing pieces, overlaps, dependencies, alternatives, risks, proposed changes, migrations, privacy/security considerations, testing and acceptance criteria. Present an actionable plan and decisions requiring my input. If already implemented, propose verification-only closure. Update the roadmap tracker to READY and record findings/plan if appropriate. STOP and obtain my explicit approval before application code, schema, configuration, dependency, CI or deployment changes.
+3. After I explicitly approve the package plan, record that approval, mark APPROVED then IN_PROGRESS in the roadmap before implementation. Execute only approved work, in reviewable increments. Tick detailed acceptance checkboxes only when verified. Update the same file at every meaningful checkpoint, recording decisions, blockers, actual progress and evidence. Stop for my approval if scope or architecture materially changes.
+4. Run relevant project tests and required checks, record exact commands/results and limitations, and verify all acceptance criteria. Mark IN_REVIEW and present a summary of changes, files, tests, remaining issues and rollback/migration notes. Mark DONE only after I explicitly sign off and the acceptance gate is satisfied. Do not claim code is merged or deployed unless verified; do not push, merge, deploy or perform destructive migrations without separate authorization.
+5. Keep the master file as the sole program progress tracker. At each handoff, record the current status, actual completed work, remaining work, decisions, blockers and next action. Identify the next eligible package but do not implement it until approved. When resuming in a new session, read the tracker and log and continue from the actual current state instead of repeating completed work.
+
+Do not create a second roadmap, speculative implementation prompts, unrelated issues or parallel feature branches. Do not implement unselected features. If the roadmap conflicts with current repository conventions or an approved design contract, report the conflict and propose a resolution instead of guessing. You may update the roadmap document for tracking, but that is not permission to change application code.
+
+Begin now: inspect the repository and the roadmap, report the current package, what already exists, remaining work, blockers and the proposed plan. If this is the first run, perform WG-00's read-only baseline assessment. Wait for my approval before making application changes.
+```

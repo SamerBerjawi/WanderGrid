@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragStartEvent } from '@dnd-kit/core';
 import type { Accommodation, Activity, Transport, Trip } from '../../../types';
 import { buildDays, type DayItem, type TripDay } from '../../../utils/tripItinerary';
 import { isProposed, planBadges } from '../../../utils/tripPlan';
@@ -38,16 +38,26 @@ export interface CanvasMoves {
 interface DragData { kind: CanvasKind; id: string; dayIndex: number }
 interface DropData { kind: CanvasKind; date: string; dayIndex: number }
 
-/** Only a drop cell of the dragged thing's own kind counts, under the pointer. */
+/** Pointer drops only target cells for the same kind of item. */
 const collision: CollisionDetection = args => {
     const kind = (args.active.data.current as DragData | undefined)?.kind;
     return pointerWithin({ ...args, droppableContainers: args.droppableContainers.filter(c => (c.data.current as DropData | undefined)?.kind === kind) });
 };
 
-const Draggable: React.FC<{ id: string; data: DragData; label: string; className?: string; style?: React.CSSProperties; children: React.ReactNode }> = ({ id, data, label, className, style, children }) => {
+const Draggable: React.FC<{
+    id: string;
+    data: DragData;
+    label: string;
+    onKey: (event: React.KeyboardEvent, data: DragData, label: string) => void;
+    className?: string;
+    style?: React.CSSProperties;
+    children: React.ReactNode;
+}> = ({ id, data, label, onKey, className, style, children }) => {
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id, data });
     return (
-        <div ref={setNodeRef} {...attributes} {...listeners} aria-label={label} style={style} className={cn(className, isDragging && 'opacity-30')}>
+        <div ref={setNodeRef} {...attributes} {...listeners} aria-label={label} aria-describedby="canvas-keyboard-help"
+            onKeyDown={event => { if (event.target === event.currentTarget) onKey(event, data, label); }}
+            style={style} className={cn(className, isDragging && 'opacity-30')}>
             {children}
         </div>
     );
@@ -189,10 +199,11 @@ export const TripCanvas: React.FC<{ trip: Trip; brandfetchApiKey?: string; onEdi
     const days = useMemo(() => buildDays(trip), [trip]);
     const { spans, gaps } = useMemo(() => layoutStays(trip, days), [trip, days]);
     const [dragging, setDragging] = useState<{ kind: CanvasKind; id: string; label: string } | null>(null);
+    const [keyboardMove, setKeyboardMove] = useState<{ id: string; day: number } | null>(null);
+    const [announcement, setAnnouncement] = useState('');
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 8 } }),
         useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-        useSensor(KeyboardSensor)
     );
     if (days.length === 0) {
         return <div className="rounded-rp-card bg-rp-surface rp-shadow-rest"><RpEmpty title="No dates yet">Add the trip's dates and the canvas fills in.</RpEmpty></div>;
@@ -208,15 +219,42 @@ export const TripCanvas: React.FC<{ trip: Trip; brandfetchApiKey?: string; onEdi
         const d = e.active.data.current as DragData | undefined;
         if (d) setDragging({ kind: d.kind, id: d.id, label: String(e.active.id) });
     };
-    const onDragEnd = (e: DragEndEvent) => {
-        setDragging(null);
-        const from = e.active.data.current as DragData | undefined;
-        const to = e.over?.data.current as DropData | undefined;
-        if (!from || !to || from.kind !== to.kind || from.dayIndex === to.dayIndex) return;
+    const move = (from: DragData, to: DropData) => {
+        if (from.kind !== to.kind || from.dayIndex === to.dayIndex) return;
         const delta = to.dayIndex - from.dayIndex;
         if (from.kind === 'activity') onMoveActivity(from.id, to.date);
         else if (from.kind === 'transport') onMoveTransport(from.id, delta);
         else onMoveStay(from.id, delta);
+    };
+    const onDragEnd = (e: DragEndEvent) => {
+        setDragging(null);
+        const from = e.active.data.current as DragData | undefined;
+        const to = e.over?.data.current as DropData | undefined;
+        if (from && to) move(from, to);
+    };
+    const onKeyboardMove = (event: React.KeyboardEvent, from: DragData, label: string) => {
+        const selected = keyboardMove?.id === from.id ? keyboardMove : null;
+        if (event.code === 'Space' || event.code === 'Enter') {
+            event.preventDefault();
+            if (selected) {
+                const date = days[selected.day].date;
+                setKeyboardMove(null);
+                move(from, { kind: from.kind, dayIndex: selected.day, date });
+                setAnnouncement(`Selected ${date}.`);
+            } else {
+                setKeyboardMove({ id: from.id, day: from.dayIndex });
+                setAnnouncement(`${label}. Use Up and Down to choose a day.`);
+            }
+        } else if (selected && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
+            event.preventDefault();
+            const day = Math.max(0, Math.min(days.length - 1, selected.day + (event.code === 'ArrowDown' ? 1 : -1)));
+            setKeyboardMove({ id: from.id, day });
+            setAnnouncement(days[day].date);
+        } else if (selected && event.code === 'Escape') {
+            event.preventDefault();
+            setKeyboardMove(null);
+            setAnnouncement('Move cancelled.');
+        }
     };
 
     // What follows the pointer: a copy of the chip being dragged.
@@ -240,18 +278,20 @@ export const TripCanvas: React.FC<{ trip: Trip; brandfetchApiKey?: string; onEdi
     })();
 
     const transportChip = (it: Extract<DayItem, { kind: 'transport' }>, i: number) => it.part === 'depart' ? (
-        <Draggable key={it.id} id={`transport:${it.item.id}`} data={{ kind: 'transport', id: it.item.id, dayIndex: i }} label={`Move ${it.item.origin} to ${it.item.destination}`}>
+        <Draggable onKey={onKeyboardMove} key={it.id} id={`transport:${it.item.id}`} data={{ kind: 'transport', id: it.item.id, dayIndex: i }} label={`Move ${it.item.origin} to ${it.item.destination}`}>
             <TransportChip item={it} brandfetchApiKey={brandfetchApiKey} onClick={() => onEdit(1)} />
         </Draggable>
     ) : <TransportChip key={it.id} item={it} brandfetchApiKey={brandfetchApiKey} onClick={() => onEdit(1)} />;
     const activityChip = (it: Extract<DayItem, { kind: 'activity' }>, i: number) => (
-        <Draggable key={it.id} id={`activity:${it.item.id}`} data={{ kind: 'activity', id: it.item.id, dayIndex: i }} label={`Move ${it.item.title}`}>
+        <Draggable onKey={onKeyboardMove} key={it.id} id={`activity:${it.item.id}`} data={{ kind: 'activity', id: it.item.id, dayIndex: i }} label={`Move ${it.item.title}`}>
             <ActivityChip item={it} onClick={() => onEdit(3)} />
         </Draggable>
     );
 
     return (
         <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
+            <p id="canvas-keyboard-help" className="sr-only">Press Space to pick up. Use Up and Down to choose a day, Space to drop, or Escape to cancel.</p>
+            <p className="sr-only" role="status">{announcement}</p>
             <div className="rounded-rp-card bg-rp-surface p-3 rp-shadow-rest sm:p-5">
                 {mobile ? (
                     /* Phones: one card per day. */
@@ -319,6 +359,7 @@ export const TripCanvas: React.FC<{ trip: Trip; brandfetchApiKey?: string; onEdi
 
                         {spans.map(sp => (
                             <Draggable
+                                onKey={onKeyboardMove}
                                 key={sp.stay.id}
                                 id={`stay:${sp.stay.id}`}
                                 data={{ kind: 'stay', id: sp.stay.id, dayIndex: Math.floor(sp.first / 2) }}

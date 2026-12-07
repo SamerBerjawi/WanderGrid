@@ -107,7 +107,7 @@ export const useDashboardData = () => {
 
     return {
         loading, error, reload: load, today, scope, setScope,
-        trips, users, types,
+        trips, visibleTrips: allTrips, memberId: me?.id, users, types,
         legs, totals,
         countries: visitedCountries, wishlist, cities,
         worldShare: Math.round((visitedCountries.length / WORLD_COUNTRY_COUNT) * 1000) / 10,

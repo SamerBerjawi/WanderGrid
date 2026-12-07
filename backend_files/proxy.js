@@ -863,6 +863,37 @@ module.exports = function registerProxyRoutes(app, {
       return results.length > 0 ? results : null;
   }
 
+  const lookupGeocodingCache = async (key, res) => {
+      const now = Date.now();
+      const cached = memoryGeocoding.get(key);
+      if (cached?.expiresAt > now) {
+          res.set('X-Cache', 'RAM');
+          return cached.results;
+      }
+      memoryGeocoding.delete(key);
+      try {
+          const { rows } = await pool.query('SELECT results, created_at FROM geocoding_cache WHERE query = $1', [key]);
+          const row = rows[0];
+          const expiresAt = new Date(row?.created_at).getTime() + GEOCODE_CACHE_TTL_MS;
+          if (expiresAt > Date.now()) {
+              memoryGeocoding.set(key, { results: row.results, expiresAt });
+              res.set('X-Cache', 'HIT');
+              return row.results;
+          }
+      } catch (error) {
+          console.warn('Geocoding cache lookup failed:', error.message);
+      }
+      return null;
+  };
+
+  const cacheGeocodingResults = (key, results) => {
+      memoryGeocoding.set(key, { results, expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS });
+      return pool.query(
+          'INSERT INTO geocoding_cache (query, results) VALUES ($1, $2) ON CONFLICT (query) DO UPDATE SET results = EXCLUDED.results, created_at = NOW()',
+          [key, JSON.stringify(results)],
+      ).catch(error => console.warn('Geocoding cache write failed:', error.message));
+  };
+
   // Single multi-endpoint controller supporting /api/proxy/geocoding and /api/geocode/search with PostgreSQL-backed caching
   const handleGeocodingSearch = async (req, res) => {
       const { q, lat, lon } = req.query;
@@ -879,20 +910,8 @@ module.exports = function registerProxyRoutes(app, {
       if (provider) {
           const tag = String(req.query.tag || '');
           const providerKey = `${provider}|${tag}|${cacheKey}`;
-          if (memoryGeocoding.has(providerKey)) {
-              res.set('X-Cache', 'RAM');
-              return res.json({ ok: true, answered: true, provider, results: memoryGeocoding.get(providerKey) });
-          }
-          try {
-              const row = (await pool.query('SELECT results, created_at FROM geocoding_cache WHERE query = $1', [providerKey])).rows[0];
-              if (row && Date.now() - new Date(row.created_at).getTime() < GEOCODE_CACHE_TTL_MS) {
-                  memoryGeocoding.set(providerKey, row.results);
-                  res.set('X-Cache', 'HIT');
-                  return res.json({ ok: true, answered: true, provider, results: row.results });
-              }
-          } catch (dbErr) {
-              console.warn('Geocoding provider cache lookup failed:', dbErr.message);
-          }
+          const cached = await lookupGeocodingCache(providerKey, res);
+          if (cached) return res.json({ ok: true, answered: true, provider, results: cached });
 
           let providerResults = [];
           if (provider === 'open-meteo') providerResults = await searchOpenMeteo(q.trim());
@@ -901,13 +920,7 @@ module.exports = function registerProxyRoutes(app, {
           else return res.status(400).json({ ok: false, answered: false, error: 'Unknown provider', results: [] });
 
           // Only cache non-empty answers so a transient upstream failure is retried on the next keystroke
-          if (providerResults.length > 0) {
-              memoryGeocoding.set(providerKey, providerResults);
-              pool.query(
-                  'INSERT INTO geocoding_cache (query, results) VALUES ($1, $2) ON CONFLICT (query) DO UPDATE SET results = $2',
-                  [providerKey, JSON.stringify(providerResults)]
-              ).catch(e => console.warn('Could not write geocoding provider result to cache:', e.message));
-          }
+          if (providerResults.length > 0) void cacheGeocodingResults(providerKey, providerResults);
           res.set('X-Cache', 'MISS');
           return res.json({ ok: true, answered: true, provider, results: providerResults });
       }
@@ -921,30 +934,10 @@ module.exports = function registerProxyRoutes(app, {
       }
 
       // 2. Instant RAM Cache (0ms)
-      if (memoryGeocoding.has(cacheKey)) {
-          res.set('X-Cache', 'RAM');
+      const cached = await lookupGeocodingCache(cacheKey, res);
+      if (cached) {
           res.set('X-Answered', 'true');
-          const cached = memoryGeocoding.get(cacheKey);
           return res.json({ ok: true, answered: true, provider: 'cache', results: cached });
-      }
-
-      try {
-          // 3. Check persistent PostgreSQL geocoding database cache if not matched in RAM
-          const cacheLookup = await pool.query('SELECT results, created_at FROM geocoding_cache WHERE query = $1', [cacheKey]);
-          if (cacheLookup.rows.length > 0) {
-              const row = cacheLookup.rows[0];
-              const age = Date.now() - new Date(row.created_at).getTime();
-              if (age < GEOCODE_CACHE_TTL_MS) {
-                  memoryGeocoding.set(cacheKey, row.results);
-                  res.set('X-Cache', 'HIT');
-                  res.set('X-Answered', 'true');
-                  return res.json({ ok: true, answered: true, provider: 'cache', results: row.results });
-              } else {
-                  console.log(`[GEOCODE] Cache expired for query: ${cacheKey}`);
-              }
-          }
-      } catch (dbErr) {
-          console.warn("Geocoding database cache lookup failed:", dbErr.message);
       }
 
       // 4. Multi-provider geocoding chain: Open-Meteo -> Photon -> Nominatim (P-03)
@@ -984,16 +977,7 @@ module.exports = function registerProxyRoutes(app, {
               ))
               : rawResults;
 
-          // 5. Keep results cached in both RAM and DB for subsequent instantaneous requests (0ms latency)
-          memoryGeocoding.set(cacheKey, results);
-          try {
-              await pool.query(
-                  'INSERT INTO geocoding_cache (query, results) VALUES ($1, $2) ON CONFLICT (query) DO UPDATE SET results = $2',
-                  [cacheKey, JSON.stringify(results)]
-              );
-          } catch (dbWriteErr) {
-              console.warn("Could not write geocoding result to cache:", dbWriteErr.message);
-          }
+          await cacheGeocodingResults(cacheKey, results);
 
           res.set('X-Cache', 'MISS');
           res.set('X-Answered', 'true');

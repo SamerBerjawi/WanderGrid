@@ -186,6 +186,38 @@ function setCachedStorage<T>(storageKey: string, value: T, immediate = false) {
   }, 100);
 }
 
+// A local flight move spans two storage keys. Commit the destination before removing any source.
+const ADOPTION_JOURNAL = 'wandergrid_pending_flight_adoption';
+type LocalFlightRecord = { id: string; version?: number };
+
+function localRecords<T>(key: string): T[] {
+  return pendingWrites.get(key) ?? JSON.parse(localStorage.getItem(key) || '[]');
+}
+
+function persistRecords(key: string, records: unknown[]) {
+  if (!safeStorage.setItem(key, JSON.stringify(records))) throw new Error('Unable to save the flight move on this device. Free some space and retry.');
+  memoryCache[key] = records;
+  pendingWrites.delete(key);
+}
+
+function finishLocalAdoption() {
+  const raw = localStorage.getItem(ADOPTION_JOURNAL);
+  if (!raw) return;
+  const { tripId, adoptionId, flightIds } = JSON.parse(raw);
+  const target = localRecords<Trip>('wandergrid_trips').find(t => t.id === tripId);
+  if (target && target.flightAdoptionId === adoptionId) {
+    const ids = new Set(flightIds);
+    const adopted = new Set(target.transports?.map(leg => leg.id));
+    const flights = localRecords<LocalFlightRecord>('wandergrid_flights');
+    persistRecords('wandergrid_flights', flights.filter(f => !ids.has(f.id) || !adopted.has(f.id)));
+  }
+  localStorage.removeItem(ADOPTION_JOURNAL);
+}
+
+function withAdoptionLock<T>(run: () => T): Promise<T> {
+  return navigator.locks ? navigator.locks.request(ADOPTION_JOURNAL, run) : Promise.resolve().then(run);
+}
+
 // --- Browser Security Hashing helpers (Standard Web Crypto API) ---
 export async function hashPasswordInBrowser(password: string, saltHex?: string): Promise<string> {
   const isSecureContextAvailable = typeof window !== 'undefined' && 
@@ -375,8 +407,15 @@ class DataService {
   async waitForJob(jobId: string, timeoutMs = 10 * 60 * 1000, onProgress?: (percent: number) => void): Promise<any> {
     const deadline = Date.now() + timeoutMs;
     let delay = 300;
+    let failedPolls = 0;
     while (Date.now() < deadline) {
-        const job = await this.fetch<any>(`/jobs/status/${jobId}`);
+        const job = await this.fetch<any>(`/jobs/status/${jobId}`).then(result => {
+            failedPolls = 0;
+            return result;
+        }, error => {
+            if (++failedPolls >= 3 || (error.status >= 400 && error.status < 500 && error.status !== 429)) throw error;
+            return null;
+        });
         if (typeof job?.progress === 'number') onProgress?.(job.progress);
         if (job?.status === 'Completed') return job.result;
         if (job?.status === 'Failed') throw new Error(job.error || 'The job failed');
@@ -386,11 +425,15 @@ class DataService {
     throw new Error('Timed out waiting for the server to finish');
   }
 
+  private async startServerJob(path: '/jobs/refresh' | '/jobs/backup'): Promise<string> {
+    const started = await this.fetch<{ jobId?: string }>(path, { method: 'POST' });
+    if (!started?.jobId) throw new Error('The server did not start the job');
+    return started.jobId;
+  }
+
   /** Starts a background job on the server (POST, answered with 202 and a jobId) and waits for it, reporting progress. */
   async runServerJob(path: '/jobs/refresh' | '/jobs/backup', onProgress?: (percent: number) => void): Promise<any> {
-    const started = await this.fetch<any>(path, { method: 'POST' });
-    if (!started?.jobId) throw new Error('The server did not start the job');
-    return this.waitForJob(started.jobId, 10 * 60 * 1000, onProgress);
+    return this.waitForJob(await this.startServerJob(path), 10 * 60 * 1000, onProgress);
   }
 
   /** Asks the server whether a stored API key works (admin only). The key itself is never returned. */
@@ -425,6 +468,8 @@ class DataService {
   /** Revoke this session on the server. Uses a bare fetch so a 401 can't re-trigger the sign-out flow. */
   async logout(): Promise<void> {
     this.settingsCache = null;
+    this.tripRead = null;
+    this.inflightReads.clear();
     const token = localStorage.getItem('wandergrid_session_token');
     if (!token) return;
     try {
@@ -590,6 +635,7 @@ class DataService {
 
   /** GETs in flight, by endpoint: pages that ask for the same collection at once share one request (audit F-08). */
   private inflightReads = new Map<string, Promise<unknown>>();
+  private tripRead: { token: string; expiresAt: number; data: unknown } | null = null;
 
   /**
    * Workspace settings are read by most pages, so the last answer is kept for a short while instead of being
@@ -603,15 +649,33 @@ class DataService {
       const method = (options?.method || 'GET').toUpperCase();
       if (method !== 'GET' || options?.signal) {
           // A write makes any read already in flight stale, so the next read must go to the server again.
-          if (method !== 'GET') { this.inflightReads.clear(); this.settingsCache = null; }
+          if (method !== 'GET') {
+              this.inflightReads.clear();
+              this.settingsCache = null;
+              this.tripRead = null;
+          }
           return this.fetchOnce<T>(endpoint, options);
       }
-      let pending = this.inflightReads.get(endpoint) as Promise<T> | undefined;
+      const token = this._useApi ? safeStorage.getItem('wandergrid_session_token') : null;
+      // Dashboard, Atlas and Calendar share this short-lived read of the same authenticated collection.
+      const cacheTrips = endpoint === '/trips' && token;
+      const cachedTrips = this.tripRead;
+      if (cacheTrips && cachedTrips?.token === token && cachedTrips.expiresAt > Date.now()) {
+          return structuredClone(cachedTrips.data) as T;
+      }
+      const key = JSON.stringify([token, endpoint]);
+      let pending = this.inflightReads.get(key) as Promise<T> | undefined;
       if (!pending) {
-          pending = this.fetchOnce<T>(endpoint, options).finally(() => {
-              if (this.inflightReads.get(endpoint) === pending) this.inflightReads.delete(endpoint);
+          pending = this.fetchOnce<T>(endpoint, options).then(result => {
+              if (cacheTrips && this.inflightReads.get(key) === pending &&
+                  token === safeStorage.getItem('wandergrid_session_token')) {
+                  this.tripRead = { token, data: result, expiresAt: Date.now() + 5000 };
+              }
+              return result;
+          }).finally(() => {
+              if (this.inflightReads.get(key) === pending) this.inflightReads.delete(key);
           });
-          this.inflightReads.set(endpoint, pending);
+          this.inflightReads.set(key, pending);
       }
       // Each caller gets its own copy, so one view changing its list cannot change another's.
       return pending.then(result => (result !== null && typeof result === 'object' ? structuredClone(result) : result));
@@ -658,7 +722,7 @@ class DataService {
               clearTimeout(timeoutId);
               
               if (!res.ok) {
-                  if (res.status === 404) throw new Error("API Route Not Found");
+                  if (res.status === 404) throw Object.assign(new Error("API Route Not Found"), { status: 404 });
                   // 401 = missing/invalid session -> sign out. 403 = signed in but not allowed -> plain error.
                   if (res.status === 401) {
                       try {
@@ -728,6 +792,9 @@ class DataService {
       const body = options?.body ? JSON.parse(options.body as string) : null;
       const key = (k: string) => `wandergrid_${k}`;
       
+      if (/^\/(trips|flights)(\/|$)/.test(endpoint) && localStorage.getItem(ADOPTION_JOURNAL)) {
+          await withAdoptionLock(finishLocalAdoption);
+      }
       if (endpoint === '/settings') {
           if (method === 'GET') {
               const s = getCachedStorage<any>(key('settings'), null);
@@ -1423,6 +1490,48 @@ class DataService {
     return intelligentTrip;
   }
 
+  async adoptFlights(trip: Trip, ids: string[], adoptionId: string, creating: boolean): Promise<Trip> {
+    const prepared = creating ? await this.prepareNewTrip(trip) : await this.processGeocoding(trip);
+    const target = { ...this.rebaseVersion('trips', prepared), flightAdoptionId: adoptionId };
+    if (creating) target.version = 0;
+    if (this.isDatabaseMode()) {
+      try {
+        const result = await this.fetch<{ savedTrip?: Trip }>('/batch', {
+          method: 'POST',
+          body: JSON.stringify({ flightAdoption: creating ? 'create' : 'edit', upsertTrips: [target], deleteFlights: ids }),
+        });
+        if (!result.savedTrip) throw new Error('Could not confirm the saved trip.');
+        this.rememberVersion('trips', trip.id, target.version, result.savedTrip.version);
+        return result.savedTrip;
+      } catch (error) {
+        // A dropped acknowledgement can arrive as a network error, or as a missing source on retry.
+        this.tripRead = null;
+        this.inflightReads.delete(JSON.stringify([safeStorage.getItem('wandergrid_session_token'), '/trips']));
+        const committed = await this.getTrip(trip.id).catch(() => undefined);
+        if (committed?.flightAdoptionId !== adoptionId) throw error;
+        return committed;
+      }
+    }
+
+    const saved = await withAdoptionLock(() => {
+      finishLocalAdoption();
+      const trips = localRecords<Trip>('wandergrid_trips');
+      const existing = trips.find(t => t.id === trip.id);
+      if (existing?.flightAdoptionId === adoptionId) return existing;
+      if ((creating && existing) || (!creating && !existing)) throw new Error('This trip changed. Reload it before moving flights.');
+      const flights = localRecords<LocalFlightRecord>('wandergrid_flights');
+      if (!ids.every(id => flights.some(f => f.id === id) && target.transports?.some(t => t.id === id))) {
+        throw new Error('A selected flight is missing or was already moved. Reload the flight log.');
+      }
+      localStorage.setItem(ADOPTION_JOURNAL, JSON.stringify({ tripId: trip.id, adoptionId, flightIds: ids }));
+      persistRecords('wandergrid_trips', existing ? trips.map(t => t.id === trip.id ? target : t) : [...trips, target]);
+      finishLocalAdoption();
+      return target;
+    });
+    window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['trips', 'flights'] } }));
+    return saved;
+  }
+
   /**
    * Apply several trip/flight changes atomically (one server transaction), e.g. bundling flights
    * into a trip. Either everything is saved or nothing is, so flights can't be lost half-way.
@@ -2020,12 +2129,14 @@ class DataService {
           } catch (e) {}
       }
 
-      // With the server, the tables are read by a background job (AGENTS.md §3); without one, or if the job route is missing, read them directly.
-      let dbState: any = null;
-      if (this._useApi) {
-          try { dbState = await this.runServerJob('/jobs/backup', onProgress); } catch (e) { dbState = null; }
-      }
-      if (!dbState) dbState = await this.fetch<any>('/backup');
+      // Older servers can lack the job route. Once a job exists, only poll that job.
+      const jobId = this._useApi ? await this.startServerJob('/jobs/backup').catch(error => {
+          if (error.status !== 404) throw error;
+          return null;
+      }) : null;
+      const dbState = jobId
+          ? await this.waitForJob(jobId, 10 * 60 * 1000, onProgress)
+          : await this.fetch<any>('/backup');
       const cleanDbState = removeSensitiveData(dbState) || {};
 
       // Filter trips according to granularity
@@ -2057,6 +2168,7 @@ class DataService {
           events: selected.calendar !== false && Array.isArray(cleanDbState.events) ? cleanDbState.events : [],
           entitlements: selected.calendar !== false && Array.isArray(cleanDbState.entitlements) ? cleanDbState.entitlements : [],
           configs: selected.calendar !== false && Array.isArray(cleanDbState.configs) ? cleanDbState.configs : [],
+          ...(selected.calendar !== false && Array.isArray(cleanDbState.leave) ? { leave: cleanDbState.leave } : {}),
           flights,
           visited: selected.visited !== false && Array.isArray(cleanDbState.visited) ? cleanDbState.visited : [],
           activities: Array.isArray(cleanDbState.activities) ? cleanDbState.activities : [],

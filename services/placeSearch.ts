@@ -10,6 +10,7 @@
  *  - EXACT: every suggestion that is shown is remembered in a label -> place registry, so resolving the label the
  *    user picked returns the very same coordinates instead of re-geocoding free text.
  */
+import { dataService } from './mockDb';
 import { STATIC_GEO_DATA, cleanCityName } from './geocoding';
 import { allAirports, airportIndexGeneration, getAirport, hasPosition } from './airportIndex';
 import { getPhysicalRunways, getAirportRunwayCentroid, runwayCentroid } from './airportRunwayDataset';
@@ -744,15 +745,15 @@ async function fetchJson(url: string, timeoutMs: number, withAuth: boolean): Pro
     }
 }
 
-type ProviderName = 'open-meteo' | 'photon' | 'nominatim';
+type ProviderName = 'open-meteo' | 'photon';
 
 async function viaBackend(provider: ProviderName, q: string, bias?: QueryProfile['bias'], tag?: string): Promise<RawPlace[] | null> {
     if (Date.now() < backendDownUntil) return null;
-    let url = `/api/geocode/search?provider=${provider}&q=${encodeURIComponent(q)}`;
+    let url = `/api/proxy/geocoding?provider=${provider}&q=${encodeURIComponent(q)}`;
     if (bias) url += `&lat=${bias.lat}&lon=${bias.lon}`;
     if (tag) url += `&tag=${encodeURIComponent(tag)}`;
     try {
-        const data = await fetchJson(url, PROVIDER_TIMEOUT_MS + 500, true);
+        const data = await fetchJson(url, PROVIDER_TIMEOUT_MS, true);
         if (data && Array.isArray(data.results)) return data.results as RawPlace[];
         backendDownUntil = Date.now() + 60_000;
         return null;
@@ -817,30 +818,6 @@ async function directPhoton(q: string, bias?: QueryProfile['bias'], tag?: string
             ptype: p.type || '',
             provider: 'photon',
             viewport
-        };
-    });
-}
-
-async function directNominatim(q: string): Promise<RawPlace[]> {
-    const data = await fetchJson(
-        `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&addressdetails=1&limit=5&accept-language=en`,
-        PROVIDER_TIMEOUT_MS,
-        false
-    );
-    return (Array.isArray(data) ? data : []).map((r: any): RawPlace => {
-        const a = r.address || {};
-        return {
-            name: r.name || a.city || a.town || a.village || String(r.display_name || '').split(',')[0],
-            latitude: parseFloat(r.lat),
-            longitude: parseFloat(r.lon),
-            country: a.country || '',
-            country_code: (a.country_code || '').toUpperCase(),
-            admin1: a.state || a.province || '',
-            locality: a.city || a.town || a.village || '',
-            osm_key: r.category || '',
-            osm_value: r.type || '',
-            ptype: r.addresstype || '',
-            provider: 'nominatim'
         };
     });
 }
@@ -965,12 +942,10 @@ async function searchAirportDb(q: string, bias?: QueryProfile['bias']): Promise<
 }
 
 async function runProvider(provider: ProviderName, q: string, bias?: QueryProfile['bias'], tag?: string): Promise<RawPlace[]> {
-    const proxied = await viaBackend(provider, q, bias, tag);
-    if (proxied) return proxied;
+    if (dataService.isDatabaseMode()) return (await viaBackend(provider, q, bias, tag)) ?? [];
     try {
         if (provider === 'open-meteo') return await directOpenMeteo(q);
-        if (provider === 'photon') return await directPhoton(q, bias, tag);
-        return await directNominatim(q);
+        return await directPhoton(q, bias, tag);
     } catch {
         return []; // fail-safe: never hang the UI on a provider outage
     }
@@ -1055,9 +1030,16 @@ export async function searchPlaces(query: string, opts: SearchOptions = {}): Pro
     await new Promise<void>(resolve => {
         const started = Date.now();
         let resolved = false;
-        const finish = () => { if (!resolved) { resolved = true; resolve(); } };
-
         let graceTimer: ReturnType<typeof setTimeout> | null = null;
+        const deadline = setTimeout(finish, PROVIDER_TIMEOUT_MS);
+        function finish() {
+            if (resolved) return;
+            resolved = true;
+            clearTimeout(deadline);
+            if (graceTimer) clearTimeout(graceTimer);
+            resolve();
+        }
+
         const maybeFinish = () => {
             if (settled.size === tasks.length) return finish();
             const criticalDone = tasks.filter(t => t.critical).every(t => settled.has(t.name));
@@ -1081,19 +1063,7 @@ export async function searchPlaces(query: string, opts: SearchOptions = {}): Pro
                 maybeFinish();
             });
         }
-        setTimeout(finish, PROVIDER_TIMEOUT_MS + 600);
     });
-
-    // Last resort: Nominatim, only when everything else came back empty
-    if (!gotRemote && local.length === 0) {
-        const items = await runProvider('nominatim', q.raw);
-        const built = items.map(buildPlaceFromRaw).filter((p): p is Place => !!p);
-        if (built.length) {
-            gotRemote = true;
-            arrived.push(...built);
-            latest = emit();
-        }
-    }
 
     // Stragglers (typically the slower Photon call) keep merging after we resolved, so the cache and the label registry
     // end up with the complete ranked list for the next keystroke / lookup.

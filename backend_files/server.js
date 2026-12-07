@@ -572,11 +572,12 @@ const loadGlobalData = async () => {
 
     // Preload top hot geocoding queries into RAM cache for instantaneous 0ms responses
     try {
-        const geoRes = await pool.query('SELECT query, results FROM geocoding_cache ORDER BY created_at DESC LIMIT 500');
+        const geoRes = await pool.query('SELECT query, results, created_at FROM geocoding_cache ORDER BY created_at DESC LIMIT 500');
         let geoCount = 0;
         geoRes.rows.forEach(row => {
-            if (row.query && row.results) {
-                memoryGeocoding.set(row.query, row.results);
+            const expiresAt = new Date(row.created_at).getTime() + GEOCODE_CACHE_TTL_MS;
+            if (row.query && row.results && expiresAt > Date.now()) {
+                memoryGeocoding.set(row.query, { results: row.results, expiresAt });
                 geoCount++;
             }
         });

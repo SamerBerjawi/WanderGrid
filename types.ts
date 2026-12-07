@@ -416,6 +416,8 @@ export interface TripCompanion {
 }
 
 export interface Trip {
+  /** Identifies a committed flight move when its acknowledgement is lost. */
+  flightAdoptionId?: string;
   id: string;
   name: string;
   archived?: boolean; // Hidden from planning boards until restored (Archive is not Delete)

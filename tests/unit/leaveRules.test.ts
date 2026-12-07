@@ -3,6 +3,7 @@ import type { EntitlementType, SavedConfig, Trip, User, UserPolicy } from '../..
 import {
     balancesFor, carryOverExpiry, holidayDays, leaveContext, leaveOverlaps, leaveYearLabel, leaveYearOf, leaveYearRange, memberLeaveDays, memberWorkingDays, monthsBegun, summarise, type BalanceInput,
 } from '../../utils/calendarModel';
+import { canUseTravelLeave } from '../../utils/whereNext';
 import { leaveFigures } from '../../utils/leaveModel';
 import { leaveByType, leaveTrips } from '../../utils/dashboardModel';
 import { planLeave } from '../../utils/leavePlan';
@@ -32,6 +33,18 @@ const cal = (holidays: { date: string; name: string; isIncluded?: boolean }[]): 
     id: 'XX-2026', countryCode: 'XX', countryName: 'X', year: 2026, updatedAt: '',
     holidays: holidays.map((h, i) => ({ id: `h${i}`, countryCode: 'XX', isIncluded: true, ...h })),
 }];
+
+it('checks travel suggestions against the booked balance in each leave year', () => {
+    const input = {
+        user: user({ policies: [policy(2026, 1), policy(2027, 1)] }),
+        leave: L(trip('used', '2026-01-05', '2026-01-05')),
+        entitlements: [annual], ctx, today: '2026-11-07',
+    };
+    expect(canUseTravelLeave(input, ['2026-12-31'])).toBe(false);
+    expect(canUseTravelLeave(input, ['2027-01-01'])).toBe(true);
+    expect(canUseTravelLeave(input, ['2026-12-31', '2027-01-01'])).toBe(false);
+    expect(canUseTravelLeave(input, [])).toBe(true);
+});
 
 describe('every page counts leave the same way', () => {
     // Mon 5 – Sun 11 Oct 2026 with a holiday on Wednesday: four leave days, not seven.
