@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { clearMemoryCache, dataService } from '../../services/mockDb';
 import type { LeaveEntry } from '../../types';
 
@@ -11,10 +11,10 @@ it('round-trips leave through a browser-local JSON backup when Calendar is selec
     const client = dataService as unknown as { _useApi: boolean };
     const mode = client._useApi;
     client._useApi = false;
-    const entry = {
+    const entry: LeaveEntry = {
         id: 'leave-1', memberId: 'member', entitlementId: 'annual',
-        startDate: '2026-12-24', endDate: '2026-12-24', status: 'Approved',
-    } as LeaveEntry;
+        startDate: '2026-12-24', endDate: '2026-12-24', state: 'approved',
+    };
     try {
         localStorage.setItem('wandergrid_leave', JSON.stringify([entry]));
         const backup = await dataService.exportFullState();
@@ -26,6 +26,5 @@ it('round-trips leave through a browser-local JSON backup when Calendar is selec
         expect(await dataService.getLeave()).toEqual([entry]);
     } finally {
         client._useApi = mode;
-        vi.restoreAllMocks();
     }
 });
