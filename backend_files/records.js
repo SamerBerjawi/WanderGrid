@@ -208,6 +208,11 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
               if (!isNumberInRange(d.nights, 0, 365)) return 'destination nights must be 0-365';
           }
           if (!isArrayOrMissing(r.custom) || (r.custom || []).length > 200) return 'custom must be a list (max 200)';
+          if (!isArrayOrMissing(r.pins) || (r.pins || []).length > 500) return 'pins must be a list (max 500)';
+          for (const p of r.pins || []) {
+              if (!p || typeof p !== 'object' || typeof p.placeId !== 'string' || !p.placeId || p.placeId.length > 200) return 'each pin needs a placeId';
+              if (typeof p.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return 'each pin needs a date (YYYY-MM-DD)';
+          }
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
       },

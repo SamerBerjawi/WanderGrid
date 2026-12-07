@@ -8,7 +8,7 @@ import { RpPageToolbar } from '../../components/new/PageToolbar';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
 import {
-    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Database, MagnifyingGlass, MapPin, Moon, Plus, Thermometer, Trash, X,
+    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Database, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
 } from '../../components/ui/hugeicons';
 import {
     CommonsImage, MonthPicker, PlaceTile, SeasonChip, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
@@ -25,6 +25,7 @@ import { PATHS } from '../../utils/routes';
 const StudioMap = lazy(() => import('../../components/new/studio/StudioMap'));
 const PlaceSheet = lazy(() => import('../../components/new/studio/PlaceSheet'));
 const StudioPacksSheet = lazy(() => import('../../components/new/studio/StudioPacksSheet'));
+const StudioPlanner = lazy(() => import('../../components/new/studio/StudioPlanner'));
 
 /**
  * Trip Studio (docs/TRIP_STUDIO.md, D-13), phase 1: explore the destinations and places of an installed pack for a
@@ -67,6 +68,7 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
     const [dests, setDests] = useState<DestinationCard[] | null>(null);
     const [openDest, setOpenDest] = useState<string | null>(() => readParam('d'));
     const [placeId, setPlaceId] = useState<string | null>(() => readParam('place'));
+    const [planning, setPlanning] = useState(() => readParam('view') === 'plan');
     const [packsOpen, setPacksOpen] = useState(false);
     const [draftsOpen, setDraftsOpen] = useState(false);
     const [trayOpen, setTrayOpen] = useState(false);
@@ -160,11 +162,12 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
     const onState = (place: { id: string; name: string; destinationId: string }, s: StudioItemState) => change(setItemState(ensureDraft(), place, s));
     const onBrief = (b: StudioBrief) => { if (draft) change({ ...draft, brief: b }); else setLooseBrief(b); };
 
-    const openDestination = (id: string | null) => { setOpenDest(id); writeUrl(draft?.id ?? null, { d: id, place: null }); window.scrollTo?.({ top: 0 }); };
+    const openDestination = (id: string | null) => { setOpenDest(id); setPlanning(false); writeUrl(draft?.id ?? null, { d: id, place: null, view: null }); window.scrollTo?.({ top: 0 }); };
     const openPlace = (id: string | null) => { setPlaceId(id); writeUrl(draft?.id ?? null, { place: id }); };
+    const openPlanner = (on: boolean) => { setPlanning(on); setTrayOpen(false); writeUrl(draft?.id ?? null, { view: on ? 'plan' : null, d: null, place: null }); window.scrollTo?.({ top: 0 }); };
 
     const startNewDraft = () => {
-        setDraft(null); setLooseBrief(brief); setSaveState('idle'); setDraftsOpen(false); writeUrl(null, {});
+        setDraft(null); setLooseBrief(brief); setSaveState('idle'); setDraftsOpen(false); setPlanning(false); writeUrl(null, { view: null });
         toast.info('Your next choice starts a new draft.');
     };
     const pickDraft = (d: StudioDraft) => { setDraft(d); setDraftsOpen(false); setSaveState('idle'); writeUrl(d.id, {}); };
@@ -181,6 +184,7 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
         { id: 'search', label: 'Search places', icon: MagnifyingGlass as any, action: () => setSearchOpen(o => !o) },
         { id: 'drafts', label: 'Your drafts', icon: BookmarkSimple as any, action: () => setDraftsOpen(true) },
         ...(mobile ? [{ id: 'tray', label: 'This draft', icon: Check as any, action: () => setTrayOpen(true) }] : []),
+        ...(draft?.destinations.length ? [{ id: 'plan', label: 'Plan the days', icon: Path as any, action: () => openPlanner(!planning) }] : []),
         { id: 'packs', label: 'Destination packs', icon: Database as any, action: () => setPacksOpen(true), dividerBefore: true },
     ];
 
@@ -195,6 +199,7 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
             onRemoveItem={id => draft && change(removeItem(draft, id))}
             onOpenPlace={id => { setTrayOpen(false); openPlace(id); }}
             onOpenDestination={id => { setTrayOpen(false); openDestination(id); }}
+            onPlan={planning ? undefined : () => openPlanner(true)}
         />
     );
 
@@ -231,7 +236,7 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
                     </div>
                 ) : (
                     <>
-                        <div className="flex flex-col gap-2">
+                        <div className={cn('flex flex-col gap-2', planning && draft && 'hidden')}>
                             <div className="flex items-center gap-2 px-1 text-sm text-rp-muted">
                                 <CalendarBlank size={16} aria-hidden />
                                 <span>When are you going?</span>
@@ -250,7 +255,11 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
 
                         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                             <main className="min-w-0">
-                                {openDest ? (
+                                {planning && draft ? (
+                                    <Suspense fallback={<div className={cn(CARD, 'h-40')} />}>
+                                        <StudioPlanner draft={draft} onChange={change} onBack={() => openPlanner(false)} onOpenPlace={openPlace} />
+                                    </Suspense>
+                                ) : openDest ? (
                                     <DestinationView
                                         id={openDest}
                                         dests={dests || []}

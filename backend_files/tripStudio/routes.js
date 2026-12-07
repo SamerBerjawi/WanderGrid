@@ -20,6 +20,7 @@ const inList = (col, values, params) => {
     return `${col} IN (${marks.join(', ')})`;
 };
 const coreModule = import('./packCore.mjs');
+const planModule = import('./planCore.mjs');
 
 /** Bundled pack files: id → absolute path. Read from disk each time (a handful of files). */
 const bundledPackFiles = () => {
@@ -339,6 +340,25 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
             });
         } catch (err) {
             sendError(res, err, 500, 'Failed to read the place');
+        }
+    });
+
+    // The planner (phase 2): the draft's choices and brief in the body, the installed pack's records as the only facts.
+    // The draft itself is not read here: the app sends what it shows, so an unsaved change is planned too.
+    app.post('/api/studio/plan', async (req, res) => {
+        try {
+            const packId = str(req.body?.packId, 40);
+            if (!PACK_ID.test(packId)) return res.status(400).json({ error: 'packId is required' });
+            const packRow = await readPackRow(pool, packId);
+            if (!packRow?.installed) return res.status(404).json({ error: 'Pack not installed' });
+            const { rows } = await pool.query('SELECT kind, data FROM catalog_entities WHERE pack_id = $1', [packId]);
+            const catalog = { destinations: [], places: [], seasons: [], climate: [] };
+            const into = { destination: catalog.destinations, place: catalog.places, season: catalog.seasons, climate: catalog.climate };
+            for (const r of rows) into[r.kind]?.push(r.data);
+            const { planResponse } = await planModule;
+            res.json({ ...planResponse(req.body, catalog, { year: new Date().getUTCFullYear() }), pack: { id: packId, version: packRow.installed.version } });
+        } catch (err) {
+            sendError(res, err, 500, 'Failed to plan the trip');
         }
     });
 

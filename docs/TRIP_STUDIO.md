@@ -127,7 +127,7 @@ Warnings (install still possible): places without coordinates, destinations with
 - A **variant** (e.g. "cherry blossom viewing at Ueno Park") is discoverable only near its season; its parent site stays
   discoverable all year. An **event** without a matching date is out of scope for that trip.
 
-## 5. API (phase 1)
+## 5. API
 
 | Route | Who | What |
 | --- | --- | --- |
@@ -140,6 +140,7 @@ Warnings (install still possible): places without coordinates, destinations with
 | `GET /api/studio/places/:id` | member | One place with its seasons and sources |
 | `GET /api/studio/destinations/:id` | member | One destination with its climate normals and season windows |
 | `GET/POST /api/studio/drafts`, `PUT/DELETE /api/studio/drafts/:id` | owner | Drafts (versioned, owner-only; admins see only their own) |
+| `POST /api/studio/plan` | member | Phase 2: plans the draft sent in the body (`packId`, `brief`, `destinations`, `items`, `pins`, optional `windows`) from that installed pack: the plan, the three paces compared, twelve months and date windows. Reads nothing else; stores nothing |
 
 Local mode answers the same calls from the bundled pack in the browser (`services/tripStudioLocal.ts`, loaded only in
 local mode), through the same `packCore.mjs` functions.
@@ -148,8 +149,8 @@ local mode), through the same `packCore.mjs` functions.
 
 | Phase | Scope | Gate | Status |
 | --- | --- | --- | --- |
-| 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **In progress on this branch** |
-| 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | Not started |
+| 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **Done** (PR 154, 2026-12-07) |
+| 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **First part on this branch** (section 9); routed transfer times and Atlas repeat visits next |
 | 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | Not started |
 | 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
 | 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
@@ -164,7 +165,7 @@ local mode), through the same `packCore.mjs` functions.
 - [x] Studio page: destinations, places, filters, detail sheet, collection tray, draft autosave and resume, deep links
 - [x] Settings > Integrations > Travel intelligence
 - [x] Local mode on the bundled pack
-- [ ] Checks: `npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`, `npx vite build`; screenshots
+- [x] Checks: `npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`, `npx vite build`; screenshots
 
 ## 7. The Japan pack (initial content)
 
@@ -203,3 +204,52 @@ state: must do, saved, skipped) and its nearby destinations with the straight-li
 - Backup: drafts are included; catalog rows are not (reinstall from the pack). Restoring a backup on an instance
   without the pack leaves drafts readable and shows "pack not installed".
 - Removing a pack never touches trips or drafts.
+
+## 9. Planner (phase 2)
+
+The engine is `backend_files/tripStudio/planCore.mjs` (types in `planCore.d.mts`), plain and deterministic like the
+catalog core: the server runs it in `POST /api/studio/plan`, local mode in the browser. It reads only the draft and the
+installed pack, has no clock or randomness, and holds no destination-specific code. The page is **Plan the days**
+(`/studio/<draft>?view=plan`, `components/new/studio/StudioPlanner.tsx`).
+
+**Brief** (kept in `draft.brief`): start date, nights (else the draft's nights), pace (relaxed 5 h, balanced 7 h,
+intensive 9 h of visits a day), order of stays (shortest route or the draft's order), stroller, wheelchair, children's
+ages. No names, birthdates or health details.
+
+**When to go.** Twelve months for the draft: each destination's climate against a stated comfort rule (highs of 15 to
+27 °C, under 150 mm of rain) and how many chosen seasonal places (variants and events) are in season, may be on, or are
+out. Months are ranked by Must do picks in season, then all picks, then comfort; the reason is shown, not a score.
+**Date windows** for a month: every start day is tried for the trip's length and ranked by seasonal picks covered, then
+leave days (working days that are not public holidays in the calendars the member follows, from `useLeaveRules`), then
+weather; windows overlapping a better one by more than half are dropped.
+
+**Stays.** A destination that is only a day trip, or a "both" destination with 0 nights, becomes a day trip from the
+nearest chosen base it lists (else the nearest base within 150 km straight line); with no base near it becomes a stay.
+Stays follow the shortest route from the first one (nearest next) unless the brief says to keep the order. Nights:
+each stay asks for its draft nights (or the pack's typical stay), raised to what its places need at the pace; the total
+is fitted to the trip by largest remainder, at least one night each. Every stay says why it got its nights.
+
+**Transfers** are estimates and say so: the straight line x 1.2 at 120 km/h plus 1 h (rail, as in decision 112), 45 min
+under 15 km. Real routed times (`routeStore`) replace them in a later step. Getting around within a day: straight line
+x 1.4, on foot up to 2 km at 4.5 km/h, else 25 km/h, plus 10 minutes, summed per day.
+
+**Days.** Arrival and departure days are half days; a transfer takes its hours off the day it happens; a day trip takes
+a whole day at its base, minus the round trip. Places are placed most constrained first (pinned, then fewest possible
+days, Must do before Save, then iconic, highlight, standard, hidden gem, then id). A place can only go on a day when its
+season is not out (variants and events) and it is not closed: opening days come from the OSM `opening_hours` value
+(weekday rules, month-limited rules counted as open in any month, dated closures such as New Year); anything this reader
+does not follow is unknown and allowed with a note. Among the allowed days it takes the surest (season in, hours known),
+then the best mix of closeness to that day's other places and how full the day is, then the earliest. A site chosen with
+one of its seasonal variants is one visit. Within a day places are ordered nearest next. A visit's time is the pack's
+editorial duration; a missing one is 2 h and says so.
+
+**Pins** (`draft.pins`, `{ placeId, date }`) put a place on a day whatever the rules say; a pin outside the trip, on a
+day at another base or on a closed day is a warning. **Left out** places are listed with the reason (out of season,
+closed, no time at this pace); a Must do left out is a warning. Other warnings: booking required, stroller or wheelchair
+"no" in the pack, a minimum age above a child's age, and one line when access is unknown.
+
+**Alternatives.** The same draft at each pace (places, left out, free hours) to compare; choosing one sets the pace.
+
+Not yet: routed transfer times, opening times within a day (the plan has an order and hours, not clock times), Atlas
+repeat-visit preferences, and committing the plan into a trip (phase 3).
+

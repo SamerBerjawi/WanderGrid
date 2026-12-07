@@ -2,6 +2,8 @@
 // the same shapes and the same core functions as the server (backend_files/tripStudio/routes.js). Installs and drafts
 // live in localStorage. Production builds never load this file (services/tripStudio.ts).
 import * as core from '../backend_files/tripStudio/packCore.mjs';
+import { planResponse } from '../backend_files/tripStudio/planCore.mjs';
+import type { PlanResponse } from '../backend_files/tripStudio/planCore.mjs';
 import type { PackDocument, Place, Season } from '../backend_files/tripStudio/packCore.mjs';
 import type {
     StudioBrief, StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse,
@@ -142,4 +144,11 @@ export async function localSaveDraft(draft: StudioDraft, create: boolean): Promi
 
 export async function localDeleteDraft(id: string) {
     writeJson(DRAFTS_KEY, readJson<StudioDraft[]>(DRAFTS_KEY, []).filter(d => d.id !== id));
+}
+
+export async function localPlan(body: { packId: string }): Promise<PlanResponse> {
+    if (!installed()[body.packId]) throw new Error('Pack not installed');
+    const doc = await loadPack(body.packId);
+    if (!doc) throw new Error('Pack not installed');
+    return { ...planResponse(body, { destinations: doc.destinations, places: doc.places, seasons: doc.seasons || [], climate: doc.climate || [] }, { year: thisYear() }), pack: { id: doc.pack.id, version: doc.pack.version } };
 }

@@ -1,0 +1,331 @@
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import type { StudioBrief, StudioDraft } from '../../../types/tripStudio';
+import type { DateWindow, PlanDay, PlanResponse, Pace } from '../../../backend_files/tripStudio/planCore.mjs';
+import { hoursText } from '../../../backend_files/tripStudio/planCore.mjs';
+import { studio } from '../../../services/tripStudio';
+import { errorMessage } from '../../../services/toast';
+import { useLeaveRules } from '../../../hooks/useLeaveRules';
+import { RpChip } from '../ui';
+import { RpDatePicker } from '../DateFields';
+import { ArrowLeft, BookmarkSimple, Clock, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
+import { MONTH_NAMES, totalNights } from '../../../utils/studioDraft';
+import { formatDate } from '../../../utils/formatters';
+import { cn } from '../../../utils/cn';
+import type { User } from '../../../types';
+
+const StudioMap = lazy(() => import('./StudioMap'));
+
+/**
+ * Trip Studio planner (docs/TRIP_STUDIO.md, phase 2): the draft's brief (dates, pace, needs), the twelve months and
+ * date windows to choose from, then a day-by-day plan with the reason for every choice. The plan comes from the shared
+ * engine (backend_files/tripStudio/planCore.mjs) on the installed pack only. Travel times are straight-line estimates
+ * and say so; nothing is booked.
+ */
+
+const CARD = 'rounded-rp-card bg-rp-surface rp-shadow-rest';
+const PILL = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted';
+const FIELD = 'min-h-11 rounded-full bg-rp-inset/60 px-3 text-sm text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
+const PACE_HINT: Record<Pace, string> = { relaxed: 'about 5 h a day', balanced: 'about 7 h a day', intensive: 'about 9 h a day' };
+
+const sessionUser = (): User | null => {
+    try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null'); } catch { return null; }
+};
+const isoOf = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+export const StudioPlanner: React.FC<{
+    draft: StudioDraft;
+    onChange: (draft: StudioDraft) => void;
+    onBack: () => void;
+    onOpenPlace: (placeId: string) => void;
+}> = ({ draft, onChange, onBack, onOpenPlace }) => {
+    const brief = draft.brief || {};
+    const rules = useLeaveRules();
+    const [result, setResult] = useState<PlanResponse | null>(null);
+    const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const nights = brief.nights ?? (totalNights(draft) || 7);
+    const [windowMonth, setWindowMonth] = useState<number | null>(() => (brief.start ? Number(brief.start.slice(5, 7)) : brief.month ?? null));
+    const year = brief.start ? Number(brief.start.slice(0, 4)) : brief.year ?? new Date().getFullYear() + (brief.month && brief.month < new Date().getMonth() + 1 ? 1 : 0);
+
+    // The member's own days off: public holidays of the calendars they follow, and the working week.
+    const leave = useMemo(() => {
+        const me = sessionUser();
+        if (!me || !rules.ready) return { freeDates: [] as string[], weekend: [0, 6] };
+        const ctx = rules.contextFor(me);
+        return { freeDates: [...ctx.offDays].sort(), weekend: [0, 1, 2, 3, 4, 5, 6].filter(d => !ctx.workingDays.includes(d)) };
+    }, [rules]);
+
+    const setBrief = (b: StudioBrief) => onChange({ ...draft, brief: b });
+    const requestKey = JSON.stringify([draft.packId, brief, draft.destinations, draft.items.map(i => [i.placeId, i.state]), draft.pins || [], windowMonth, year, nights, leave.freeDates.length]);
+
+    useEffect(() => {
+        let live = true;
+        const t = setTimeout(() => {
+            setBusy(true);
+            const wm = windowMonth;
+            studio.plan({
+                packId: draft.packId, brief, destinations: draft.destinations.map(d => ({ id: d.id, nights: d.nights })),
+                items: draft.items.map(i => ({ placeId: i.placeId, state: i.state, name: i.name })), pins: draft.pins || [], year,
+                ...(wm ? { windows: { from: isoOf(year, wm, 1), to: isoOf(year, wm, lastDay(year, wm)), nights, freeDates: leave.freeDates, limit: 4 } } : {}),
+            }).then(r => { if (live) { setResult(r); setError(''); } })
+                .catch(e => { if (live) setError(errorMessage(e, 'Could not plan this draft.')); })
+                .finally(() => { if (live) setBusy(false); });
+        }, 250);
+        return () => { live = false; clearTimeout(t); };
+    }, [requestKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const plan = result?.plan;
+    const pin = (placeId: string, date: string | null) => {
+        const rest = (draft.pins || []).filter(p => p.placeId !== placeId);
+        onChange({ ...draft, pins: date ? [...rest, { placeId, date }] : rest });
+    };
+    const pinned = new Set((draft.pins || []).map(p => p.placeId));
+    const chooseWindow = (w: DateWindow) => setBrief({ ...brief, start: w.start, end: undefined, nights: w.nights, month: Number(w.start.slice(5, 7)), year: Number(w.start.slice(0, 4)) });
+
+    const ranked = useMemo(() => {
+        const months = result?.months || [];
+        const order = [...months].sort((a, b) => b.score - a.score || a.month - b.month).map(m => m.month);
+        return new Map(order.map((m, i) => [m, i]));
+    }, [result]);
+
+    const mapPoints = useMemo(() => {
+        if (!plan?.ok) return { points: [], links: [] };
+        const points = [
+            ...plan.stays.filter(s => s.lat != null && s.lon != null).map(s => ({ id: s.destinationId, name: s.name, lat: s.lat!, lon: s.lon!, tone: 'draft' as const, weight: Math.min(30, s.nights * 4) })),
+            ...plan.stays.flatMap(s => s.dayTrips).filter(t => t.lat != null && t.lon != null).map(t => ({ id: t.destinationId, name: t.name, lat: t.lat!, lon: t.lon!, tone: 'saved' as const, weight: 2 })),
+        ];
+        const links = [
+            ...plan.transfers.map(t => ({ from: t.from, to: t.to })),
+            ...plan.stays.flatMap(s => s.dayTrips.map(t => ({ from: s.destinationId, to: t.destinationId }))),
+        ];
+        return { points, links };
+    }, [plan]);
+
+    const childAges = (brief.travellers?.childAges || []).join(', ');
+
+    return (
+        <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={onBack} className={cn(PILL, 'bg-rp-surface text-rp-ink rp-shadow-soft')}><ArrowLeft size={16} aria-hidden />Explore</button>
+                <h2 className="min-w-0 flex-1 truncate text-xl font-semibold text-rp-ink">Plan the days</h2>
+                <span className="text-xs text-rp-muted" aria-live="polite">{busy ? 'Planning…' : ''}</span>
+            </div>
+
+            {/* The brief */}
+            <section aria-label="Trip brief" className={cn(CARD, 'flex flex-col gap-4 p-4')}>
+                <div className="flex flex-wrap items-end gap-3">
+                    <div className="flex flex-col gap-1 text-xs text-rp-muted">
+                        <label htmlFor="plan-start">Start</label>
+                        <RpDatePicker id="plan-start" label="Start" value={brief.start} clearable placeholder="Choose a day"
+                            onChange={iso => setBrief({ ...brief, start: iso || undefined, end: undefined, ...(iso ? { month: Number(iso.slice(5, 7)), year: Number(iso.slice(0, 4)) } : {}) })} />
+                    </div>
+                    <div className="flex flex-col gap-1 text-xs text-rp-muted">
+                        <span id="plan-nights">Nights</span>
+                        <div className="flex items-center gap-1 rounded-full bg-rp-inset/60" role="group" aria-labelledby="plan-nights">
+                            <button type="button" aria-label="One night fewer" disabled={nights <= 1} onClick={() => setBrief({ ...brief, nights: nights - 1, end: undefined })} className="flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-line disabled:opacity-40"><Minus size={14} /></button>
+                            <span className="rp-tabular w-8 text-center text-sm text-rp-ink">{nights}</span>
+                            <button type="button" aria-label="One more night" disabled={nights >= 60} onClick={() => setBrief({ ...brief, nights: nights + 1, end: undefined })} className="flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-line disabled:opacity-40"><Plus size={14} /></button>
+                        </div>
+                    </div>
+                    {brief.start ? <p className="pb-3 text-sm text-rp-muted">{formatDate(brief.start, 'weekday-short')} to {formatDate(new Date(Date.parse(`${brief.start}T00:00:00Z`) + nights * 86400000).toISOString().slice(0, 10), 'weekday-short')}</p> : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-full text-xs text-rp-muted sm:w-auto">Pace</span>
+                    {(['relaxed', 'balanced', 'intensive'] as Pace[]).map(p => (
+                        <RpChip key={p} selected={(brief.pace || 'balanced') === p} onClick={() => setBrief({ ...brief, pace: p })} className="shrink-0 whitespace-nowrap">
+                            {p[0].toUpperCase() + p.slice(1)} <span className="text-xs opacity-70">{PACE_HINT[p]}</span>
+                        </RpChip>
+                    ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-full text-xs text-rp-muted sm:w-auto">Order of stays</span>
+                    <RpChip selected={brief.route !== 'draft'} onClick={() => setBrief({ ...brief, route: 'nearest' })} className="shrink-0 whitespace-nowrap">Shortest route</RpChip>
+                    <RpChip selected={brief.route === 'draft'} onClick={() => setBrief({ ...brief, route: 'draft' })} className="shrink-0 whitespace-nowrap">Keep my order</RpChip>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-full text-xs text-rp-muted sm:w-auto">Travelling with</span>
+                    <RpChip selected={!!brief.needs?.stroller} onClick={() => setBrief({ ...brief, needs: { ...brief.needs, stroller: !brief.needs?.stroller } })} className="shrink-0 whitespace-nowrap">A stroller</RpChip>
+                    <RpChip selected={!!brief.needs?.wheelchair} onClick={() => setBrief({ ...brief, needs: { ...brief.needs, wheelchair: !brief.needs?.wheelchair } })} className="shrink-0 whitespace-nowrap">A wheelchair</RpChip>
+                    <label className="flex items-center gap-2 text-xs text-rp-muted">
+                        Children's ages
+                        <input inputMode="numeric" placeholder="e.g. 4, 9" defaultValue={childAges} key={childAges}
+                            onBlur={e => setBrief({ ...brief, travellers: { childAges: e.target.value.split(/[ ,;]+/).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n < 18).slice(0, 20) } })}
+                            className={cn(FIELD, 'w-28')} />
+                    </label>
+                </div>
+            </section>
+
+            {/* Months and date windows */}
+            {result ? (
+                <section aria-label="When to go" className={cn(CARD, 'flex flex-col gap-3 p-4')}>
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 className="text-base font-semibold text-rp-ink">When to go in {result.year}</h3>
+                        <p className="text-xs text-rp-muted">Ranked by your seasonal picks, then weather (highs of 15 to 27 °C, under 150 mm of rain is "comfortable")</p>
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-6 lg:grid-cols-12">
+                        {result.months.map(m => {
+                            const rank = ranked.get(m.month) ?? 11;
+                            return (
+                                <button key={m.month} type="button" aria-pressed={windowMonth === m.month} onClick={() => setWindowMonth(windowMonth === m.month ? null : m.month)}
+                                    title={m.reason}
+                                    className={cn('flex min-h-14 flex-col items-center justify-center rounded-rp-inset px-1 text-xs outline-none focus-visible:ring-2 focus-visible:ring-rp-muted',
+                                        rank < 3 ? 'bg-rp-green/25 text-rp-ink' : rank < 6 ? 'bg-rp-green/10 text-rp-ink' : 'bg-rp-inset/60 text-rp-muted',
+                                        windowMonth === m.month && 'ring-2 ring-rp-ink')}>
+                                    <span className="font-medium">{MONTH_NAMES[m.month - 1].slice(0, 3)}</span>
+                                    <span className="rp-tabular">{m.seasonal.in.length ? `${m.seasonal.in.length} in season` : '—'}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {windowMonth ? (
+                        <div className="flex flex-col gap-2">
+                            <p className="text-sm text-rp-muted">{MONTH_NAMES[windowMonth - 1]}: {result.months[windowMonth - 1]?.reason}.</p>
+                            {result.windows?.length ? (
+                                <ul className="flex flex-col gap-1.5">
+                                    {result.windows.map(w => (
+                                        <li key={w.start} className="flex flex-wrap items-center gap-2 rounded-rp-inset bg-rp-inset/60 p-2 pl-3">
+                                            <div className="min-w-0 flex-1">
+                                                <p className="text-sm font-medium text-rp-ink">{formatDate(w.start, 'weekday-short')} to {formatDate(w.end, 'weekday-short')}</p>
+                                                <p className="text-xs text-rp-muted">{w.reason}{w.inSeason.length ? `: ${w.inSeason.slice(0, 3).join(', ')}${w.inSeason.length > 3 ? '…' : ''}` : ''}</p>
+                                            </div>
+                                            <button type="button" onClick={() => chooseWindow(w)} className={cn(PILL, brief.start === w.start ? 'bg-rp-green text-rp-on-ink' : 'bg-rp-ink text-rp-on-ink')}>{brief.start === w.start ? 'Chosen' : 'Use these dates'}</button>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
+                            <p className="text-xs text-rp-muted">Leave days count your working days that are not public holidays in the calendars you follow.</p>
+                        </div>
+                    ) : null}
+                </section>
+            ) : null}
+
+            {error ? <div className={cn(CARD, 'p-4 text-sm text-rp-rust')}>{error}</div> : null}
+            {plan && !plan.ok ? <div className={cn(CARD, 'p-4 text-sm text-rp-muted')}>{plan.message}</div> : null}
+
+            {plan?.ok ? (
+                <>
+                    <section aria-label="Plan summary" className={cn(CARD, 'flex flex-col gap-3 p-4')}>
+                        <p className="rp-tabular text-sm text-rp-ink">
+                            {plan.summary.nights} nights · {plan.summary.stays} {plan.summary.stays === 1 ? 'stay' : 'stays'}{plan.summary.dayTrips ? ` · ${plan.summary.dayTrips} day ${plan.summary.dayTrips === 1 ? 'trip' : 'trips'}` : ''} · {plan.summary.placed} places · {plan.summary.mustPlaced} of {plan.summary.mustTotal} Must do · about {hoursText(plan.summary.travelHours)} between stays (estimate)
+                        </p>
+                        {result?.alternatives ? (
+                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                {result.alternatives.map(a => (
+                                    <button key={a.pace} type="button" aria-pressed={plan.pace === a.pace} onClick={() => setBrief({ ...brief, pace: a.pace })}
+                                        className={cn('flex min-h-11 flex-col items-start rounded-rp-inset p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-rp-muted', plan.pace === a.pace ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-inset/60 text-rp-ink hover:bg-rp-inset')}>
+                                        <span className="text-sm font-medium">{a.label}</span>
+                                        <span className="rp-tabular text-xs opacity-80">{a.summary ? `${a.summary.placed} places, ${a.summary.leftOut} left out, ${hoursText(a.summary.freeHours)} free` : 'cannot plan'}</span>
+                                    </button>
+                                ))}
+                            </div>
+                        ) : null}
+                        {plan.warnings.length ? (
+                            <ul className="flex flex-col gap-1">
+                                {plan.warnings.map(w => (
+                                    <li key={w.message} className="flex items-start gap-2 text-sm text-rp-ink">
+                                        <Warning size={16} className={cn('mt-0.5 shrink-0', w.kind === 'left-out' || w.kind === 'pin' ? 'text-rp-rust' : 'text-rp-ochre')} aria-hidden />
+                                        <span>{w.message}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
+                    </section>
+
+                    <section aria-label="Stays" className={cn(CARD, 'flex flex-col gap-3 p-4')}>
+                        <h3 className="text-base font-semibold text-rp-ink">Stays</h3>
+                        <ol className="flex flex-col gap-2">
+                            {plan.stays.map((s, i) => (
+                                <li key={s.destinationId} className="flex flex-col gap-0.5">
+                                    {i > 0 && plan.transfers[i - 1] ? (
+                                        <p className="flex items-center gap-2 pb-1 text-xs text-rp-muted"><Train size={14} aria-hidden />{plan.transfers[i - 1].km != null ? `${Math.round(plan.transfers[i - 1].km!)} km, ` : ''}about {hoursText(plan.transfers[i - 1].hours)} ({plan.transfers[i - 1].note})</p>
+                                    ) : null}
+                                    <p className="text-sm font-medium text-rp-ink">{s.name} <span className="font-normal text-rp-muted">· {formatDate(s.from, 'weekday-short')} to {formatDate(s.to, 'weekday-short')} · {s.reason}</span></p>
+                                    {s.dayTrips.map(t => <p key={t.destinationId} className="pl-3 text-xs text-rp-muted">{t.name}: {t.reason}</p>)}
+                                </li>
+                            ))}
+                        </ol>
+                        {mapPoints.points.length > 1 ? (
+                            <Suspense fallback={<div className="h-[260px] rounded-rp-inset bg-rp-inset/60" />}>
+                                <StudioMap points={mapPoints.points} links={mapPoints.links} onSelect={() => undefined} label="Map of the stays and day trips" className="h-[260px] sm:h-[340px]" />
+                            </Suspense>
+                        ) : null}
+                    </section>
+
+                    <section aria-label="Day by day" className="flex flex-col gap-3">
+                        <h3 className="px-1 text-base font-semibold text-rp-ink">Day by day</h3>
+                        {plan.days.map((d, i) => (
+                            <DayCard key={d.date} day={d} index={i} baseName={plan.stays.find(s => s.destinationId === d.base)?.name || d.base} dates={plan.days.map(x => x.date)}
+                                pinned={pinned} onPin={pin} onOpenPlace={onOpenPlace} />
+                        ))}
+                    </section>
+
+                    {plan.leftOut.length ? (
+                        <section aria-label="Left out" className={cn(CARD, 'flex flex-col gap-2 p-4')}>
+                            <h3 className="text-base font-semibold text-rp-ink">Left out</h3>
+                            <ul className="flex flex-col gap-1">
+                                {plan.leftOut.map(l => (
+                                    <li key={l.placeId} className="flex items-start gap-2 text-sm">
+                                        {l.state === 'must' ? <Star size={14} className="mt-1 shrink-0 text-rp-ochre" aria-label="Must do" /> : <BookmarkSimple size={14} className="mt-1 shrink-0 text-rp-ink" aria-label="Saved" />}
+                                        <button type="button" onClick={() => onOpenPlace(l.placeId)} className="text-left text-rp-ink hover:underline">{l.name}</button>
+                                        <span className="text-rp-muted">{l.reason}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    ) : null}
+
+                    <p className="px-1 text-xs text-rp-muted">
+                        Times between stays and places are straight-line estimates, not timetables. Opening days come from OpenStreetMap where it has them; check before you go. Durations are WanderGrid estimates. Nothing is booked.
+                    </p>
+                </>
+            ) : null}
+        </div>
+    );
+};
+
+const DayCard: React.FC<{
+    day: PlanDay; index: number; baseName: string; dates: string[]; pinned: Set<string>;
+    onPin: (placeId: string, date: string | null) => void; onOpenPlace: (id: string) => void;
+}> = ({ day, index, baseName, dates, pinned, onPin, onOpenPlace }) => {
+    const load = day.capacity > 0 ? Math.min(1, (day.used + day.travel) / day.capacity) : 0;
+    return (
+        <article className={cn(CARD, 'flex flex-col gap-2 p-4')} aria-label={`Day ${index + 1}`}>
+            <header className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-xs font-medium text-rp-muted">Day {index + 1}</span>
+                <h4 className="text-base font-semibold text-rp-ink">{formatDate(day.date, 'weekday-short')}</h4>
+                <span className="text-sm text-rp-muted">{day.dayTrip ? `${baseName}, day trip to ${day.dayTrip.name}` : baseName}</span>
+                <span className="rp-tabular ml-auto flex items-center gap-1 text-xs text-rp-muted"><Clock size={12} aria-hidden />{hoursText(day.used)} of {hoursText(day.capacity)} + {hoursText(day.travel)} getting around</span>
+            </header>
+            <div className="h-1.5 overflow-hidden rounded-full bg-rp-inset" aria-hidden>
+                <div className={cn('h-full rounded-full', load > 0.95 ? 'bg-rp-rust' : 'bg-rp-green')} style={{ width: `${Math.round(load * 100)}%` }} />
+            </div>
+            {day.notes.length ? <p className="text-xs text-rp-muted">{day.notes.join(' · ')}</p> : null}
+            {day.items.length === 0 ? <p className="text-sm text-rp-muted">Free time.</p> : (
+                <ol className="flex flex-col gap-1.5">
+                    {day.items.map(it => (
+                        <li key={it.placeId} className="flex flex-wrap items-start gap-2 rounded-rp-inset bg-rp-inset/60 p-2 pl-3">
+                            {it.state === 'must' ? <Star size={14} className="mt-1 shrink-0 text-rp-ochre" aria-label="Must do" /> : <BookmarkSimple size={14} className="mt-1 shrink-0 text-rp-ink" aria-label="Saved" />}
+                            <div className="min-w-0 flex-1 basis-48">
+                                <button type="button" onClick={() => onOpenPlace(it.placeId)} className="text-left text-sm font-medium text-rp-ink hover:underline">{it.name}</button>
+                                <span className="rp-tabular ml-2 text-xs text-rp-muted">{hoursText(it.hours)}</span>
+                                <p className="text-xs text-rp-muted">{it.why.filter(w => w !== 'Must do' && w !== 'Saved').join(' · ')}</p>
+                            </div>
+                            <label className="ml-auto flex items-center gap-1">
+                                <span className="sr-only">Day for {it.name}</span>
+                                <select value={pinned.has(it.placeId) ? day.date : ''} onChange={e => onPin(it.placeId, e.target.value || null)}
+                                    className="min-h-11 max-w-[9.5rem] rounded-full bg-rp-surface px-3 text-xs text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted">
+                                    <option value="">{pinned.has(it.placeId) ? 'Unpin' : 'Move to…'}</option>
+                                    {dates.map((d, k) => <option key={d} value={d}>Day {k + 1}, {formatDate(d, 'weekday-short')}</option>)}
+                                </select>
+                                {pinned.has(it.placeId) ? <button type="button" aria-label={`Unpin ${it.name}`} onClick={() => onPin(it.placeId, null)} className="flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-line"><X size={14} /></button> : null}
+                            </label>
+                        </li>
+                    ))}
+                </ol>
+            )}
+        </article>
+    );
+};
+
+export default StudioPlanner;

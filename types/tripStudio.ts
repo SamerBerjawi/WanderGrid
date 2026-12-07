@@ -45,7 +45,13 @@ export interface StudioPlaceDetail {
 }
 
 /** What the person is planning around: a month of a year, or dates. Empty means "any time". */
-export interface StudioBrief { month?: number; year?: number; start?: string; end?: string }
+export interface StudioBrief {
+    month?: number; year?: number; start?: string; end?: string;
+    /** Planner (phase 2): nights when only a start date is set, pace, stay order, access needs, children's ages. */
+    nights?: number; pace?: 'relaxed' | 'balanced' | 'intensive'; route?: 'nearest' | 'draft';
+    needs?: { stroller?: boolean; wheelchair?: boolean };
+    travellers?: { childAges?: number[] };
+}
 
 export type StudioItemState = 'saved' | 'must' | 'skip';
 
@@ -64,6 +70,8 @@ export interface StudioDraft {
     brief: StudioBrief;
     destinations: StudioDraftDestination[];
     items: StudioDraftItem[];
+    /** Places the person fixed to a day in the planner. */
+    pins?: { placeId: string; date: string }[];
     createdAt?: string;
     updatedAt?: string;
     version?: number;
