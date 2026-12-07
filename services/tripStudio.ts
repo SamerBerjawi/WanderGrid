@@ -6,6 +6,7 @@ import type {
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
 import type { PlanResponse } from '../backend_files/tripStudio/planCore.mjs';
+import type { PackDocument } from '../backend_files/tripStudio/packCore.mjs';
 
 const useServer = () => import.meta.env.PROD || dataService.isDatabaseMode();
 // Local mode is dev-only: production builds drop this branch (and the bundled pack chunk) entirely.
@@ -92,6 +93,11 @@ export const studio = {
         if (!useServer()) throw new Error('Uploading a pack needs the server.');
         const started = await api<{ jobId: string }>('/studio/packs/upload', { method: 'POST', body: await file.arrayBuffer(), headers: { 'Content-Type': 'application/octet-stream' } });
         await waitForJob(started.jobId, onProgress);
+    },
+    /** An installed pack as a pack file (admins), to download with its credits. */
+    async exportPack(id: string): Promise<PackDocument> {
+        if (!useServer()) return (await local()).localExport(id);
+        return api<PackDocument>(`/studio/packs/${encodeURIComponent(id)}/export`);
     },
     async removePack(id: string): Promise<void> {
         if (!useServer()) { await (await local()).localRemove(id); return; }

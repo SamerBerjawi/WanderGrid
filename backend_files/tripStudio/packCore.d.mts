@@ -130,3 +130,7 @@ export function seasonHighlights(seasons: Season[], destinationId: string, when:
 export function destinationCard(d: Destination, options?: { climate?: Climate | null; seasons?: Season[]; placeCount?: number; when?: When | null }): DestinationCard;
 export function seasonMonths(seasons: Season[], year: number): { id: string; months: SeasonStatus[] }[];
 export function sourcesUsedBy(place: Place, seasons: Season[], packSources: PackSource[] | null | undefined): PackSource[];
+/** An installed pack as a re-installable pack file (records sorted by id). */
+export function packFromCatalog(manifest: PackManifest, records: { destinations?: Destination[]; places?: Place[]; seasons?: Season[]; climate?: Climate[] }): PackDocument;
+/** Plain-text credits for a pack file: sources with licences, then each image's author and licence. */
+export function packCredits(doc: PackDocument): string;

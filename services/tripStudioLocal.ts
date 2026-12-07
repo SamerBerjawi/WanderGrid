@@ -64,6 +64,13 @@ export async function localInstall(id: string) {
     writeJson(INSTALLED_KEY, { ...installed(), [id]: { version: doc.pack.version, installedAt: new Date().toISOString() } });
 }
 
+export async function localExport(id: string): Promise<PackDocument> {
+    if (!installed()[id]) throw new Error('Pack not installed');
+    const doc = await loadPack(id);
+    if (!doc) throw new Error('No bundled pack with that id');
+    return doc;
+}
+
 export async function localRemove(id: string) {
     const next = installed();
     delete next[id];

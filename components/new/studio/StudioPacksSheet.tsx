@@ -4,13 +4,25 @@ import { studio } from '../../../services/tripStudio';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
 import { RpSheet } from '../ui';
-import { ArrowsClockwise, DownloadSimple, Trash, UploadSimple, WarningCircle } from '../../ui/hugeicons';
+import { ArrowsClockwise, DownloadSimple, FileText, Trash, UploadSimple, WarningCircle } from '../../ui/hugeicons';
+import { packCredits } from '../../../backend_files/tripStudio/packCore.mjs';
 import { cn } from '../../../utils/cn';
 
 /**
  * Trip Studio destination packs (docs/TRIP_STUDIO.md): what is installed, and for admins install, update, upload and
  * remove. Opened from Settings > Integrations and from the Studio page when nothing is installed.
  */
+
+const saveFile = (name: string, text: string, type: string) => {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
 
 const BTN = 'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-rp-muted disabled:opacity-50';
 
@@ -39,12 +51,12 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
     }, []);
     useEffect(() => { if (open) void load(); }, [open, load]);
 
-    const run = async (id: string, task: () => Promise<void>, done: string) => {
+    const run = async (id: string, task: () => Promise<void>, done: string, changes = true) => {
         setBusy(id); setProgress(5);
         try {
             await task();
             toast.success(done);
-            onChanged?.();
+            if (changes) onChanged?.();
         } catch (e) {
             toast.error(errorMessage(e, 'That did not work.'));
         } finally {
@@ -52,6 +64,13 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
             void load();
         }
     };
+
+    // The installed pack as a file (re-installable with Upload), or its sources and image credits as text.
+    const exportPack = (p: StudioPackRow, what: 'pack' | 'credits') => run(`${p.id}:${what}`, async () => {
+        const doc = await studio.exportPack(p.id);
+        if (what === 'pack') saveFile(`${doc.pack.id}-${doc.pack.version}.json`, JSON.stringify(doc, null, 2), 'application/json');
+        else saveFile(`${doc.pack.id}-${doc.pack.version}-credits.txt`, packCredits(doc), 'text/plain');
+    }, what === 'pack' ? `${p.manifest?.title || p.id} pack downloaded` : 'Credits downloaded', false);
 
     const onFile = (file: File | undefined) => {
         if (!file) return;
@@ -105,6 +124,16 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
                                     <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} onClick={() => void run(p.id, () => studio.removePack(p.id), `${p.manifest?.title || p.id} removed`)}>
                                         <Trash size={16} aria-hidden /> Remove
                                     </button>
+                                ) : null}
+                                {p.installed && p.status !== 'importing' ? (
+                                    <>
+                                        <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} aria-label={`Download the ${p.manifest?.title || p.id} pack file`} onClick={() => void exportPack(p, 'pack')}>
+                                            <DownloadSimple size={16} aria-hidden /> Pack file
+                                        </button>
+                                        <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} aria-label={`Download the ${p.manifest?.title || p.id} sources and image credits`} onClick={() => void exportPack(p, 'credits')}>
+                                            <FileText size={16} aria-hidden /> Credits
+                                        </button>
+                                    </>
                                 ) : null}
                             </div>
                         ) : null}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { planTrip } from '../../backend_files/tripStudio/planCore.mjs';
 import { readInterchange } from '../../utils/tripInterchangeSchema';
 import { adaptInterchange, planImport } from '../../utils/tripInterchange';
-import { planToInterchange, studioDraftIdOf, studioExternalId } from '../../utils/studioTrip';
+import { planPlaces, planToInterchange, studioDraftIdOf, studioExternalId, withKnownPlaces } from '../../utils/studioTrip';
 
 // Made-up places only (the repository is public).
 const SRC = [{ id: 'editorial' }];
@@ -62,5 +62,22 @@ describe('Trip Studio plan into a trip', () => {
         expect(again.summary.added.activities).toBe(0);
         expect(again.trip.activities!.length).toBe(first.trip.activities!.length);
         expect(studioDraftIdOf(again.trip.plan?.source?.externalId)).toBe('studio-abc');
+    });
+
+    it('gives the made trip the pack\'s coordinates, so its map and route work without geocoding', () => {
+        const read = readInterchange(JSON.stringify(doc));
+        if (!read.ok) throw new Error('unreadable');
+        const made = planImport(adaptInterchange(read.value, {}), undefined, { tripId: 'trip-1' }).trip;
+        const places = planPlaces(plan);
+        expect(places.map(p => p.name)).toEqual(expect.arrayContaining(['Port Town', 'Green Vale', 'Hill Town', 'Port Museum']));
+        const trip = withKnownPlaces(made, places);
+        expect(trip.coordinates).toEqual({ lat: -41.2, lng: 174.7 });
+        expect(trip.locations!.find(l => l.name === 'Hill Town')!.coordinates).toEqual({ lat: -39.9, lng: 176.0 });
+        expect(trip.activities!.find(a => a.title === 'Port Museum')!.coordinates).toEqual({ lat: -41.21, lng: 174.71 });
+        const leg = trip.transports!.find(t => !t.isExcursion)!;
+        expect([leg.originLat, leg.destLat, leg.originGeoKey]).toEqual([-41.2, -39.9, 'Port Town']);
+        // Coordinates already on the trip are kept.
+        const edited = { ...made, locations: made.locations!.map(l => ({ ...l, coordinates: { lat: 1, lng: 2 } })) };
+        expect(withKnownPlaces(edited, places).locations!.every(l => l.coordinates!.lat === 1)).toBe(true);
     });
 });

@@ -108,6 +108,39 @@ test('bad uploads are refused and the last good version stays', async () => {
     assert.equal((await srv.api('GET', '/api/studio/places?pack=tp&all=1', { token: member.token })).json.total, 5);
 });
 
+test('an installed pack exports as a pack file that installs again (admins only)', async () => {
+    assert.equal((await srv.api('GET', '/api/studio/packs/tp/export', { token: admin.token })).status, 404);
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    assert.equal((await srv.api('GET', '/api/studio/packs/tp/export', { token: member.token })).status, 403);
+    const res = await srv.api('GET', '/api/studio/packs/tp/export', { token: admin.token });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition'), /attachment; filename="tp-2026\.01\.01\.json"/);
+    const original = studioPack();
+    const doc = res.json;
+    const ids = (list) => list.map(r => r.id).sort();
+    assert.equal(doc.format, original.format);
+    assert.deepEqual(doc.pack.sources, original.pack.sources);
+    assert.deepEqual(doc.places.map(p => p.id), ids(original.places));
+    assert.deepEqual(doc.places.find(p => p.id === 'tp:harbour:museum'), original.places.find(p => p.id === 'tp:harbour:museum'));
+    assert.equal(doc.destinations.length, original.destinations.length);
+    // The file round-trips: removed, then uploaded again, it serves the same places.
+    assert.equal((await srv.api('DELETE', '/api/studio/packs/tp', { token: admin.token })).status, 200);
+    assert.equal((await installUpload(doc)).status, 'Completed');
+    assert.equal((await srv.api('GET', '/api/studio/places?pack=tp&all=1', { token: member.token })).json.total, original.places.length);
+});
+
+test('pack credits name each source licence and every image author', async () => {
+    const { packCredits, packFromCatalog, validatePack } = await import('../../tripStudio/packCore.mjs');
+    const doc = studioPack();
+    doc.places[0].image = { file: 'Harbour view.jpg', author: 'A. Tester', license: 'CC BY-SA 4.0', ratio: 1.5 };
+    const text = packCredits(doc);
+    assert.match(text, /Test editors \(https:\/\/example\.org\/\)\. Licence: editorial\. Retrieved 2026-01-01\./);
+    assert.match(text, /Harbour view\.jpg: A\. Tester, CC BY-SA 4\.0 \(https:\/\/commons\.wikimedia\.org\/wiki\/File:Harbour_view\.jpg\)/);
+    // Rebuilding from a manifest keeps a valid document.
+    const { manifest } = validatePack(doc);
+    assert.equal(validatePack(packFromCatalog(manifest, doc)).ok, true);
+});
+
 test('removing a pack removes its catalog rows and nothing else', async () => {
     assert.equal((await installUpload(studioPack())).status, 'Completed');
     const draft = await srv.api('POST', '/api/studio/drafts', { token: member.token, body: { id: 'd1', name: 'Harbour weekend', packId: 'tp', items: [{ placeId: 'tp:harbour:museum', state: 'must' }] } });

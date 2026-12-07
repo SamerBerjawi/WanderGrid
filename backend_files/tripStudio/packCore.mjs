@@ -591,3 +591,49 @@ export const sourcesUsedBy = (place, seasons, packSources) => {
     for (const s of seasons) for (const src of s.sources || []) used.add(src.id);
     return (packSources || []).filter(s => used.has(s.id));
 };
+
+const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * An installed pack as a pack file again, from its stored manifest and records: what an admin downloads to keep, move
+ * to another WanderGrid or check. Records come back sorted by id (the store keeps no order); the result re-installs.
+ */
+export const packFromCatalog = (manifest, { destinations = [], places = [], seasons = [], climate = [] } = {}) => {
+    const pack = {
+        id: manifest.id, version: manifest.version, title: manifest.title,
+        ...(manifest.description ? { description: manifest.description } : {}),
+        countries: manifest.countries,
+        ...(Array.isArray(manifest.travel) && manifest.travel.length ? { travel: manifest.travel } : {}),
+        coverage: manifest.coverage, sources: manifest.sources,
+        ...(manifest.builtAt ? { builtAt: manifest.builtAt } : {}),
+    };
+    return {
+        format: PACK_FORMAT, schema_version: manifest.schemaVersion || `${PACK_MAJOR}.0.0`, pack,
+        destinations: [...destinations].sort(byId), places: [...places].sort(byId), seasons: [...seasons].sort(byId),
+        climate: [...climate].sort((a, b) => (a.destinationId < b.destinationId ? -1 : a.destinationId > b.destinationId ? 1 : 0)),
+    };
+};
+
+/**
+ * Plain-text credits for a pack file: each source with its licence and attribution, then every image with its author
+ * and licence. Shipped next to an exported pack so the attributions the licences ask for travel with the data.
+ */
+export const packCredits = (doc) => {
+    const p = doc.pack;
+    const lines = [`${p.title} destination pack, version ${p.version}`, ''];
+    lines.push('Sources');
+    for (const s of p.sources || []) {
+        lines.push(`- ${s.name} (${s.url}). Licence: ${s.license}.${s.retrieved ? ` Retrieved ${s.retrieved}.` : ''}`);
+        if (s.attribution) lines.push(`  ${s.attribution}`);
+    }
+    const images = [];
+    const seen = new Set();
+    for (const r of [...(doc.destinations || []), ...(doc.places || [])]) {
+        const im = r.image;
+        if (!im?.file || seen.has(im.file)) continue;
+        seen.add(im.file);
+        images.push(`- ${im.file}: ${im.credit || im.author || 'author not recorded'}, ${im.license} (${commonsPageUrl(im.file)})`);
+    }
+    if (images.length) lines.push('', `Images (Wikimedia Commons, ${images.length})`, ...images);
+    return `${lines.join('\n')}\n`;
+};
