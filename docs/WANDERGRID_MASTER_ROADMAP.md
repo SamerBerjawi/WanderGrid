@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 IN_PROGRESS (approved 2026-12-07)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 IN_REVIEW (results 2026-12-07, decision D-16 awaiting the user)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -191,7 +191,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
-| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | IN_PROGRESS | 2026-12-07 | Plan in §7 WG-02; approved by the user 2026-12-07 20:15 UTC ("approve WG-02. yes to all") |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | IN_REVIEW | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 (open); branch `feat/wg-02-spatial-bench`; NAS repeat pending |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
@@ -332,12 +332,12 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Reuse:** PostgreSQL, bounded Studio queries, existing H3 exploration and route tools. This is an evaluation, not automatic adoption of PostGIS.
 
-- [ ] Define expected datasets and representative workloads, including 10k, 100k and 1m synthetic or appropriately licensed POIs where practical.
-- [ ] Compare existing PostgreSQL/indexes and H3/bounding-box approaches against PostGIS geography/geometry indexes, using radius search, viewport search, polyline corridor, nearest-neighbor and administrative containment queries.
-- [ ] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements.
-- [ ] Evaluate antimeridian, poles, coordinate ordering, geometry validity, distance units and large polygon handling.
-- [ ] Record an architectural decision: retain existing approach, introduce a bounded spatial extension, or defer migration until a measurable trigger. Preserve current pack design unless a justified change is approved.
-- [ ] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production.
+- [x] Define expected datasets and representative workloads, including 10k, 100k and 1m synthetic or appropriately licensed POIs where practical. _(2026-12-07: Q1–Q6 at 10k/100k/1M, `tools/spatial-bench/generate.mjs`)_
+- [x] Compare existing PostgreSQL/indexes and H3/bounding-box approaches against PostGIS geography/geometry indexes, using radius search, viewport search, polyline corridor, nearest-neighbor and administrative containment queries. _(A, A2, B, C vs D, D2, D3)_
+- [ ] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements. _(Done in the agent sandbox, labelled; correctness exact everywhere. CPU per query not captured; NAS repeat pending, so this stays open until the user's run or their waiver)_
+- [x] Evaluate antimeridian, poles, coordinate ordering, geometry validity, distance units and large polygon handling. _(180° and polar queries exact in every approach; 0 invalid boundary polygons; spherical metres throughout; spheroid difference noted; PostGIS `&&` imprecision found and documented)_
+- [ ] Record an architectural decision: retain existing approach, introduce a bounded spatial extension, or defer migration until a measurable trigger. Preserve current pack design unless a justified change is approved. _(Recommendation recorded as D-16 (Open) and R-D03 (PROPOSED); ticked when the user decides)_
+- [ ] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production. _(Not applicable if D-16 option A is chosen; triggers for a later sub-plan are in D-16)_
 
 **Acceptance:** Reproducible benchmark or documented blocker, clear recommendation and user-approved spatial contract for subsequent packages.
 
@@ -773,7 +773,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 |---|---|---|---|---|
 | R-D01 | Studio and audit baseline | Accepted 2026-12-07 (WG-00 sign-off). Verified 2026-12-07: Studio phases 1–3 done, 4 built, audits closed. Proposed baseline = `main` at `06df290`; no Studio work is a prerequisite. Studio phase 5 (AI) is folded into WG-27; new region packs (e.g. Basque Country) stay Studio work outside this roadmap; Studio's provider registries are WG-06's starting point | DECIDED 2026-12-07 | WG-00/06/10/17/27 |
 | R-D02 | Canonical place storage and migration | Add stable reference layer, retain readable snapshots and existing Atlas history | PROPOSED | WG-03/04/05 |
-| R-D03 | Spatial database | Benchmark current PostgreSQL/H3 vs PostGIS; adoption conditional | OPEN | WG-02/03/06/07/23 |
+| R-D03 | Spatial database | Measured 2026-12-07 (`docs/SPATIAL_EVALUATION.md`). Proposed: plain PostgreSQL (`lat`/`lon` + B-tree, one shared spherical module), PostGIS deferred until a trigger (corridor p95 > 300 ms on the NAS, > 100k places, or boundaries > ~100 MB of memory). See D-16 | PROPOSED | WG-02/03/06/07/23 |
 | R-D04 | Provider licensing and caching | Open/free first, source-specific provenance and storage policies | PROPOSED | WG-06/07/11/12/13 |
 | R-D05 | Reservations and actual visits | Locks by default for fixed bookings; confirmed visits explicit | PROPOSED | WG-04/10/14/17 |
 | R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
@@ -842,6 +842,15 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Approval evidence: user in the project thread, 2026-12-07 20:15 UTC: "approve WG-02. yes to all" (answers the plan's decisions: (1) bench tool committed under `tools/spatial-bench/`, (2) the user will repeat the run on the NAS, (3) synthetic data plus geoBoundaries; and R-D17: push the roadmap branch as a docs PR)
 - Scope: exactly the §7 WG-02 plan; no app, schema, dependency, CI or deployment change
 - Next action: build the bench on branch `feat/wg-02-spatial-bench`, run the matrix, record results
+
+### 2026-12-07 — WG-02 — results, IN_REVIEW
+- State: IN_PROGRESS → IN_REVIEW
+- Agent / branch / HEAD: Claude (Opus 5.5); branch `feat/wg-02-spatial-bench` from `docs/wg-00-baseline` (local, not pushed)
+- Files changed: `tools/spatial-bench/` (new: `geo.mjs`, `generate.mjs`, `reference.mjs`, `approaches.mjs`, `regions.mjs`, `run.mjs`, `summarize.mjs`, `local.sh`, `compose.yml`, `geo.test.mjs`, `package.json`, `README.md`, `results/sandbox-2026-12-07.json`), `docs/SPATIAL_EVALUATION.md` (new), `docs/DECISIONS.md` (D-16 Open), this roadmap. No app, schema, app dependency, CI or deployment change
+- Results: every approach exact on every query at 10k/100k/1M (including 180° and poles); plain Postgres fastest for point queries; PostGIS 10–25× faster for corridors; H3 and earthdistance never best; full-resolution boundaries ~310 MB heap in JS vs 71 MB in PostGIS. Details in `docs/SPATIAL_EVALUATION.md`
+- Tests and actual results: `sh tools/spatial-bench/local.sh --sizes 10000,100000,1000000` completed (≈16 min); `docker compose -f tools/spatial-bench/compose.yml up` checked at 10k in the sandbox; `node --test geo.test.mjs` 9/9; repo checks unchanged: `npx tsc --noEmit` 0 errors, `npm run lint:tokens` clean, `npm test` 839/839, backend `npm test` 388 pass / 1 skipped
+- Limitations: sandbox, not the NAS; synthetic data; great-circle routes instead of roads; CPU per query not captured; spherical distances only
+- Next action and decision required: user decides D-16 (recommended A: plain Postgres, PostGIS deferred to triggers), runs the NAS repeat (README), and authorises pushing `feat/wg-02-spatial-bench` as a PR. DONE only after that sign-off
 
 ### Entry template (copy for each transition or material checkpoint)
 
