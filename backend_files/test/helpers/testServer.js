@@ -35,6 +35,8 @@ function installHooks() {
         let snapshot = null;
         client.query = (text, params, cb) => {
             const sql = typeof text === 'string' ? text.trim().toUpperCase() : '';
+            // pg-mem has no isolation levels. Snapshot behavior is tested with real PostgreSQL in CI.
+            if (sql === 'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY') return Promise.resolve({ rows: [] });
             if (sql === 'BEGIN') snapshot = db.backup();
             else if (sql === 'COMMIT') snapshot = null;
             else if (sql === 'ROLLBACK' && snapshot) { snapshot.restore(); snapshot = null; }
