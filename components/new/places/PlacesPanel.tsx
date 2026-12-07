@@ -8,12 +8,13 @@ import { BookmarkSimple, Plus, Sparkle, Star } from '../../ui/hugeicons';
 import { CATEGORY_ICON, CATEGORY_LABEL, whereOf } from './placeUi';
 import { cn } from '../../../utils/cn';
 import { VisitsPanel } from './VisitsPanel';
+import { CollectionsPanel } from './CollectionsPanel';
 
 /** The Places tab's views (WG-04): the places themselves, the member's visits, the member's collections. */
-export type PlacesView = 'places' | 'visits';
+export type PlacesView = 'places' | 'visits' | 'collections';
 const VIEW_KEY = 'wandergrid_places_view';
 const readView = (): PlacesView => {
-    try { return sessionStorage.getItem(VIEW_KEY) === 'visits' ? 'visits' : 'places'; } catch { return 'places'; }
+    try { const v = sessionStorage.getItem(VIEW_KEY); return v === 'visits' || v === 'collections' ? v : 'places'; } catch { return 'places'; }
 };
 
 const PILL = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted';
@@ -74,8 +75,12 @@ export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (p
             <RpChip selected={view === 'visits'} onClick={() => setView('visits')}>
                 Visits{prompts ? <span className="rounded-full bg-rp-ochre px-1.5 text-xs text-rp-ink rp-tabular" aria-label={`${prompts} to answer`}>{prompts}</span> : null}
             </RpChip>
+            <RpChip selected={view === 'collections'} onClick={() => setView('collections')}>Collections</RpChip>
         </div>
     );
+    if (view === 'collections') {
+        return <div className="flex flex-col gap-3">{switcher}<CollectionsPanel data={data} onOpen={onOpen} /></div>;
+    }
     if (view === 'visits') {
         return <div className="flex flex-col gap-3">{switcher}<VisitsPanel data={data} query={query} onOpen={onOpen} /></div>;
     }

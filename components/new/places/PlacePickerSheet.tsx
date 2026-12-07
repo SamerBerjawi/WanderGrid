@@ -68,6 +68,8 @@ export const PlacePickerSheet: React.FC<{
     const [dupes, setDupes] = useState<PlaceMatch[] | null>(null);
     const [keepIt, setKeepIt] = useState(true);
     const [busy, setBusy] = useState(false);
+    /** In link mode, a collection to pick from (WG-04: collections supply candidate places to a trip). */
+    const [fromCollection, setFromCollection] = useState<string | null>(null);
 
     // A new seed starts over; a seed with a position is matched against saved places straight away. Keyed by value,
     // since callers build the seed inline.
@@ -208,6 +210,21 @@ export const PlacePickerSheet: React.FC<{
                 <RpField label="Search" icon={MagnifyingGlass}>
                     {id => <input id={id} value={query} onChange={e => setQuery(e.target.value)} className={RP_FIELD} placeholder="Museum, café, station…" autoComplete="off" />}
                 </RpField>
+
+                {mode === 'link' && data.collections.length ? (
+                    <RpSection title="From a collection" icon={BookmarkSimple}>
+                        <div role="group" aria-label="Collections" className="-m-1 flex gap-2 overflow-x-auto p-1 py-2 [scrollbar-width:none]">
+                            {data.collections.map(c => <RpChip key={c.id} selected={fromCollection === c.id} onClick={() => setFromCollection(fromCollection === c.id ? null : c.id)}>{c.name}</RpChip>)}
+                        </div>
+                        {fromCollection ? (() => {
+                            const c = data.collections.find(x => x.id === fromCollection);
+                            const list = c ? data.membersOf(c).slice(0, 30) : [];
+                            return list.length
+                                ? <ul className="flex flex-col gap-1 py-1">{list.map(p => <PlaceRow key={p.id} place={p} saved={data.savedByPlace.has(p.id)} onPick={() => void finish(p)} />)}</ul>
+                                : <p className="py-2 text-sm text-rp-muted">This collection is empty.</p>;
+                        })() : null}
+                    </RpSection>
+                ) : null}
 
                 {nearby.length > 0 || byName.length > 0 ? (
                     <RpSection title="Saved places" icon={BookmarkSimple}>
