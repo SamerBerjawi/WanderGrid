@@ -54,6 +54,7 @@ import { cn } from '../../utils/cn';
  */
 
 interface TripNewProps {
+    memberId: string;
     tripId: string;
     /** Back to the trips list. */
     onBack: () => void;
@@ -79,12 +80,10 @@ const readTab = (): TabId => {
         return v === 'canvas' || v === 'map' || v === 'bookings' || v === 'costs' || v === 'gear' || v === 'notes' ? v : 'itinerary';
     } catch { return 'itinerary'; }
 };
-const currentUserId = (): string | undefined => {
-    try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id; } catch { return undefined; }
-};
+
 const SHOW_CITIES = 3;
 
-export const TripNew: React.FC<TripNewProps> = ({ tripId, onBack, onOpenMember }) => {
+export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOpenMember }) => {
     const data = useTripsData();
     const undo = useUndoToast();
     const [tab, setTab] = useState<TabId>(readTab);
@@ -95,7 +94,7 @@ export const TripNew: React.FC<TripNewProps> = ({ tripId, onBack, onOpenMember }
     const [planImport, setPlanImport] = useState<'closed' | 'open' | 'mounted'>('closed');
     const [aiGuide, setAiGuide] = useState(false);
     const [exporting, setExporting] = useState(false);
-    const offline = useOfflinePacks();
+    const offline = useOfflinePacks(memberId);
     const planner = useLeavePlanner(data.trips, data.users, data.entitlements);
     const [leaveOpen, setLeaveOpen] = useState(false);
     const [docsOpen, setDocsOpen] = useState(false);
@@ -189,11 +188,11 @@ export const TripNew: React.FC<TripNewProps> = ({ tripId, onBack, onOpenMember }
         }),
         onDelete: setDeleting,
         onToggleOffline: (t: Trip) => attempt(async () => {
-            if (offline.has(t.id)) { removePack(t.id); toast.info(`${t.name} removed from this device`); return; }
-            toast.info(`Saving ${t.name} for offline...`, { key: 'offline-save', duration: 0 });
+            if (offline.has(t.id)) { removePack(memberId, t.id); toast.info('Trip removed from this device'); return; }
+            toast.info('Saving trip for offline...', { key: 'offline-save', duration: 0 });
             try {
-                const meta = await savePack(t);
-                toast.success(meta.tiles ? `${t.name} saved for offline, with ${meta.tiles} map tiles` : `${t.name} saved for offline`, { key: 'offline-save' });
+                const meta = await savePack(memberId, t);
+                toast.success(meta.tiles ? `Trip saved for offline, with ${meta.tiles} map tiles` : 'Trip saved for offline', { key: 'offline-save' });
             } catch (e) { toast.dismiss('offline-save'); throw e; }
         }),
         isOffline: (t: Trip) => offline.has(t.id),
@@ -500,7 +499,7 @@ export const TripNew: React.FC<TripNewProps> = ({ tripId, onBack, onOpenMember }
                 users={data.users}
                 savedCompanions={data.savedCompanions}
                 entitlements={data.entitlements}
-                currentUserId={currentUserId()}
+                currentUserId={memberId}
                 brandfetchApiKey={data.brandfetchApiKey}
                 linkedLeaveOf={data.linkedLeaveOf}
                 onClose={() => setSheet(null)}

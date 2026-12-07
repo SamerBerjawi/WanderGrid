@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { dataService } from '../../services/mockDb';
+import { getPack, listPacks, removePack, savePack, syncPacks } from '../../services/offlinePack';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Trip } from '../../types';
 import { boxOf, describeAge, describePack, packChanged, packTrip, pointsOf, tileCountAt, tileOf, tilesFor, tileUrl } from '../../utils/offlinePack';
 
@@ -85,5 +87,65 @@ describe('what is kept', () => {
         expect(describeAge(now - 5 * 60_000, now)).toBe('5 minutes ago');
         expect(describeAge(now - 60 * 60_000, now)).toBe('1 hour ago');
         expect(describeAge(now - 3 * 24 * 3_600_000, now)).toBe('3 days ago');
+    });
+});
+
+describe('member-scoped offline storage', () => {
+    const signIn = (id: string) => localStorage.setItem('wandergrid_session_user', JSON.stringify({ id }));
+    beforeEach(() => localStorage.clear());
+    afterEach(() => { localStorage.clear(); vi.unstubAllGlobals(); });
+
+    it('retains the owner’s pack, hides signed-out and legacy data, and isolates equal trip ids', async () => {
+        localStorage.setItem('wandergrid_offline_packs_v1', JSON.stringify([{ tripId: 'legacy' }]));
+        localStorage.setItem('wandergrid_offline_pack_legacy', JSON.stringify({ trip: trip({ id: 'legacy' }) }));
+        signIn('alice');
+        await savePack('alice', trip(), { warm: false });
+        localStorage.removeItem('wandergrid_session_user');
+        expect(listPacks('alice')).toEqual([]);
+        expect(getPack('alice', 't')).toBeNull();
+        await expect(savePack('alice', trip(), { warm: false })).rejects.toThrow();
+        signIn('bob');
+        expect(listPacks('bob')).toEqual([]);
+        expect(getPack('bob', 't')).toBeNull();
+        expect(getPack('alice', 't')).toBeNull();
+        removePack('alice', 't');
+        removePack('bob', 't');
+        expect(syncPacks('bob', [trip({ name: 'changed' })])).toBe(0);
+        await savePack('bob', trip({ name: 'Bob’s trip' }), { warm: false });
+        signIn('alice');
+        expect(listPacks('alice').map(p => p.name)).toEqual(['Lisbon']);
+        expect(getPack('alice', 't')?.trip.transports?.[0].confirmationCode).toBe('K7Q2ZX');
+        expect(getPack('alice', 'legacy')).toBeNull();
+        expect(localStorage.getItem('wandergrid_offline_pack_legacy')).toBeTruthy();
+        removePack('alice', 't');
+        signIn('bob');
+        expect(getPack('bob', 't')?.name).toBe('Bob’s trip');
+    });
+
+    it('separates the local and server workspaces on the same origin', async () => {
+        signIn('alice');
+        const mode = vi.spyOn(dataService, 'isDatabaseMode').mockReturnValue(false);
+        await savePack('alice', trip(), { warm: false });
+        mode.mockReturnValue(true);
+        expect(listPacks('alice')).toEqual([]);
+        expect(getPack('alice', 't')).toBeNull();
+        mode.mockReturnValue(false);
+        expect(getPack('alice', 't')?.name).toBe('Lisbon');
+    });
+
+    it('finishes a delayed tile download without publishing Alice’s snapshot to Bob', async () => {
+        let resume!: (value: Response) => void;
+        vi.stubGlobal('fetch', vi.fn()
+            .mockImplementationOnce(() => new Promise<Response>(resolve => { resume = resolve; }))
+            .mockImplementation(async () => new Response()));
+        signIn('alice');
+        const saving = savePack('alice', trip());
+        signIn('bob');
+        await savePack('bob', trip({ name: 'Bob’s trip' }), { warm: false });
+        resume(Response.json({ tiles: ['https://tiles.invalid/{z}/{x}/{y}'] }));
+        await saving;
+        expect(getPack('bob', 't')?.name).toBe('Bob’s trip');
+        signIn('alice');
+        expect(getPack('alice', 't')?.name).toBe('Lisbon');
     });
 });

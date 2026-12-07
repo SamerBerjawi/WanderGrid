@@ -40,6 +40,7 @@ import { cn } from '../../utils/cn';
  */
 
 interface TripsNewProps {
+    memberId: string;
     /** Kept for migration: same props as the original Planner. Opens a trip's page. */
     onTripClick?: (tripId: string) => void;
 }
@@ -77,9 +78,7 @@ const readStage = (): TripBucket => {
         return v === 'planned' || v === 'past' ? v : 'confirmed';
     } catch { return 'confirmed'; }
 };
-const currentUserId = (): string | undefined => {
-    try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id; } catch { return undefined; }
-};
+
 
 /** The selected stage tab takes the column's colour, like the Map and Atlas tabs. */
 const STAGE_PILL: Record<TripBucket, { bg: string; text: string }> = {
@@ -92,7 +91,7 @@ const PILL = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 ro
 
 const Count: React.FC<{ n: number }> = ({ n }) => <span className="rp-tabular text-sm font-semibold">{n}</span>;
 
-export const TripsNew: React.FC<TripsNewProps> = ({ onTripClick }) => {
+export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick }) => {
     const data = useTripsData();
     const undo = useUndoToast();
     const mobile = useIsMobile();
@@ -117,12 +116,12 @@ export const TripsNew: React.FC<TripsNewProps> = ({ onTripClick }) => {
     /** A leave entry the next new trip takes over (from "Plan a trip for these days" on the Calendar). */
     const linkLeave = useRef<string | null>(null);
     const [deleting, setDeleting] = useState<Trip | null>(null);
-    const offline = useOfflinePacks();
+    const offline = useOfflinePacks(memberId);
     const online = useOnline();
     const [packsOpen, setPacksOpen] = useState(false);
     const [packTripId, setPackTripId] = useState<string | null>(null);
     // A saved copy of a trip that is now different follows it, while there is a connection to read the change from.
-    useEffect(() => { if (online && data.trips.length) syncPacks(data.trips); }, [online, data.trips]);
+    useEffect(() => { if (online && data.trips.length) syncPacks(memberId, data.trips); }, [memberId, online, data.trips]);
     const planner = useLeavePlanner(data.trips, data.users, data.entitlements);
     const [leaveTripId, setLeaveTripId] = useState<string | null>(null);
     const leaveTrip = leaveTripId ? data.trips.find(t => t.id === leaveTripId) ?? null : null;
@@ -248,11 +247,11 @@ export const TripsNew: React.FC<TripsNewProps> = ({ onTripClick }) => {
     });
 
     const toggleOffline = async (trip: Trip) => {
-        if (offline.has(trip.id)) { removePack(trip.id); toast.info(`${trip.name} removed from this device`); return; }
-        toast.info(`Saving ${trip.name} for offline...`, { key: 'offline-save', duration: 0 });
+        if (offline.has(trip.id)) { removePack(memberId, trip.id); toast.info('Trip removed from this device'); return; }
+        toast.info('Saving trip for offline...', { key: 'offline-save', duration: 0 });
         try {
-            const meta = await savePack(trip);
-            toast.success(meta.tiles ? `${trip.name} saved for offline, with ${meta.tiles} map tiles` : `${trip.name} saved for offline`, { key: 'offline-save' });
+            const meta = await savePack(memberId, trip);
+            toast.success(meta.tiles ? `Trip saved for offline, with ${meta.tiles} map tiles` : 'Trip saved for offline', { key: 'offline-save' });
         } catch (e) {
             toast.dismiss('offline-save');
             toast.error(errorMessage(e, "Couldn't save it for offline."));
@@ -451,7 +450,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ onTripClick }) => {
                 users={data.users}
                 savedCompanions={data.savedCompanions}
                 entitlements={data.entitlements}
-                currentUserId={currentUserId()}
+                currentUserId={memberId}
                 brandfetchApiKey={data.brandfetchApiKey}
                 linkedLeaveOf={data.linkedLeaveOf}
                 onClose={() => setSheet(null)}
@@ -481,6 +480,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ onTripClick }) => {
             />
             <>
                 <OfflinePacksSheet
+                    memberId={memberId}
                     open={packsOpen}
                     onClose={() => setPacksOpen(false)}
                     packs={offline.packs}
@@ -490,13 +490,13 @@ export const TripsNew: React.FC<TripsNewProps> = ({ onTripClick }) => {
                     onUpdate={id => attempt(async () => {
                         const live = data.trips.find(t => t.id === id);
                         if (!live) return;
-                        refreshPack(live);
-                        toast.success(`${live.name} updated on this device`);
+                        refreshPack(memberId, live);
+                        toast.success('Trip updated on this device');
                     })}
-                    onRemove={id => { removePack(id); toast.info('Removed from this device'); }}
+                    onRemove={id => { removePack(memberId, id); toast.info('Removed from this device'); }}
                 />
                 <TripDetailsModal
-                    trip={packTripId ? getPack(packTripId)?.trip ?? null : null}
+                    trip={packTripId ? getPack(memberId, packTripId)?.trip ?? null : null}
                     origin={null}
                     users={data.users}
                     readOnly

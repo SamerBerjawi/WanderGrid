@@ -52,6 +52,10 @@ const ViewLoader: React.FC<{ view?: string; fullScreen?: boolean }> = ({ view = 
     <ViewSkeleton view={view} fullScreen={fullScreen} />
 );
 
+const sessionId = (raw: string | null): string | undefined => {
+    try { return JSON.parse(raw || 'null')?.id; } catch { return undefined; }
+};
+
 export default function App() {
   const [route, setRoute] = useState<Route>(readRoute);
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>('dark');
@@ -96,6 +100,19 @@ export default function App() {
   }, []);
     
   useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+        if (event.storageArea !== localStorage) return;
+        if (event.key === null || (event.key === 'wandergrid_session_user' && sessionId(event.oldValue) !== sessionId(event.newValue))) {
+            setCurrentUser(null);
+            setIsAuthReady(true);
+            if (localStorage.getItem('wandergrid_session_user')) window.location.reload();
+        }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('demo') === '1' && !localStorage.getItem('wandergrid_session_user')) {
       const demoUser = { id: 'admin-auto', name: 'Admin User', email: 'admin@wandergrid.app', role: 'Admin' as const };
@@ -109,6 +126,7 @@ export default function App() {
         try {
             const parsedUser = JSON.parse(storedUserStr);
             dataService.getSessionUser(parsedUser).then(matched => {
+                if (sessionId(localStorage.getItem('wandergrid_session_user')) !== parsedUser.id) return;
                 if (matched) {
                     setCurrentUser(matched);
                     localStorage.setItem('wandergrid_session_user', JSON.stringify(matched));
@@ -120,6 +138,7 @@ export default function App() {
                 }
                 setIsAuthReady(true);
             }).catch(err => {
+                if (sessionId(localStorage.getItem('wandergrid_session_user')) !== parsedUser.id) return;
                 console.warn("Roster validation offline, logging in from cache:", err);
                 setCurrentUser(parsedUser);
                 setIsAuthReady(true);
@@ -195,6 +214,7 @@ export default function App() {
   const handleLogout = (options?: { keepLocation?: boolean }) => {
       void dataService.logout(); // reads the token synchronously before it is cleared below
       setCurrentUser(null);
+      setIsAuthReady(true);
       localStorage.removeItem('wandergrid_session_user');
       localStorage.removeItem('wandergrid_session_token');
       if (!options?.keepLocation) navigateTo(PATHS.home);
@@ -266,6 +286,7 @@ export default function App() {
   return (
         <Suspense fallback={<ViewLoader view={page} fullScreen />}>
           <ShellNew
+            key={currentUser.id}
             currentPath={navPathFor(page)}
             onNavigate={navigateTo}
             user={currentUser}
@@ -280,7 +301,7 @@ export default function App() {
               <Suspense fallback={<ViewLoader view={page} />}>
                 {page === 'map' ? <MapNew onTripClick={openTripNew} onThemeChange={t => handleThemeChange(t)} /> : null}
                 {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
-                {page === 'trips' ? <TripsNew onTripClick={openTripNew} /> : null}
+                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} /> : null}
                 {page === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
                 {page === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
                 {page === 'roadtrips' ? <RoadTripsNew onTripClick={openTripNew} /> : null}
@@ -300,7 +321,7 @@ export default function App() {
                   />
                 ) : null}
                 {page === 'trip' && route.id ? (
-                  <TripNew key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} />
+                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} />
                 ) : null}
                 {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
               </Suspense>

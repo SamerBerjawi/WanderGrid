@@ -16,6 +16,7 @@ import { cn } from '../../../utils/cn';
 const pill = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
 
 export const OfflinePacksSheet: React.FC<{
+    memberId: string;
     open: boolean;
     onClose: () => void;
     packs: PackMeta[];
@@ -25,14 +26,14 @@ export const OfflinePacksSheet: React.FC<{
     onOpen: (tripId: string) => void;
     onUpdate: (tripId: string) => void;
     onRemove: (tripId: string) => void;
-}> = ({ open, onClose, packs, online, canUpdate, onOpen, onUpdate, onRemove }) => (
+}> = ({ memberId, open, onClose, packs, online, canUpdate, onOpen, onUpdate, onRemove }) => (
     <RpSheet open={open} onClose={onClose} title="Saved for offline" subtitle={online ? `${packs.length} ${packs.length === 1 ? 'trip' : 'trips'} on this device` : "You're offline: these still work"} width={440}>
         {packs.length === 0 ? (
             <RpEmpty title="Nothing saved yet">Open a trip's menu and choose Save for offline. Its dates, bookings and booking references, stays and notes are kept on this device.</RpEmpty>
         ) : (
             <ul className="flex flex-col gap-3 py-1" aria-label="Saved trips">
                 {packs.map(p => {
-                    const snap = getPack(p.tripId);
+                    const snap = getPack(memberId, p.tripId);
                     return (
                         <li key={p.tripId} className="flex flex-col gap-3 rounded-rp-tile bg-rp-inset px-4 py-3">
                             <div className="flex flex-col gap-0.5">
