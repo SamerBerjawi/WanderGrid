@@ -15,8 +15,9 @@ import {
 } from '../../components/new/studio/StudioParts';
 import { DraftPanel, type SaveState } from '../../components/new/studio/DraftPanel';
 import {
-    MONTH_NAMES, briefLabel, itemState, nearbyDestinations, newDraft, removeItem, setItemState, setNights, toggleDestination,
+    MONTH_NAMES, briefLabel, itemState, nearbyDestinations, newDraft, removeItem, setItemState, setNights, toggleDestination, visitsByDestination, type StudioVisit,
 } from '../../utils/studioDraft';
+import { dataService } from '../../services/dataService';
 import { formatDate } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 import { PATHS } from '../../utils/routes';
@@ -106,6 +107,11 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
     }, [readyPacks, briefKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const destNames = useMemo(() => new Map((dests || []).map(d => [d.id, d.name])), [dests]);
+
+    // Where the member has already been (their Atlas cities), to mark repeat visits. Optional: none on failure.
+    const [visited, setVisited] = useState<any[]>([]);
+    useEffect(() => { dataService.getVisited().then(v => setVisited(Array.isArray(v) ? v : [])).catch(() => setVisited([])); }, []);
+    const visits = useMemo(() => visitsByDestination(dests || [], visited), [dests, visited]);
 
     // --- Draft saving: every change is kept locally at once and sent after a short pause. ---
 
@@ -261,6 +267,7 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
                                     </Suspense>
                                 ) : openDest ? (
                                     <DestinationView
+                                        visit={visits.get(openDest) ?? null}
                                         id={openDest}
                                         dests={dests || []}
                                         onOpenDestination={openDestination}
@@ -274,6 +281,7 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
                                     />
                                 ) : (
                                     <DestinationGrid
+                                        visits={visits}
                                         dests={dests}
                                         brief={brief}
                                         query={query}
@@ -318,6 +326,9 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
 };
 
 /** Destinations as cards: picture, region, typical stay, the month's climate and what is in season. */
+/** "Been here (May 2019)" from an Atlas city near the destination. */
+const visitLabel = (v: StudioVisit) => `Been here${v.date ? ` (${formatDate(v.date, 'month-year')})` : ''}`;
+
 const DestinationGrid: React.FC<{
     dests: DestinationCard[] | null;
     brief: StudioBrief;
@@ -325,10 +336,13 @@ const DestinationGrid: React.FC<{
     draft: StudioDraft | null;
     onOpen: (id: string) => void;
     onToggle: (d: DestinationCard) => void;
-}> = ({ dests, brief, query, draft, onOpen, onToggle }) => {
+    visits: Map<string, StudioVisit>;
+}> = ({ dests, brief, query, draft, onOpen, onToggle, visits }) => {
+    const [newOnly, setNewOnly] = useState(false);
     if (dests === null) return <p className="px-1 text-sm text-rp-muted">Loading destinations…</p>;
     const q = query.trim().toLowerCase();
-    const shown = q ? dests.filter(d => `${d.name} ${d.localName || ''} ${d.region || ''} ${d.summary}`.toLowerCase().includes(q)) : dests;
+    const shown = (q ? dests.filter(d => `${d.name} ${d.localName || ''} ${d.region || ''} ${d.summary}`.toLowerCase().includes(q)) : dests)
+        .filter(d => !newOnly || !visits.has(d.id));
     if (!shown.length) return <div className={CARD}><RpEmpty title="No destinations match">Try another word.</RpEmpty></div>;
     return (
         <section aria-label="Destinations" className="flex flex-col gap-3">
@@ -345,7 +359,10 @@ const DestinationGrid: React.FC<{
                 />
             </Suspense>
             <p className="px-1 text-2xs text-rp-muted">Green: in your draft. Dashed: a day trip from that base. Bigger dots have more places.</p>
-            <h2 className="px-1 text-sm font-medium text-rp-muted">{shown.length} destinations{brief.month ? ` · ${briefLabel(brief)}` : ''}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <h2 className="text-sm font-medium text-rp-muted">{shown.length} destinations{brief.month ? ` · ${briefLabel(brief)}` : ''}</h2>
+                {visits.size ? <RpChip selected={newOnly} onClick={() => setNewOnly(v => !v)} className={CHIP}>Only places I have not been</RpChip> : null}
+            </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {shown.map(d => {
                     const inDraft = !!draft?.destinations.some(x => x.id === d.id);
@@ -363,6 +380,7 @@ const DestinationGrid: React.FC<{
                                         {d.stay ? <span className="inline-flex items-center gap-1"><Moon size={12} aria-hidden />{d.stay.typical === 0 ? 'Day trip' : `${d.stay.min}–${d.stay.max} nights`}</span> : d.kind === 'daytrip' ? <span>Day trip</span> : null}
                                         {d.climateMonth ? <span className="inline-flex items-center gap-1" title={`${MONTH_NAMES[(brief.month || 1) - 1]} average, ${d.climateMonth.period}`}><Thermometer size={12} aria-hidden />{climateLine(d.climateMonth)}</span> : null}
                                         <span>{d.placeCount} places</span>
+                                        {visits.has(d.id) ? <span className="inline-flex items-center gap-1 font-medium text-rp-green"><Check size={12} aria-hidden />{visitLabel(visits.get(d.id)!)}</span> : null}
                                     </p>
                                     <p className="line-clamp-3 text-sm text-rp-ink">{d.summary}</p>
                                     {d.seasonHighlights.length ? (
@@ -399,7 +417,8 @@ const DestinationView: React.FC<{
     onOpenPlace: (id: string) => void;
     onState: (place: { id: string; name: string; destinationId: string }, s: StudioItemState) => void;
     onToggleDestination: (d: { id: string; name: string; stay?: { typical: number } | null }) => void;
-}> = ({ id, dests, onOpenDestination, brief, query, draft, onBack, onOpenPlace, onState, onToggleDestination }) => {
+    visit: StudioVisit | null;
+}> = ({ id, dests, onOpenDestination, brief, query, draft, onBack, onOpenPlace, onState, onToggleDestination, visit }) => {
     const [detail, setDetail] = useState<StudioDestinationDetail | null>(null);
     const [error, setError] = useState('');
     const [cats, setCats] = useState<string[]>([]);
@@ -453,6 +472,7 @@ const DestinationView: React.FC<{
                             <div className="min-w-0">
                                 <h2 className="text-2xl font-semibold text-rp-ink">{d.name} {d.localName ? <span className="text-lg font-normal text-rp-muted">{d.localName}</span> : null}</h2>
                                 <p className="text-sm text-rp-muted">{[d.region, d.stay ? (d.stay.typical === 0 ? 'Day trip' : `Usually ${d.stay.min}–${d.stay.max} nights`) : null].filter(Boolean).join(' · ')}</p>
+                                {visit ? <p className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-rp-green"><Check size={14} aria-hidden />{visitLabel(visit)}{visit.name && visit.name !== d.name ? ` · ${visit.name} in your Atlas` : ''}</p> : null}
                             </div>
                             <button type="button" aria-pressed={inDraft} onClick={() => onToggleDestination(d)} className={cn(PILL, inDraft ? 'bg-rp-green text-rp-paper' : 'bg-rp-ink text-rp-on-ink')}>
                                 {inDraft ? <Check size={16} aria-hidden /> : <Plus size={16} aria-hidden />}{inDraft ? 'In your draft' : 'Add to draft'}

@@ -48,7 +48,7 @@ export interface StudioPlaceDetail {
 export interface StudioBrief {
     month?: number; year?: number; start?: string; end?: string;
     /** Planner (phase 2): nights when only a start date is set, pace, stay order, access needs, children's ages. */
-    nights?: number; pace?: 'relaxed' | 'balanced' | 'intensive'; route?: 'nearest' | 'draft';
+    nights?: number; pace?: 'relaxed' | 'balanced' | 'intensive'; route?: 'nearest' | 'draft'; travel?: 'rail' | 'road';
     needs?: { stroller?: boolean; wheelchair?: boolean };
     travellers?: { childAges?: number[] };
 }
@@ -72,6 +72,8 @@ export interface StudioDraft {
     items: StudioDraftItem[];
     /** Places the person fixed to a day in the planner. */
     pins?: { placeId: string; date: string }[];
+    /** Times the person set between two destinations, hours (either direction). */
+    transferTimes?: { from: string; to: string; hours: number }[];
     createdAt?: string;
     updatedAt?: string;
     version?: number;

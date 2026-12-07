@@ -95,3 +95,28 @@ export const nearbyDestinations = <T extends { id: string; lat: number | null; l
         .sort((a, b) => a.km - b.km || a.dest.id.localeCompare(b.dest.id))
         .slice(0, limit);
 };
+
+export interface StudioVisit { name: string; date: string | null; km: number }
+
+/**
+ * The member's visited cities (Atlas) near each destination: a visited city within maxKm of a destination's centre
+ * counts as having been there. The nearest one is kept, with its visit date when the Atlas has one.
+ */
+export const visitsByDestination = (
+    dests: { id: string; lat: number | null; lon: number | null }[],
+    visited: { type?: string; name?: string; lat?: number; lng?: number; visitDate?: string; excluded?: boolean }[],
+    maxKm = 20,
+): Map<string, StudioVisit> => {
+    const out = new Map<string, StudioVisit>();
+    const cities = visited.filter(v => v && v.type === 'city' && !v.excluded && Number.isFinite(v.lat) && Number.isFinite(v.lng));
+    for (const d of dests) {
+        if (d.lat == null || d.lon == null) continue;
+        let best: StudioVisit | null = null;
+        for (const c of cities) {
+            const k = distanceKm({ lat: d.lat, lon: d.lon }, { lat: c.lat!, lon: c.lng! });
+            if (k <= maxKm && (!best || k < best.km)) best = { name: c.name || '', date: c.visitDate || null, km: k };
+        }
+        if (best) out.set(d.id, best);
+    }
+    return out;
+};

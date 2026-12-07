@@ -973,7 +973,7 @@ const { activeJobs, runBackgroundJob } = registerJobRoutes(app, {
 
 
 // Trip Studio (D-13): destination packs, the catalog read API and personal drafts. See tripStudio/routes.js.
-const studio = registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction: store.withTransaction, runBackgroundJob, HttpError });
+const studio = registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction: store.withTransaction, runBackgroundJob, HttpError, routeService });
 app.get('/api/studio/drafts', store.getResources('studio_drafts'));
 app.post('/api/studio/drafts', store.createResource('studio_drafts'));
 app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));

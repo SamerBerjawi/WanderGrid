@@ -150,7 +150,7 @@ local mode), through the same `packCore.mjs` functions.
 | Phase | Scope | Gate | Status |
 | --- | --- | --- | --- |
 | 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **Done** (PR 154, 2026-12-07) |
-| 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **First part on this branch** (section 9); routed transfer times and Atlas repeat visits next |
+| 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **Done** (section 9): planner (PR 155), routed transfers and Atlas visits |
 | 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | Not started |
 | 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
 | 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
@@ -229,9 +229,19 @@ Stays follow the shortest route from the first one (nearest next) unless the bri
 each stay asks for its draft nights (or the pack's typical stay), raised to what its places need at the pace; the total
 is fitted to the trip by largest remainder, at least one night each. Every stay says why it got its nights.
 
-**Transfers** are estimates and say so: the straight line x 1.2 at 120 km/h plus 1 h (rail, as in decision 112), 45 min
-under 15 km. Real routed times (`routeStore`) replace them in a later step. Getting around within a day: straight line
-x 1.4, on foot up to 2 km at 4.5 km/h, else 25 km/h, plus 10 minutes, summed per day.
+**Transfers** between stays and to day trips, by train or by car (the brief's "Between stays"), each saying where
+its time comes from: **your time** first (set on the leg, `draft.transferTimes`, either direction), then a **routed** leg
+from the route store (`routeStore.resolveMany`, the same `cached_routes` the Route planner fills: rail is the length of
+track from OpenRailRouting at the 120 km/h average plus 1 h, since its own times are for freight and local trains; road
+is the routing engine's driving time plus 15 min), then the **straight-line estimate** (x 1.2 at 120 km/h plus 1 h, 45
+min under 15 km). `POST /api/studio/plan` plans once on straight lines to learn the legs, looks them up (stored answers at
+once, misses queued in the background), plans again with what is known and returns `routesPending`; the page asks again
+a few times while legs are pending. Local mode has no route store and uses straight lines. Getting around within a day:
+straight line x 1.4, on foot up to 2 km at 4.5 km/h, else 25 km/h, plus 10 minutes, summed per day.
+
+**Visits.** A destination within 20 km of a city in the member's Atlas (`visited`, type city, not cleared) shows "Been
+here" with the visit month when known (`visitsByDestination` in `utils/studioDraft.ts`), and the destination list can
+show only places not visited yet. Nothing is sent anywhere; the Atlas is read in the browser.
 
 **Days.** Arrival and departure days are half days; a transfer takes its hours off the day it happens; a day trip takes
 a whole day at its base, minus the round trip. Places are placed most constrained first (pinned, then fewest possible
@@ -250,6 +260,6 @@ closed, no time at this pace); a Must do left out is a warning. Other warnings: 
 
 **Alternatives.** The same draft at each pace (places, left out, free hours) to compare; choosing one sets the pace.
 
-Not yet: routed transfer times, opening times within a day (the plan has an order and hours, not clock times), Atlas
-repeat-visit preferences, and committing the plan into a trip (phase 3).
+Not yet: opening times within a day (the plan has an order and hours, not clock times), and committing the plan
+into a trip (phase 3).
 

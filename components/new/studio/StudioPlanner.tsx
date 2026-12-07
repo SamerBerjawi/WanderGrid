@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
 import type { StudioBrief, StudioDraft } from '../../../types/tripStudio';
 import type { DateWindow, PlanDay, PlanResponse, Pace } from '../../../backend_files/tripStudio/planCore.mjs';
 import { hoursText } from '../../../backend_files/tripStudio/planCore.mjs';
@@ -57,7 +57,16 @@ export const StudioPlanner: React.FC<{
     }, [rules]);
 
     const setBrief = (b: StudioBrief) => onChange({ ...draft, brief: b });
-    const requestKey = JSON.stringify([draft.packId, brief, draft.destinations, draft.items.map(i => [i.placeId, i.state]), draft.pins || [], windowMonth, year, nights, leave.freeDates.length]);
+    const requestKey = JSON.stringify([draft.packId, brief, draft.destinations, draft.items.map(i => [i.placeId, i.state]), draft.pins || [], draft.transferTimes || [], windowMonth, year, nights, leave.freeDates.length]);
+
+    // Routed legs come from the server's route store; while some are still being looked up, ask again a few times.
+    const [poll, setPoll] = useState(0);
+    useEffect(() => { setPoll(0); }, [requestKey]);
+    useEffect(() => {
+        if (!result?.routesPending || poll >= 8) return;
+        const t = setTimeout(() => setPoll(p => p + 1), 2500 + poll * 1000);
+        return () => clearTimeout(t);
+    }, [result, poll]);
 
     useEffect(() => {
         let live = true;
@@ -66,14 +75,14 @@ export const StudioPlanner: React.FC<{
             const wm = windowMonth;
             studio.plan({
                 packId: draft.packId, brief, destinations: draft.destinations.map(d => ({ id: d.id, nights: d.nights })),
-                items: draft.items.map(i => ({ placeId: i.placeId, state: i.state, name: i.name })), pins: draft.pins || [], year,
+                items: draft.items.map(i => ({ placeId: i.placeId, state: i.state, name: i.name })), pins: draft.pins || [], transferTimes: draft.transferTimes || [], year,
                 ...(wm ? { windows: { from: isoOf(year, wm, 1), to: isoOf(year, wm, lastDay(year, wm)), nights, freeDates: leave.freeDates, limit: 4 } } : {}),
             }).then(r => { if (live) { setResult(r); setError(''); } })
                 .catch(e => { if (live) setError(errorMessage(e, 'Could not plan this draft.')); })
                 .finally(() => { if (live) setBusy(false); });
-        }, 250);
+        }, poll ? 0 : 250);
         return () => { live = false; clearTimeout(t); };
-    }, [requestKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [requestKey, poll]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const plan = result?.plan;
     const pin = (placeId: string, date: string | null) => {
@@ -81,6 +90,11 @@ export const StudioPlanner: React.FC<{
         onChange({ ...draft, pins: date ? [...rest, { placeId, date }] : rest });
     };
     const pinned = new Set((draft.pins || []).map(p => p.placeId));
+    const ownTime = (from: string, to: string) => (draft.transferTimes || []).find(t => (t.from === from && t.to === to) || (t.from === to && t.to === from));
+    const setOwnTime = (from: string, to: string, hours: number | null) => {
+        const rest = (draft.transferTimes || []).filter(t => !((t.from === from && t.to === to) || (t.from === to && t.to === from)));
+        onChange({ ...draft, transferTimes: hours == null ? rest : [...rest, { from, to, hours }] });
+    };
     const chooseWindow = (w: DateWindow) => setBrief({ ...brief, start: w.start, end: undefined, nights: w.nights, month: Number(w.start.slice(5, 7)), year: Number(w.start.slice(0, 4)) });
 
     const ranked = useMemo(() => {
@@ -142,6 +156,11 @@ export const StudioPlanner: React.FC<{
                     <span className="w-full text-xs text-rp-muted sm:w-auto">Order of stays</span>
                     <RpChip selected={brief.route !== 'draft'} onClick={() => setBrief({ ...brief, route: 'nearest' })} className="shrink-0 whitespace-nowrap">Shortest route</RpChip>
                     <RpChip selected={brief.route === 'draft'} onClick={() => setBrief({ ...brief, route: 'draft' })} className="shrink-0 whitespace-nowrap">Keep my order</RpChip>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <span className="w-full text-xs text-rp-muted sm:w-auto">Between stays</span>
+                    <RpChip selected={brief.travel !== 'road'} onClick={() => setBrief({ ...brief, travel: 'rail' })} className="shrink-0 whitespace-nowrap">By train</RpChip>
+                    <RpChip selected={brief.travel === 'road'} onClick={() => setBrief({ ...brief, travel: 'road' })} className="shrink-0 whitespace-nowrap">By car</RpChip>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="w-full text-xs text-rp-muted sm:w-auto">Travelling with</span>
@@ -207,7 +226,7 @@ export const StudioPlanner: React.FC<{
                 <>
                     <section aria-label="Plan summary" className={cn(CARD, 'flex flex-col gap-3 p-4')}>
                         <p className="rp-tabular text-sm text-rp-ink">
-                            {plan.summary.nights} nights · {plan.summary.stays} {plan.summary.stays === 1 ? 'stay' : 'stays'}{plan.summary.dayTrips ? ` · ${plan.summary.dayTrips} day ${plan.summary.dayTrips === 1 ? 'trip' : 'trips'}` : ''} · {plan.summary.placed} places · {plan.summary.mustPlaced} of {plan.summary.mustTotal} Must do · about {hoursText(plan.summary.travelHours)} between stays (estimate)
+                            {plan.summary.nights} nights · {plan.summary.stays} {plan.summary.stays === 1 ? 'stay' : 'stays'}{plan.summary.dayTrips ? ` · ${plan.summary.dayTrips} day ${plan.summary.dayTrips === 1 ? 'trip' : 'trips'}` : ''} · {plan.summary.placed} places · {plan.summary.mustPlaced} of {plan.summary.mustTotal} Must do · about {hoursText(plan.summary.travelHours)} between stays
                         </p>
                         {result?.alternatives ? (
                             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -238,13 +257,24 @@ export const StudioPlanner: React.FC<{
                             {plan.stays.map((s, i) => (
                                 <li key={s.destinationId} className="flex flex-col gap-0.5">
                                     {i > 0 && plan.transfers[i - 1] ? (
-                                        <p className="flex items-center gap-2 pb-1 text-xs text-rp-muted"><Train size={14} aria-hidden />{plan.transfers[i - 1].km != null ? `${Math.round(plan.transfers[i - 1].km!)} km, ` : ''}about {hoursText(plan.transfers[i - 1].hours)} ({plan.transfers[i - 1].note})</p>
+                                        <LegLine leg={plan.transfers[i - 1]} own={ownTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to)?.hours ?? null}
+                                            onOwn={h => setOwnTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to, h)} />
                                     ) : null}
                                     <p className="text-sm font-medium text-rp-ink">{s.name} <span className="font-normal text-rp-muted">· {formatDate(s.from, 'weekday-short')} to {formatDate(s.to, 'weekday-short')} · {s.reason}</span></p>
-                                    {s.dayTrips.map(t => <p key={t.destinationId} className="pl-3 text-xs text-rp-muted">{t.name}: {t.reason}</p>)}
+                                    {s.dayTrips.map(t => {
+                                        const day = plan.days.find(d => d.dayTrip?.destinationId === t.destinationId)?.dayTrip;
+                                        return (
+                                            <div key={t.destinationId} className="flex flex-col pl-3">
+                                                <p className="text-xs text-rp-muted">{t.name}: {t.reason}</p>
+                                                {day ? <LegLine leg={{ km: day.km, hours: day.hours / 2, basis: day.basis, note: day.note || '' }} each own={ownTime(s.destinationId, t.destinationId)?.hours ?? null}
+                                                    onOwn={h => setOwnTime(s.destinationId, t.destinationId, h)} /> : null}
+                                            </div>
+                                        );
+                                    })}
                                 </li>
                             ))}
                         </ol>
+                        {result?.routesPending ? <p className="text-xs text-rp-muted" aria-live="polite">Looking up {result.routesPending === 1 ? 'one route' : `${result.routesPending} routes`}…</p> : null}
                         {mapPoints.points.length > 1 ? (
                             <Suspense fallback={<div className="h-[260px] rounded-rp-inset bg-rp-inset/60" />}>
                                 <StudioMap points={mapPoints.points} links={mapPoints.links} onSelect={() => undefined} label="Map of the stays and day trips" className="h-[260px] sm:h-[340px]" />
@@ -276,10 +306,38 @@ export const StudioPlanner: React.FC<{
                     ) : null}
 
                     <p className="px-1 text-xs text-rp-muted">
-                        Times between stays and places are straight-line estimates, not timetables. Opening days come from OpenStreetMap where it has them; check before you go. Durations are WanderGrid estimates. Nothing is booked.
+                        Times between stays are your own, routed (track or road length, not a timetable) or straight-line estimates, as each line says; times between places are straight-line estimates. Opening days come from OpenStreetMap where it has them; check before you go. Durations are WanderGrid estimates. Nothing is booked.
                     </p>
                 </>
             ) : null}
+        </div>
+    );
+};
+
+const BASIS_LABEL = { own: 'your time', routed: 'routed', estimate: 'straight-line estimate', unknown: 'assumed' } as const;
+
+/** One leg between stays (or to a day trip): distance, time, where the time comes from, and the person's own time. */
+const LegLine: React.FC<{
+    leg: { km: number | null; hours: number; basis: keyof typeof BASIS_LABEL; note: string };
+    own: number | null; each?: boolean; onOwn: (hours: number | null) => void;
+}> = ({ leg, own, each, onOwn }) => {
+    const [editing, setEditing] = useState(false);
+    const inputId = useId();
+    return (
+        <div className="flex flex-wrap items-center gap-x-2 pb-1 text-xs text-rp-muted">
+            <Train size={14} aria-hidden />
+            <span>{leg.km != null ? `${Math.round(leg.km)} km, ` : ''}about {hoursText(leg.hours)}{each ? ' each way' : ''} ({BASIS_LABEL[leg.basis] || 'estimate'})</span>
+            {leg.basis !== 'own' && leg.note ? <span className="opacity-80">{leg.note}</span> : null}
+            {editing ? (
+                <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const v = Number((new FormData(e.currentTarget).get('h') as string || '').replace(',', '.')); onOwn(Number.isFinite(v) && v >= 0 && v <= 48 ? v : null); setEditing(false); }}>
+                    <label className="sr-only" htmlFor={inputId}>Your time in hours</label>
+                    <input id={inputId} name="h" inputMode="decimal" autoFocus defaultValue={own ?? ''} placeholder="hours" className="min-h-11 w-20 rounded-full bg-rp-inset/60 px-3 text-xs text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted" />
+                    <button type="submit" className="min-h-11 rounded-full px-3 font-medium text-rp-ink hover:bg-rp-line">Save</button>
+                </form>
+            ) : (
+                <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full px-2 font-medium text-rp-ink hover:underline">{own != null ? 'Change your time' : 'Set your time'}</button>
+            )}
+            {own != null && !editing ? <button type="button" onClick={() => onOwn(null)} className="min-h-11 rounded-full px-2 hover:underline">Use the estimate</button> : null}
         </div>
     );
 };

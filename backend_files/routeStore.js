@@ -376,7 +376,16 @@ function createRouteService({ pool, fetchUpstream, now = Date.now, log = console
     if (list.length > MAX_ROUTES_PER_BATCH) {
       return res.status(400).json({ error: `At most ${MAX_ROUTES_PER_BATCH} routes per request` });
     }
+    const results = await resolveMany(list);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ results });
+  }
 
+  /**
+   * The same lookup for callers inside the server (Trip Studio's planner): stored answers at once, misses queued.
+   * Returns { [id]: { status: 'ok' | 'none' | 'pending' | 'error', ... } }.
+   */
+  async function resolveMany(list) {
     const results = {};
     const specs = [];
     for (const raw of list) {
@@ -404,13 +413,11 @@ function createRouteService({ pool, fetchUpstream, now = Date.now, log = console
       }
       results[spec.id] = enqueue(spec) ? { status: 'pending' } : { status: 'error', reason: 'busy' };
     }
-
-    res.set('Cache-Control', 'no-store');
-    return res.json({ results });
+    return results;
   }
 
   const clearBackoff = () => backoff.clear();
-  return { handleResolve, parseSpec, clearBackoff, _internals: { enqueue, inFlight, queue } };
+  return { handleResolve, resolveMany, parseSpec, clearBackoff, _internals: { enqueue, inFlight, queue } };
 }
 
 module.exports = {
