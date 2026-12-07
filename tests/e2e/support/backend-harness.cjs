@@ -90,7 +90,7 @@ let snapshot = null;
 const tablesReady = () => {
   try {
     const names = db.public.many(`SELECT table_name FROM information_schema.tables WHERE table_schema='public'`).map((r) => r.table_name);
-    return ['users', 'trips', 'flights', 'visited', 'settings', 'events', 'entitlements', 'configs', 'saved_places', 'places', 'place_refs'].every((t) => names.includes(t));
+    return ['users', 'trips', 'flights', 'visited', 'settings', 'events', 'entitlements', 'configs', 'saved_places', 'places', 'place_refs', 'visits', 'collections'].every((t) => names.includes(t));
   } catch { return false; }
 };
 const waitForSchema = setInterval(() => {

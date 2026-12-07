@@ -7,11 +7,21 @@ import { RpChip, RpEmpty } from '../ui';
 import { BookmarkSimple, Plus, Sparkle, Star } from '../../ui/hugeicons';
 import { CATEGORY_ICON, CATEGORY_LABEL, whereOf } from './placeUi';
 import { cn } from '../../../utils/cn';
+import { VisitsPanel } from './VisitsPanel';
+
+/** The Places tab's views (WG-04): the places themselves, the member's visits, the member's collections. */
+export type PlacesView = 'places' | 'visits';
+const VIEW_KEY = 'wandergrid_places_view';
+const readView = (): PlacesView => {
+    try { return sessionStorage.getItem(VIEW_KEY) === 'visits' ? 'visits' : 'places'; } catch { return 'places'; }
+};
 
 const PILL = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted';
 
 /** The Places tab of the Atlas (WG-03): the household's places, the member's own marked, filtered and searchable. */
 export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (place: PlaceRecord) => void; onAdd: () => void; onFind: () => void }> = ({ data, query, onOpen, onAdd, onFind }) => {
+    const [view, setViewState] = useState<PlacesView>(readView);
+    const setView = (v: PlacesView) => { setViewState(v); try { sessionStorage.setItem(VIEW_KEY, v); } catch { /* private mode */ } };
     const [mineOnly, setMineOnly] = useState(false);
     const [category, setCategory] = useState<PlaceCategory | null>(null);
 
@@ -57,8 +67,22 @@ export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (p
         );
     }
 
+    const prompts = data.status.prompts.length;
+    const switcher = (
+        <div role="group" aria-label="Show" className="flex gap-2">
+            <RpChip selected={view === 'places'} onClick={() => setView('places')}>Places</RpChip>
+            <RpChip selected={view === 'visits'} onClick={() => setView('visits')}>
+                Visits{prompts ? <span className="rounded-full bg-rp-ochre px-1.5 text-xs text-rp-ink rp-tabular" aria-label={`${prompts} to answer`}>{prompts}</span> : null}
+            </RpChip>
+        </div>
+    );
+    if (view === 'visits') {
+        return <div className="flex flex-col gap-3">{switcher}<VisitsPanel data={data} query={query} onOpen={onOpen} /></div>;
+    }
+
     return (
         <div className="flex flex-col gap-3">
+            {switcher}
             <div role="group" aria-label="Filter places" className="-m-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]">
                 <RpChip selected={mineOnly} onClick={() => setMineOnly(v => !v)}><BookmarkSimple size={16} aria-hidden /> My places</RpChip>
                 {categories.map(c => <RpChip key={c} selected={category === c} onClick={() => setCategory(category === c ? null : c)}>{CATEGORY_LABEL[c]}</RpChip>)}
