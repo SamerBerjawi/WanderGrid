@@ -131,6 +131,18 @@ import {
   MoreHorizontalCircle01Icon,
   MoreHorizontalIcon,
   MountainIcon,
+  BicycleIcon,
+  WorkoutRunIcon,
+  HikingIcon,
+  SwimmingIcon,
+  WalkingIcon,
+  RunningShoesIcon,
+  YogaIcon,
+  Dumbbell01Icon,
+  TennisBallIcon,
+  FootballIcon,
+  KayakIcon,
+  WorkoutSportIcon,
   MountainSnowIcon,
   MapingIcon,
   Navigation03Icon,
@@ -195,6 +207,11 @@ import {
   WaveIcon,
   Wifi01Icon,
   WifiOff01Icon,
+  Bookmark02Icon,
+  ThermometerIcon,
+  FlowerIcon,
+  Link01Icon,
+  Image01Icon,
 } from '@hugeicons/core-free-icons';
 
 export type IconWeight = 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone';
@@ -340,7 +357,27 @@ export const Globe = make(GlobalIcon, 'Globe');
 export const GlobeHemisphereWest = make(Globe02Icon, 'GlobeHemisphereWest');
 export const HardDrives = make(HardDriveIcon, 'HardDrives');
 export const Heart = make(FavouriteIcon, 'Heart');
+// Trip Studio (docs/TRIP_STUDIO.md): save, skip, climate and season marks, source links.
+export const BookmarkSimple = make(Bookmark02Icon, 'BookmarkSimple');
+export const Prohibit = make(CancelCircleIcon, 'Prohibit');
+export const Thermometer = make(ThermometerIcon, 'Thermometer');
+export const Flower = make(FlowerIcon, 'Flower');
+export const LinkSimple = make(Link01Icon, 'LinkSimple');
+export const ImageSquare = make(Image01Icon, 'ImageSquare');
 export const Hexagon = make(HexagonIcon, 'Hexagon');
+// Hike, Bike, Run sports
+export const Bicycle = make(BicycleIcon, 'Bicycle');
+export const Running = make(WorkoutRunIcon, 'Running');
+export const Hiking = make(HikingIcon, 'Hiking');
+export const Swimming = make(SwimmingIcon, 'Swimming');
+export const Walking = make(WalkingIcon, 'Walking');
+export const RunningShoes = make(RunningShoesIcon, 'RunningShoes');
+export const Yoga = make(YogaIcon, 'Yoga');
+export const Dumbbell = make(Dumbbell01Icon, 'Dumbbell');
+export const TennisBall = make(TennisBallIcon, 'TennisBall');
+export const Football = make(FootballIcon, 'Football');
+export const Kayak = make(KayakIcon, 'Kayak');
+export const Workout = make(WorkoutSportIcon, 'Workout');
 export const Hourglass = make(HourglassIcon, 'Hourglass');
 export const House = make(Home01Icon, 'House');
 export const IdentificationCard = make(IdIcon, 'IdentificationCard');

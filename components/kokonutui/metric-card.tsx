@@ -87,6 +87,8 @@ export interface MetricCardProps {
   accent?: "ink" | "green" | "rust" | "mustard";
   /** Columns of the breakdown rows. Two keeps a tall card shorter. */
   breakdownColumns?: 1 | 2;
+  /** Swatch classes per segment (e.g. each sport's colour), in place of the default ink, rust, ochre, sea. */
+  segmentSwatches?: string[];
   className?: string;
 }
 
@@ -280,6 +282,7 @@ function Breakdown({
   format,
   columns,
   accentSwatch,
+  swatches = SWATCH_CLASSES,
   onChoose,
 }: {
   segments: string[];
@@ -289,10 +292,11 @@ function Breakdown({
   format: (value: number) => string;
   columns: 1 | 2;
   accentSwatch: string;
+  swatches?: string[];
   onChoose: (index: number) => void;
 }) {
   const partsTotal = sum(parts);
-  const swatch = (i: number) => (focus === i ? accentSwatch : SWATCH_CLASSES[i % SWATCH_CLASSES.length]);
+  const swatch = (i: number) => (focus === i ? accentSwatch : swatches[i % swatches.length]);
   return (
     <div className="mt-4 border-rp-line border-t pt-4">
       <div aria-hidden className="flex h-1.5 gap-0.5">
@@ -387,6 +391,7 @@ export function MetricCard({
   smoothing,
   accent = "ink",
   breakdownColumns = 1,
+  segmentSwatches,
   className,
 }: MetricCardProps) {
   const clipId = `${useId().replace(/:/g, "")}-lit`;
@@ -771,6 +776,7 @@ export function MetricCard({
       <Breakdown
         focus={focus}
         accentSwatch={DOT_FILL[accent]}
+        swatches={segmentSwatches}
         columns={breakdownColumns}
         format={formatValue}
         label={label}

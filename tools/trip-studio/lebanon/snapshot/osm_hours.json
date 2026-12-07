@@ -1,0 +1,10 @@
+{
+ "$comment": "Opening hours tags (opening_hours) of OpenStreetMap features that carry the place's wikidata tag, read once on 2026-12-07 through the QLever OSM endpoint (Overpass was down). Raw OSM syntax, shown as written; check before you go. © OpenStreetMap contributors, ODbL-1.0.",
+ "retrieved": "2026-12-07",
+ "hours": {
+  "Q2915627": { "osm": "Tu-Su 09:30-17:00", "ref": "way/26220147" },
+  "Q3491599": { "osm": "10:00-22:00", "ref": "relation/7186324" },
+  "Q4785443": { "osm": "Mo-Fr 09:00-17:00", "ref": "node/5486326800" },
+  "Q16510512": { "osm": "Mo-Su 09:00-18:00; Tu off", "ref": "way/313838085" }
+ }
+}

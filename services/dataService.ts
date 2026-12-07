@@ -1,6 +1,10 @@
 
 import { parseFeedOptions, type FeedOptions } from '../utils/icsContext';
-import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry } from '../types';
+import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivitySource, SportActivityMapItem, StravaStatus, StravaAppInfo } from '../types';
+import { withoutSource } from '../utils/activityMerge';
+import { mapTrackOf } from '../utils/activityTrack';
+import type { AreaQueue, CityArea } from '../utils/cityMapStyle';
+import type { BuildPlace } from '../utils/cityMap';
 import { convertTripLeave } from '../utils/leaveEntry';
 import { convertLegacyUser, policiesFromTypes } from '../utils/leaveSettings';
 import { tripKind } from '../utils/tripKind';
@@ -43,6 +47,7 @@ const DEFAULT_WORKSPACE_SETTINGS: WorkspaceSettings = {
   aeroDataBoxEndpoint: 'rapidapi',
   openAipApiKey: '',
   brandfetchApiKey: '',
+  mapboxAccessToken: '',
   masterPackingList: DEFAULT_MASTER_LIST,
   carriers: [],
   defaultTravelClass: 'Economy',
@@ -592,7 +597,8 @@ class DataService {
               { route: '/configs', storage: 'configs' },
               { route: '/flights', storage: 'flights' },
               { route: '/visited', storage: 'visited' },
-              { route: '/leave', storage: 'leave' }
+              { route: '/leave', storage: 'leave' },
+              { route: '/activities', storage: 'activities' }
           ];
 
           for (const col of collections) {
@@ -809,7 +815,8 @@ class DataService {
           { route: '/configs', storage: 'configs' },
           { route: '/flights', storage: 'flights' },
           { route: '/visited', storage: 'visited' },
-          { route: '/leave', storage: 'leave' }
+          { route: '/leave', storage: 'leave' },
+          { route: '/activities', storage: 'activities' }
       ];
 
        for (const col of collections) {
@@ -858,6 +865,34 @@ class DataService {
               try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated')); } catch (e) {}
               return { success: true, count: payload.length } as unknown as T;
           }
+      }
+
+      if (endpoint === '/activities/delete' && method === 'POST') {
+          const { ids: idList, source } = body as { ids: string[]; source?: SportActivitySource };
+          const ids = new Set(idList);
+          const list = getCachedStorage<any[]>(key('activities'), []);
+          let deleted = 0, kept = 0;
+          const next: any[] = [];
+          for (const a of list) {
+              if (!ids.has(a.id)) { next.push(a); continue; }
+              const left = source ? withoutSource(a, source) : null;
+              if (left === a) { next.push(a); continue; }
+              if (!left || list.some((b: any) => b.id === left.id && b.id !== a.id)) { deleted++; continue; }
+              next.push({ ...left, version: (Number(a.version) || 0) + 1 });
+              kept++;
+          }
+          setCachedStorage(key('activities'), next);
+          try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['activities'] } })); } catch (e) {}
+          return { success: true, count: deleted + kept, deleted, kept } as unknown as T;
+      }
+
+      if (endpoint === '/activities/bulk' && method === 'POST') {
+          const list = getCachedStorage<any[]>(key('activities'), []);
+          const byId = new Map(list.map((i: any) => [i.id, i]));
+          (body as any[]).forEach(a => byId.set(a.id, { ...byId.get(a.id), ...a, version: (Number(byId.get(a.id)?.version) || 0) + 1 }));
+          setCachedStorage(key('activities'), Array.from(byId.values()));
+          try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['activities'] } })); } catch (e) {}
+          return { success: true, count: (body as any[]).length, versions: {} } as unknown as T;
       }
 
       if (endpoint === '/leave/bulk' && method === 'POST') {
@@ -1082,6 +1117,19 @@ class DataService {
               }
           }
 
+          // 4b. Activities (Hike, Bike, Run)
+          if (selected.activities !== false && Array.isArray(data.activities)) {
+              const keyName = key('activities');
+              if (mode === 'replace') {
+                  setCachedStorage(keyName, data.activities, true);
+              } else {
+                  const existing = getCachedStorage<any[]>(keyName, []);
+                  const map = new Map(existing.map((a: any) => [a.id, a]));
+                  data.activities.forEach((a: any) => map.set(a.id, a));
+                  setCachedStorage(keyName, Array.from(map.values()), true);
+              }
+          }
+
           // 5. Calendar (events, entitlements, configs)
           if (selected.calendar !== false) {
               ['events', 'entitlements', 'configs', 'leave'].forEach(col => {
@@ -1105,7 +1153,7 @@ class DataService {
               const mergedSettings = mode === 'merge'
                   ? { ...DEFAULT_WORKSPACE_SETTINGS, ...currentSettings, ...data.workspaceSettings }
                   : { ...DEFAULT_WORKSPACE_SETTINGS, ...data.workspaceSettings };
-              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey'];
+              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey', 'mapboxAccessToken'];
               keysToCheck.forEach(k => {
                   if (!mergedSettings[k] && currentSettings && currentSettings[k]) {
                       mergedSettings[k] = currentSettings[k];
@@ -1591,6 +1639,84 @@ class DataService {
     const result = await this.fetch<any>('/trips/bulk', { method: 'POST', body: JSON.stringify(updated) });
     for (const t of updated) this.rememberVersion('trips', t.id, t.version, result?.versions?.[t.id]);
   }
+  /* ------------------------ activities (Hike, Bike, Run) ------------------------ */
+
+  /**
+   * The caller's activities plus any others shared with them. `summary` leaves out tracks and cells (much smaller),
+   * `cells` keeps the cells, and `map` swaps the track for a light copy for the activity map.
+   */
+  async getActivities(options: { summary?: boolean; cells?: boolean; map?: boolean } = {}): Promise<SportActivity[] | SportActivitySummary[] | SportActivityMapItem[]> {
+    const fields = options.map ? 'map' : options.cells ? 'cells' : options.summary ? 'summary' : '';
+    const list = (await this.fetch<any[]>(fields && this._useApi ? `/activities?fields=${fields}` : '/activities')) || [];
+    if (!fields || this._useApi) return list;
+    return list.map(({ track, cells, streams, ...rest }: SportActivity) => ({
+      ...rest, hasTrack: !!track, cellCount: Array.isArray(cells) ? cells.length : 0, hasStreams: !!(streams && streams.d?.length > 1),
+      ...(options.cells ? { cells: cells || [] } : {}),
+      ...(options.map ? { mapTrack: mapTrackOf(track) } : {}),
+    }));
+  }
+  /** One whole activity, with its track and streams (the detail view); null when it is gone or not the caller's to see. */
+  async getActivity(id: string): Promise<SportActivity | null> {
+    if (this._useApi) {
+      try { return (await this.fetch<SportActivity>(`/activities/${encodeURIComponent(id)}`)) || null; } catch (e) {
+        if (e instanceof Error && /not found|404/i.test(e.message)) return null;
+        throw e;
+      }
+    }
+    const list = ((await this.fetch<SportActivity[]>('/activities')) || []) as SportActivity[];
+    return list.find(a => a.id === id) || null;
+  }
+  async addActivity(activity: SportActivity): Promise<SportActivity> {
+    const saved = await this.fetch<SportActivity>('/activities', { method: 'POST', body: JSON.stringify(activity) });
+    this.rememberVersion('activities', activity.id, undefined, saved?.version);
+    return saved || activity;
+  }
+  /**
+   * Saves many activities (an import). Sent in chunks the server accepts: at most 500 activities and about 4 MB per
+   * request, since one activity with its track can be hundreds of kilobytes.
+   */
+  async saveActivities(activities: SportActivity[], onProgress?: (saved: number) => void): Promise<void> {
+    const send = async (chunk: SportActivity[]) => {
+      const result = await this.fetch<any>('/activities/bulk', { method: 'POST', body: JSON.stringify(chunk) });
+      for (const a of chunk) this.rememberVersion('activities', a.id, a.version, result?.versions?.[a.id]);
+    };
+    let chunk: SportActivity[] = [];
+    let bytes = 0;
+    let saved = 0;
+    for (const a of activities) {
+      const size = JSON.stringify(a).length;
+      if (chunk.length > 0 && (chunk.length >= 500 || bytes + size > 4_000_000)) {
+        await send(chunk);
+        saved += chunk.length;
+        onProgress?.(saved);
+        chunk = [];
+        bytes = 0;
+      }
+      chunk.push(a);
+      bytes += size;
+    }
+    if (chunk.length > 0) { await send(chunk); onProgress?.(saved + chunk.length); }
+  }
+  async updateActivity(activity: SportActivity): Promise<SportActivity> {
+    return (await this.versionedPut('activities', activity)) || activity;
+  }
+  async deleteActivity(id: string): Promise<void> { await this.fetch(`/activities/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  /** Deletes many of the caller's activities, 500 per request (each request all or none). */
+  /**
+   * With `source`, removes only what that source recorded: a workout another source also recorded stays, under that
+   * source. Returns how many activities were deleted and how many kept.
+   */
+  async deleteActivities(ids: string[], onProgress?: (done: number) => void, source?: SportActivitySource): Promise<{ deleted: number; kept: number }> {
+    const total = { deleted: 0, kept: 0 };
+    for (let i = 0; i < ids.length; i += 500) {
+      const r = await this.fetch<{ count?: number; deleted?: number; kept?: number }>('/activities/delete', { method: 'POST', body: JSON.stringify(source ? { ids: ids.slice(i, i + 500), source } : { ids: ids.slice(i, i + 500) }) });
+      total.deleted += r?.deleted ?? r?.count ?? 0;
+      total.kept += r?.kept ?? 0;
+      onProgress?.(Math.min(ids.length, i + 500));
+    }
+    return total;
+  }
+
   /* ----------------------------- leave entries ----------------------------- */
 
   /** Every member's leave entries (everyone reads them; only the member or an admin writes them). */
@@ -1876,6 +2002,60 @@ class DataService {
     try { return await fn(); } finally { this.quietDepth--; }
   }
   async deleteVisited(id: string): Promise<void> { await this.fetch(`/visited/${id}`, { method: 'DELETE' }); }
+  /** The map configuration for the 3D city map: the public Mapbox token, or null when there is none. */
+  async getMapConfig(): Promise<{ mapboxToken: string | null }> {
+    if (this._useApi) return (await this.fetch<{ mapboxToken: string | null }>('/map/config')) || { mapboxToken: null };
+    const token = String((await this.getWorkspaceSettings()).mapboxAccessToken || '').trim();
+    return { mapboxToken: /^pk\.[A-Za-z0-9_.-]{20,}$/.test(token) ? token : null };
+  }
+  /** The 3D city map's built areas, and whether an area builder is set up (never in local mode). */
+  async getMapAreas(): Promise<{ areas: CityArea[]; builder: boolean }> {
+    if (!this._useApi) return { areas: [], builder: false };
+    const r = await this.fetch<{ areas?: CityArea[]; builder?: boolean }>('/map/areas');
+    return { areas: r?.areas || [], builder: !!r?.builder };
+  }
+  /** Asks the area builder for areas around places (admins): one place jumps its queue, a list is built in order. */
+  async buildMapAreas(places: BuildPlace[]): Promise<void> {
+    if (!this._useApi || places.length === 0) return;
+    const body = places.length === 1 ? places[0] : { places };
+    // Not a change to the member's data: no refetch event.
+    await this.runQuiet(() => this.fetchOnce('/map/areas/build', { method: 'POST', body: JSON.stringify(body) }));
+  }
+  /** The area builder's progress (admins), or null when there is no builder. */
+  async getMapAreaQueue(): Promise<AreaQueue | null> {
+    if (!this._useApi) return null;
+    const r = await this.fetchOnce<AreaQueue & { builder?: boolean }>('/map/areas/queue');
+    return r?.builder ? { queued: r.queued, running: r.running, done: r.done, failed: r.failed } : null;
+  }
+  /* Hike, Bike, Run: the Strava API sync (backend_files/strava.js). It needs the server: local mode has none. */
+  /** The caller's Strava connection, or null in local mode. */
+  async getStravaStatus(): Promise<StravaStatus | null> {
+    if (!this._useApi && !import.meta.env.PROD) return null;
+    return this.fetchOnce<StravaStatus>('/strava/status');
+  }
+  /** Starts connecting: the Strava page to send the browser to. */
+  async connectStrava(syncFrom: string): Promise<string> {
+    const r = await this.runQuiet(() => this.fetchOnce<{ url: string }>('/strava/connect', { method: 'POST', body: JSON.stringify({ syncFrom }) }));
+    return r.url;
+  }
+  async setStravaSyncFrom(syncFrom: string): Promise<StravaStatus> {
+    return this.runQuiet(() => this.fetchOnce<StravaStatus>('/strava/connection', { method: 'PATCH', body: JSON.stringify({ syncFrom }) }));
+  }
+  /** Asks for a sync now; it runs on the server (poll getStravaStatus for the result). */
+  async syncStravaNow(): Promise<void> {
+    await this.runQuiet(() => this.fetchOnce('/strava/sync', { method: 'POST', body: '{}' }));
+  }
+  async disconnectStrava(): Promise<void> {
+    await this.runQuiet(() => this.fetchOnce('/strava/connection', { method: 'DELETE' }));
+  }
+  /** Admins: the workspace's Strava app and its real-time subscription. */
+  async getStravaApp(): Promise<StravaAppInfo | null> {
+    if (!this._useApi && !import.meta.env.PROD) return null;
+    return this.fetchOnce<StravaAppInfo>('/strava/app');
+  }
+  async setStravaRealtime(on: boolean): Promise<void> {
+    await this.runQuiet(() => this.fetchOnce('/strava/app/webhook', { method: on ? 'POST' : 'DELETE', body: on ? '{}' : undefined }));
+  }
   async getWorkspaceSettings(): Promise<WorkspaceSettings> {
     const cached = this.settingsCache;
     if (cached && Date.now() - cached.at < DataService.SETTINGS_TTL_MS) return structuredClone(cached.value);
@@ -1917,7 +2097,7 @@ class DataService {
       
       // Clear localStorage keys
       const key = (k: string) => `wandergrid_${k}`;
-      const collections = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'leave', 'leave_converted_v1', 'settings', 'session_user', 'dashboard_cache_v1'];
+      const collections = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'leave', 'activities', 'leave_converted_v1', 'settings', 'session_user', 'dashboard_cache_v1'];
       collections.forEach(c => {
           localStorage.removeItem(key(c));
       });
@@ -1991,6 +2171,7 @@ class DataService {
           ...(selected.calendar !== false && Array.isArray(cleanDbState.leave) ? { leave: cleanDbState.leave } : {}),
           flights,
           visited: selected.visited !== false && Array.isArray(cleanDbState.visited) ? cleanDbState.visited : [],
+          activities: Array.isArray(cleanDbState.activities) ? cleanDbState.activities : [],
           workspaceSettings: selected.settings !== false && cleanDbState.workspaceSettings && typeof cleanDbState.workspaceSettings === 'object' ? cleanDbState.workspaceSettings : {},
           caches: { geo: geoCache }
       };

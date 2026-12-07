@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import type { WorkspaceSettings } from '../../../types';
 import type { SettingsData } from '../../../hooks/useSettingsData';
 import { testKeyed, testKeyless, type KeyedService, type KeylessProvider, type TestResult } from '../../../services/integrationTest';
@@ -8,10 +8,14 @@ import ParticleButton from '../../kokonutui/particle-button';
 import HoldButton from '../../kokonutui/hold-button';
 import { RpChip, RpSheet } from '../ui';
 import { RpField } from '../fields';
-import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, type Icon } from '../../ui/hugeicons';
+import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, Mountains, type Icon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { keyInfo, countKeys, type KeyField } from '../../../utils/settingsModel';
 import { card, FIELD, CANCEL_BTN, PaneHeader, StatusChip } from './SettingsParts';
+import { StravaAppSheet, stravaAppState } from './StravaAppSheet';
+
+// Trip Studio destination packs (docs/TRIP_STUDIO.md); the sheet loads when opened.
+const StudioPacksSheet = lazy(() => import('../studio/StudioPacksSheet'));
 
 interface KeyService {
     id: string;
@@ -29,6 +33,7 @@ const KEY_SERVICES: KeyService[] = [
     { id: 'aviationstack', label: 'AviationStack', purpose: 'Flight lookup by number and date', icon: Airplane, field: 'aviationStackApiKey', secret: true, test: 'aviationstack', docs: 'https://aviationstack.com' },
     { id: 'aerodatabox', label: 'AeroDataBox', purpose: 'Gates, terminals, schedules and aircraft', icon: Database, field: 'aeroDataBoxApiKey', secret: true, test: 'aerodatabox', docs: 'https://aerodatabox.com' },
     { id: 'openaip', label: 'OpenAIP', purpose: 'Airspaces and navigation aids on the map', icon: Compass, field: 'openAipApiKey', secret: true, test: 'openaip', docs: 'https://www.openaip.net' },
+    { id: 'mapbox', label: 'Mapbox', purpose: '3D city map on Moves. Use a public token (pk.) restricted to this site', icon: MapPin, field: 'mapboxAccessToken', secret: false, docs: 'https://account.mapbox.com/access-tokens/' },
     { id: 'brandfetch', label: 'Brandfetch', purpose: 'Airline and hotel logos', icon: Globe, field: 'brandfetchApiKey', secret: false, test: 'brandfetch', docs: 'https://brandfetch.com/developers' },
 ];
 
@@ -93,6 +98,8 @@ const KeySheet: React.FC<{
     const save = async () => {
         const c = changes();
         if (Object.keys(c).length === 0) { setError('Paste a key first.'); throw new Error('Nothing to save'); }
+        // The Mapbox token reaches every member's browser, so only a public one is accepted (the server checks too).
+        if (service.field === 'mapboxAccessToken' && !/^pk\./.test(draft.trim())) { setError('Use a public Mapbox token: it starts with pk.'); throw new Error('Not a public token'); }
         setError('');
         try {
             await onSave(c);
@@ -211,7 +218,10 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
     const [open, setOpen] = useState<KeyService | null>(null);
     const [results, setResults] = useState<Record<string, TestResult>>({});
     const [testing, setTesting] = useState<string | null>(null);
+    const [stravaOpen, setStravaOpen] = useState(false);
+    const [packsOpen, setPacksOpen] = useState(false);
     if (!settings) return null;
+    const strava = stravaAppState(settings);
 
     const record = (id: string, r: TestResult) => setResults(prev => ({ ...prev, [id]: r }));
     const runFree = async (id: KeylessProvider) => {
@@ -256,6 +266,28 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                     footer: isAdmin ? 'Keys stay on the server. Only the last four characters of public ids are shown.' : 'Only admins change keys.',
                 },
                 {
+                    title: 'Moves',
+                    rows: [{
+                        id: 'strava',
+                        icon: Mountains,
+                        label: 'Strava',
+                        detail: strava.ready ? 'Set up' : 'Not set up',
+                        onSelect: isAdmin ? () => setStravaOpen(true) : undefined,
+                    }],
+                    footer: isAdmin ? 'Your own Strava API app, so members can sync their activities. Each member connects their own account on Moves.' : 'Only admins set up the Strava app.',
+                },
+                {
+                    title: 'Travel intelligence',
+                    rows: [{
+                        id: 'studio-packs',
+                        icon: Compass,
+                        label: 'Destination packs',
+                        detail: 'Trip Studio',
+                        onSelect: () => setPacksOpen(true),
+                    }],
+                    footer: isAdmin ? 'Sourced places, seasons and climate for Trip Studio. Packs are files on this server; nothing is fetched while planning.' : 'Only admins install packs.',
+                },
+                {
                     title: 'Free services',
                     rows: FREE_SERVICES.map(s => ({
                         id: s.id,
@@ -296,6 +328,8 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                 </ul>
             ) : null}
 
+            {packsOpen ? <Suspense fallback={null}><StudioPacksSheet open={packsOpen} onClose={() => setPacksOpen(false)} isAdmin={isAdmin} /></Suspense> : null}
+            {isAdmin ? <StravaAppSheet open={stravaOpen} settings={settings} onClose={() => setStravaOpen(false)} onSave={data.save} /> : null}
             <KeySheet
                 service={open}
                 settings={settings}

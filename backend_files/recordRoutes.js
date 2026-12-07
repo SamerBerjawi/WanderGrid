@@ -1,6 +1,9 @@
 'use strict';
-// Routes for the record collections (trips, events, entitlements, configs, flights, visited) and /api/batch.
+// Routes for the record collections (trips, events, entitlements, configs, flights, visited, leave, activities) and /api/batch.
 // Moved out of server.js unchanged (decision D-07). Registration order is the order of the original file.
+const { withoutSource } = require('./activityMatch');
+const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'apple', 'manual'];
+
 module.exports = function registerRecordRoutes(app, { store, requireAdmin, sharedTrip, sendError, pool, HttpError }) {
   const { withTransaction, OWNERSHIP, guardedBulkUpsert, versionMap, guardedDelete, getResources, createResource, updateResource, deleteResource } = store;
 
@@ -207,4 +210,75 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
   });
   app.put('/api/visited/:id', updateResource('visited'));
   app.delete('/api/visited/:id', deleteResource('visited'));
+
+  // Hike, Bike, Run (D-09): personal activities. Owner-only unless shared; see OWNERSHIP.activities.
+  const MAX_ACTIVITY_BULK = 500;
+  app.get('/api/activities', getResources('activities'));
+  app.post('/api/activities', createResource('activities'));
+  app.post('/api/activities/bulk', async (req, res) => {
+      const list = req.body;
+      if (!Array.isArray(list)) return res.status(400).json({ error: 'Body must be an array of activities' });
+      if (list.length > MAX_ACTIVITY_BULK) return res.status(413).json({ error: `At most ${MAX_ACTIVITY_BULK} activities per request` });
+      try {
+          let versions = {};
+          await withTransaction(async (client) => { versions = versionMap(await guardedBulkUpsert(client, 'activities', list, req.user)); });
+          res.status(201).json({ success: true, count: Object.keys(versions).length, versions });
+      } catch (err) {
+          if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+          sendError(res, err, 500, 'Failed to save activities');
+      }
+  });
+  // One whole activity (track and streams) for its detail view. A record the caller may not read is "not found",
+  // so the answer does not tell whether someone else's private activity exists.
+  app.get('/api/activities/:id', async (req, res) => {
+      try {
+          const { rows } = await pool.query('SELECT data FROM activities WHERE id = $1', [req.params.id]);
+          const rec = rows[0] && rows[0].data;
+          if (!rec || !OWNERSHIP.activities.canRead(rec, req.user)) return res.status(404).json({ error: 'Activity not found' });
+          res.json(rec);
+      } catch (err) {
+          sendError(res, err, 500, 'Failed to retrieve the activity');
+      }
+  });
+  app.put('/api/activities/:id', updateResource('activities'));
+  app.delete('/api/activities/:id', deleteResource('activities'));
+  // Deletes many of the caller's activities at once (Settings > Data > Delete activities), all or none: one that is
+  // not theirs refuses the whole request. Ids that are already gone are skipped.
+  // With `source`, only what that source recorded goes: a workout another source also recorded stays, under that
+  // source (withoutSource in activityMatch.js), and is deleted only when no source is left. Without it, the whole
+  // activity goes.
+  app.post('/api/activities/delete', async (req, res) => {
+      const ids = req.body && req.body.ids;
+      const source = req.body && req.body.source;
+      if (!Array.isArray(ids) || !ids.every(id => typeof id === 'string' && id && id.length <= 200)) return res.status(400).json({ error: 'ids must be a list of activity ids' });
+      if (ids.length > MAX_ACTIVITY_BULK) return res.status(413).json({ error: `At most ${MAX_ACTIVITY_BULK} activities per request` });
+      if (source !== undefined && !ACTIVITY_SOURCES.includes(source)) return res.status(400).json({ error: `source must be one of ${ACTIVITY_SOURCES.join(', ')}` });
+      try {
+          let deleted = 0, kept = 0;
+          await withTransaction(async (client) => {
+              for (const id of new Set(ids)) {
+                  if (!source) { await guardedDelete(client, 'activities', id, req.user); deleted++; continue; }
+                  const { rows } = await client.query('SELECT data FROM activities WHERE id = $1', [id]);
+                  if (!rows.length) continue;
+                  const next = withoutSource(rows[0].data, source);
+                  if (next === rows[0].data) continue;
+                  if (!next) { await guardedDelete(client, 'activities', id, req.user); deleted++; continue; }
+                  const { version, updatedAt, ...record } = next;
+                  if (record.id !== id) {
+                      await guardedDelete(client, 'activities', id, req.user);
+                      const taken = await client.query('SELECT 1 FROM activities WHERE id = $1', [record.id]);
+                      if (taken.rows.length) { deleted++; continue; } // that source's workout is already stored on its own
+                      await guardedBulkUpsert(client, 'activities', [record], req.user);
+                  } else {
+                      await guardedBulkUpsert(client, 'activities', [{ ...record, version }], req.user);
+                  }
+                  kept++;
+              }
+          });
+          res.json({ success: true, count: deleted + kept, deleted, kept });
+      } catch (err) {
+          if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+          sendError(res, err, 500, 'Failed to delete activities');
+      }
+  });
 };

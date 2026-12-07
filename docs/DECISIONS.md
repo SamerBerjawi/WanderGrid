@@ -89,4 +89,151 @@ _Nothing open._
   fields nobody edited (a per-record fingerprint); everything else is a conflict the user settles. Validation uses
   `zod` (already installed through loaders.gl), loaded only with the import sheet. Contract: `docs/TRIP_INTERCHANGE.md`.
 
+### D-09 Hike, Bike, Run: personal sport activities
+- **Context:** Hike, Bike, Run brings recorded activities (from a Strava bulk export, FIT/GPX/TCX files and later the
+  Strava API) into WanderGrid, with stats and an exploration map. A route traces where someone lives, works and
+  moves, which is more sensitive than anything stored so far. The flight log and atlas are shared household logs.
+- **Options:** A) follow the flights rule (everyone reads, owner writes); B) owner-only, with a per-activity `shared`
+  switch; C) store activities inside the user record.
+- **Decision (2026-12-04):** B. A new `activities` collection (`/api/activities`, `/bulk` capped at 500 per request,
+  `?fields=summary` for list views without tracks and cells, `after`/`before`/`sort` on `startTime`). Admins are not
+  exempt from the read rule; backups and restores still carry the table. Tracks are encoded polylines (max 600k
+  characters), exploration cells are H3 ids (max 40k per activity), records may be up to 2 MB. Parsing files and
+  computing cells happen in the browser (later PRs), so the server only validates and stores. Rules: `docs/DOMAIN_RULES.md` 15a.
+- **Import (2026-12-04):** Settings → Data → Import activities reads a Strava bulk export (.zip) or single FIT, GPX
+  and TCX files (optionally .gz) in the browser (`utils/activityFiles.ts`, `utils/stravaExport.ts`,
+  `services/activityImport.ts`, fflate for unzip). Ids are `strava-<id>` for the export and `file-<start ms>-<sport>`
+  for files, and an import skips ids already stored, so importing again adds only what is new and never overwrites
+  edits. The device's own totals (FIT session, TCX laps, Strava's CSV) win over what the track gives; tracks are
+  simplified only as much as needed to stay under 120k encoded characters.
+- **Exploration and stats (2026-12-05):** an activity visits every H3 resolution-10 cell its route crosses
+  (`utils/activityCells.ts`, about 76 m edge, the size of the Traquets hexes; sampled every 25 m, GPS gaps over 5 km
+  are not filled). Cells are computed in the browser on import, and `fillMissingCells` adds them to the caller's own
+  activities imported earlier. `summarizeExploration` gives unique cells, area, new cells per year, fully surrounded
+  ("interior") cells and the largest cluster of them. `utils/activityStats.ts` has totals, monthly totals, streaks,
+  the Eddington number and records. `h3-js` (already installed through deck.gl) is now a direct dependency.
+- **Page (2026-12-05):** `/activities` (`views/new/ActivitiesNew.tsx`, alias `/hike-bike-run`), a tab titled
+  "Hike, Bike, Run" ("Activities" in the desktop bar below 1280px, where the full name does not fit; the WanderGrid
+  wordmark is hidden from 768 to 1279px for the same reason). It reads `GET /api/activities?fields=cells` (no tracks)
+  and fills missing cells once in the background. For a Strava export, Strava's own totals win over track maths.
+- **Map (2026-12-05):** the page's Map card (`components/new/activities/ActivityMap.tsx`, lazy-loaded) draws the
+  routes of the activities shown (same sport and year filters) over the member's basemap or Streets, Light, Dark or
+  Satellite, coloured by sport group, with the explored hexes as an optional shade (on by default; the choices are
+  kept per browser). Routes come from `GET /api/activities?fields=map`: summaries plus `mapTrack`, each track
+  simplified on the server to at most 3,000 encoded characters (`backend_files/mapTrack.js`, cached by id and
+  version), so hundreds of routes load in about a megabyte. The hexes are merged into one MultiPolygon
+  (`h3-js` `cellsToMultiPolygon`) and drawn by MapLibre under the labels; deck.gl draws the routes. A hex is a pixel
+  or two when a whole region is in view, so the shade matters once zoomed in. The 3D (Traquets) basemap comes later.
+- **3D city map (2026-12-05):** a "3D city" basemap on the Map card, offered when the workspace has a Mapbox token.
+  It is Mapbox Standard in Mapbox GL JS v3 (`mapbox-gl` pinned to 3.36.1, in its own same-origin frame `city-map.html`, since MapLibre and Mapbox GL in one window break Mapbox's worker messages), because Standard's
+  3D buildings, facades and landmark models render only there, not in MapLibre; so it is a separate map
+  (`components/new/activities/ActivityCityMap.tsx`) with the routes and explored hexes as its own layers, and the
+  light is Day, Dawn, Dusk or Night (Standard's `lightPreset`). The token is public (`pk.`; `sk.` is refused when
+  saved and never handed out), set by an admin in Settings > Integrations or by the host as
+  `INTEGRATIONS_MAPBOX_TOKEN`, and read by members from `GET /api/map/config`. Mapbox bills per map load, so the map
+  is created once while the option is on. Mapbox tiles and models are not stored, proxied or cached by the service
+  worker. Next steps from the Traquets handoff: open-data area bundles served by the server, then the stylised
+  (watercolour) buildings, trees and street detail as a custom layer inside this map.
+
+### D-10 Hike, Bike, Run: syncing activities from the Strava API
+- **Context:** members imported their history from the Strava export (D-09) and want new activities to arrive by
+  themselves, plus the few recorded since their export. WanderGrid is self-hosted, often on a home server, and each
+  workspace brings its own Strava API app, whose default limits (100 read requests per 15 minutes and 1,000 a day,
+  for every athlete together) are small.
+- **Options:** A) sync in the browser while the page is open; B) the server polls Strava; C) Strava's webhook, which
+  needs an https address reachable from the internet; D) B and C together.
+- **Decision (2026-12-06):** D (`backend_files/strava.js`, pure parts in `backend_files/stravaActivity.js`). An admin
+  saves the workspace's Strava app in Settings → Integrations (`stravaClientId` readable, `stravaClientSecret` held
+  like the other server keys and left out of backups; or `INTEGRATIONS_STRAVA_CLIENT_ID` / `_SECRET`). Each member
+  connects their own account (OAuth, scope `read,activity:read_all`, a one-time `state` that names the member,
+  callback `/api/strava/callback`) and picks a day to sync from. The first sync lists everything since that day and
+  adds what is not stored yet; ids are `strava-<id>` like the export, so exported activities are skipped and never
+  overwritten. After that a sync lists from a week before the newest activity it saw (late uploads), and fetches the
+  full route only for new activities with GPS. Tokens live in the `settings` table under `strava_link:<userId>`,
+  never reach a browser and are not in backups; one Strava account feeds one member. Polling runs every
+  `STRAVA_POLL_MINUTES` (default 15). An admin can turn on real-time updates: a Strava push subscription to
+  `/api/strava/webhook` (needs https; `PUBLIC_URL` or the address the admin opened). Then polling drops to every six
+  hours as a safety net, a new activity costs one request, a renamed one none, and a delete is applied only to
+  activities the API added and only once Strava confirms it is gone (events are unsigned; they must also name our
+  subscription id). The sync reads Strava's rate-limit headers and pauses until the window resets when they are
+  nearly used, keeping what it saved; a backfill takes at most 60 detailed activities per run. Disconnecting
+  deauthorizes at Strava and deletes the tokens; synced activities stay. Exploration cells are filled in by the page,
+  as for older imports.
+- **Terms:** Strava's API agreement limits how long API data may be cached (seven days in its 2026 policy). The data
+  here is the member's own, stored on their own server and shown only to them, but the agreement is written for
+  developers serving other athletes; whoever runs the instance accepts Strava's terms with their own app.
+
+### D-11 Hike, Bike, Run: streams for an activity's charts and splits
+- **Context:** an activity's detail view needs what happened along the way (elevation, pace, heart rate, splits),
+  but only totals and a route were stored. Imported FIT, GPX and TCX files hold that data point by point; the Strava
+  API holds it too, but as extra requests per activity (and API access now needs a Strava subscription).
+- **Options:** A) store the full recording (a few hundred kB to MBs each); B) store it resampled; C) work it out from
+  the files again each time (they are not kept).
+- **Decision (2026-12-06):** B. `streams` on the activity (`utils/activityStreams.ts`): at most 1,000 samples evenly
+  spaced by distance, each with distance, elapsed and moving time, and the averages of elevation, heart rate,
+  cadence and power over its stretch, plus the samples' positions as an encoded polyline (about 30 to 50 kB).
+  Splits, pace, heart rate zones and best efforts are worked out from it in the browser. Lists never carry streams
+  (`?fields=` summaries say `hasStreams`); `GET /api/activities/:id` returns one whole activity, and answers 404 for
+  one the caller may not read. Re-importing an export or file adds streams to activities imported before this and
+  changes nothing else on them. Strava API activities have none for now: fetching streams would cost one request
+  each, and is left for when the sync is in use.
+
+### D-12 Hike, Bike, Run: importing an Apple Health export, and one activity per workout across sources
+- **Context:** members want the workouts their iPhone and Apple Watch recorded (walks, gym, yoga, as well as runs and
+  rides), with the watch's heart rate. Apple has no API for a server; the Health app's "Export All Health Data" gives
+  a zip with `export.xml` (every sample ever recorded, often several gigabytes) and one GPX file per workout route.
+  The same workout often also reaches WanderGrid from Strava (the watch syncs it there, or the Strava app writes it
+  to Health), and must not count twice.
+- **Options (reading):** A) unzip and parse in the browser like the Strava export; B) upload the archive to the
+  server and parse it there. **(duplicates):** A) match by id only; B) match by time overlap and sport.
+- **Decision (2026-12-06):** reading A, but never holding the archive: `services/zipReader.ts` reads the zip's table of
+  contents from its end (`utils/zipEntries.ts`, Zip64 included) and then single entries, `export.xml` inflated a piece
+  at a time into a streaming reader (`utils/healthExport.ts` `HealthXmlReader`) that keeps only workouts and
+  heart-rate samples (about 260 MB of XML a second; memory stays flat). Every workout type comes in, mapped to Strava's
+  sport names (`appleSport`; unknown ones keep their own name and fall under Other). Heart rate comes from the
+  workout's statistics, or from the samples taken during it, preferring the workout's own device; route points get
+  the nearest sample, so the charts have a heart-rate line. Ids are `apple-<start seconds>-<sport>` (`source: 'apple'`).
+  Duplicates B (`utils/activityMatch.ts`): two activities of one member are the same when at least half of the shorter
+  overlaps the other, their sports agree (same group, or one is a generic Workout) and their distances are within
+  50%. A workout that matches an activity already stored, or one already taken from the same export, is not added
+  and is counted as "already here from another source".
+- **Merging (2026-12-06):** the activity stored first stays the one shown (its id, name and the member's edits), and
+  the other source's workout is merged into it (`utils/activityMerge.ts`): a short copy of its figures goes in
+  `alsoFrom` (id, source, sport, start, totals, whether it had a route or streams, the device; at most 8), and the
+  stored activity takes only what it lacks: a missing total, the route (with its cells), the streams, or, when its
+  streams have no heart rate, the other recording's heart-rate line laid on its samples by clock time. `filledFrom`
+  names the source of each thing taken. An activity is also found under the ids in `alsoFrom`, so re-importing either
+  source changes nothing. Every importer does this (Strava export, files, Apple Health), and so does the Strava API
+  sync on the server (`backend_files/activityMatch.js`, the same rules; a unit test checks both copies agree), which
+  matches a new activity from its list summary first and asks Strava for nothing more about one it already merged.
+  Options not taken: keeping both records and hiding one (lists, stats and the map would all need to skip it), or
+  replacing the stored one with the "better" source (it would undo edits and change ids).
+- **Removing one source (2026-12-06):** deleting a source (the activity card's "Remove <source>", or Delete
+  activities for one source) must not take a workout another source also recorded. `withoutSource` (both copies)
+  drops that source: from `alsoFrom` with whatever it filled in, or, when it is the source shown, the next source's
+  copy becomes the activity (its id, name, sport, start and totals; the owner, sharing and time zone stay) and keeps
+  only what the other remaining sources filled in. The removed source's route, streams and heart-rate line go with it,
+  since a copy keeps totals only. An activity is deleted only when no source is left. `POST /api/activities/delete`
+  takes an optional `source` for this and answers how many were deleted and kept; "Delete completely" still removes
+  everything.
+
+### D-13 Trip Studio: destination packs, a shared catalog core and personal drafts
+- **Context:** the owner asked for an integrated travel advisor and itinerary builder ("Trip Studio") that works without
+  an AI account, a paid API or a live upstream, never invents prices, hours, crowds or availability, and reuses the
+  existing trip format instead of adding a second trip system. The design contract is [TRIP_STUDIO.md](TRIP_STUDIO.md).
+- **Options (data):** A) query public services live while planning; B) versioned destination packs installed on the
+  server; C) a hand-typed list in the app. **(storage):** A) generic `(id, data)` collections; B) catalog tables with
+  indexed columns.
+- **Decision (2026-12-06):** data B, storage B. A pack is one JSON document (`wandergrid-destination-pack`, schema 1.x)
+  built offline by `tools/trip-studio/build_pack.mjs` from a committed snapshot (Wikidata, Commons, JMA, Open-Meteo,
+  official sites, an editorial overlay), validated in full by `backend_files/tripStudio/packCore.mjs` and installed
+  into `catalog_packs` + `catalog_entities` in one transaction (a failed install keeps the last good version). The
+  Japan pack ships in the image, so installing needs no network. The core is one dependency-free ES module used by
+  the server, the app and local mode (like `icsFeed.mjs`); it has no clock or randomness. Unknown is a value (null,
+  never false); every record lists its sources per field group; images are Commons files shown with their credit,
+  linked rather than copied. Drafts (`studio_drafts`) are owner-only like activities (D-09), versioned and backed up;
+  they hold ids and name copies, so removing a pack never breaks a draft or a trip. Members read the catalog; only
+  admins install, upload (≤ 8 MB) or remove packs. Options not taken: live queries (rate limits and terms make them
+  unreliable for a self-hosted app, and they leak what members plan), and C (no provenance).
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

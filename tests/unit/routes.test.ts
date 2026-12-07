@@ -6,7 +6,7 @@ const page = (path: string, search = '') => resolveRoute(path, search);
 describe('canonical paths open the New pages', () => {
     it.each([
         ['/', 'dashboard'], ['/dashboard', 'dashboard'], ['/planner', 'trips'], ['/trips', 'trips'],
-        ['/flights', 'flights'], ['/roadtrips', 'roadtrips'], ['/map', 'map'], ['/atlas', 'atlas'], ['/travel-atlas', 'atlas'],
+        ['/flights', 'flights'], ['/roadtrips', 'roadtrips'], ['/map', 'map'], ['/atlas', 'atlas'], ['/activities', 'activities'], ['/travel-atlas', 'atlas'],
         ['/calendar', 'calendar'], ['/vacation-calendar', 'calendar'], ['/settings', 'settings'],
     ])('%s -> %s without a redirect', (path, expected) => {
         const r = page(path);
@@ -19,6 +19,15 @@ describe('canonical paths open the New pages', () => {
         expect(page('/trip/a%40b')).toMatchObject({ page: 'trip', id: 'a@b' });
         expect(page('/user/u1')).toMatchObject({ page: 'member', id: 'u1', redirectTo: null });
         expect(page('/member/u1')).toMatchObject({ page: 'member', id: 'u1', redirectTo: null });
+    });
+
+    it('opens Trip Studio and a draft in it; /planner stays the Trips page', () => {
+        expect(page('/studio')).toMatchObject({ page: 'studio', redirectTo: null });
+        expect(page('/studio/studio-1')).toMatchObject({ page: 'studio', id: 'studio-1', redirectTo: null });
+        expect(page('/trip-studio')).toMatchObject({ page: 'studio', redirectTo: '/studio' });
+        expect(page('/planner').page).toBe('trips');
+        expect(PATHS.studioDraft('a b')).toBe('/studio/a%20b');
+        expect(navPathFor('studio')).toBe(PATHS.trips);
     });
 
     it('ignores a trailing slash', () => {
@@ -42,7 +51,7 @@ describe('legacy aliases keep resolving', () => {
 describe('-new URLs redirect to their canonical path', () => {
     it.each([
         ['/dashboard-new', '/dashboard'], ['/trips-new', '/trips'], ['/flights-new', '/flights'], ['/roadtrips-new', '/roadtrips'],
-        ['/map-new', '/map'], ['/atlas-new', '/atlas'], ['/calendar-new', '/calendar'], ['/settings-new', '/settings'], ['/auth-new', '/'], ['/auth', '/'],
+        ['/map-new', '/map'], ['/atlas-new', '/atlas'], ['/hike-bike-run', '/activities'], ['/moves', '/activities'], ['/calendar-new', '/calendar'], ['/settings-new', '/settings'], ['/auth-new', '/'], ['/auth', '/'],
     ])('%s -> %s', (path, to) => {
         expect(page(path).redirectTo).toBe(to);
     });

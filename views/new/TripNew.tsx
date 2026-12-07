@@ -42,7 +42,8 @@ import { RoutePlanner } from '../../components/new/trip/RoutePlanner';
 import { WeatherChip } from '../../components/new/WeatherChip';
 import { ExpensesPanel } from '../../components/new/trip/ExpensesPanel';
 import { BookingsPanel, CostsPanel, GearPanel, ItineraryPanel, NotesPanel, type EditStep } from '../../components/new/trip/TripPanels';
-import { Airplane, ArrowLeft, ArrowRight, Backpack, Bed, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
+import { Airplane, ArrowLeft, ArrowRight, Backpack, Compass, Bed, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
+import { studioDraftIdOf } from '../../utils/studioTrip';
 import { cn } from '../../utils/cn';
 
 /**
@@ -62,6 +63,8 @@ interface TripNewProps {
     /** Opens the original trip page (kept while TripNew is being built out). */
     /** Opens a member's New page. */
     onOpenMember?: (userId: string) => void;
+    /** Opens the Trip Studio draft this trip was made from (phase 3). */
+    onOpenStudio?: (draftId: string) => void;
 }
 
 type TabId = 'itinerary' | 'canvas' | 'map' | 'bookings' | 'costs' | 'gear' | 'notes';
@@ -84,7 +87,7 @@ const readTab = (): TabId => {
 
 const SHOW_CITIES = 3;
 
-export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOpenMember }) => {
+export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOpenMember, onOpenStudio }) => {
     const data = useTripsData();
     const undo = useUndoToast();
     const [tab, setTab] = useState<TabId>(readTab);
@@ -206,6 +209,8 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     menu.splice(shareAt + 1, 0, { id: 'export-json', label: 'Export as JSON', icon: DownloadSimple, onSelect: () => setExporting(true) });
     menu.splice(shareAt + 1, 0, { id: 'import-plan', label: 'Import itinerary', icon: UploadSimple, onSelect: () => setPlanImport('open') });
     menu.splice(shareAt + 1, 0, { id: 'import', label: 'Import a booking', icon: Envelope, onSelect: () => setImporting(true) });
+    const studioDraft = studioDraftIdOf(trip.plan?.source?.externalId);
+    if (studioDraft && onOpenStudio) menu.splice(shareAt + 1, 0, { id: 'studio', label: 'Open in Trip Studio', icon: Compass, onSelect: () => onOpenStudio(studioDraft) });
     const planImported = ({ trip: updated, previous }: TripImportResult) => {
         void data.reload();
         undo.show(previous ? `Imported the itinerary into ${updated.name}` : `Created ${updated.name}`, () => attempt(async () => {

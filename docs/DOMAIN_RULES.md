@@ -12,6 +12,7 @@
 | Leave entry | `leave` | `memberId` (the member or an admin writes; everyone reads) | Time off for one member: dates, day length, days worked, a leave type or a split, a state (draft, planned, requested, approved, rejected, cancelled), an optional `tripId` and a note |
 | Transport (leg) | embedded in `trip.transports[]` **or** a row in `flights` with `tripId` | `ownerId` on `flights` rows | One flight, train, ferry, bus, car leg. The `flights` table holds every mode, not only flights |
 | Visited item | `visited` | `ownerId` | Atlas entry: a country or city with a residence status |
+| Sport activity | `activities` | `ownerId` (only the owner reads and writes; others read it only when `shared`) | One recorded hike, ride, run, walk or swim (Hike, Bike, Run, D-09): sport, start time, distance, times, elevation, heart rate, an encoded track, its bounding box, the H3 cells it passed through and, from imported files, resampled streams (D-11) |
 | Entitlement type | `entitlements` | admin-managed | A leave category with accrual and carry-over policy |
 | Config | `configs` | admin-managed | A saved public-holiday calendar |
 | Event | `events` | admin-managed | A custom workspace day (offsite, working Saturday) |
@@ -67,6 +68,18 @@
     an adjustment (`legacyLeaveConverted`), and nothing reads them. A balance is the type's allowance for the leave year
     (its `yearStartMonth`), plus the policy's opening balance, the member's `leaveAdjustments`, carry-over and days in
     lieu; monthly allowances report what has accrued so far. A member's own `workingDays` replace the workspace's.
+15a. Sport activities are personal (D-09). Only the owner reads one unless they mark it `shared`; admins are not
+    exempt, because a route shows where someone lives and moves. Only the owner changes or deletes one, and the server
+    keeps `ownerId`. Admin backups and restores still carry every activity, like every other table.
+15b. Activities synced from the Strava API (D-10) belong to the member who connected Strava. Each Strava activity is
+    stored once, as `strava-<id>`, whether it came from the export or the API; the sync only adds missing ones. Strava
+    tokens stay on the server and out of backups.
+15c. One workout is one activity, whatever its sources (D-12). An imported workout whose time mostly overlaps one of
+    the member's stored activities, with an agreeing sport, is that activity and is not added again
+    (`utils/activityMatch.ts`); it is merged into it instead (`utils/activityMerge.ts`, server copy
+    `backend_files/activityMatch.js` for the Strava sync): the stored activity keeps its own figures and edits, takes
+    only what it lacks (`filledFrom` says from where), and keeps the other source's figures in `alsoFrom`, whose ids
+    count as its own. Apple Health workouts are stored as `apple-<start seconds>-<sport>`.
 
 ### Data hygiene
 16. Every write is shape-checked by `validateRecord` (ids, dates, list fields, sizes). Rules are thin: unknown

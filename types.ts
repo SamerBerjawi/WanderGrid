@@ -613,6 +613,11 @@ export interface WorkspaceSettings {
     aeroDataBoxEndpoint?: 'rapidapi' | 'direct';
     openAipApiKey?: string;
     brandfetchApiKey?: string;
+    /** Public Mapbox token (pk.) for the 3D city map on Hike, Bike, Run; readable by members, like the Brandfetch id. */
+    mapboxAccessToken?: string;
+    /** The workspace's Strava app (strava.com/settings/api) for the Hike, Bike, Run sync. The id is readable; the secret is held by the server. */
+    stravaClientId?: string;
+    stravaClientSecret?: string;
     masterPackingList?: PackingItem[]; // Global packing list template
     carriers?: Carrier[]; // Manageable custom carriers list
     defaultTravelClass?: 'Economy' | 'Premium Economy' | 'Business' | 'First';
@@ -622,10 +627,142 @@ export interface WorkspaceSettings {
     defaultBasemapDark?: 'citylights' | 'ocean' | 'satellite' | 'onyx';
     allowSelfRegistration?: boolean; // Public "Sign Up" after the first admin exists (default off; ALLOW_SIGNUP=true on the server flips the default)
     savedCompanions?: TripCompanion[]; // Workspace-wide people/payers without accounts (family, partner, friend, employer)
-    configuredKeys?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey', boolean>>; // Read-only, from the server
+    configuredKeys?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret', boolean>>; // Read-only, from the server
     /** Read-only, from the server: where each key comes from (saved in the workspace, or the host's environment). */
-    keySources?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey', 'workspace' | 'env' | 'none'>>;
+    keySources?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret', 'workspace' | 'env' | 'none'>>;
 }
+
+/** A member's Strava connection (GET /api/strava/status, backend_files/strava.js). Tokens never reach the browser. */
+export interface StravaStatus {
+    /** The workspace has a Strava app (client id and secret). */
+    available: boolean;
+    connected: boolean;
+    /** Strava refused the stored access (revoked on strava.com): connect again. */
+    revoked: boolean;
+    athleteName: string | null;
+    /** YYYY-MM-DD: activities from this day on are synced. */
+    syncFrom: string | null;
+    lastSyncAt: string | null;
+    lastResult: { added: number; alreadyThere: number; /** Merged into an activity from another source (D-12). */ matched?: number; at: string } | null;
+    lastError: string | null;
+    syncing: boolean;
+    /** A backfill paused for Strava's rate limit and carries on by itself. */
+    pendingMore: boolean;
+    /** New activities arrive by Strava's webhook; else every `pollMinutes`. */
+    realtime: boolean;
+    pollMinutes: number;
+}
+
+/** The workspace's Strava app as admins see it (GET /api/strava/app). */
+export interface StravaAppInfo {
+    configured: boolean;
+    /** What to enter as "Authorization Callback Domain" on strava.com/settings/api. */
+    callbackDomain: string;
+    webhookUrl: string;
+    realtime: boolean;
+    subscribedUrl: string | null;
+    pollMinutes: number;
+}
+
+/** Where a sport activity came from: a Strava bulk export, the Strava API, a single FIT/GPX/TCX file, an Apple Health export, or typed in. */
+export type SportActivitySource = 'export' | 'strava' | 'file' | 'apple' | 'manual';
+
+/**
+ * Hike, Bike, Run (D-09): one recorded activity. Personal: only the owner reads it unless `shared` is true, and only
+ * the owner changes it. The server sets `ownerId` and `version`.
+ */
+export interface SportActivity {
+  id: string;
+  ownerId?: string;
+  /** Sport as the source names it, e.g. Run, Ride, Hike, Walk, Swim. */
+  sport: string;
+  name?: string;
+  /** ISO date-time with a zone (e.g. 2026-05-02T07:30:00Z). */
+  startTime: string;
+  /** IANA zone where it happened, for showing local times. */
+  timezone?: string;
+  source?: SportActivitySource;
+  /** The source's own id, so a re-import updates instead of duplicating. */
+  externalId?: string;
+  distanceM?: number;
+  movingTimeS?: number;
+  elapsedTimeS?: number;
+  elevationGainM?: number;
+  avgHeartRate?: number;
+  maxHeartRate?: number;
+  calories?: number;
+  /** Google encoded polyline (precision 5) of the route. */
+  track?: string;
+  /** [west, south, east, north] in degrees. */
+  bbox?: [number, number, number, number];
+  /** H3 cells the route passed through (exploration). */
+  cells?: string[];
+  /** What the recording held along the way, resampled for charts and splits (only from imported files). */
+  streams?: ActivityStreams;
+  /** The same workout as other sources recorded it (D-12): it is stored once, here, with their figures kept. */
+  alsoFrom?: ActivitySourceCopy[];
+  /** What this activity took from another source because it had none itself (a total, the route, the streams, a heart-rate line). */
+  filledFrom?: Partial<Record<ActivityFillable, SportActivitySource>>;
+  shared?: boolean;
+  version?: number;
+  updatedAt?: string;
+}
+
+/** What a merged duplicate can fill in on an activity (D-12). */
+export type ActivityFillable = 'distanceM' | 'movingTimeS' | 'elapsedTimeS' | 'elevationGainM' | 'avgHeartRate' | 'maxHeartRate' | 'calories' | 'track' | 'streams' | 'heartRateLine';
+
+/** Hike, Bike, Run (D-12): another source's copy of a stored activity's workout, with its own figures. */
+export interface ActivitySourceCopy {
+  /** The id the activity would have had from that source (strava-123, apple-…), so a re-import knows it. */
+  id: string;
+  source: SportActivitySource;
+  externalId?: string;
+  name?: string;
+  sport: string;
+  startTime: string;
+  distanceM?: number;
+  movingTimeS?: number;
+  elapsedTimeS?: number;
+  elevationGainM?: number;
+  avgHeartRate?: number;
+  maxHeartRate?: number;
+  calories?: number;
+  hasTrack?: boolean;
+  hasStreams?: boolean;
+  /** The watch or app that recorded it, when the source says ("Apple Watch"). */
+  device?: string;
+}
+
+/**
+ * Hike, Bike, Run: an activity's recording resampled to at most a thousand samples (`utils/activityStreams.ts`).
+ * Every array has one value per sample; a channel the device did not record is left out, and a sample it missed is
+ * null. Only imported FIT, GPX and TCX files have streams; the Strava API sync stores totals only.
+ */
+export interface ActivityStreams {
+  v: 1;
+  /** Distance from the start in metres. */
+  d: number[];
+  /** Seconds since the start (elapsed, pauses included). */
+  t?: number[];
+  /** Seconds of moving time since the start (pauses left out), for splits and pace. */
+  m?: number[];
+  /** Elevation in metres. */
+  e?: (number | null)[];
+  /** Heart rate in beats per minute. */
+  hr?: (number | null)[];
+  /** Cadence per minute. */
+  cad?: (number | null)[];
+  /** Power in watts. */
+  pw?: (number | null)[];
+  /** The samples' positions as a Google encoded polyline (precision 5), one point per sample. */
+  p?: string;
+}
+
+/** List-view form of an activity (`?fields=summary`): no track, cells or streams. */
+export type SportActivitySummary = Omit<SportActivity, 'track' | 'cells' | 'streams'> & { hasTrack: boolean; cellCount: number; /** True when the activity has streams (charts and splits). */ hasStreams?: boolean; /** Only with `?fields=cells`. */ cells?: string[] };
+
+/** Map form of an activity (`?fields=map`): a summary with the route simplified to a few thousand characters. */
+export type SportActivityMapItem = SportActivitySummary & { mapTrack?: string };
 
 export type CountryResidenceStatus = 'lived_past' | 'lived_current' | 'visited' | 'layover' | 'wishlist';
 

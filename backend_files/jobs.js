@@ -94,7 +94,7 @@ module.exports = function registerJobRoutes(app, {
       const backup = await withTransaction(async (client) => {
           // A move between collections must appear entirely before or entirely after this export.
           await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
           const snapshot = {};
           for (let i = 0; i < tables.length; i++) {
               const table = tables[i];
@@ -176,7 +176,7 @@ module.exports = function registerJobRoutes(app, {
           return res.status(400).json({ error: 'Validation failed: Backup payload must be a JSON object' });
       }
       
-      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave'];
+      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
       for (const table of tables) {
           if (data[table] !== undefined) {
               if (!Array.isArray(data[table])) {
@@ -357,6 +357,18 @@ module.exports = function registerJobRoutes(app, {
               await bulkUpsert(client, 'visited', data.visited);
           }
 
+          // 4b. RESTORE ACTIVITIES (Hike, Bike, Run, D-09)
+          if (selected.activities !== false && data.activities && Array.isArray(data.activities)) {
+              if (mode === 'replace') await client.query('TRUNCATE TABLE activities');
+              await bulkUpsert(client, 'activities', data.activities);
+          }
+
+          // 4c. RESTORE TRIP STUDIO DRAFTS (D-13). Catalog packs are not in backups: they are reinstalled from the pack.
+          if (selected.studioDrafts !== false && data.studio_drafts && Array.isArray(data.studio_drafts)) {
+              if (mode === 'replace') await client.query('TRUNCATE TABLE studio_drafts');
+              await bulkUpsert(client, 'studio_drafts', data.studio_drafts);
+          }
+
           // 5. RESTORE CALENDAR / EVENTS / ENTITLEMENTS / CONFIGS
           if (selected.calendar !== false) {
               const calTables = ['events', 'entitlements', 'configs', 'leave'];
@@ -389,7 +401,7 @@ module.exports = function registerJobRoutes(app, {
                   ? { ...currentSettings, ...data.workspaceSettings } 
                   : { ...data.workspaceSettings };
                   
-              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey'];
+              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey', 'stravaClientId', 'stravaClientSecret'];
               delete mergedSettings.configuredKeys;
               dropObsoleteSettings(mergedSettings);
               keysToCheck.forEach(k => {
@@ -414,7 +426,7 @@ module.exports = function registerJobRoutes(app, {
   app.post('/api/wipe', requireAdmin, async (req, res) => {
       try {
           await withTransaction(async (client) => {
-              const tables = ['trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'settings'];
+              const tables = ['trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'settings'];
               for (const table of tables) {
                   await client.query(`TRUNCATE TABLE ${table} CASCADE`);
               }
@@ -425,5 +437,5 @@ module.exports = function registerJobRoutes(app, {
       }
   });
 
-  return { activeJobs };
+  return { activeJobs, runBackgroundJob };
 };

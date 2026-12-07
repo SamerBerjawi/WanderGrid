@@ -10,6 +10,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Fixed
 
+- **Deleting one source deleted the whole workout** when Strava and Apple Health had both recorded it. Removing a source
+  now keeps the activity with its other source (with that source's figures); the activity card asks whether to remove
+  one source or delete it completely, and Delete activities says how many will stay.
 - **A trip showed two or three times on the Calendar** once leave was added for it: the trip, then the leave named after
   it. Leave linked to a trip now shares the trip's bar (marked with a small sun) when it falls within the trip's dates;
   the day's detail shows them as one card, with the leave inside the trip. The Calendar also shows each trip's chosen icon instead of a plain suitcase.
@@ -36,6 +39,10 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Changed
 
+- **The activity card is a neutral sheet with colour where it counts.** The sport's colour is now an accent (a stripe
+  and a badge); each kind of figure has its own colour (time, pace, climb, heart rate, calories,
+  cadence, power) in the key figures, chart titles and charts; heart rate zones run cool to hot and the fastest split
+  stands out.
 - **New date pickers everywhere.** Every date field (trips, stays, legs, activities, leave, events, holidays,
   expenses, journeys, members, the Atlas and the Map filter) now opens a calendar in a popover, built on the Untitled UI
   date pickers, instead of the browser's own date input. Dates show in the format chosen in Settings, the calendar starts
@@ -45,6 +52,43 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 - The Dashboard's **Reset widgets** button only shows in Edit mode, and uses the list-restart icon.
 
 ### Added
+
+- **Trip Studio (first part).** A new page, **Trips > Explore in Trip Studio** (`/studio`), to plan from sourced
+  information: pick a month and browse destinations (with that month's average weather and what is in season) and
+  their places (sights, seasonal variants such as cherry blossom at a temple, festivals and experiences), filter them,
+  open one to see what is known and what is not, with its sources, and mark places Must do, Save or Skip in a draft
+  that saves as you go. An admin installs the bundled **Japan pack** (13 destinations, about 130 places, 24 seasons and
+  events) from Settings > Integrations > Destination packs; nothing is fetched while planning and no AI is involved.
+  Drafts are private to their owner and included in backups. Maps show where the destinations are (with day trips
+  from each base) and where a destination's places are, with nearby destinations by distance; sites show their
+  OpenStreetMap opening hours where mapped, and every destination has its average weather.
+- **Trip Studio planner.** **Plan the days** turns a draft into a day-by-day plan: choose a start date and nights (or
+  pick from the best date windows of a month, ranked by what is in season, the leave days it costs with your public
+  holidays, and the weather), a pace and who is coming. It shares the nights between stays, turns nearby places into
+  day trips, keeps closed days and out-of-season picks off the plan, and says why each place is on its day; pin a place
+  to a day to move it. Everything comes from the installed pack. Travel between stays uses real rail or road routes
+  when the server has them (or your own time), and every leg says where its time comes from. Destinations near a city
+  in your Atlas say "Been here", and the list can hide them.
+- **Make a trip from a Trip Studio plan.** The plan becomes an ordinary trip (stops, unbooked stays, days with the places
+  in order, proposed train or car legs and day trips), shown in the itinerary import preview before anything is saved.
+  Making it again updates the same trip and keeps your own changes; the trip links back to its plan.
+- **Trip Studio: Lebanon.** A second country pack: Beirut, Byblos, Batroun, Tripoli, the Qadisha Valley and the
+  Cedars, Baalbek, the Bekaa, the Chouf, Sidon and Tyre, with sourced sites, climate and the summer festivals. With two
+  packs installed, Trip Studio shows the countries as chips; a draft stays in its own country.
+
+- **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
+  "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,
+  hikes, runs and rides, and also yoga, strength training, HIIT, tennis and the rest, with its route, calories, climb
+  and the watch's heart rate (as a chart line too).
+- **One workout, one activity, whatever its sources.** A run that reaches WanderGrid from Strava and from Apple Health
+  (or a file) is stored once. The activity already here stays as it is and takes what the other source adds: the
+  watch's heart rate (also as a chart line on a phone recording), calories, a route it lacked. Each source's own
+  figures are kept with it. This works in every import and in the Strava sync.
+- **Hike, Bike, Run is now Moves**, with a running-shoes icon in the top bar; the page's heading reads "Run, Bike, Hike,
+  and More!". Its address stays /activities, and /moves opens it too.
+- **Delete activities.** An activity's details card has **Delete activity**, and **Delete activities** (in the Import
+  sheet and Settings > Data) removes all of yours from one source (Strava export, Strava sync, Apple Health, files) or
+  all of them, for instance to import again from scratch. Nothing changes on Strava or in Apple Health.
 
 - **Leave is its own record.** Time off no longer hides inside trips: each member's leave is an entry with its own dates,
   day length, days worked, leave type, state and note, optionally linked to a trip (its dates can differ from the

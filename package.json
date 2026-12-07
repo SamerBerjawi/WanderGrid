@@ -1,7 +1,7 @@
 {
   "name": "wandergrid-v0.2",
   "private": true,
-  "version": "1.2-261207.18",
+  "version": "1.2-261207.19",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -37,6 +37,8 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "d3": "^7.9.0",
+    "h3-js": "^4.4.0",
+    "mapbox-gl": "3.36.1",
     "maplibre-gl": "^6.4.1",
     "motion": "^12.40.0",
     "pdfjs-dist": "^4.10.38",
@@ -47,6 +49,7 @@
     "react-dom": "^19.2.3",
     "searoute-js": "^0.1.0",
     "tailwind-merge": "^3.6.0",
+    "three": "0.170.0",
     "vaul": "^1.1.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.1.12"

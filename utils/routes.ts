@@ -9,7 +9,7 @@
 /** The prefix the removed original interface lived under (the git tag `classic-final` has it). */
 const REMOVED_CLASSIC_PREFIX = '/classic';
 
-export type NewPage = 'dashboard' | 'trips' | 'trip' | 'travel' | 'flights' | 'roadtrips' | 'map' | 'atlas' | 'calendar' | 'member' | 'settings' | 'notfound';
+export type NewPage = 'dashboard' | 'trips' | 'trip' | 'travel' | 'flights' | 'roadtrips' | 'map' | 'atlas' | 'activities' | 'studio' | 'calendar' | 'member' | 'settings' | 'notfound';
 
 export type Route = { page: NewPage; id?: string; redirectTo: string | null };
 
@@ -22,11 +22,14 @@ export const PATHS = {
     roadtrips: '/roadtrips',
     calendar: '/calendar',
     atlas: '/atlas',
+    activities: '/activities',
+    studio: '/studio',
     map: '/map',
     settings: '/settings',
     trip: (id: string) => `/trip/${encodeURIComponent(id)}`,
     travel: (id: string) => `/trip/${encodeURIComponent(id)}/today`,
     member: (id: string) => `/user/${encodeURIComponent(id)}`,
+    studioDraft: (id: string) => `/studio/${encodeURIComponent(id)}`,
 } as const;
 
 // Ids in URLs may arrive percent-encoded (e.g. `@` as %40 from mail/chat apps).
@@ -61,6 +64,12 @@ const NEW_STATIC: Record<string, { page: NewPage; to?: string }> = {
     '/atlas': { page: 'atlas' },
     '/travel-atlas': { page: 'atlas' },
     '/atlas-new': { page: 'atlas', to: '/atlas' },
+    '/activities': { page: 'activities' },
+    '/hike-bike-run': { page: 'activities', to: '/activities' },
+    '/moves': { page: 'activities', to: '/activities' },
+    // Trip Studio (docs/TRIP_STUDIO.md). /planner stays the Trips page it has always been.
+    '/studio': { page: 'studio' },
+    '/trip-studio': { page: 'studio', to: '/studio' },
     '/calendar': { page: 'calendar' },
     '/vacation-calendar': { page: 'calendar' },
     '/calendar-new': { page: 'calendar', to: '/calendar' },
@@ -75,6 +84,7 @@ const QUERY_VIEW: Record<string, string> = {
 };
 
 const TRIP_PATH = /^\/trip(-2|-new)?\/([^/]+)$/;
+const STUDIO_PATH = /^\/studio\/([^/]+)$/;
 const MEMBER_PATH = /^\/(user|member|member-new)\/([^/]+)$/;
 
 const normalise = (pathname: string) => (pathname.length > 1 ? pathname.replace(/\/+$/, '') || '/' : pathname) || '/';
@@ -114,6 +124,9 @@ export const resolveRoute = (pathname: string, search = ''): Route => {
     const trip = path.match(TRIP_PATH);
     if (trip) return { page: 'trip', id: safeDecode(trip[2]), redirectTo: trip[1] === '-new' ? withSearch(`/trip/${trip[2]}`, search) : null };
 
+    const draft = path.match(STUDIO_PATH);
+    if (draft) return { page: 'studio', id: safeDecode(draft[1]), redirectTo: null };
+
     const member = path.match(MEMBER_PATH);
     if (member) return { page: 'member', id: safeDecode(member[2]), redirectTo: member[1] === 'member-new' ? withSearch(`/user/${member[2]}`, search) : null };
 
@@ -124,10 +137,11 @@ export const resolveRoute = (pathname: string, search = ''): Route => {
 export const navPathFor = (page: NewPage): string => {
     switch (page) {
         case 'dashboard': return PATHS.dashboard;
-        case 'trips': case 'trip': case 'travel': return PATHS.trips;
+        case 'trips': case 'trip': case 'travel': case 'studio': return PATHS.trips;
         case 'flights': case 'roadtrips': return PATHS.flights;
         case 'calendar': return PATHS.calendar;
         case 'atlas': return PATHS.atlas;
+        case 'activities': return PATHS.activities;
         case 'map': return PATHS.map;
         default: return '';
     }

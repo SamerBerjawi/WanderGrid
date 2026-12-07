@@ -38,3 +38,9 @@ postgres_data/
 *.njsproj
 *.sln
 *.sw?
+
+# 3D city map areas (tools/city-areas output and downloads); built per install, not committed
+/areas/
+/backend_files/areas/
+/.cache/
+tools/city-areas/__pycache__/

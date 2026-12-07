@@ -12,6 +12,8 @@ import { dataService } from './services/mockDb';
 // from the login page's LCP).
 const ShellNew = lazy(() => import('./components/new/ShellNew').then(m => ({ default: m.ShellNew })));
 const MapNew = lazy(() => import('./views/new/MapNew').then(m => ({ default: m.MapNew })));
+const StudioNew = lazy(() => import('./views/new/StudioNew').then(m => ({ default: m.StudioNew })));
+const ActivitiesNew = lazy(() => import('./views/new/ActivitiesNew').then(m => ({ default: m.ActivitiesNew })));
 const AtlasNew = lazy(() => import('./views/new/AtlasNew').then(m => ({ default: m.AtlasNew })));
 const TripsNew = lazy(() => import('./views/new/TripsNew').then(m => ({ default: m.TripsNew })));
 const TripNew = lazy(() => import('./views/new/TripNew').then(m => ({ default: m.TripNew })));
@@ -317,7 +319,9 @@ export default function App() {
               <Suspense fallback={<ViewLoader view={page} />}>
                 {page === 'map' ? <MapNew onTripClick={openTripNew} onThemeChange={t => handleThemeChange(t)} /> : null}
                 {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
-                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} /> : null}
+                {page === 'activities' ? <ActivitiesNew /> : null}
+                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={() => navigateTo(PATHS.studio)} /> : null}
+                {page === 'studio' ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
                 {page === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
                 {page === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
                 {page === 'roadtrips' ? <RoadTripsNew onTripClick={openTripNew} /> : null}
@@ -337,7 +341,7 @@ export default function App() {
                   />
                 ) : null}
                 {page === 'trip' && route.id ? (
-                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} />
+                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
                 ) : null}
                 {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
               </Suspense>

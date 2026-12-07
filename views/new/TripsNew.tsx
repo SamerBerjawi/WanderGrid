@@ -29,7 +29,7 @@ import { ItineraryAiGuide } from '../../components/new/trips/ItineraryAiGuide';
 // The importer carries the file checks (zod); it loads when first opened.
 const TripImportSheet = lazy(() => import('../../components/new/trips/TripImportSheet'));
 import { dataService } from '../../services/mockDb';
-import { Archive, ArrowDown, ArrowUpRight, CalendarBlank, DownloadSimple, Envelope, Kanban, List, MagnifyingGlass, MapPin, MapTrifold, Plus, Receipt, Stack, Suitcase, Tag, UploadSimple, XCircle } from '../../components/ui/hugeicons';
+import { Archive, ArrowDown, ArrowUpRight, CalendarBlank, Compass, DownloadSimple, Envelope, Kanban, List, MagnifyingGlass, MapPin, MapTrifold, Plus, Receipt, Stack, Suitcase, Tag, UploadSimple, XCircle } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 
 /**
@@ -43,6 +43,8 @@ interface TripsNewProps {
     memberId: string;
     /** Kept for migration: same props as the original Planner. Opens a trip's page. */
     onTripClick?: (tripId: string) => void;
+    /** Opens Trip Studio (docs/TRIP_STUDIO.md) from the toolbar. */
+    onOpenStudio?: () => void;
 }
 
 type View = 'board' | 'rows' | 'list';
@@ -91,7 +93,7 @@ const PILL = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 ro
 
 const Count: React.FC<{ n: number }> = ({ n }) => <span className="rp-tabular text-sm font-semibold">{n}</span>;
 
-export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick }) => {
+export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpenStudio }) => {
     const data = useTripsData();
     const undo = useUndoToast();
     const mobile = useIsMobile();
@@ -295,6 +297,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick }) => 
         ...(offline.packs.length > 0 ? [{ id: 'offline', label: 'Saved for offline', icon: DownloadSimple as any, action: () => setPacksOpen(true) }] : []),
         { id: 'booking', label: 'Import a booking', icon: Envelope as any, action: () => setBookingOpen(true) },
         { id: 'itinerary', label: 'Import itinerary', icon: UploadSimple as any, action: () => setPlanImport('open') },
+        ...(onOpenStudio ? [{ id: 'studio', label: 'Explore in Trip Studio', icon: Compass as any, action: onOpenStudio }] : []),
     ];
 
     const dragEnabled = !mobile && view !== 'list' && scope === 'active';

@@ -4,6 +4,7 @@ import { MorphicNavbar } from '../kokonutui/split-nav';
 import SwitchButton from '../kokonutui/switch-button';
 import {
     Airplane, CalendarBlank, DotsThreeOutline, Gear, Globe, House, MapTrifold, SignOut, Suitcase, UserCircle, type Icon,
+    RunningShoes,
 } from '../ui/hugeicons';
 import type { User } from '../../types';
 import { RpSheet } from './ui';
@@ -21,6 +22,8 @@ import { CarrierLogoProvider } from './CarrierLogos';
 export interface ShellNavItem {
     path: string;
     label: string;
+    /** Label in the desktop bar below 1280px, where the full one does not fit. */
+    shortLabel?: string;
     icon: Icon;
 }
 
@@ -31,6 +34,7 @@ export const SHELL_NAV: ShellNavItem[] = [
     { path: '/flights', label: 'Flights', icon: Airplane },
     { path: '/calendar', label: 'Calendar', icon: CalendarBlank },
     { path: '/atlas', label: 'Atlas', icon: Globe },
+    { path: '/activities', label: 'Moves', icon: RunningShoes },
     { path: '/map', label: 'Map', icon: MapTrifold },
 ];
 
@@ -129,7 +133,7 @@ const AccountButton: React.FC<{ user: User | null; onNavigate: (p: string) => vo
 
 export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, user, isDark, onThemeChange, onLogout, localMode, fullBleed, hideBrandOnMobile, children }) => {
     const [sheet, setSheet] = useState<'more' | null>(null);
-    const navItems = Object.fromEntries(SHELL_NAV.map(i => [i.path, { name: i.label, icon: i.icon }]));
+    const navItems = Object.fromEntries(SHELL_NAV.map(i => [i.path, { name: i.label, shortName: i.shortLabel, icon: i.icon }]));
     const go = (path: string) => { setSheet(null); onNavigate(path); };
 
     return (
@@ -151,7 +155,8 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                     )}
                 >
                     <img src="/icon.svg" alt="" aria-hidden="true" className="size-8 rounded-[10px]" />
-                    <span className="hidden text-base font-medium text-rp-ink sm:inline">WanderGrid</span>
+                    {/* Seven tabs leave no room for the name on tablets and small laptops; the logo stays. */}
+                    <span className="hidden text-base font-medium text-rp-ink sm:inline md:hidden xl:inline">WanderGrid</span>
                 </button>
 
                 <div className="pointer-events-auto hidden min-w-0 md:block">
