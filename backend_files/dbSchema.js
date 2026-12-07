@@ -100,6 +100,18 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Privacy-aware public map snapshot links (STORY-04): explicit opt-in immutable snapshots with expiry and revocation
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS map_shares (
+                token TEXT PRIMARY KEY CHECK (token <> ''),
+                owner_id TEXT NOT NULL,
+                title TEXT,
+                snapshot JSONB NOT NULL,
+                expires_at TIMESTAMP,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+              );
+          `);
+
           // Trip Studio catalog (D-13): installed destination packs and their records. Reference data, rebuilt by
           // installing a pack (tripStudio/routes.js); not in backups.
           await client.query(`

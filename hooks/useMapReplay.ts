@@ -27,12 +27,18 @@ export const useMapReplay = (steps: number, open: boolean, rich = false) => {
         return () => window.clearTimeout(id);
     }, [open, playing, index, steps, speed, rich]);
 
+    useEffect(() => {
+        setIndex(i => Math.max(0, Math.min(steps, i)));
+    }, [steps]);
+
     const play = useCallback(() => {
         if (index >= steps) setIndex(0);
         setPlaying(true);
     }, [index, steps]);
     const pause = useCallback(() => setPlaying(false), []);
     const scrub = useCallback((to: number) => { setPlaying(false); setIndex(Math.max(0, Math.min(steps, to))); }, [steps]);
+    const stepForward = useCallback(() => { setPlaying(false); setIndex(i => Math.min(steps, i + 1)); }, [steps]);
+    const stepBack = useCallback(() => { setPlaying(false); setIndex(i => Math.max(0, i - 1)); }, []);
 
-    return { index, playing, speed, setSpeed, play, pause, scrub, finished: index >= steps && steps > 0 };
+    return { index, playing, speed, setSpeed, play, pause, scrub, stepForward, stepBack, finished: index >= steps && steps > 0 };
 };

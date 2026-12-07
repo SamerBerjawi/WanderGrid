@@ -838,7 +838,7 @@ export const toggleCountryResidenceStatus = (
   }
 };
 
-export type PredefinedMapMode = 'flights' | 'land_sea' | 'scratch' | 'all' | 'none';
+export type PredefinedMapMode = 'flights' | 'land_sea' | 'scratch' | 'analytics' | 'all' | 'none';
 
 // --- Live Flight Tracking Types ---
 export interface FlightStatusResponse {

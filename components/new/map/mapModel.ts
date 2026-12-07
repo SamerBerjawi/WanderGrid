@@ -1,7 +1,14 @@
 import type { PredefinedMapMode, Trip } from '../../../types';
 import { isPastTrip } from '../../../utils/tripsModel';
 import { formatProperLocationName, calculateDistance, getCoordinatesSync } from '../../../services/geocoding';
-import { resolveLegEnd } from '../../../utils/mapPoints';
+import {
+    canonicalPlaceKey,
+    placeNameFromKey,
+    resolveLegEnd,
+    resolveNonFlightLegEnd,
+    toLngLat,
+} from '../../../utils/mapPoints';
+import { collectWaypointPoints, computeShortestBounds, sampleTrackPoints } from '../../../utils/mapBounds';
 
 /**
  * Turns trips (with resolved transport coordinates, from useExpeditionMapData) into what the map
@@ -11,24 +18,58 @@ import { resolveLegEnd } from '../../../utils/mapPoints';
 export type LegMode = 'flight' | 'rail' | 'road' | 'sea';
 export type LegStatus = 'past' | 'upcoming' | 'planning';
 export type LngLat = [number, number];
+export type GeometryProvenance = 'recorded' | 'calculated' | 'geodesic';
+export type DistanceProvenance = 'recorded' | 'calculated' | 'estimated' | 'unknown';
+
+export interface RoutePathVariant {
+    id: string;
+    waypoints?: any[];
+    track?: LngLat[];
+    from: LngLat;
+    to: LngLat;
+    legKeys: string[];
+    count: number;
+    distanceKm: number;
+    geometryProvenance: GeometryProvenance;
+    isPartialTrack?: boolean;
+    trackPointCount?: number;
+}
 
 export interface MapLeg {
     key: string;
+    legId?: string;
     tripId: string;
     tripName: string;
+    sourceEntity?: 'trip' | 'flight' | 'roadtrip';
+    sourceId?: string;
     status: LegStatus;
     mode: LegMode;
     rawMode: string;
     origin: string;
     destination: string;
+    originLabel?: string;
+    destinationLabel?: string;
     from: LngLat;
     to: LngLat;
+    /** Immutable physical coordinates before any visual airport clustering. */
+    physicalFrom?: LngLat;
+    physicalTo?: LngLat;
     date?: string;
+    arrivalDate?: string;
     provider?: string;
     identifier?: string;
     corridorId: string;
     waypoints?: any[];
+    waypointsKey?: string;
+    track?: LngLat[];
+    isPartialTrack?: boolean;
+    trackPointCount?: number;
     distanceKm: number;
+    distanceKnown?: boolean;
+    distanceProvenance?: DistanceProvenance;
+    geometryProvenance?: GeometryProvenance;
+    isLayover?: boolean;
+    passengers?: string[];
 }
 
 export interface MapRoute {
@@ -40,11 +81,23 @@ export interface MapRoute {
     to: LngLat;
     origin: string;
     destination: string;
+    originLabel?: string;
+    destinationLabel?: string;
     count: number;
+    distinctTripCount?: number;
     status: LegStatus;
     legs: MapLeg[];
     waypoints?: any[];
+    pathVariants?: RoutePathVariant[];
+    /** Representative corridor distance (first/median variant). */
+    representativeDistanceKm?: number;
+    /** Sum of all individual leg distances in this corridor. */
+    totalDistanceKm?: number;
+    /** Preserved for backward compatibility (equals representativeDistanceKm). */
     distanceKm: number;
+    directions?: { forward: number; reverse: number };
+    geometryProvenance?: GeometryProvenance;
+    isPartialTrack?: boolean;
 }
 
 export interface MapPlace {
@@ -53,6 +106,9 @@ export interface MapPlace {
     coords: LngLat;
     count: number;
     kind: 'airport' | 'place';
+    isCluster?: boolean;
+    memberIds?: string[];
+    members?: MapPlace[];
 }
 
 export interface MapModel {
@@ -62,6 +118,10 @@ export interface MapModel {
     places: MapPlace[];
     bounds: [LngLat, LngLat] | null;
     totals: { routes: number; distanceKm: number };
+    eligibleLegsCount?: number;
+    missingGeometryCount?: number;
+    missingGeometryByMode?: { flight: number; land_sea: number };
+    unknownDistanceCount?: number;
 }
 
 const SEA = ['cruise', 'ferry', 'boat', 'ship'];
@@ -78,31 +138,80 @@ export const legModeOf = (raw?: string): LegMode | null => {
 
 const STATUS_RANK: Record<LegStatus, number> = { past: 0, planning: 1, upcoming: 2 };
 
-const statusOf = (trip: Trip, today: string): LegStatus | null => {
+const legStatusOf = (trip: Trip, depDate: string | undefined, today: string): LegStatus | null => {
     if (trip.status === 'Cancelled') return null;
     if (isPastTrip(trip, today)) return 'past';
-    return trip.status === 'Planning' ? 'planning' : 'upcoming';
+    if (trip.status === 'Planning') return 'planning';
+    // Ongoing or upcoming trip: respect individual leg departure dates when present.
+    if (depDate && /^\d{4}-\d{2}-\d{2}/.test(depDate)) {
+        return depDate.slice(0, 10) < today ? 'past' : 'upcoming';
+    }
+    return 'upcoming';
 };
 
-const keyOf = (name: string) => name.trim().toUpperCase();
+const waypointsSignature = (waypoints?: any[]): string => {
+    if (!Array.isArray(waypoints) || waypoints.length === 0) return '';
+    return waypoints
+        .map(w => {
+            const pt = toLngLat(w?.coordinates ?? w);
+            return pt ? `${pt[1].toFixed(3)},${pt[0].toFixed(3)}` : String(w?.name || '').trim().toUpperCase();
+        })
+        .filter(Boolean)
+        .join(';');
+};
 
-/** Greedy clustering of airports closer than `km`: the busiest one absorbs its neighbours. */
+const validTrackOf = (track?: unknown): LngLat[] | undefined => {
+    if (!Array.isArray(track) || track.length < 2) return undefined;
+    const pts: LngLat[] = [];
+    for (const raw of track) {
+        const pt = toLngLat(raw);
+        if (pt) pts.push(pt);
+    }
+    return pts.length >= 2 ? pts : undefined;
+};
+
+/**
+ * Check whether a place (or airport cluster) connects to a route via any of its legs.
+ */
+export const placeMatchesRoute = (
+    place: Pick<MapPlace, 'id' | 'memberIds'>,
+    route: Pick<MapRoute, 'origin' | 'destination' | 'legs'>,
+): boolean => {
+    const ids = new Set(place.memberIds?.length ? place.memberIds : [place.id]);
+    if (ids.has(route.origin) || ids.has(route.destination)) return true;
+    return route.legs.some(l => ids.has(l.origin) || ids.has(l.destination));
+};
+
+/**
+ * Greedy clustering of airports closer than `km`: the busiest one becomes the cluster head
+ * while keeping every individual member's immutable record in `members`.
+ */
 const clusterAirports = (airports: Map<string, MapPlace>, km: number) => {
-    const sorted = Array.from(airports.values()).sort((a, b) => b.count - a.count);
+    const sorted = Array.from(airports.values()).sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
     const parent = new Map<string, MapPlace>();
     const heads: MapPlace[] = [];
+
     sorted.forEach(a => {
         const head = heads.find(h => calculateDistance(h.coords[1], h.coords[0], a.coords[1], a.coords[0]) < km);
         if (head) {
             head.count += a.count;
             if (!head.label.includes(a.label)) head.label = `${head.label} · ${a.label}`;
+            head.isCluster = true;
+            head.memberIds = [...(head.memberIds ?? [head.id]), a.id];
+            head.members = [...(head.members ?? []), { ...a }];
             parent.set(a.id, head);
         } else {
-            const copy = { ...a };
+            const copy: MapPlace = {
+                ...a,
+                isCluster: false,
+                memberIds: [a.id],
+                members: [{ ...a }],
+            };
             heads.push(copy);
             parent.set(a.id, copy);
         }
     });
+
     return { heads, parent };
 };
 
@@ -111,14 +220,35 @@ export interface MapModelOptions {
     groupAirports: boolean;
     /** Route types drawn on the scratch map (it has none unless asked). */
     scratchRoutes?: ('flight' | 'land' | 'sea')[];
+    /** Granular switches active in Land & Sea mode (default: road, rail, sea). */
+    landSeaModes?: ('road' | 'rail' | 'sea')[];
+    /** Use recorded tracks when available (default true; false shows calculated/great-circle paths). */
+    preferRecordedTracks?: boolean;
+    today?: string;
 }
 
-export const buildMapModel = (trips: Trip[], { mode, groupAirports, scratchRoutes = [] }: MapModelOptions): MapModel => {
-    const today = new Date().toISOString().split('T')[0];
+const sourceEntityOf = (tripId: string): 'trip' | 'flight' | 'roadtrip' => {
+    if (tripId.startsWith('independent-flight-')) return 'flight';
+    if (tripId.startsWith('independent-road-trip-')) return 'roadtrip';
+    return 'trip';
+};
+
+export const buildMapModel = (
+    trips: Trip[],
+    { mode, groupAirports, scratchRoutes = [], landSeaModes, preferRecordedTracks = true, today = new Date().toISOString().split('T')[0] }: MapModelOptions
+): MapModel => {
+    const activeLandSea = Array.isArray(landSeaModes) ? new Set(landSeaModes) : null;
     const legs: MapLeg[] = [];
-    const seen = new Set<string>();
+    const seenIds = new Set<string>();
+    const placeRegistry = new Map<string, Array<{ id: string; coords: LngLat }>>();
+
+    let eligibleLegsCount = 0;
+    let missingGeometryCount = 0;
+    const missingGeometryByMode = { flight: 0, land_sea: 0 };
+    let unknownDistanceCount = 0;
+
     // A leg end is drawn only with real coordinates (never a missing value defaulted to 0, 0), and an exact
-    // offline match for its name (IATA code, picked label) wins over a stored point that disagrees with it.
+    // offline match for its flight IATA/label wins over a stored point that disagrees with it.
     const looked = new Map<string, { lat: number; lng: number } | undefined>();
     const lookup = (name: string) => {
         if (!looked.has(name)) looked.set(name, getCoordinatesSync(name));
@@ -126,58 +256,138 @@ export const buildMapModel = (trips: Trip[], { mode, groupAirports, scratchRoute
     };
 
     trips.forEach(trip => {
-        const status = statusOf(trip, today);
-        if (!status) return;
         (trip.transports || []).forEach((t, i) => {
             const legMode = legModeOf(t.mode);
             if (!legMode) return;
+            const status = legStatusOf(trip, t.departureDate, today);
+            if (!status) return;
             if (mode === 'none') return;
             if (mode === 'scratch' && !scratchRoutes.includes(legMode === 'flight' ? 'flight' : legMode === 'sea' ? 'sea' : 'land')) return;
             if (mode === 'flights' && legMode !== 'flight') return;
-            if (mode === 'land_sea' && legMode === 'flight') return;
+            if (mode === 'land_sea') {
+                if (legMode === 'flight') return;
+                if (activeLandSea && !activeLandSea.has(legMode)) return;
+            }
             if (!t.origin || !t.destination) return;
-            const from = resolveLegEnd(t.origin, t.originLat, t.originLng, lookup);
-            const to = resolveLegEnd(t.destination, t.destLat, t.destLng, lookup);
-            if (!from || !to) return;
-            const dedupe = `${t.id || ''}|${t.origin}|${t.destination}|${t.departureDate || ''}|${t.identifier || ''}`;
-            if (seen.has(dedupe)) return;
-            seen.add(dedupe);
-            const o = keyOf(t.origin);
-            const d = keyOf(t.destination);
+
+            // Only dedupe when two linked sources share the same explicit database transport ID.
+            if (t.id) {
+                if (seenIds.has(t.id)) return;
+                seenIds.add(t.id);
+            }
+
+            eligibleLegsCount += 1;
+
+            const isFlight = legMode === 'flight';
+            const from = isFlight
+                ? resolveLegEnd(t.origin, t.originLat, t.originLng, lookup)
+                : resolveNonFlightLegEnd(t.origin, t.originLat, t.originLng, lookup);
+            const to = isFlight
+                ? resolveLegEnd(t.destination, t.destLat, t.destLng, lookup)
+                : resolveNonFlightLegEnd(t.destination, t.destLat, t.destLng, lookup);
+
+            if (!from || !to) {
+                missingGeometryCount += 1;
+                if (isFlight) missingGeometryByMode.flight += 1;
+                else missingGeometryByMode.land_sea += 1;
+                return;
+            }
+
+            const oId = canonicalPlaceKey(t.origin, from, isFlight, placeRegistry);
+            const dId = canonicalPlaceKey(t.destination, to, isFlight, placeRegistry);
+            const corridorId = oId < dId ? `${oId}<->${dId}` : `${dId}<->${oId}`;
+            const rawTrack = validTrackOf(t.track);
+            const track = preferRecordedTracks ? rawTrack : undefined;
+            const wpSig = waypointsSignature(t.waypoints);
+            const isPartialTrack = Boolean(
+                track &&
+                track.length >= 2 &&
+                (calculateDistance(track[0][1], track[0][0], from[1], from[0]) > 50 ||
+                    calculateDistance(track[track.length - 1][1], track[track.length - 1][0], to[1], to[0]) > 50)
+            );
+            const trackPointCount = rawTrack?.length ?? 0;
+            const geometryProvenance: GeometryProvenance = track
+                ? 'recorded'
+                : legMode === 'flight'
+                    ? 'geodesic'
+                    : 'calculated';
+
+            const hasRecordedDistance = typeof t.distance === 'number' && Number.isFinite(t.distance) && t.distance > 0;
+            const estimatedDist = calculateDistance(from[1], from[0], to[1], to[0]);
+            const distanceKm = hasRecordedDistance ? t.distance! : estimatedDist;
+            const distanceKnown = hasRecordedDistance || Number.isFinite(estimatedDist);
+            if (!hasRecordedDistance && estimatedDist <= 0) {
+                unknownDistanceCount += 1;
+            }
+            const distanceProvenance: DistanceProvenance = hasRecordedDistance
+                ? 'recorded'
+                : Number.isFinite(estimatedDist) && estimatedDist > 0
+                    ? 'estimated'
+                    : 'unknown';
+
+            const srcEntity = sourceEntityOf(trip.id);
+            const srcId = srcEntity === 'trip' ? trip.id : (t.id || trip.id);
+
             legs.push({
                 key: `${trip.id}:${t.id || i}`,
+                legId: t.id,
                 tripId: trip.id,
                 tripName: trip.name,
+                sourceEntity: srcEntity,
+                sourceId: srcId,
                 status,
                 mode: legMode,
                 rawMode: t.mode || 'Flight',
-                origin: o,
-                destination: d,
+                origin: oId,
+                destination: dId,
+                originLabel: formatProperLocationName(t.origin),
+                destinationLabel: formatProperLocationName(t.destination),
                 from,
                 to,
+                physicalFrom: from,
+                physicalTo: to,
                 date: t.departureDate,
+                arrivalDate: t.arrivalDate,
                 provider: t.provider,
                 identifier: t.identifier,
-                corridorId: o < d ? `${o}<->${d}` : `${d}<->${o}`,
+                corridorId,
                 waypoints: t.waypoints,
-                distanceKm: t.distance || calculateDistance(from[1], from[0], to[1], to[0]),
+                waypointsKey: wpSig,
+                track,
+                isPartialTrack,
+                trackPointCount,
+                distanceKm,
+                distanceKnown,
+                distanceProvenance,
+                geometryProvenance,
+                isLayover: Boolean(t.isLayover),
+                passengers: t.passengers,
             });
         });
     });
 
-    // Endpoints: airports for flights, places for land and sea.
+    // Endpoints: airports for flights, places for land and sea (always keyed by canonical ID).
     const airports = new Map<string, MapPlace>();
     const places = new Map<string, MapPlace>();
-    const bump = (map: Map<string, MapPlace>, id: string, coords: LngLat, kind: MapPlace['kind']) => {
+    const bump = (map: Map<string, MapPlace>, id: string, displayLabel: string | undefined, coords: LngLat, kind: MapPlace['kind']) => {
         const existing = map.get(id);
         if (existing) existing.count += 1;
-        else map.set(id, { id, label: formatProperLocationName(id), coords, count: 1, kind });
+        else {
+            const cleanName = placeNameFromKey(id);
+            map.set(id, {
+                id,
+                label: displayLabel || formatProperLocationName(cleanName),
+                coords,
+                count: 1,
+                kind,
+            });
+        }
     };
     legs.forEach(l => {
         const target = l.mode === 'flight' ? airports : places;
         const kind = l.mode === 'flight' ? 'airport' : 'place';
-        bump(target, l.origin, l.from, kind);
-        bump(target, l.destination, l.to, kind);
+        bump(target, l.origin, l.originLabel, l.physicalFrom ?? l.from, kind);
+        bump(target, l.destination, l.destinationLabel, l.physicalTo ?? l.to, kind);
     });
 
     let airportList = Array.from(airports.values());
@@ -188,22 +398,41 @@ export const buildMapModel = (trips: Trip[], { mode, groupAirports, scratchRoute
             if (l.mode !== 'flight') return;
             const po = parent.get(l.origin);
             const pd = parent.get(l.destination);
+            // Snap visual endpoints only; physicalFrom/physicalTo & origin/destination stay immutable.
             if (po) l.from = po.coords;
             if (pd) l.to = pd.coords;
         });
     }
 
-    // Routes: one per corridor and mode; the most current status wins its colour.
+    // Routes: one corridor per canonical endpoint pair + mode, preserving distinct path variants.
     const routes = new Map<string, MapRoute>();
+    const routeTrips = new Map<string, Set<string>>();
+    const routeVariants = new Map<string, Map<string, RoutePathVariant>>();
+
     legs.forEach(l => {
         const id = `${l.mode}:${l.corridorId}`;
-        const r = routes.get(id);
+        const variantSig = l.track
+            ? `track:${l.key}`
+            : `wp:${l.origin}->${l.destination}:${l.waypointsKey || 'direct'}`;
+
+        let r = routes.get(id);
         if (r) {
             r.count += 1;
             r.legs.push(l);
+            r.totalDistanceKm = (r.totalDistanceKm ?? r.distanceKm) + l.distanceKm;
             if (STATUS_RANK[l.status] > STATUS_RANK[r.status]) r.status = l.status;
+            if (l.origin === r.origin && l.destination === r.destination) {
+                r.directions!.forward += 1;
+            } else {
+                r.directions!.reverse += 1;
+            }
+            if (l.geometryProvenance === 'recorded') {
+                r.geometryProvenance = 'recorded';
+                if (l.isPartialTrack) r.isPartialTrack = true;
+            }
+            routeTrips.get(id)!.add(l.tripId);
         } else {
-            routes.set(id, {
+            r = {
                 id,
                 corridorId: l.corridorId,
                 mode: l.mode,
@@ -212,22 +441,60 @@ export const buildMapModel = (trips: Trip[], { mode, groupAirports, scratchRoute
                 to: l.to,
                 origin: l.origin,
                 destination: l.destination,
+                originLabel: l.originLabel,
+                destinationLabel: l.destinationLabel,
                 count: 1,
+                distinctTripCount: 1,
                 status: l.status,
                 legs: [l],
                 waypoints: l.waypoints,
+                representativeDistanceKm: l.distanceKm,
+                totalDistanceKm: l.distanceKm,
                 distanceKm: l.distanceKm,
+                directions: { forward: 1, reverse: 0 },
+                geometryProvenance: l.geometryProvenance,
+                isPartialTrack: l.isPartialTrack,
+            };
+            routes.set(id, r);
+            routeTrips.set(id, new Set([l.tripId]));
+            routeVariants.set(id, new Map());
+        }
+
+        const vMap = routeVariants.get(id)!;
+        const existingVar = vMap.get(variantSig);
+        if (existingVar) {
+            existingVar.count += 1;
+            existingVar.legKeys.push(l.key);
+        } else {
+            vMap.set(variantSig, {
+                id: `${id}#v${vMap.size}`,
+                waypoints: l.waypoints,
+                track: l.track,
+                from: l.from,
+                to: l.to,
+                legKeys: [l.key],
+                count: 1,
+                distanceKm: l.distanceKm,
+                geometryProvenance: l.geometryProvenance ?? 'geodesic',
+                isPartialTrack: l.isPartialTrack,
+                trackPointCount: l.trackPointCount,
             });
         }
     });
 
-    const pts: LngLat[] = legs.flatMap(l => [l.from, l.to]);
-    let bounds: [LngLat, LngLat] | null = null;
-    if (pts.length) {
-        const lngs = pts.map(p => p[0]);
-        const lats = pts.map(p => p[1]);
-        bounds = [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
-    }
+    routes.forEach((r, id) => {
+        r.distinctTripCount = routeTrips.get(id)?.size ?? 1;
+        r.pathVariants = Array.from(routeVariants.get(id)?.values() ?? []);
+        r.totalDistanceKm = Math.round(r.totalDistanceKm ?? r.distanceKm);
+    });
+
+    const pts: LngLat[] = legs.flatMap(l => [
+        l.from,
+        l.to,
+        ...collectWaypointPoints(l.waypoints),
+        ...sampleTrackPoints(l.track),
+    ]);
+    const bounds = computeShortestBounds(pts);
 
     return {
         legs,
@@ -235,6 +502,13 @@ export const buildMapModel = (trips: Trip[], { mode, groupAirports, scratchRoute
         airports: airportList,
         places: Array.from(places.values()),
         bounds,
-        totals: { routes: legs.length, distanceKm: Math.round(legs.reduce((s, l) => s + (l.distanceKm || 0), 0)) },
+        totals: {
+            routes: legs.length,
+            distanceKm: Math.round(legs.reduce((s, l) => s + (l.distanceKm || 0), 0)),
+        },
+        eligibleLegsCount,
+        missingGeometryCount,
+        missingGeometryByMode,
+        unknownDistanceCount,
     };
 };
