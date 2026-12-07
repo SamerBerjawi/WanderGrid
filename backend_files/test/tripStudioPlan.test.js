@@ -137,3 +137,16 @@ test('planResponse reads only known fields from an untrusted body', () => {
     assert.equal(r.year, 2027);
     assert.ok(Array.isArray(r.windows));
 });
+
+test('a leg is your time, else routed, else a straight line, and says which', () => {
+    const a = { id: 'a', lat: 0, lon: 0 };
+    const b = { id: 'b', lat: 0, lon: 1 }; // about 111 km
+    assert.equal(plan.legEstimate(a, b, {}).basis, 'estimate');
+    const routes = new Map([['rail|a|b', { mode: 'rail', km: 240, minutes: 300 }], ['road|a|b', { mode: 'road', km: 130, minutes: 95 }]]);
+    const rail = plan.legEstimate(b, a, { routes, travel: 'rail' });
+    assert.deepEqual([rail.basis, rail.hours], ['routed', 3], '240 km of track at 120 km/h plus 1 h, either way round');
+    const road = plan.legEstimate(a, b, { routes, travel: 'road' });
+    assert.deepEqual([road.basis, road.hours], ['routed', 1.75], '95 min driving plus 15 min, to the quarter hour');
+    const own = plan.legEstimate(a, b, { routes, travel: 'rail', own: new Map([[plan.pairKey('b', 'a'), { hours: 2.2 }]]) });
+    assert.deepEqual([own.basis, own.hours], ['own', 2.25]);
+});

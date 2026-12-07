@@ -54,6 +54,7 @@ export const km = (a, b) => {
     return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
 };
 const round1 = (n) => Math.round(n * 10) / 10;
+const BASIS_WORD = { own: 'your time', routed: 'routed, estimate', estimate: 'straight-line estimate', unknown: 'assumed' };
 /** "45 min", "1 h 30", "4 h". */
 export const hoursText = (h) => {
     if (h < 1) return `${Math.round(h * 60)} min`;
@@ -70,6 +71,38 @@ export const transferEstimate = (a, b) => {
     if (d < TRANSFER.localKm) return { km: round1(d), hours: TRANSFER.localH, basis: 'estimate', note: 'Short local hop (straight line under 15 km)' };
     const hours = quarter((d * TRANSFER.stretch) / TRANSFER.kmh + TRANSFER.overheadH);
     return { km: round1(d), hours, basis: 'estimate', note: 'Straight line x 1.2 at 120 km/h plus 1 h; not a timetable' };
+};
+
+/** The key of a pair of destinations, the same both ways. */
+export const pairKey = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+
+// Routed legs: rail is timed from the length of track at the 120 km/h average (OpenRailRouting's own times are for
+// freight and local trains), road from the routing engine's driving time; both plus the station or parking hour.
+const routedEstimate = (route) => {
+    if (!route || !Number.isFinite(route.km) || route.km <= 0) return null;
+    if (route.mode === 'rail') {
+        return { km: round1(route.km), hours: quarter(route.km / TRANSFER.kmh + TRANSFER.overheadH), basis: 'routed', mode: 'rail', note: `${Math.round(route.km)} km of track (OpenRailRouting) at 120 km/h plus 1 h; not a timetable` };
+    }
+    if (route.mode === 'road' && Number.isFinite(route.minutes)) {
+        return { km: round1(route.km), hours: quarter(route.minutes / 60 + 0.25), basis: 'routed', mode: 'road', note: `${Math.round(route.km)} km by road, ${hoursText(route.minutes / 60)} driving (OpenStreetMap routing) plus 15 min` };
+    }
+    return null;
+};
+
+/**
+ * The time between two destinations: the person's own time first, then a routed leg for the brief's way of travel,
+ * then the straight-line estimate. Every answer says which it is.
+ */
+export const legEstimate = (a, b, { routes, own, travel } = {}) => {
+    const key = pairKey(a.id, b.id);
+    const mine = own?.get(key);
+    if (mine && Number.isFinite(mine.hours) && mine.hours >= 0) {
+        const d = km(a, b);
+        return { km: d == null ? null : round1(d), hours: quarter(mine.hours), basis: 'own', note: 'Your time' };
+    }
+    const routed = routedEstimate(routes?.get(`${travel}|${key}`));
+    if (routed) return routed;
+    return transferEstimate(a, b);
 };
 
 const localHop = (a, b) => {
@@ -343,6 +376,11 @@ export const planTrip = (input, catalog, options = {}) => {
         const b = baseOf.get(c.place.destinationId);
         needHours.set(b, (needHours.get(b) || 0) + c.hours);
     }
+    const legOpts = {
+        travel: brief.travel === 'road' ? 'road' : 'rail',
+        routes: new Map(Object.entries(input?.routes && typeof input.routes === 'object' ? input.routes : {})),
+        own: new Map((input?.transferTimes || []).filter(t => t && typeof t.from === 'string' && typeof t.to === 'string').map(t => [pairKey(t.from, t.to), t])),
+    };
     const route = brief.route === 'draft' ? 'draft' : 'nearest';
     const ordered = orderStays(bases, idx, route);
     const alloc = allocateNights(ordered, dates.nights, needHours, idx, paceHours);
@@ -356,7 +394,7 @@ export const planTrip = (input, catalog, options = {}) => {
         stays.push({ destinationId: a.id, name: dest.name, lat: dest.lat ?? null, lon: dest.lon ?? null, nights: a.nights, from: cursor, to: addDays(cursor, a.nights), reason: a.reason, dayTrips: dayTrips.filter(t => t.from === a.id).map(t => { const td = idx.destinations.get(t.id); return { destinationId: t.id, name: td.name, lat: td.lat ?? null, lon: td.lon ?? null, reason: t.reason }; }) });
         if (i > 0) {
             const prev = idx.destinations.get(alloc[i - 1].id);
-            const est = transferEstimate(prev, dest);
+            const est = legEstimate(prev, dest, legOpts);
             transfers.push({ from: prev.id, to: dest.id, date: cursor, ...(est || { km: null, hours: 2, basis: 'unknown', note: 'No position for one of the places; 2 h assumed' }) });
         }
         cursor = addDays(cursor, a.nights);
@@ -373,7 +411,7 @@ export const planTrip = (input, catalog, options = {}) => {
         const notes = [];
         if (i === 0) { capacity = paceHours / 2; notes.push('Arrival day: half a day'); }
         if (i === dates.nights) { capacity = Math.min(capacity, paceHours / 2); notes.push('Departure day: half a day'); }
-        if (transfer) { capacity = Math.max(0, capacity - transfer.hours); notes.push(`Travel to ${idx.destinations.get(transfer.to).name}, about ${hoursText(transfer.hours)} (estimate)`); }
+        if (transfer) { capacity = Math.max(0, capacity - transfer.hours); notes.push(`Travel to ${idx.destinations.get(transfer.to).name}, about ${hoursText(transfer.hours)} (${BASIS_WORD[transfer.basis] || 'estimate'})`); }
         days.push({ date: iso, weekday: WEEKDAY_NAMES[weekday(iso)], base: stay.destinationId, dayTrip: null, capacity: quarter(capacity), used: 0, travel: 0, items: [], notes });
     }
 
@@ -393,14 +431,14 @@ export const planTrip = (input, catalog, options = {}) => {
     const reserveTripDay = (c) => {
         if (tripDayOf.has(c.place.destinationId)) return tripDayOf.get(c.place.destinationId);
         const dest = idx.destinations.get(c.place.destinationId);
-        const est = transferEstimate(idx.destinations.get(c.base), dest) || { hours: 2, km: null };
+        const est = legEstimate(idx.destinations.get(c.base), dest, legOpts) || { hours: 2, km: null };
         const options2 = days.map((d, i) => ({ d, i })).filter(({ d, i }) => d.base === c.base && !d.dayTrip && d.items.length === 0 && c.fits[i]?.ok && d.capacity - est.hours * 2 >= c.hours + MOVE_ALLOW);
         options2.sort((x, y) => (c.fits[x.i].rank - c.fits[y.i].rank) || (y.d.capacity - x.d.capacity) || x.i - y.i);
         const pick = options2[0];
         if (!pick) return null;
-        pick.d.dayTrip = { destinationId: dest.id, name: dest.name, hours: est.hours * 2, km: est.km };
+        pick.d.dayTrip = { destinationId: dest.id, name: dest.name, hours: est.hours * 2, km: est.km, basis: est.basis ?? 'unknown', note: est.note ?? null };
         pick.d.capacity = quarter(pick.d.capacity - est.hours * 2);
-        pick.d.notes.push(`Day trip to ${dest.name}, about ${hoursText(est.hours)} each way (estimate)`);
+        pick.d.notes.push(`Day trip to ${dest.name}, about ${hoursText(est.hours)} each way (${BASIS_WORD[est.basis] || 'estimate'})`);
         tripDayOf.set(dest.id, pick.i);
         return pick.i;
     };
@@ -513,7 +551,11 @@ export const planTrip = (input, catalog, options = {}) => {
         travelHours: quarter(transfers.reduce((n, t) => n + t.hours, 0)),
         freeHours: quarter(days.reduce((n, d) => n + Math.max(0, d.capacity - d.used - d.travel), 0)),
     };
-    return { ok: true, pace, paceHours, dates, route, stays, transfers, days, leftOut, warnings: dedupe(warnings), summary };
+    // The legs this plan would like routed: between stays and to each day trip, for the brief's way of travel.
+    const legs = [...transfers.map(t => [t.from, t.to]), ...[...tripDayOf.keys()].map(id => [baseOf.get(id), id])]
+        .map(([a, b]) => ({ from: a, to: b, key: pairKey(a, b), travel: legOpts.travel }))
+        .filter((l, i, all) => all.findIndex(x => x.key === l.key) === i);
+    return { ok: true, pace, paceHours, dates, route, travel: legOpts.travel, stays, transfers, days, leftOut, legs, warnings: dedupe(warnings), summary };
 };
 
 const dedupe = (list) => {
@@ -645,7 +687,7 @@ const asList = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
  * What POST /api/studio/plan (and local mode) answers for a draft: the plan at the brief's pace, the three paces
  * compared, the twelve months, and date windows when asked. `body` is untrusted: only the known fields are read.
  */
-export const planResponse = (body, catalog, { year } = {}) => {
+export const planResponse = (body, catalog, { year, routes } = {}) => {
     const b = body && typeof body === 'object' ? body : {};
     const brief = b.brief && typeof b.brief === 'object' ? b.brief : {};
     const input = {
@@ -655,12 +697,16 @@ export const planResponse = (body, catalog, { year } = {}) => {
             nights: Number.isInteger(brief.nights) && brief.nights >= 0 && brief.nights <= 90 ? brief.nights : undefined,
             pace: PACES[brief.pace] ? brief.pace : 'balanced',
             route: brief.route === 'draft' ? 'draft' : 'nearest',
+            travel: brief.travel === 'road' ? 'road' : 'rail',
             needs: { stroller: brief.needs?.stroller === true, wheelchair: brief.needs?.wheelchair === true },
             travellers: { childAges: asList(brief.travellers?.childAges, 20).filter(n => Number.isInteger(n) && n >= 0 && n < 18) },
         },
         destinations: asList(b.destinations, 200).filter(d => d && typeof d.id === 'string').map(d => ({ id: d.id.slice(0, 200), nights: Number.isInteger(d.nights) && d.nights >= 0 && d.nights <= 365 ? d.nights : 0 })),
         items: asList(b.items, 2000).filter(i => i && typeof i.placeId === 'string').map(i => ({ placeId: i.placeId.slice(0, 200), state: i.state, name: typeof i.name === 'string' ? i.name.slice(0, 200) : undefined })),
         pins: asList(b.pins, 500).filter(p => p && typeof p.placeId === 'string' && isIso(p.date)).map(p => ({ placeId: p.placeId.slice(0, 200), date: p.date })),
+        transferTimes: asList(b.transferTimes, 200).filter(t => t && typeof t.from === 'string' && typeof t.to === 'string' && Number.isFinite(t.hours) && t.hours >= 0 && t.hours <= 48)
+            .map(t => ({ from: t.from.slice(0, 200), to: t.to.slice(0, 200), hours: t.hours })),
+        routes: routes && typeof routes === 'object' ? routes : {},
     };
     const planYear = Number.isInteger(b.year) && b.year >= 1900 && b.year <= 2200 ? b.year : (input.brief.start ? Number(input.brief.start.slice(0, 4)) : year);
     const out = { input, plan: planTrip(input, catalog), months: monthOverview(input, catalog, planYear), year: planYear };

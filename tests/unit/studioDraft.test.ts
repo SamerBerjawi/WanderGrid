@@ -67,3 +67,20 @@ describe('Trip Studio distances', () => {
         expect(nearbyDestinations(a, all).map(x => x.dest.id)).toEqual(['c', 'b']);
     });
 });
+
+describe('Trip Studio visits from the Atlas', () => {
+    it('marks a destination when a visited city is near it, nearest first, and ignores countries and cleared ones', async () => {
+        const { visitsByDestination } = await import('../../utils/studioDraft');
+        const dests = [{ id: 'x:a', lat: 10, lon: 10 }, { id: 'x:b', lat: 20, lon: 20 }, { id: 'x:c', lat: null, lon: null }];
+        const visited = [
+            { type: 'city', name: 'Near A', lat: 10.05, lng: 10.05, visitDate: '2019-05-02' },
+            { type: 'city', name: 'Nearer A', lat: 10.01, lng: 10.0 },
+            { type: 'country', name: 'Land', lat: 20, lng: 20 },
+            { type: 'city', name: 'Cleared', lat: 20, lng: 20, excluded: true },
+        ];
+        const v = visitsByDestination(dests, visited);
+        expect([...v.keys()]).toEqual(['x:a']);
+        expect(v.get('x:a')!.name).toBe('Nearer A');
+        expect(v.get('x:a')!.date).toBeNull();
+    });
+});

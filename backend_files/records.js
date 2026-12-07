@@ -209,6 +209,10 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           }
           if (!isArrayOrMissing(r.custom) || (r.custom || []).length > 200) return 'custom must be a list (max 200)';
           if (!isArrayOrMissing(r.pins) || (r.pins || []).length > 500) return 'pins must be a list (max 500)';
+          if (!isArrayOrMissing(r.transferTimes) || (r.transferTimes || []).length > 200) return 'transferTimes must be a list (max 200)';
+          for (const t of r.transferTimes || []) {
+              if (!t || typeof t !== 'object' || typeof t.from !== 'string' || typeof t.to !== 'string' || !isNumberInRange(t.hours, 0, 48)) return 'each transfer time needs from, to and hours (0-48)';
+          }
           for (const p of r.pins || []) {
               if (!p || typeof p !== 'object' || typeof p.placeId !== 'string' || !p.placeId || p.placeId.length > 200) return 'each pin needs a placeId';
               if (typeof p.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(p.date)) return 'each pin needs a date (YYYY-MM-DD)';

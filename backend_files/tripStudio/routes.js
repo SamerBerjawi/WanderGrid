@@ -47,7 +47,7 @@ const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
 const list = (v, max = 30) => (typeof v === 'string' && v ? v.split(',').map(s => s.trim()).filter(Boolean).slice(0, max) : []);
 const intIn = (v, min, max) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
 
-module.exports = function registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction, runBackgroundJob, HttpError }) {
+module.exports = function registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction, runBackgroundJob, HttpError, routeService }) {
     const readPackRow = async (client, id) => {
         const { rows } = await client.query('SELECT data FROM catalog_packs WHERE id = $1', [id]);
         return rows[0]?.data || null;
@@ -356,7 +356,29 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
             const into = { destination: catalog.destinations, place: catalog.places, season: catalog.seasons, climate: catalog.climate };
             for (const r of rows) into[r.kind]?.push(r.data);
             const { planResponse } = await planModule;
-            res.json({ ...planResponse(req.body, catalog, { year: new Date().getUTCFullYear() }), pack: { id: packId, version: packRow.installed.version } });
+            const year = new Date().getUTCFullYear();
+            // First pass on straight lines to learn which legs the plan uses; then ask the route store for them (stored
+            // answers at once, misses queued) and plan again with what is known. The app asks again while any is pending.
+            let out = planResponse(req.body, catalog, { year });
+            let routesPending = 0;
+            const legs = out.plan.ok ? out.plan.legs.slice(0, 40) : [];
+            if (routeService && legs.length) {
+                const byId = new Map(catalog.destinations.map(d => [d.id, d]));
+                const specs = legs.map(l => {
+                    const a = byId.get(l.from);
+                    const b = byId.get(l.to);
+                    if (a?.lat == null || b?.lat == null) return null;
+                    return { id: `${l.travel}|${l.key}`, mode: l.travel, ...(l.travel === 'road' ? { profile: 'car' } : {}), coords: [[a.lon, a.lat], [b.lon, b.lat]] };
+                }).filter(Boolean);
+                const found = await routeService.resolveMany(specs);
+                const routes = {};
+                for (const [id, r] of Object.entries(found)) {
+                    if (r.status === 'ok') routes[id] = { mode: id.startsWith('road|') ? 'road' : 'rail', km: r.distanceKm, minutes: r.durationMin };
+                    else if (r.status === 'pending') routesPending++;
+                }
+                if (Object.keys(routes).length) out = planResponse(req.body, catalog, { year, routes });
+            }
+            res.json({ ...out, routesPending, pack: { id: packId, version: packRow.installed.version } });
         } catch (err) {
             sendError(res, err, 500, 'Failed to plan the trip');
         }

@@ -152,6 +152,7 @@ export interface StudioPlanRequest {
     destinations: { id: string; nights: number }[];
     items: { placeId: string; state: string; name?: string }[];
     pins?: { placeId: string; date: string }[];
+    transferTimes?: { from: string; to: string; hours: number }[];
     year?: number;
     windows?: { from: string; to: string; nights: number; freeDates?: string[]; limit?: number };
 }

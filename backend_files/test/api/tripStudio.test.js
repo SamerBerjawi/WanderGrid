@@ -4,6 +4,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { startTestServer } = require('../helpers/testServer');
 const { studioPack } = require('../fixtures/studioPack');
+const { parseSpec, encodePolyline6 } = require('../../routeStore');
 
 let srv, admin, member;
 before(async () => { srv = await startTestServer(); });
@@ -160,4 +161,30 @@ test('the planner plans a draft from the installed pack only', async () => {
     assert.equal(res.json.alternatives.length, 3);
     assert.ok(res.json.windows.length >= 1);
     assert.deepEqual(res.json.pack, { id: 'tp', version: '2026.01.01' });
+});
+
+test('the planner uses stored routes and your own times, and says which', async () => {
+    await installUpload(studioPack());
+    const body = {
+        packId: 'tp', brief: { start: '2027-01-02', nights: 3 },
+        destinations: [{ id: 'tp:harbour', nights: 3 }, { id: 'tp:valley', nights: 0 }],
+        items: [{ placeId: 'tp:valley:walk', state: 'must' }],
+    };
+    // Nothing stored yet: the day trip is a straight-line estimate and the rail leg is queued (offline here).
+    const first = (await srv.api('POST', '/api/studio/plan', { token: member.token, body })).json;
+    const tripDay = (r) => r.plan.days.find(d => d.dayTrip);
+    assert.equal(tripDay(first).dayTrip.basis, 'estimate');
+    assert.equal(first.routesPending, 1);
+    // A stored rail route for the pair: 60 km of track at 120 km/h plus 1 h = 1 h 30 each way.
+    const spec = parseSpec({ id: 'x', mode: 'rail', coords: [[174.7, -41.2], [175.1, -41.5]] });
+    await srv.pool.query('INSERT INTO cached_routes (route_key, payload) VALUES ($1, $2)',
+        [spec.key, JSON.stringify({ status: 'ok', geometry: encodePolyline6([[174.7, -41.2], [175.1, -41.5]]), distanceKm: 60, durationMin: 90, attribution: 'test' })]);
+    const second = (await srv.api('POST', '/api/studio/plan', { token: member.token, body })).json;
+    assert.equal(tripDay(second).dayTrip.basis, 'routed');
+    assert.equal(tripDay(second).dayTrip.hours, 3);
+    assert.equal(second.routesPending, 0);
+    // The person's own time wins.
+    const third = (await srv.api('POST', '/api/studio/plan', { token: member.token, body: { ...body, transferTimes: [{ from: 'tp:valley', to: 'tp:harbour', hours: 0.75 }] } })).json;
+    assert.equal(tripDay(third).dayTrip.basis, 'own');
+    assert.equal(tripDay(third).dayTrip.hours, 1.5);
 });

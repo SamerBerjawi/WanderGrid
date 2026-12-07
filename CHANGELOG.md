@@ -66,7 +66,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   pick from the best date windows of a month, ranked by what is in season, the leave days it costs with your public
   holidays, and the weather), a pace and who is coming. It shares the nights between stays, turns nearby places into
   day trips, keeps closed days and out-of-season picks off the plan, and says why each place is on its day; pin a place
-  to a day to move it. Everything comes from the installed pack; travel times are labelled estimates.
+  to a day to move it. Everything comes from the installed pack. Travel between stays uses real rail or road routes
+  when the server has them (or your own time), and every leg says where its time comes from. Destinations near a city
+  in your Atlas say "Been here", and the list can hide them.
 
 - **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
   "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,
