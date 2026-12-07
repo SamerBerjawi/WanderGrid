@@ -8,7 +8,7 @@ import { candidateToLeg, lookupFlight } from '../../../services/flightLookup';
 import { addToTrip, bookingSpan, describeBookings, destinationOf, matchTrip, newTripFrom, placeLabel, planItems, type BookingChanges } from '../../../utils/bookingImport';
 import { formatDate, formatDateRange } from '../../../utils/formatters';
 import ParticleButton from '../../kokonutui/particle-button';
-import { ArrowLeft, ArrowRight, Bed, Envelope, FileText, ForkKnife, Plus, Suitcase, Ticket, UploadSimple, X } from '../../ui/hugeicons';
+import { ArrowLeft, ArrowRight, Bed, Envelope, FileText, ForkKnife, Plus, Suitcase, Ticket, UploadSimple, Warning, X } from '../../ui/hugeicons';
 import { RpSection, RpSheet, useIsMobile } from '../ui';
 import { RpField, RP_FIELD } from '../fields';
 import { TripMenu, type TripMenuItem } from './TripMenu';
@@ -29,6 +29,15 @@ export interface BookingImportResult {
     /** Independent flights that moved into the trip (to put back on undo). */
     adopted: Transport[];
     added: number;
+}
+
+interface BookingReceipt {
+    tripName?: string;
+    added: number;
+    adopted: number;
+    already: number;
+    skipped: number;
+    incompleteFlights: string[];
 }
 
 const BTN = 'inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
@@ -129,6 +138,7 @@ export const BookingImportSheet: React.FC<{
     const fileInput = useRef<HTMLInputElement>(null);
     const mobile = useIsMobile();
     const [step, setStep] = useState<0 | 1>(0);
+    const [receipt, setReceipt] = useState<BookingReceipt | null>(null);
     const [text, setText] = useState('');
     const [pastedHtml, setPastedHtml] = useState('');
     const [fileName, setFileName] = useState('');
@@ -145,7 +155,7 @@ export const BookingImportSheet: React.FC<{
     const [independent, setIndependent] = useState<Transport[]>([]);
     const [error, setError] = useState('');
 
-    const reset = () => { setStep(0); setText(''); setPastedHtml(''); setFileName(''); setFileBody(''); setBookings([]); setSubject(undefined); setTarget(NEW); setChoice(AUTO); setManual(false); setLookups({}); setName(''); setExcluded(new Set()); setError(''); };
+    const reset = () => { setReceipt(null); setStep(0); setText(''); setPastedHtml(''); setFileName(''); setFileBody(''); setBookings([]); setSubject(undefined); setTarget(NEW); setChoice(AUTO); setManual(false); setLookups({}); setName(''); setExcluded(new Set()); setError(''); };
     const close = () => { reset(); onClose(); };
 
     // Independent flights in the log: a booked flight that is already there moves into the trip.
@@ -241,22 +251,34 @@ export const BookingImportSheet: React.FC<{
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [step, bookings.length]);
 
+    const summarize = (changes?: BookingChanges): BookingReceipt => {
+        const skipped = items.filter((it, i) => !it.inTrip && excluded.has(i)).length;
+        const incompleteFlights = items.flatMap((it, i) => {
+            const booking = it.booking;
+            return !it.inTrip && !excluded.has(i) && booking.kind === 'transport' && booking.incomplete
+                ? [booking.transport.identifier.trim() || 'Flight without a number']
+                : [];
+        });
+        return {
+            tripName: changes?.trip.name, added: changes?.added ?? 0, adopted: changes?.adoptedIds.length ?? 0,
+            already, skipped, incompleteFlights,
+        };
+    };
+
     const run = async () => {
         if (!picked.length) throw new Error('Nothing to add.');
         try {
-            const kept = items.map((it, i) => (excluded.has(i) || isIncomplete(it.booking) ? { ...it, inTrip: true } : it));
             let changes: BookingChanges;
             if (chosenTrip) {
-                changes = addToTrip(chosenTrip, kept);
+                changes = addToTrip(chosenTrip, picked);
                 await dataService.applyBatch({ upsertTrips: [changes.trip], deleteFlights: changes.adoptedIds });
             } else {
-                changes = newTripFrom(kept.filter(it => !it.inTrip), name, today());
+                changes = newTripFrom(picked, name, today());
                 await dataService.applyBatch({ newTrips: [changes.trip], deleteFlights: changes.adoptedIds });
             }
             const adopted = independent.filter(f => changes.adoptedIds.includes(f.id));
             onImported({ trip: changes.trip, previous: chosenTrip ?? null, adopted, added: changes.added });
-            reset();
-            onClose();
+            setReceipt(summarize(changes));
         } catch (e) {
             setError(errorMessage(e, "The booking didn't save. Try again."));
             throw e;
@@ -275,27 +297,56 @@ export const BookingImportSheet: React.FC<{
         <RpSheet
             open={open}
             onClose={close}
-            title="Import a booking"
-            subtitle={step === 1 ? subject || fileName || undefined : undefined}
+            title={receipt ? 'Booking import summary' : 'Import a booking'}
+            subtitle={!receipt && step === 1 ? subject || fileName || undefined : undefined}
             width={480}
-            footer={
+            footer={receipt ? (
+                <>
+                    {!receipt.tripName && receipt.incompleteFlights.length > 0 && (
+                        <button type="button" onClick={() => setReceipt(null)} className={cn(BTN, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Back to bookings</button>
+                    )}
+                    <button type="button" onClick={close} className={cn(BTN, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}>Close</button>
+                </>
+            ) : (
                 <>
                     {step === 1
                         ? <button type="button" onClick={() => { setStep(0); setError(''); }} className={cn(BTN, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}><ArrowLeft size={16} aria-hidden /> Back</button>
                         : <button type="button" onClick={close} className={cn(BTN, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Cancel</button>}
-                    {step === 1 ? (
+                    {step === 1 && !picked.length ? (
+                        <button type="button" onClick={() => setReceipt(summarize())} className={cn(BTN, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}>View summary</button>
+                    ) : step === 1 ? (
                         <ParticleButton onClick={run} disabled={!picked.length} pendingLabel="Adding" successLabel="Added" errorLabel="Couldn't add">{actionLabel}</ParticleButton>
                     ) : (
                         <button type="button" disabled={!hasInput} onClick={find} className={cn(BTN, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90 disabled:opacity-40')}>Find bookings <ArrowRight size={16} aria-hidden /></button>
                     )}
                 </>
-            }
+            )}
         >
             <div className="flex flex-col gap-4">
                 <input ref={fileInput} type="file" multiple accept={ACCEPT} className="sr-only" tabIndex={-1} aria-label="Email file to import" onChange={e => { const f = Array.from(e.target.files || []); if (f.length) void takeFiles(f); e.target.value = ''; }} />
                 {error ? <p role="alert" className="text-sm text-rp-rust">{error}</p> : null}
 
-                {step === 0 ? (
+                {receipt ? (
+                    <>
+                        <RpSection title="Changes saved" icon={Ticket}>
+                            <p role="status" className="text-sm text-rp-ink">{receipt.tripName ? `Saved to ${receipt.tripName}.` : 'No changes saved.'}</p>
+                            <ul aria-label="Booking import result" className="flex flex-col gap-1 text-sm text-rp-muted">
+                                {receipt.added - receipt.adopted > 0 && <li>{receipt.added - receipt.adopted} {receipt.added - receipt.adopted === 1 ? 'new booking' : 'new bookings'} added.</li>}
+                                {receipt.adopted > 0 && <li>{receipt.adopted} moved from the flight log.</li>}
+                                {receipt.already > 0 && <li>{receipt.already} already in the trip.</li>}
+                                {receipt.skipped > 0 && <li>{receipt.skipped} left out.</li>}
+                            </ul>
+                        </RpSection>
+                        {receipt.incompleteFlights.length > 0 && (
+                            <RpSection title="Needs review" icon={Warning}>
+                                <p className="text-sm text-rp-muted">These flights need a date, flight number or airports before they can be added.</p>
+                                <ul aria-label="Flights missing details" className="flex flex-col gap-1 text-sm text-rp-ink">
+                                    {receipt.incompleteFlights.map((name, index) => <li key={index}>{name}</li>)}
+                                </ul>
+                            </RpSection>
+                        )}
+                    </>
+                ) : step === 0 ? (
                     <>
                         <p className="text-sm text-rp-muted">Flights, trains, buses, ferries, car hire, hotels and restaurant or event bookings are read from the confirmation email or PDF ticket and added to the trip they belong to.</p>
                         <div
@@ -381,7 +432,7 @@ export const BookingImportSheet: React.FC<{
 
                         <ul className="flex flex-col rounded-rp-inset bg-rp-inset/60 px-3 py-1" aria-label="Bookings found">
                             {items.map((it, i) => {
-                                const off = it.inTrip || excluded.has(i);
+                                const off = it.inTrip || excluded.has(i) || isIncomplete(it.booking);
                                 const label = it.booking.kind === 'transport' ? `${it.booking.transport.identifier || it.booking.transport.mode} ${it.booking.transport.origin} to ${it.booking.transport.destination}` : it.booking.kind === 'stay' ? it.booking.stay.name : it.booking.activity.title;
                                 return (
                                     <li key={i} className="border-t border-rp-line first:border-t-0">

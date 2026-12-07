@@ -76,48 +76,38 @@ export function useWanderSync<T>(
             }
         }
         
-        // Deduplicate in-flight parallel network queries for the same key
-        if (!force && inFlightPromises.has(queryKey)) {
-            try {
-                const sharedResult = await inFlightPromises.get(queryKey);
-                setData(sharedResult);
-                setLoading(false);
-                return sharedResult;
-            } catch (err) {
-                // Allow fallback to individual retry on shared promise error
-            }
-        }
-
         const requestId = ++activeRequestIdRef.current;
-        setLoading(true);
-
-        const fetchPromise = (async () => {
-            try {
-                const result = await fetchFnRef.current();
-                globalQueryCache.set(queryKey, { data: result, expiry: Date.now() + ttl });
-                
-                // Only update React state if this request is still the newest active request
-                if (requestId === activeRequestIdRef.current) {
-                    setData(result);
-                    setError(null);
+        let pending = force ? undefined : inFlightPromises.get(queryKey) as Promise<T> | undefined;
+        if (!pending) {
+            const started = Promise.resolve().then(() => fetchFnRef.current()).then(result => {
+                if (inFlightPromises.get(queryKey) === started) {
+                    globalQueryCache.set(queryKey, { data: result, expiry: Date.now() + ttl });
                 }
                 return result;
-            } catch (err: any) {
-                if (requestId === activeRequestIdRef.current) {
-                    console.error(`[WanderSync] Query key "${queryKey}" fetch failed:`, err);
-                    setError(err instanceof Error ? err : new Error(String(err)));
-                }
-                throw err;
-            } finally {
-                if (requestId === activeRequestIdRef.current) {
-                    setLoading(false);
-                }
-                inFlightPromises.delete(queryKey);
-            }
-        })();
+            }).finally(() => {
+                if (inFlightPromises.get(queryKey) === started) inFlightPromises.delete(queryKey);
+            });
+            inFlightPromises.set(queryKey, started);
+            pending = started;
+        }
 
-        inFlightPromises.set(queryKey, fetchPromise);
-        return fetchPromise;
+        setLoading(true);
+        try {
+            const result = await pending;
+            if (requestId === activeRequestIdRef.current) {
+                setData(result);
+                setError(null);
+            }
+            return result;
+        } catch (err) {
+            if (requestId === activeRequestIdRef.current) {
+                console.error(`[WanderSync] Query key "${queryKey}" fetch failed:`, err);
+                setError(err instanceof Error ? err : new Error(String(err)));
+            }
+            throw err;
+        } finally {
+            if (requestId === activeRequestIdRef.current) setLoading(false);
+        }
     }, [queryKey, ttl, isEnabled]);
 
     // Track standard component lifecycle dependencies
@@ -136,21 +126,18 @@ export function useWanderSync<T>(
         let debounceTimer: ReturnType<typeof setTimeout> | null = null;
         const handleDbUpdate = (event?: Event) => {
             const customEv = event as CustomEvent;
-            // Support selective invalidation if a specific query key was passed in event detail
-            if (customEv?.detail?.key && customEv.detail.key !== queryKey) {
-                return;
-            }
-            if (options?.collections && !affectsCollections(event, options.collections)) {
-                return;
-            }
+            const key = customEv?.detail?.key;
+            if (key && key !== queryKey && !options?.collections?.includes(String(key).replace(/^wandergrid_/, ''))) return;
+            if (options?.collections && !affectsCollections(event, options.collections)) return;
+            globalQueryCache.delete(queryKey);
+            inFlightPromises.delete(queryKey);
+            activeRequestIdRef.current++;
             if (debounceTimer) clearTimeout(debounceTimer);
-            debounceTimer = setTimeout(() => { executeFetch(true).catch(() => {}); }, 100);
+            debounceTimer = setTimeout(() => { executeFetch(false).catch(() => {}); }, 100);
         };
 
         const handleSettingsUpdate = () => {
-            if (queryKey === 'settings') {
-                executeFetch(true).catch(() => {});
-            }
+            if (queryKey === 'settings' || options?.collections?.includes('settings')) handleDbUpdate();
         };
 
         window.addEventListener('wandergrid_db_updated', handleDbUpdate);

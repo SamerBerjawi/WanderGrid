@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { Expense, Trip, User } from '../../../types';
 import { CATEGORIES, COMMON_CURRENCIES, checkExpense, formatMoney } from '../../../utils/expenses';
 import { isCostExcluded } from '../../../utils/tripPeople';
@@ -13,14 +13,24 @@ import { cn } from '../../../utils/cn';
 import { RpDatePicker } from '../DateFields';
 
 /**
- * Add or edit one expense: what, how much and in which currency, the day (the exchange rate is the ECB's for that
- * day, filled in for you and yours to change), who paid, and who shares it equally or by amounts. The expense
+ * Add or edit one expense: what, how much and in which currency, the day (a reference exchange rate is looked up for
+ * that day and can be overridden), who paid, and who shares it equally or by amounts. The expense
  * keeps the rate it was saved with, so a later market move never changes what was spent.
  */
 
 const newId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `x-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
 const first = (name: string) => name.split(/\s+/)[0] || name;
 const today = () => new Date().toISOString().slice(0, 10);
+
+const rateKey = (date: string, currency: string, ledger: string) =>
+    JSON.stringify([date, currency.trim().toUpperCase(), ledger.toUpperCase()]);
+
+type RateEntry = {
+    key: string;
+    value: string;
+    source: 'saved' | 'manual' | 'lookup';
+    note?: string;
+};
 
 type LedgerMember = User & { isPayerOnly?: boolean; excludeFromAnalytics?: boolean; companionRole?: string };
 
@@ -51,54 +61,62 @@ export const ExpenseSheet: React.FC<{
     const [mode, setMode] = useState<'equal' | 'custom'>('equal');
     const [among, setAmong] = useState<string[]>([]);
     const [shares, setShares] = useState<Record<string, string>>({});
-    const [rate, setRate] = useState('1');
-    const [rateNote, setRateNote] = useState('');
-    const [rateBusy, setRateBusy] = useState(false);
-    const manualRate = useRef(false);
+    const [rateEntry, setRateEntry] = useState<RateEntry | null>(null);
+    const code = currency.trim().toUpperCase();
+    const foreign = code !== ledger.toUpperCase();
+    const key = rateKey(date, code, ledger);
+    const matchingRate = rateEntry?.key === key ? rateEntry : null;
+    const skipLookup = matchingRate?.source === 'manual' || matchingRate?.source === 'saved';
+    const canLookup = foreign && /^[A-Z]{3}$/.test(code) && /^\d{4}-\d{2}-\d{2}$/.test(date);
+    const rateBusy = canLookup && matchingRate === null;
     const [error, setError] = useState('');
 
     // Start from the expense being edited, or from the defaults.
     useEffect(() => {
         if (!open) return;
         setError('');
-        manualRate.current = Boolean(expense);
         if (expense) {
             setTitle(expense.title); setAmount(String(expense.amount)); setCurrency(expense.currency); setDate(expense.date); setCategory(expense.category);
             setPaidBy(expense.paidBy); setExcludeFromAnalytics(expense.excludeFromAnalytics); setMode(expense.split.mode); setAmong(expense.split.among);
             setShares(Object.fromEntries(Object.entries(expense.split.shares || {}).map(([k, v]) => [k, String(v)])));
-            setRate(String(expense.rate)); setRateNote('The rate this expense was saved with.');
+            setRateEntry({
+                key: rateKey(expense.date, expense.currency, ledger),
+                value: String(expense.rate),
+                source: 'saved',
+                note: 'The rate this expense was saved with.',
+            });
         } else {
             setTitle(''); setAmount(''); setCurrency(defaults.currency || ledger); setDate(defaults.date || today()); setCategory('Food');
             setPaidBy(defaults.paidBy && ids.includes(defaults.paidBy) ? defaults.paidBy : ids[0] || ''); setExcludeFromAnalytics(undefined); setMode('equal'); setAmong(defaultAmong); setShares({});
-            setRate('1'); setRateNote('');
+            setRateEntry(null);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, expense?.id]);
 
-    // The day's rate, unless the person has set one by hand.
     useEffect(() => {
-        if (!open) return;
-        const code = currency.trim().toUpperCase();
-        if (code === ledger.toUpperCase()) { setRate('1'); setRateNote(''); manualRate.current = false; return; }
-        if (code.length !== 3 || manualRate.current) return;
-        let live = true;
-        setRateBusy(true);
-        getRate(date, code, ledger)
-            .then(r => { if (live) { setRate(String(Number(r.rate.toPrecision(6)))); setRateNote(`The European Central Bank rate for ${formatDate(r.date, 'short-with-year')}.`); } })
-            .catch(e => { if (live) setRateNote(errorMessage(e, 'No rate came back. Enter one by hand.')); })
-            .finally(() => { if (live) setRateBusy(false); });
-        return () => { live = false; };
-    }, [open, currency, date, ledger]);
+        if (!open || !canLookup || skipLookup) return;
+        let active = true;
+        const setLookup = (value: string, note: string) => {
+            if (!active) return;
+            setRateEntry(current => current?.key === key && current.source === 'manual'
+                ? current
+                : { key, value, note, source: 'lookup' });
+        };
+        getRate(date, code, ledger).then(
+            result => setLookup(String(result.rate), `Frankfurter reference rate for ${formatDate(result.date, 'short-with-year')}.`),
+            error => setLookup('', errorMessage(error, 'No rate came back. Enter one by hand.')),
+        );
+        return () => { active = false; };
+    }, [open, canLookup, skipLookup, key, date, code, ledger]);
 
     const amountNum = parseFloat(amount.replace(',', '.'));
-    const rateNum = parseFloat(rate.replace(',', '.'));
+    const rateNum = foreign ? Number(matchingRate?.value.trim().replace(',', '.') || NaN) : 1;
     const draft = useMemo(() => ({
         amount: amountNum, currency: currency.trim().toUpperCase(), rate: rateNum, paidBy, date,
         split: { mode, among, shares: mode === 'custom' ? Object.fromEntries(among.map(id => [id, parseFloat((shares[id] || '').replace(',', '.')) || 0])) : undefined },
     }), [amountNum, currency, rateNum, paidBy, date, mode, among, shares]);
     const check = checkExpense(draft);
     const assigned = among.reduce((n, id) => n + (draft.split.shares?.[id] || 0), 0);
-    const foreign = draft.currency !== ledger.toUpperCase();
 
     const toggle = (id: string) => setAmong(list => (list.includes(id) ? list.filter(x => x !== id) : ids.filter(x => list.includes(x) || x === id)));
 
@@ -150,24 +168,24 @@ export const ExpenseSheet: React.FC<{
                     <RpField label="Currency">
                         {id => (
                             <>
-                                <input id={id} list="expense-currencies" value={currency} maxLength={3} onChange={e => { manualRate.current = false; setCurrency(e.target.value.toUpperCase()); }} className={cn(RP_FIELD, 'uppercase')} />
+                                <input id={id} list="expense-currencies" value={currency} maxLength={3} onChange={e => { const next = e.target.value.toUpperCase(); if (next !== currency) { setRateEntry(null); setCurrency(next); } }} className={cn(RP_FIELD, 'uppercase')} />
                                 <datalist id="expense-currencies">{COMMON_CURRENCIES.map(c => <option key={c} value={c} />)}</datalist>
                             </>
                         )}
                     </RpField>
                 </div>
-                <RpField label="Date">{id => <RpDatePicker label="Date" id={id} value={date} onChange={v => { manualRate.current = false; setDate(v); }} />}</RpField>
+                <RpField label="Date">{id => <RpDatePicker label="Date" id={id} value={date} onChange={v => { if (v !== date) { setRateEntry(null); setDate(v); } }} />}</RpField>
 
                 {foreign ? (
                     <RpSection title={`Rate to ${ledger}`}>
                         <div className="flex flex-col gap-2 py-1">
                             <div className="flex items-center gap-3">
                                 <label htmlFor="expense-rate" className="sr-only">Exchange rate, {ledger} for one {draft.currency}</label>
-                                <input id="expense-rate" inputMode="decimal" value={rate} onChange={e => { manualRate.current = true; setRate(e.target.value); }} className={cn(RP_FIELD, 'rp-tabular max-w-[9rem]')} />
+                                <input id="expense-rate" inputMode="decimal" value={matchingRate?.value ?? ''} onChange={e => setRateEntry({ key, source: 'manual', value: e.target.value })} className={cn(RP_FIELD, 'rp-tabular max-w-[9rem]')} />
                                 <span className="text-sm text-rp-muted" aria-live="polite">{rateBusy ? 'Looking up the rate...' : amountNum > 0 && rateNum > 0 ? `= ${formatMoney(amountNum * rateNum, ledger)}` : ''}</span>
                             </div>
-                            {rateNote ? <p className="text-xs text-rp-muted">{rateNote}</p> : null}
-                            {manualRate.current && !expense ? <button type="button" onClick={() => { manualRate.current = false; setCurrency(c => c + ''); setDate(d => d + ''); }} className="self-start text-xs font-medium text-rp-muted underline-offset-4 hover:underline">Use the day's rate again</button> : null}
+                            {matchingRate?.note ? <p role="status" className="text-xs text-rp-muted">{matchingRate.note}</p> : null}
+                            {matchingRate?.source === 'manual' ? <button type="button" onClick={() => setRateEntry(null)} className="self-start text-xs font-medium text-rp-muted underline-offset-4 hover:underline">Use the day's rate again</button> : null}
                         </div>
                     </RpSection>
                 ) : null}

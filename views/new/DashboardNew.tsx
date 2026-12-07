@@ -5,6 +5,7 @@ import { useDashboardData } from '../../hooks/useDashboardData';
 import { WidgetGrid, type WidgetGridItem, type WidgetLayoutItem } from '../../components/kokonutui/bento-grid';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
+import { SharedTravelSheet } from '../../components/new/dashboard/SharedTravelSheet';
 import { HiddenWidgets } from '../../components/new/dashboard/HiddenWidgets';
 import { YearReview } from '../../components/new/dashboard/YearReview';
 import { reviewYears } from '../../utils/yearReview';
@@ -139,6 +140,8 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
     const [hidden, setHidden] = useState<string[]>(() => readHidden(userId));
     const [editing, setEditing] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
+    const [sharedDatesOpen, setSharedDatesOpen] = useState(false);
+    const openSharedDates = useCallback(() => setSharedDatesOpen(true), []);
 
     // The grid only knows the visible widgets; hidden ones keep their place and size at the end.
     const changeLayout = useCallback((next: WidgetLayoutItem[]) => {
@@ -223,14 +226,14 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
         {
             id: 'wherenext', title: 'Where next?', icon: <WidgetIcon icon={Compass} />, defaultSpan: 3, rows: 4, narrowRows: 4, interactive: true,
             onOpen: () => openPage('/atlas'), openLabel: 'Open Atlas',
-            render: () => <WhereNextWidget data={data} />,
+            render: () => <WhereNextWidget data={data} onSharedDates={openSharedDates} />,
         },
         {
             id: 'recent', title: 'Recent trips', icon: <WidgetIcon icon={ClockCounterClockwise} />, defaultSpan: 6, rows: span => (span >= 5 ? 2 : 4), narrowRows: 3,
             onOpen: () => openPage('/trips'), openLabel: 'Open Trips',
             render: size => <RecentWidget data={data} size={size} onTripClick={openTrip} />,
         },
-    ], [data, nextTrip, member, leave, year, openTrip, onMemberClick, mobile]);
+    ], [data, nextTrip, member, leave, year, openTrip, onMemberClick, mobile, openSharedDates]);
 
     const hiddenWidgets = hidden.flatMap(id => { const item = items.find(i => i.id === id); return item ? [{ id, title: item.title }] : []; });
     // Where focus goes when the tray goes away: the Edit/Done button of the tool bar.
@@ -282,6 +285,7 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
                         </div>
                         <div className="flex flex-wrap gap-2">
                             <button type="button" onClick={() => openPage('/trips?new=1')} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-on-mustard px-5 text-sm font-medium text-rp-mustard outline-none focus-visible:ring-2 focus-visible:ring-rp-on-mustard focus-visible:ring-offset-2 focus-visible:ring-offset-rp-mustard"><Plus size={16} aria-hidden />Plan a trip</button>
+                            <button type="button" onClick={openSharedDates} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-on-mustard/10 px-5 text-sm font-medium outline-none hover:bg-rp-on-mustard/15 focus-visible:ring-2 focus-visible:ring-rp-on-mustard focus-visible:ring-offset-2 focus-visible:ring-offset-rp-mustard"><SunHorizon size={16} aria-hidden />Shared dates</button>
                             <button type="button" onClick={() => openPage('/atlas')} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-on-mustard/10 px-5 text-sm font-medium outline-none hover:bg-rp-on-mustard/15 focus-visible:ring-2 focus-visible:ring-rp-on-mustard"><Globe size={16} aria-hidden />Add places</button>
                             <button type="button" onClick={() => openPage('/flights')} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-on-mustard/10 px-5 text-sm font-medium outline-none hover:bg-rp-on-mustard/15 focus-visible:ring-2 focus-visible:ring-rp-on-mustard"><Airplane size={16} aria-hidden />Log a flight</button>
                         </div>
@@ -299,6 +303,7 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
                     </div>
                 )}
             </div>
+            {sharedDatesOpen && <SharedTravelSheet data={data} onClose={() => setSharedDatesOpen(false)} />}
             <YearReview open={reviewOpen} onClose={() => setReviewOpen(false)} trips={data.trips} legs={data.legs} today={data.today} users={data.users} types={data.types} />
         </div>
     );
