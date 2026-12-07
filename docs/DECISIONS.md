@@ -12,7 +12,6 @@ _Nothing open._
 
 ## Decided
 
-<<<<<<< HEAD
 ### D-17 Places: one shared identity, personal saved places
 - **Context:** roadmap WG-03. Trip items, Studio places, Atlas entries and map pins each kept their own name and
   coordinates, so one real place appeared many times with nothing joining them.
@@ -28,8 +27,6 @@ _Nothing open._
   alias similarity, category and locality decide `same` / `maybe` / `different`. Nothing merges on its own; a merge
   is explicit, keeps the merged place (`mergedInto`) so links resolve, and is undone with unmerge.
 
-=======
->>>>>>> origin/main
 ### D-16 Spatial queries: plain PostgreSQL or PostGIS
 - **Context:** roadmap WG-02. Places, discovery, route corridors and the regional Atlas will need location queries
   on the server; there are none today. Measured in [SPATIAL_EVALUATION.md](SPATIAL_EVALUATION.md) with
