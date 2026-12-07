@@ -64,6 +64,13 @@ export async function localInstall(id: string) {
     writeJson(INSTALLED_KEY, { ...installed(), [id]: { version: doc.pack.version, installedAt: new Date().toISOString() } });
 }
 
+export async function localExport(id: string): Promise<PackDocument> {
+    if (!installed()[id]) throw new Error('Pack not installed');
+    const doc = await loadPack(id);
+    if (!doc) throw new Error('No bundled pack with that id');
+    return doc;
+}
+
 export async function localRemove(id: string) {
     const next = installed();
     delete next[id];
@@ -123,6 +130,7 @@ export async function localPlace(id: string, brief?: StudioBrief): Promise<Studi
         seasons,
         sources: core.sourcesUsedBy(place, seasons, p.pack.sources),
         pack: { id: p.pack.id, version: p.pack.version },
+        countryCode: p.destinations.find(d => d.id === place.destinationId)?.countryCode ?? null,
     };
 }
 

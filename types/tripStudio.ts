@@ -42,6 +42,8 @@ export interface StudioPlaceDetail {
     seasons: Season[];
     sources: PackSource[];
     pack: { id: string; version: string | null } | null;
+    /** The country of the place's destination (for travel advice and "Read more" searches). */
+    countryCode?: string | null;
 }
 
 /** What the person is planning around: a month of a year, or dates. Empty means "any time". */
@@ -97,3 +99,37 @@ export interface StudioPlaceQuery {
     offset?: number;
     brief?: StudioBrief;
 }
+
+/** Trip Studio phase 4: an outside source of live place details (backend_files/tripStudio/providersCore.mjs). */
+export type StudioProviderId = 'tripadvisor' | 'google' | 'wikipedia' | 'osm' | 'commons';
+
+export interface StudioProvider {
+    id: StudioProviderId; name: string; kind: 'commercial' | 'open'; configured: boolean; needsKey: boolean;
+    offers: string[]; storage: string; credit: string; terms: string; signup: string | null; notes: string;
+}
+
+/** One source's live details for one place. Absent facts are null (unknown); sources are never merged. */
+export interface StudioLiveDetails {
+    provider: StudioProviderId; name: string | null; url: string | null; rating: number | null; reviewCount: number | null;
+    ratingImage: string | null; ranking: string | null; priceLevel: string | null; hours: string[] | null; openNow: boolean | null;
+    status: string | null; website: string | null; summary: string | null; asOf: string | null;
+    facts?: { label: string; value: string }[] | null; checked?: string | null;
+    photos?: { file: string; thumb: string; url: string; author: string; license: string; ratio: number | null }[] | null;
+}
+
+export interface StudioLiveResult {
+    provider: StudioProviderId; name: string; credit: string;
+    status: 'ok' | 'no-match' | 'not-configured' | 'error';
+    message?: string; details?: StudioLiveDetails;
+}
+
+/** No-key open sources (backend_files/tripStudio/openSourcesCore.mjs). */
+export interface StudioSourceCredit { name: string; credit: string; url: string }
+export interface StudioGuide { title: string | null; url: string; lead: string | null; sections: { title: string; text: string }[] }
+export interface StudioAdvice {
+    source: 'fcdo' | 'us-state'; title: string | null; url: string | null; level: number | null; updated: string | null;
+    alerts?: string[]; change?: string | null; label?: string | null; summary?: string | null;
+}
+export interface StudioForecastDay { date: string; tmax: number | null; tmin: number | null; precipMm: number | null; precipChance: number | null; code: number | null; label: string | null }
+export interface StudioTransitJourney { minutes: number; transfers: number; modes: string[]; lines: string[]; departure: string | null; arrival: string | null }
+export interface StudioTransitLeg { id: string; status: 'ok' | 'none' | 'limit' | 'error' | 'invalid'; journey?: StudioTransitJourney | null }

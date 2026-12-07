@@ -29,6 +29,8 @@ const registerMapAreaRoutes = require('./mapAreas');
 const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
+const { registerProviderRoutes: registerStudioProviderRoutes } = require('./tripStudio/providers');
+const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
 const createInitDb = require('./dbSchema');
 const fxRates = require('./fxRates');
@@ -201,7 +203,7 @@ function toPublicUser(user) {
 }
 
 // Paid third-party API keys never leave the server in backups (decision C-5).
-const SECRET_SETTING_KEYS_LOWER = new Set(['aviationstackapikey', 'aerodataboxapikey', 'openaipapikey', 'stravaclientsecret']);
+const SECRET_SETTING_KEYS_LOWER = new Set(['aviationstackapikey', 'aerodataboxapikey', 'openaipapikey', 'stravaclientsecret', 'tripadvisorapikey', 'googleplacesapikey']);
 
 function removeSensitiveData(obj) {
     if (obj === null || obj === undefined) {
@@ -975,6 +977,13 @@ const { activeJobs, runBackgroundJob } = registerJobRoutes(app, {
 
 // Trip Studio (D-13): destination packs, the catalog read API and personal drafts. See tripStudio/routes.js.
 const studio = registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction: store.withTransaction, runBackgroundJob, HttpError, routeService });
+// No-key open sources: Wikivoyage, travel advice, forecasts, public transport (tripStudio/openSources.js).
+const studioOpen = registerStudioOpenRoutes(app, { pool, sendError, BoundedMap });
+// Phase 4: live place details from Tripadvisor, Google Maps and Wikipedia (tripStudio/providers.js).
+registerStudioProviderRoutes(app, {
+    pool, sendError, workspaceSecret, readWorkspaceSettings, BoundedMap, open: studioOpen,
+    readPlace: async (id) => (await pool.query("SELECT data FROM catalog_entities WHERE kind = 'place' AND id = $1", [String(id)])).rows[0]?.data || null,
+});
 app.get('/api/studio/drafts', store.getResources('studio_drafts'));
 app.post('/api/studio/drafts', store.createResource('studio_drafts'));
 app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));

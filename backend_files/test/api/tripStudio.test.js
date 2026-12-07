@@ -108,6 +108,76 @@ test('bad uploads are refused and the last good version stays', async () => {
     assert.equal((await srv.api('GET', '/api/studio/places?pack=tp&all=1', { token: member.token })).json.total, 5);
 });
 
+test('an installed pack exports as a pack file that installs again (admins only)', async () => {
+    assert.equal((await srv.api('GET', '/api/studio/packs/tp/export', { token: admin.token })).status, 404);
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    assert.equal((await srv.api('GET', '/api/studio/packs/tp/export', { token: member.token })).status, 403);
+    const res = await srv.api('GET', '/api/studio/packs/tp/export', { token: admin.token });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get('content-disposition'), /attachment; filename="tp-2026\.01\.01\.json"/);
+    const original = studioPack();
+    const doc = res.json;
+    const ids = (list) => list.map(r => r.id).sort();
+    assert.equal(doc.format, original.format);
+    assert.deepEqual(doc.pack.sources, original.pack.sources);
+    assert.deepEqual(doc.places.map(p => p.id), ids(original.places));
+    assert.deepEqual(doc.places.find(p => p.id === 'tp:harbour:museum'), original.places.find(p => p.id === 'tp:harbour:museum'));
+    assert.equal(doc.destinations.length, original.destinations.length);
+    // The file round-trips: removed, then uploaded again, it serves the same places.
+    assert.equal((await srv.api('DELETE', '/api/studio/packs/tp', { token: admin.token })).status, 200);
+    assert.equal((await installUpload(doc)).status, 'Completed');
+    assert.equal((await srv.api('GET', '/api/studio/places?pack=tp&all=1', { token: member.token })).json.total, original.places.length);
+});
+
+test('pack credits name each source licence and every image author', async () => {
+    const { packCredits, packFromCatalog, validatePack } = await import('../../tripStudio/packCore.mjs');
+    const doc = studioPack();
+    doc.places[0].image = { file: 'Harbour view.jpg', author: 'A. Tester', license: 'CC BY-SA 4.0', ratio: 1.5 };
+    const text = packCredits(doc);
+    assert.match(text, /Test editors \(https:\/\/example\.org\/\)\. Licence: editorial\. Retrieved 2026-01-01\./);
+    assert.match(text, /Harbour view\.jpg: A\. Tester, CC BY-SA 4\.0 \(https:\/\/commons\.wikimedia\.org\/wiki\/File:Harbour_view\.jpg\)/);
+    // Rebuilding from a manifest keeps a valid document.
+    const { manifest } = validatePack(doc);
+    assert.equal(validatePack(packFromCatalog(manifest, doc)).ok, true);
+});
+
+test('live details: sources listed without keys, nothing paid called until a key is set, keys stay masked', async () => {
+    const providers = (await srv.api('GET', '/api/studio/providers', { token: member.token })).json.providers;
+    assert.deepEqual(providers.map(p => [p.id, p.configured, p.needsKey]), [['tripadvisor', false, true], ['google', false, true], ['wikipedia', true, false], ['osm', true, false], ['commons', true, false]]);
+    assert.ok(providers.every(p => p.storage && p.credit), 'each source says what is kept and how it is credited');
+    assert.equal((await srv.api('GET', '/api/studio/places/tp:nope/live', { token: member.token })).status, 404);
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    const live = await srv.api('GET', '/api/studio/places/tp:harbour:museum/live?providers=tripadvisor,google,wikipedia', { token: member.token });
+    assert.equal(live.status, 200);
+    assert.equal(live.headers.get('x-robots-tag'), 'noindex');
+    assert.deepEqual(live.json.results.map(r => [r.provider, r.status]), [['tripadvisor', 'not-configured'], ['google', 'not-configured'], ['wikipedia', 'no-match']]);
+    // The placeholder key: saved by an admin, held by the server, shown to nobody.
+    await srv.api('PATCH', '/api/settings', { token: admin.token, body: { tripadvisorApiKey: 'ta-made-up-key' } });
+    const s = (await srv.api('GET', '/api/settings', { token: admin.token })).json;
+    assert.equal(s.tripadvisorApiKey, '••••••••');
+    assert.equal(s.configuredKeys.tripadvisorApiKey, true);
+    assert.equal(s.configuredKeys.googlePlacesApiKey, false);
+    assert.equal((await srv.api('GET', '/api/studio/providers', { token: member.token })).json.providers[0].configured, true);
+    assert.equal((await srv.api('POST', '/api/integrations/test-key/tripadvisor', { token: member.token })).status, 403);
+    const noGoogle = (await srv.api('POST', '/api/integrations/test-key/google', { token: admin.token })).json;
+    assert.equal(noGoogle.success, false);
+    assert.match(noGoogle.message, /No key/);
+});
+
+test('open sources: inputs are checked before anything is fetched', async () => {
+    assert.equal((await srv.api('GET', '/api/studio/advice/JP')).status, 401);
+    assert.equal((await srv.api('GET', '/api/studio/advice/japan', { token: member.token })).status, 400);
+    assert.equal((await srv.api('GET', '/api/studio/destinations/tp:nowhere/guide', { token: member.token })).status, 404);
+    assert.equal((await srv.api('GET', '/api/studio/destinations/tp:nowhere/forecast', { token: member.token })).status, 404);
+    const bad = await srv.api('POST', '/api/studio/transit', { token: member.token, body: { legs: [
+        { id: 'a', from: { lat: 95, lon: 0 }, to: { lat: 1, lon: 1 }, date: '2027-04-01' },
+        { id: 'b', from: { lat: 1, lon: 1 }, to: { lat: 2, lon: 2 }, date: 'soon' },
+    ] } });
+    assert.equal(bad.status, 200);
+    assert.deepEqual(bad.json.legs.map(l => [l.id, l.status]), [['a', 'invalid'], ['b', 'invalid']]);
+    assert.equal(bad.json.source.name, 'Transitous');
+});
+
 test('removing a pack removes its catalog rows and nothing else', async () => {
     assert.equal((await installUpload(studioPack())).status, 'Completed');
     const draft = await srv.api('POST', '/api/studio/drafts', { token: member.token, body: { id: 'd1', name: 'Harbour weekend', packId: 'tp', items: [{ placeId: 'tp:harbour:museum', state: 'must' }] } });

@@ -1,0 +1,17 @@
+{
+  "$comment": "Editor's picks: hand-picked articles shown as links on a destination (`destinations`) or place (`places`, by curated id). Each link was opened and its title checked on the date below; nothing from the article is copied into the pack.",
+  "checked": "2026-12-07",
+  "destinations": {
+    "beirut": [
+      { "site": "Lonely Planet", "title": "A First-Time Guide to Lebanon", "url": "https://www.lonelyplanet.com/articles/first-time-guide-to-lebanon" }
+    ],
+    "byblos": [
+      { "site": "Atlas Obscura", "title": "Byblos Archaeological Site", "url": "https://www.atlasobscura.com/places/byblos-archaeological-site" },
+      { "site": "Lonely Planet", "title": "A First-Time Guide to Lebanon", "url": "https://www.lonelyplanet.com/articles/first-time-guide-to-lebanon" }
+    ],
+    "baalbek": [
+      { "site": "Lonely Planet", "title": "A First-Time Guide to Lebanon", "url": "https://www.lonelyplanet.com/articles/first-time-guide-to-lebanon" }
+    ]
+  },
+  "places": {}
+}

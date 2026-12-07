@@ -128,6 +128,18 @@ const checkSources = (list, path, sourceIds, errors) => {
     });
 };
 
+/** Editor's picks: a few articles elsewhere worth reading about a destination or place (links only, nothing copied). */
+const checkPicks = (picks, path, errors) => {
+    if (picks === undefined) return;
+    if (!Array.isArray(picks) || picks.length > 5) { errors.push(`${path}: up to 5 { site, title, url }`); return; }
+    picks.forEach((k, i) => {
+        if (!isObj(k)) { errors.push(`${path}[${i}]: object required`); return; }
+        text(k.site, `${path}[${i}].site`, errors, { required: true, max: 60 });
+        text(k.title, `${path}[${i}].title`, errors, { required: true, max: 160 });
+        if (!isSafePublicUrl(k.url) || !String(k.url).startsWith('https://')) errors.push(`${path}[${i}].url: public https URL`);
+    });
+};
+
 const checkImage = (img, path, errors) => {
     if (img === undefined || img === null) return;
     if (!isObj(img)) { errors.push(`${path}: must be an object`); return; }
@@ -259,6 +271,7 @@ export const validatePack = (doc, { byteLength } = {}) => {
         if (d.wikidata !== undefined && d.wikidata !== null && !QID.test(d.wikidata)) errors.push(`${p}.wikidata: Q-id`);
         checkImage(d.image, `${p}.image`, errors);
         if (d.links !== undefined && (!Array.isArray(d.links) || d.links.some(l => !isObj(l) || !isStr(l.label, 80) || !isSafePublicUrl(l.url)))) errors.push(`${p}.links: { label, url } with public URLs`);
+        checkPicks(d.picks, `${p}.picks`, errors);
         checkSources(d.sources, `${p}.sources`, sourceIds, errors);
     });
 
@@ -320,6 +333,7 @@ export const validatePack = (doc, { byteLength } = {}) => {
         if (r.heritage !== undefined && (!Array.isArray(r.heritage) || r.heritage.length > 12)) errors.push(`${p}.heritage: list`);
         else (r.heritage || []).forEach((h, k) => text(h, `${p}.heritage[${k}]`, errors, { max: 120 }));
         if (r.website !== undefined && r.website !== null && !isSafePublicUrl(r.website)) errors.push(`${p}.website: must be a public http(s) URL`);
+        checkPicks(r.picks, `${p}.picks`, errors);
         if (r.wikidata !== undefined && r.wikidata !== null && !QID.test(r.wikidata)) errors.push(`${p}.wikidata: Q-id`);
         checkImage(r.image, `${p}.image`, errors);
         checkSources(r.sources, `${p}.sources`, sourceIds, errors);
@@ -590,4 +604,50 @@ export const sourcesUsedBy = (place, seasons, packSources) => {
     if (place.openingHours?.source) used.add(place.openingHours.source);
     for (const s of seasons) for (const src of s.sources || []) used.add(src.id);
     return (packSources || []).filter(s => used.has(s.id));
+};
+
+const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/**
+ * An installed pack as a pack file again, from its stored manifest and records: what an admin downloads to keep, move
+ * to another WanderGrid or check. Records come back sorted by id (the store keeps no order); the result re-installs.
+ */
+export const packFromCatalog = (manifest, { destinations = [], places = [], seasons = [], climate = [] } = {}) => {
+    const pack = {
+        id: manifest.id, version: manifest.version, title: manifest.title,
+        ...(manifest.description ? { description: manifest.description } : {}),
+        countries: manifest.countries,
+        ...(Array.isArray(manifest.travel) && manifest.travel.length ? { travel: manifest.travel } : {}),
+        coverage: manifest.coverage, sources: manifest.sources,
+        ...(manifest.builtAt ? { builtAt: manifest.builtAt } : {}),
+    };
+    return {
+        format: PACK_FORMAT, schema_version: manifest.schemaVersion || `${PACK_MAJOR}.0.0`, pack,
+        destinations: [...destinations].sort(byId), places: [...places].sort(byId), seasons: [...seasons].sort(byId),
+        climate: [...climate].sort((a, b) => (a.destinationId < b.destinationId ? -1 : a.destinationId > b.destinationId ? 1 : 0)),
+    };
+};
+
+/**
+ * Plain-text credits for a pack file: each source with its licence and attribution, then every image with its author
+ * and licence. Shipped next to an exported pack so the attributions the licences ask for travel with the data.
+ */
+export const packCredits = (doc) => {
+    const p = doc.pack;
+    const lines = [`${p.title} destination pack, version ${p.version}`, ''];
+    lines.push('Sources');
+    for (const s of p.sources || []) {
+        lines.push(`- ${s.name} (${s.url}). Licence: ${s.license}.${s.retrieved ? ` Retrieved ${s.retrieved}.` : ''}`);
+        if (s.attribution) lines.push(`  ${s.attribution}`);
+    }
+    const images = [];
+    const seen = new Set();
+    for (const r of [...(doc.destinations || []), ...(doc.places || [])]) {
+        const im = r.image;
+        if (!im?.file || seen.has(im.file)) continue;
+        seen.add(im.file);
+        images.push(`- ${im.file}: ${im.credit || im.author || 'author not recorded'}, ${im.license} (${commonsPageUrl(im.file)})`);
+    }
+    if (images.length) lines.push('', `Images (Wikimedia Commons, ${images.length})`, ...images);
+    return `${lines.join('\n')}\n`;
 };

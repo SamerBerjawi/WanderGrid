@@ -118,6 +118,13 @@ CREATE TABLE IF NOT EXISTS catalog_entities (
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+CREATE TABLE IF NOT EXISTS catalog_links (
+  place_id TEXT NOT NULL,
+  provider TEXT NOT NULL,
+  external_id TEXT,
+  checked_at TEXT NOT NULL, PRIMARY KEY (place_id, provider)
+);
+
 -- Indexes
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users ((LOWER(data->>'email'))) WHERE (data->>'email' IS NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_users_calendar_token ON users ((data->>'calendarToken')) WHERE (data->>'calendarToken' IS NOT NULL);

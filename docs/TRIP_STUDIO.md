@@ -113,6 +113,11 @@ address or `localhost`, records without a source, images without a licence or wi
 (CC0, public domain, CC BY, CC BY-SA, by version), and season windows whose dates do not exist.
 Warnings (install still possible): places without coordinates, destinations without a climate row, unknown categories.
 
+Optional field `picks` on a destination or place (Editor's picks): up to 5 `{ "site", "title", "url" }` links to
+articles elsewhere, `https:` only, no markup. Links only: nothing from the article is copied. The builder reads them
+from `tools/trip-studio/<country>/picks.json` (by curated id); each link was opened and its title checked on the
+file's `checked` date.
+
 Optional manifest field `pack.travel` (added with the Lebanon pack): the ways of travel between stays the planner
 offers, some of `["rail", "road"]`; absent means both. A pack with `["road"]` hides the train choice and plans every leg
 by car whatever the draft's brief says (`planResponse` option `travelModes`).
@@ -138,6 +143,13 @@ by car whatever the draft's brief says (`planResponse` option `travelModes`).
 | `GET /api/studio/packs` | member | Bundled and installed packs with status (`not-installed`, `importing`, `ready`, `stale`, `failed`), version, counts, sources, last error |
 | `POST /api/studio/packs/:id/install` | admin | Installs the bundled pack as a background job (202 + `jobId`) |
 | `POST /api/studio/packs/upload` | admin | Installs an uploaded pack file (JSON, ≤ 8 MB) as a job |
+| `GET /api/studio/packs/:id/export` | admin | The installed pack as a pack file (attachment `<id>-<version>.json`), rebuilt from its rows and validated; re-installable by upload |
+| `GET /api/studio/providers` | member | Phase 4: the outside sources, whether each is set up (never the key), what it offers, what is kept and its credit |
+| `GET /api/studio/places/:id/live` | member | Phase 4: each source's live details for one place, side by side (`ok`, `no-match`, `not-configured`, `error`); 60 a member an hour; `no-store`, `noindex` |
+| `GET /api/studio/destinations/:id/guide` | member | The destination's Wikivoyage lead and section headings (D-15); `guide: null` when there is none |
+| `GET /api/studio/destinations/:id/forecast` | member | 16 days' forecast at the destination (Open-Meteo); `forecast: null` when unreachable |
+| `GET /api/studio/advice/:country` | member | The UK (FCDO) and US (State Department) travel advice for an ISO country code |
+| `POST /api/studio/transit` | member | Public transport for up to 12 legs `{ id, from, to, date }` (Transitous), each `ok`, `none`, `invalid`, `limit` or `error` |
 | `DELETE /api/studio/packs/:id` | admin | Removes a pack's catalog rows. Trips and drafts keep working (they hold names and ids, not catalog rows) |
 | `GET /api/studio/destinations?pack=&q=&tags=&kind=&month=` | member | Destination summaries with season fit for the month |
 | `GET /api/studio/places?destination=&q=&cats=&setting=&maxMinutes=&priority=&month=&date=&inSeason=&limit=&offset=` | member | A page (≤ 60) of places with season status; full catalog never sent |
@@ -155,8 +167,8 @@ local mode), through the same `packCore.mjs` functions.
 | --- | --- | --- | --- |
 | 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **Done** (PR 154, 2026-12-07) |
 | 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **Done** (section 9): planner (PR 155), routed transfers and Atlas visits |
-| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | **Commit and re-open on this branch** (section 10); catalog admin refresh/export, image cache and the accessibility pass later |
-| 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
+| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | **Done** (section 10): commit and re-open, made trips carry the pack's coordinates, pack export with credits, accessibility and speed pass. The optional image cache is deferred (images stay lazy links to Wikimedia) |
+| 4 Live details from outside sources | Source registry (what each offers, its key, what its terms let us keep, its credit), Settings > Integrations keys, Tripadvisor and Google Maps with real keys, Wikipedia without one; ids-only storage, attribution, no mixing of ratings | Works with real keys or says clearly that a key is missing; contract tests on made-up answers | **Built** (section 11, D-14). Viator left out for now (Samer, 2026-12-07); the Tripadvisor key is a placeholder until it is issued |
 | 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
 
 ### Phase 1 exit checklist
@@ -233,6 +245,11 @@ state: must do, saved, skipped) and its nearby destinations with the straight-li
 - Backup: drafts are included; catalog rows are not (reinstall from the pack). Restoring a backup on an instance
   without the pack leaves drafts readable and shows "pack not installed".
 - Removing a pack never touches trips or drafts.
+- Export (admins, Destination packs sheet): **Pack file** downloads the installed pack rebuilt from its stored rows
+  (`GET /api/studio/packs/:id/export`, `packFromCatalog`), validated before it leaves, records sorted by id; it installs
+  again with **Upload a pack file** on any WanderGrid. **Credits** downloads a text file (`packCredits`) with each
+  source, its licence, attribution and retrieval date, then every image with its author, licence and Commons page, so
+  the attributions travel with the data. **Update** shows when the app ships a newer version of an installed pack.
 
 ## 9. Planner (phase 2)
 
@@ -307,4 +324,75 @@ and saves in one atomic write (with undo on the trip pages). Nothing new stores 
   proposed Train (or Personal Car) legs with the time's source in the notes; day trips → a round-trip leg and a day-trip
   plan. The trip's notes name the pack and version and say that times are estimates.
 - Nothing is booked, priced or timed: no costs, no clock times, no flights (the person adds those in the trip).
+- Coordinates: the interchange file carries none, so the import sheet gets the plan's places (`planPlaces`) and the
+  made trip takes the pack's coordinates for its stops, legs and activities (`withKnownPlaces`; anything that already
+  has coordinates keeps them). The trip map, the Route tab and routed legs then work without geocoding.
+- Checked on a made trip (2026-12-07): Trip (canvas and map), Itinerary, Route (routed legs), Bookings (legs Not booked,
+  Stay shortlist), Costs (empty, nothing priced) and Calendar (trip bar).
+- Accessibility and speed (2026-12-07, axe-core WCAG 2 AA on phone and desktop, keyboard walk): one main landmark per
+  page, every control named (leg buttons say which leg, date windows say their dates), season strips read as one image
+  with their months. A 90-place, 18-night plan renders on a phone in under 2 s with no task over 200 ms, after
+  `formatDate` stopped building a new date formatter on every call (it had taken most of the render time).
 
+## 11. Live details from outside sources (phase 4, D-14)
+
+A place sheet has **Live details**: one button, **Check live details**, asks the server for what outside sources say
+about that place now. Nothing is fetched until a member presses it (the paid sources bill per call), and nothing from
+the paid sources is stored. Packs stay the planner's only facts: live details never change a plan, a season or a sort.
+
+| Source | Key | What it shows | What is kept |
+| --- | --- | --- | --- |
+| Tripadvisor (Content API) | `tripadvisorApiKey` / `INTEGRATIONS_TRIPADVISOR_KEY` | Bubble rating (their image), review count, ranking with its month ("as of Dec 2026"), price level, hours, link to the listing | The Tripadvisor location id (their caching policy allows only that) |
+| Google Maps (Places API New) | `googlePlacesApiKey` / `INTEGRATIONS_GOOGLE_PLACES_KEY` | Rating, review count, open now, temporarily or permanently closed, price level, weekly hours, website, link to Google Maps | The place id (Google allows storing it) |
+| Wikipedia | none | The article's summary, for places whose pack record links an article | The summary, in server memory for 7 days (CC BY-SA 4.0, credited) |
+
+- Code: `backend_files/tripStudio/providersCore.mjs` (pure: registry, requests, matching, reading answers),
+  `providers.js` (fetching, `catalog_links`, routes), `components/new/studio/LiveDetails.tsx`.
+- Matching: the source is searched once by the place's name near its coordinates; a candidate is taken only when the
+  names share most words and it is close (same name within 5 km, most words within 1.5 km, some within 300 m).
+  Otherwise "no match", never a guess. The id (or "no match") goes to `catalog_links (place_id, provider,
+  external_id, checked_at)`; a match is reused for 90 days, a "no match" for 30.
+- Display: each source in its own block, in the registry's order, with its name, credit line and link back.
+  Ratings are never averaged, compared, merged or used to rank (Tripadvisor's terms forbid it, and they are on
+  different bases). Tripadvisor's bubbles are their own image from the answer, on white. Google results are not put
+  on the MapLibre map (Google allows its places only on a Google map).
+- Keys are server-held like the flight keys: saved in Settings > Integrations (shown as a mask) or set in the
+  environment; **Test** checks them (Tripadvisor: one search; Google: the free ids-only details call). Tripadvisor
+  keys can be restricted by domain or IP: calls come from the server, which sends `PUBLIC_URL` as the referer when set.
+- Sent to the sources: the place's name, coordinates and a language. Never a member, a draft or a trip.
+- Left out: Viator (for now), Foursquare (500 free calls, then billed per call, and no caching), review texts and
+  photos (extra billed calls and per-author credit rules). Local mode says "Needs the server".
+
+## 12. Open sources, Read more and Editor's picks (D-15)
+
+Sources that need no key, fetched by the server when a page shows them, kept in server memory only for the time in the
+table, and shown each with its credit and a link. Sent to them: a destination's or place's name, coordinates, a
+country code or a date; never a member, a draft or a trip. Code: `backend_files/tripStudio/openSourcesCore.mjs`
+(pure: registry, requests, readers, Read more), `openSources.js` (fetching, memory cache, routes),
+`components/new/studio/DestinationGuide.tsx`.
+
+| Source | Where | Kept | Terms |
+| --- | --- | --- | --- |
+| Wikivoyage (TextExtracts) | Destination: lead and section headings, link to the full guide | 7 days | CC BY-SA 4.0, credited |
+| Open-Meteo forecast | Destination: next 16 days, trip days outlined | 3 hours | CC BY 4.0, non-commercial free tier |
+| UK FCDO (GOV.UK content API) and US State Department advisories | Destination: official advice for its country, with date and link | 6 hours | Open Government Licence v3.0; US public domain |
+| Nager.Date | Planner: public holidays on plan days (the existing `/api/proxy/holidays`) | 1 day | MIT |
+| OpenStreetMap (Overpass) | Live details: the place's OSM object by its Wikidata id (hours, fee, wheelchair access) | 1 day | ODbL, credited |
+| Wikimedia Commons | Live details: up to 8 photos within 150 m, each with author and licence | 7 days | per file |
+| Transitous | Planner: public transport between stays (duration, changes, modes) | 1 day | open source routing; identifying User-Agent, under 720 plans a day (we cap at 300), link to transitous.org/sources |
+
+- Holidays and transit are hints next to the plan: they never change the planner's days or legs (D-13). A move more
+  than 60 days away is asked for a weekday two weeks from now ("on a weekday soon"), since timetables are not
+  published that far ahead.
+- **Read more** (destination and place sheet): links to a site search (DuckDuckGo `site:`) for the name and country,
+  in two groups. General: Lonely Planet, Rick Steves (European countries only), Atlas Obscura, Time Out, Culture Trip.
+  Blogs: Nomadic Matt, Earth Trekkers, Wanderlust. No request is made until a member opens a link.
+- **Editor's picks**: the pack's `picks` (section 3), shown above Read more.
+- Local mode shows Read more and Editor's picks only; the fetched sources need the server.
+
+### Several versions of one trip
+
+A saved draft can be duplicated (`duplicateDraft` in `utils/studioDraft.ts`) to compare itineraries: the copy is a new
+owner-only draft with the same pack, brief, destinations, choices, pins and own times, a new id and a "(copy)" name, and
+no `tripId`, so **Make a trip** from it makes a new trip. Trips keep their own **Duplicate**; a copy drops
+`plan.source.externalId`, so the original stays the one a re-import or a draft's re-commit updates.

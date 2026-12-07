@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
-import type { StudioBrief, StudioDraft } from '../../../types/tripStudio';
+import type { StudioBrief, StudioDraft, StudioTransitLeg } from '../../../types/tripStudio';
+import { fetchHolidays } from '../../../services/holidayCalendars';
 import type { DateWindow, PlanDay, PlanResponse, Pace } from '../../../backend_files/tripStudio/planCore.mjs';
 import { hoursText } from '../../../backend_files/tripStudio/planCore.mjs';
 import { studio } from '../../../services/tripStudio';
@@ -7,13 +8,13 @@ import { errorMessage } from '../../../services/toast';
 import { useLeaveRules } from '../../../hooks/useLeaveRules';
 import { RpChip } from '../ui';
 import { RpDatePicker } from '../DateFields';
-import { ArrowLeft, ArrowUpRight, BookmarkSimple, Clock, Suitcase, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
+import { ArrowLeft, ArrowUpRight, BookmarkSimple, Bus, Car, Clock, Suitcase, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
 import { MONTH_NAMES, totalNights } from '../../../utils/studioDraft';
 import { formatDate } from '../../../utils/formatters';
 import { cn } from '../../../utils/cn';
 import type { Trip, User } from '../../../types';
 import { dataService } from '../../../services/dataService';
-import { planToInterchange, studioExternalId } from '../../../utils/studioTrip';
+import { planPlaces, planToInterchange, studioExternalId, type KnownPlace } from '../../../utils/studioTrip';
 import type { TripImportResult } from '../trips/TripImportSheet';
 
 const StudioMap = lazy(() => import('./StudioMap'));
@@ -99,7 +100,7 @@ export const StudioPlanner: React.FC<{
     const plan = result?.plan;
 
     // Phase 3: the plan becomes a trip through the itinerary import (preview, merge into the same trip next time, undo).
-    const [making, setMaking] = useState<{ text: string; trips: Trip[] } | null>(null);
+    const [making, setMaking] = useState<{ text: string; trips: Trip[]; places: KnownPlace[] } | null>(null);
     const [trips, setTrips] = useState<Trip[] | null>(null);
     useEffect(() => { dataService.getTrips().then(t => setTrips(t || [])).catch(() => setTrips([])); }, []);
     const madeTrip = useMemo(() => (trips || []).find(t => t.plan?.source?.externalId === studioExternalId(draft.id) && !t.archived) || null, [trips, draft.id]);
@@ -107,7 +108,7 @@ export const StudioPlanner: React.FC<{
         if (!plan?.ok) return;
         const list = await dataService.getTrips().catch(() => trips || []);
         const doc = planToInterchange(draft, plan, { id: draft.packId, title: packTitle, version: result?.pack?.version ?? draft.packVersion ?? null }, new Date().toISOString());
-        setMaking({ text: JSON.stringify(doc), trips: list || [] });
+        setMaking({ text: JSON.stringify(doc), trips: list || [], places: planPlaces(plan) });
     };
     const made = (r: TripImportResult) => {
         setTrips(list => [r.trip, ...(list || []).filter(t => t.id !== r.trip.id)]);
@@ -124,6 +125,47 @@ export const StudioPlanner: React.FC<{
         onChange({ ...draft, transferTimes: hours == null ? rest : [...rest, { from, to, hours }] });
     };
     const chooseWindow = (w: DateWindow) => setBrief({ ...brief, start: w.start, end: undefined, nights: w.nights, month: Number(w.start.slice(5, 7)), year: Number(w.start.slice(0, 4)) });
+
+    // Public holidays in the destination's country on each plan day (Nager.Date; sites may close or be busy).
+    const [holidays, setHolidays] = useState<Map<string, string>>(new Map());
+    const holidayKey = plan?.ok ? [...new Set(plan.stays.flatMap(s => (s.countryCode ? [`${s.countryCode}:${s.from.slice(0, 4)}`, `${s.countryCode}:${s.to.slice(0, 4)}`] : [])))].sort().join(',') : '';
+    useEffect(() => {
+        if (!holidayKey) { setHolidays(new Map()); return; }
+        let live = true;
+        Promise.all(holidayKey.split(',').map(async k => {
+            const [cc, y] = k.split(':');
+            try { return (await fetchHolidays(cc, Number(y))).holidays.filter(h => !h.regional).map(h => [`${cc}:${h.date}`, h.name] as const); } catch { return []; }
+        })).then(list => { if (live) setHolidays(new Map(list.flat())); });
+        return () => { live = false; };
+    }, [holidayKey]);
+    const holidayOn = (date: string) => {
+        const stay = plan?.ok ? plan.stays.find(s => date >= s.from && date < s.to) || plan.stays[plan.stays.length - 1] : null;
+        return stay?.countryCode ? holidays.get(`${stay.countryCode}:${date}`) ?? null : null;
+    };
+
+    // Public transport between stays (Transitous), for the day of the move when it is near, else a weekday soon:
+    // timetables are published only a few weeks or months ahead.
+    const [transit, setTransit] = useState<Map<string, StudioTransitLeg & { typical: boolean }>>(new Map());
+    const transitLegs = useMemo(() => {
+        if (!plan?.ok || studio.isLocal()) return [];
+        const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
+        return plan.transfers.map(t => {
+            const a = plan.stays.find(s => s.destinationId === t.from);
+            const b = plan.stays.find(s => s.destinationId === t.to);
+            if (a?.lat == null || a.lon == null || b?.lat == null || b.lon == null) return null;
+            const typical = t.date > soon;
+            return { id: `${t.from}>${t.to}`, from: { lat: a.lat, lon: a.lon }, to: { lat: b.lat, lon: b.lon }, date: typical ? nextWeekday(14) : t.date, typical };
+        }).filter((x): x is NonNullable<typeof x> => x !== null);
+    }, [plan]);
+    const transitKey = JSON.stringify(transitLegs);
+    useEffect(() => {
+        if (!transitLegs.length) { setTransit(new Map()); return; }
+        let live = true;
+        studio.transit(transitLegs.map(({ typical: _t, ...l }) => l))
+            .then(r => { if (live && r) setTransit(new Map(r.legs.map(l => [l.id, { ...l, typical: !!transitLegs.find(x => x.id === l.id)?.typical }]))); })
+            .catch(() => undefined);
+        return () => { live = false; };
+    }, [transitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const ranked = useMemo(() => {
         const months = result?.months || [];
@@ -179,7 +221,7 @@ export const StudioPlanner: React.FC<{
                     <span className="w-full text-xs text-rp-muted sm:w-auto">Pace</span>
                     {(['relaxed', 'balanced', 'intensive'] as Pace[]).map(p => (
                         <RpChip key={p} selected={(brief.pace || 'balanced') === p} onClick={() => setBrief({ ...brief, pace: p })} className="shrink-0 whitespace-nowrap">
-                            {p[0].toUpperCase() + p.slice(1)} <span className="text-xs opacity-70">{PACE_HINT[p]}</span>
+                            {p[0].toUpperCase() + p.slice(1)} <span className="text-xs font-normal">{PACE_HINT[p]}</span>
                         </RpChip>
                     ))}
                 </div>
@@ -240,7 +282,7 @@ export const StudioPlanner: React.FC<{
                                                 <p className="text-sm font-medium text-rp-ink">{formatDate(w.start, 'weekday-short')} to {formatDate(w.end, 'weekday-short')}</p>
                                                 <p className="text-xs text-rp-muted">{w.reason}{w.inSeason.length ? `: ${w.inSeason.slice(0, 3).join(', ')}${w.inSeason.length > 3 ? '…' : ''}` : ''}</p>
                                             </div>
-                                            <button type="button" onClick={() => chooseWindow(w)} className={cn(PILL, brief.start === w.start ? 'bg-rp-green text-rp-on-ink' : 'bg-rp-ink text-rp-on-ink')}>{brief.start === w.start ? 'Chosen' : 'Use these dates'}</button>
+                                            <button type="button" onClick={() => chooseWindow(w)} aria-pressed={brief.start === w.start} aria-label={`${brief.start === w.start ? 'Chosen' : 'Use'} ${formatDate(w.start, 'weekday-short')} to ${formatDate(w.end, 'weekday-short')}`} className={cn(PILL, brief.start === w.start ? 'bg-rp-green text-rp-on-ink' : 'bg-rp-ink text-rp-on-ink')}>{brief.start === w.start ? 'Chosen' : 'Use these dates'}</button>
                                         </li>
                                     ))}
                                 </ul>
@@ -296,8 +338,11 @@ export const StudioPlanner: React.FC<{
                             {plan.stays.map((s, i) => (
                                 <li key={s.destinationId} className="flex flex-col gap-0.5">
                                     {i > 0 && plan.transfers[i - 1] ? (
-                                        <LegLine leg={plan.transfers[i - 1]} own={ownTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to)?.hours ?? null}
-                                            onOwn={h => setOwnTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to, h)} />
+                                        <>
+                                            <LegLine leg={plan.transfers[i - 1]} label={`${plan.stays[i - 1].name} to ${s.name}`} road={plan.travel === 'road'} own={ownTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to)?.hours ?? null}
+                                                onOwn={h => setOwnTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to, h)} />
+                                            <TransitLine leg={transit.get(`${plan.transfers[i - 1].from}>${plan.transfers[i - 1].to}`)} />
+                                        </>
                                     ) : null}
                                     <p className="text-sm font-medium text-rp-ink">{s.name} <span className="font-normal text-rp-muted">· {formatDate(s.from, 'weekday-short')} to {formatDate(s.to, 'weekday-short')} · {s.reason}</span></p>
                                     {s.dayTrips.map(t => {
@@ -305,7 +350,7 @@ export const StudioPlanner: React.FC<{
                                         return (
                                             <div key={t.destinationId} className="flex flex-col pl-3">
                                                 <p className="text-xs text-rp-muted">{t.name}: {t.reason}</p>
-                                                {day ? <LegLine leg={{ km: day.km, hours: day.hours / 2, basis: day.basis, note: day.note || '' }} each own={ownTime(s.destinationId, t.destinationId)?.hours ?? null}
+                                                {day ? <LegLine leg={{ km: day.km, hours: day.hours / 2, basis: day.basis, note: day.note || '' }} label={`${s.name} to ${t.name}`} each road={plan.travel === 'road'} own={ownTime(s.destinationId, t.destinationId)?.hours ?? null}
                                                     onOwn={h => setOwnTime(s.destinationId, t.destinationId, h)} /> : null}
                                             </div>
                                         );
@@ -323,9 +368,10 @@ export const StudioPlanner: React.FC<{
 
                     <section aria-label="Day by day" className="flex flex-col gap-3">
                         <h3 className="px-1 text-base font-semibold text-rp-ink">Day by day</h3>
+                        {holidays.size ? <p className="px-1 text-2xs text-rp-muted">Public holidays from Nager.Date.</p> : null}
                         {plan.days.map((d, i) => (
                             <DayCard key={d.date} day={d} index={i} baseName={plan.stays.find(s => s.destinationId === d.base)?.name || d.base} dates={plan.days.map(x => x.date)}
-                                pinned={pinned} onPin={pin} onOpenPlace={onOpenPlace} />
+                                pinned={pinned} onPin={pin} onOpenPlace={onOpenPlace} holiday={holidayOn(d.date)} />
                         ))}
                     </section>
 
@@ -346,7 +392,7 @@ export const StudioPlanner: React.FC<{
 
                     {making ? (
                         <Suspense fallback={null}>
-                            <TripImportSheet open trips={making.trips} initialText={making.text} onClose={() => setMaking(null)} onImported={made}
+                            <TripImportSheet open trips={making.trips} initialText={making.text} knownPlaces={making.places} onClose={() => setMaking(null)} onImported={made}
                                 onOpenTrip={onOpenTrip ? (id) => { setMaking(null); onOpenTrip(id); } : undefined} />
                         </Suspense>
                     ) : null}
@@ -365,33 +411,57 @@ const BASIS_LABEL = { own: 'your time', routed: 'routed', estimate: 'straight-li
 /** One leg between stays (or to a day trip): distance, time, where the time comes from, and the person's own time. */
 const LegLine: React.FC<{
     leg: { km: number | null; hours: number; basis: keyof typeof BASIS_LABEL; note: string };
-    own: number | null; each?: boolean; onOwn: (hours: number | null) => void;
-}> = ({ leg, own, each, onOwn }) => {
+    /** The leg in words ("Tokyo to Kyoto"), so its buttons say which leg they change. */
+    label: string; own: number | null; each?: boolean; road?: boolean; onOwn: (hours: number | null) => void;
+}> = ({ leg, label, own, each, road, onOwn }) => {
     const [editing, setEditing] = useState(false);
     const inputId = useId();
     return (
         <div className="flex flex-wrap items-center gap-x-2 pb-1 text-xs text-rp-muted">
-            <Train size={14} aria-hidden />
+            {road ? <Car size={14} aria-hidden /> : <Train size={14} aria-hidden />}
             <span>{leg.km != null ? `${Math.round(leg.km)} km, ` : ''}about {hoursText(leg.hours)}{each ? ' each way' : ''} ({BASIS_LABEL[leg.basis] || 'estimate'})</span>
             {leg.basis !== 'own' && leg.note ? <span className="opacity-80">{leg.note}</span> : null}
             {editing ? (
                 <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const v = Number((new FormData(e.currentTarget).get('h') as string || '').replace(',', '.')); onOwn(Number.isFinite(v) && v >= 0 && v <= 48 ? v : null); setEditing(false); }}>
-                    <label className="sr-only" htmlFor={inputId}>Your time in hours</label>
+                    <label className="sr-only" htmlFor={inputId}>Your time in hours, {label}</label>
                     <input id={inputId} name="h" inputMode="decimal" autoFocus defaultValue={own ?? ''} placeholder="hours" className="min-h-11 w-20 rounded-full bg-rp-inset/60 px-3 text-xs text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted" />
                     <button type="submit" className="min-h-11 rounded-full px-3 font-medium text-rp-ink hover:bg-rp-line">Save</button>
                 </form>
             ) : (
-                <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full px-2 font-medium text-rp-ink hover:underline">{own != null ? 'Change your time' : 'Set your time'}</button>
+                <button type="button" onClick={() => setEditing(true)} aria-label={`${own != null ? 'Change your time' : 'Set your time'}, ${label}`} className="min-h-11 rounded-full px-2 font-medium text-rp-ink hover:underline">{own != null ? 'Change your time' : 'Set your time'}</button>
             )}
-            {own != null && !editing ? <button type="button" onClick={() => onOwn(null)} className="min-h-11 rounded-full px-2 hover:underline">Use the estimate</button> : null}
+            {own != null && !editing ? <button type="button" onClick={() => onOwn(null)} aria-label={`Use the estimate, ${label}`} className="min-h-11 rounded-full px-2 hover:underline">Use the estimate</button> : null}
         </div>
+    );
+};
+
+const MODE_WORD: Record<string, string> = { HIGHSPEED_RAIL: 'high-speed train', LONG_DISTANCE: 'train', REGIONAL_RAIL: 'train', REGIONAL_FAST_RAIL: 'train', NIGHT_RAIL: 'night train', RAIL: 'train', SUBURBAN: 'train', SUBWAY: 'metro', TRAM: 'tram', BUS: 'bus', COACH: 'coach', FERRY: 'ferry', AIRPLANE: 'flight', FUNICULAR: 'funicular', AERIAL_LIFT: 'cable car' };
+
+/** A weekday about `days` from today (the planner asks timetables for a typical day when the trip is far off). */
+const nextWeekday = (days: number) => {
+    const d = new Date(Date.now() + days * 86400000);
+    while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString().slice(0, 10);
+};
+
+/** What public transport timetables say about a leg between stays (Transitous), under the planner's own estimate. */
+const TransitLine: React.FC<{ leg?: StudioTransitLeg & { typical: boolean } }> = ({ leg }) => {
+    if (!leg || leg.status !== 'ok' || !leg.journey) return null;
+    const j = leg.journey;
+    const modes = [...new Set(j.modes.map(m => MODE_WORD[m] || m.toLowerCase().replace(/_/g, ' ')))].join(', ');
+    return (
+        <p className="flex flex-wrap items-center gap-x-1.5 pb-3 text-xs text-rp-muted">
+            <Bus size={14} aria-hidden />
+            <span>Public transport: {hoursText(j.minutes / 60)}{j.transfers ? `, ${j.transfers} ${j.transfers === 1 ? 'change' : 'changes'}` : ', direct'}{modes ? ` by ${modes}` : ''}{j.lines.length ? ` (${j.lines.join(', ')})` : ''}</span>
+            <span className="opacity-80">{leg.typical ? 'on a weekday soon, from today\'s timetables' : 'on the day, from published timetables'} · <a href="https://transitous.org/sources/" target="_blank" rel="noopener noreferrer" className="underline decoration-rp-line underline-offset-2">Transitous</a></span>
+        </p>
     );
 };
 
 const DayCard: React.FC<{
     day: PlanDay; index: number; baseName: string; dates: string[]; pinned: Set<string>;
-    onPin: (placeId: string, date: string | null) => void; onOpenPlace: (id: string) => void;
-}> = ({ day, index, baseName, dates, pinned, onPin, onOpenPlace }) => {
+    onPin: (placeId: string, date: string | null) => void; onOpenPlace: (id: string) => void; holiday?: string | null;
+}> = ({ day, index, baseName, dates, pinned, onPin, onOpenPlace, holiday }) => {
     const load = day.capacity > 0 ? Math.min(1, (day.used + day.travel) / day.capacity) : 0;
     return (
         <article className={cn(CARD, 'flex flex-col gap-2 p-4')} aria-label={`Day ${index + 1}`}>
@@ -404,6 +474,7 @@ const DayCard: React.FC<{
             <div className="h-1.5 overflow-hidden rounded-full bg-rp-inset" aria-hidden>
                 <div className={cn('h-full rounded-full', load > 0.95 ? 'bg-rp-rust' : 'bg-rp-green')} style={{ width: `${Math.round(load * 100)}%` }} />
             </div>
+            {holiday ? <p className="flex items-center gap-1.5 text-xs font-medium text-rp-ink"><Warning size={14} className="text-rp-mustard" aria-hidden />Public holiday: {holiday}. Some sites may close or keep other hours; check before you go.</p> : null}
             {day.notes.length ? <p className="text-xs text-rp-muted">{day.notes.join(' · ')}</p> : null}
             {day.items.length === 0 ? <p className="text-sm text-rp-muted">Free time.</p> : (
                 <ol className="flex flex-col gap-1.5">

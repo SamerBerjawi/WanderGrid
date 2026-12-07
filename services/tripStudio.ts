@@ -2,10 +2,12 @@
 // from the bundled pack in the browser (services/tripStudioLocal.ts) with the same shapes, so the page is the same.
 import type {
     StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse, StudioBrief,
+    StudioLiveResult, StudioProvider, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg,
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
 import type { PlanResponse } from '../backend_files/tripStudio/planCore.mjs';
+import type { PackDocument } from '../backend_files/tripStudio/packCore.mjs';
 
 const useServer = () => import.meta.env.PROD || dataService.isDatabaseMode();
 // Local mode is dev-only: production builds drop this branch (and the bundled pack chunk) entirely.
@@ -93,6 +95,11 @@ export const studio = {
         const started = await api<{ jobId: string }>('/studio/packs/upload', { method: 'POST', body: await file.arrayBuffer(), headers: { 'Content-Type': 'application/octet-stream' } });
         await waitForJob(started.jobId, onProgress);
     },
+    /** An installed pack as a pack file (admins), to download with its credits. */
+    async exportPack(id: string): Promise<PackDocument> {
+        if (!useServer()) return (await local()).localExport(id);
+        return api<PackDocument>(`/studio/packs/${encodeURIComponent(id)}/export`);
+    },
     async removePack(id: string): Promise<void> {
         if (!useServer()) { await (await local()).localRemove(id); return; }
         await api(`/studio/packs/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -112,6 +119,33 @@ export const studio = {
     async places(q: StudioPlaceQuery): Promise<StudioPlacesResponse> {
         if (!useServer()) return (await local()).localPlaces(q);
         return api(`/studio/places${qs(placeParams(q))}`);
+    },
+    /** No-key open sources: they need the server (it fetches and caches them); local mode answers null. */
+    async guide(destinationId: string): Promise<{ guide: StudioGuide | null; source: StudioSourceCredit } | null> {
+        if (!useServer()) return null;
+        return api(`/studio/destinations/${encodeURIComponent(destinationId)}/guide`);
+    },
+    async advice(country: string): Promise<{ advice: StudioAdvice[]; sources: StudioSourceCredit[] } | null> {
+        if (!useServer()) return null;
+        return api(`/studio/advice/${encodeURIComponent(country)}`);
+    },
+    async forecast(destinationId: string): Promise<{ forecast: { timezone: string | null; days: StudioForecastDay[] } | null; source: StudioSourceCredit } | null> {
+        if (!useServer()) return null;
+        return api(`/studio/destinations/${encodeURIComponent(destinationId)}/forecast`);
+    },
+    async transit(legs: { id: string; from: { lat: number; lon: number }; to: { lat: number; lon: number }; date: string }[]): Promise<{ legs: StudioTransitLeg[]; source: StudioSourceCredit } | null> {
+        if (!useServer() || !legs.length) return null;
+        return api('/studio/transit', { method: 'POST', body: JSON.stringify({ legs }) });
+    },
+    /** Phase 4: the outside sources and whether each is set up. Needs the server. */
+    async providers(): Promise<StudioProvider[]> {
+        if (!useServer()) return [];
+        return (await api<{ providers: StudioProvider[] }>('/studio/providers')).providers;
+    },
+    /** Live details for one place from each source, fetched now (paid sources bill per call: only on request). */
+    async livePlace(id: string): Promise<StudioLiveResult[]> {
+        if (!useServer()) throw new Error('Live details need the server.');
+        return (await api<{ results: StudioLiveResult[] }>(`/studio/places/${encodeURIComponent(id)}/live`)).results;
     },
     async place(id: string, brief?: StudioBrief): Promise<StudioPlaceDetail | null> {
         if (!useServer()) return (await local()).localPlace(id, brief);

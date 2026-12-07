@@ -31,6 +31,9 @@ const seasonsIn = read('seasons.json');
 const wd = read('snapshot/wikidata.json');
 const climateIn = read('snapshot/climate.json');
 // Opening hours from OpenStreetMap (ODbL), by Wikidata id. Optional: without the file every place's hours stay unknown.
+// Editor's picks: hand-picked article links by curated id (optional file).
+const picksIn = fs.existsSync(path.join(dir, 'picks.json')) ? read('picks.json') : { destinations: {}, places: {} };
+const picksOf = (table, id) => (picksIn[table] && picksIn[table][id] ? { picks: picksIn[table][id] } : {});
 const hoursIn = fs.existsSync(path.join(dir, 'snapshot/osm_hours.json')) ? read('snapshot/osm_hours.json') : { retrieved: null, hours: {} };
 
 const P = meta.id;
@@ -94,9 +97,12 @@ const destinations = curated.destinations.map(d => {
         website: r.web || null,
         links: linksOf(r),
         sources: sourcesFor(r),
+        ...picksOf('destinations', d.id),
     };
 });
 const destIds = new Set(destinations.map(d => d.id));
+for (const id of Object.keys(picksIn.destinations || {})) if (!curated.destinations.some(d => d.id === id)) throw new Error(`picks.json: unknown destination ${id}`);
+for (const id of Object.keys(picksIn.places || {})) if (![...curated.activities, ...curated.experiences, ...curated.events].some(a => a.id === id)) throw new Error(`picks.json: unknown place ${id}`);
 
 // --- Seasons ---
 const SOURCE_URL = Object.fromEntries(meta.sources.map(s => [s.id, s.url]));
@@ -152,6 +158,7 @@ const placeFrom = (a, kind, extra = {}) => {
         wikidata: r.qid,
         links: linksOf(r),
         sources: [...sourcesFor(r, { coords: ownPoint }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
+        ...picksOf('places', a.id),
         ...extra,
     };
 };

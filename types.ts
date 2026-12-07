@@ -601,6 +601,9 @@ export interface Carrier {
   domain: string; // Brandfetch domain (e.g., "delta.com")
 }
 
+/** Settings the server holds as secrets and reports only as configured or not. */
+export type ServerHeldKey = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret' | 'tripadvisorApiKey' | 'googlePlacesApiKey';
+
 export interface WorkspaceSettings {
     orgName: string;
     currency: string;
@@ -618,6 +621,9 @@ export interface WorkspaceSettings {
     /** The workspace's Strava app (strava.com/settings/api) for the Hike, Bike, Run sync. The id is readable; the secret is held by the server. */
     stravaClientId?: string;
     stravaClientSecret?: string;
+    /** Trip Studio live place details (phase 4): server-held keys, returned only as a mask. */
+    tripadvisorApiKey?: string;
+    googlePlacesApiKey?: string;
     masterPackingList?: PackingItem[]; // Global packing list template
     carriers?: Carrier[]; // Manageable custom carriers list
     defaultTravelClass?: 'Economy' | 'Premium Economy' | 'Business' | 'First';
@@ -627,9 +633,9 @@ export interface WorkspaceSettings {
     defaultBasemapDark?: 'citylights' | 'ocean' | 'satellite' | 'onyx';
     allowSelfRegistration?: boolean; // Public "Sign Up" after the first admin exists (default off; ALLOW_SIGNUP=true on the server flips the default)
     savedCompanions?: TripCompanion[]; // Workspace-wide people/payers without accounts (family, partner, friend, employer)
-    configuredKeys?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret', boolean>>; // Read-only, from the server
+    configuredKeys?: Partial<Record<ServerHeldKey, boolean>>; // Read-only, from the server
     /** Read-only, from the server: where each key comes from (saved in the workspace, or the host's environment). */
-    keySources?: Partial<Record<'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret', 'workspace' | 'env' | 'none'>>;
+    keySources?: Partial<Record<ServerHeldKey, 'workspace' | 'env' | 'none'>>;
 }
 
 /** A member's Strava connection (GET /api/strava/status, backend_files/strava.js). Tokens never reach the browser. */

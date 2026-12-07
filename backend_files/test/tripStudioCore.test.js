@@ -62,6 +62,13 @@ test('malicious and malformed packs are refused before anything is read', () => 
     assert.match(bad(d => { d.seasons[0].window = { type: 'normal', start: '02-30', end: '03-01', spreadDays: 3 }; }).errors.join(), /MM-DD/);
     assert.match(bad(d => { d.schema_version = '2.0.0'; }).errors.join(), /schema_version/);
     assert.match(bad(d => { d.pack.sources[0].license = 'proprietary'; }).errors.join(), /unknown licence/);
+    // Editor's picks: a few https links with a site and a title, nothing else.
+    const pick = { site: 'Made-up Travel Blog', title: 'Two days by the harbour', url: 'https://blog.example.org/harbour' };
+    assert.deepEqual(bad(d => { d.destinations[0].picks = [pick]; d.places[0].picks = [pick]; }).errors, []);
+    assert.match(bad(d => { d.destinations[0].picks = [{ ...pick, url: 'http://blog.example.org/' }]; }).errors.join(), /picks\[0\]\.url/);
+    assert.match(bad(d => { d.places[0].picks = [{ ...pick, url: 'javascript:alert(1)' }]; }).errors.join(), /picks\[0\]\.url/);
+    assert.match(bad(d => { d.places[0].picks = [{ ...pick, title: '<b>x</b>' }]; }).errors.join(), /markup/);
+    assert.match(bad(d => { d.places[0].picks = Array(6).fill(pick); }).errors.join(), /up to 5/);
 });
 
 test('season windows: across the new year, at the edges and when dates are not published', () => {

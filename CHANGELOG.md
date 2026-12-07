@@ -10,6 +10,8 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Fixed
 
+- **Trip Studio map labels were hard to read in dark mode**: light names had a light outline. Names and dots now
+  use the page's surface colour as their outline, dark in dark mode and light in light mode.
 - **Deleting one source deleted the whole workout** when Strava and Apple Health had both recorded it. Removing a source
   now keeps the activity with its other source (with that source's figures); the activity card asks whether to remove
   one source or delete it completely, and Delete activities says how many will stay.
@@ -79,6 +81,27 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 - **Trip Studio: Lebanon.** A second country pack: Beirut, Byblos, Batroun, Tripoli, the Qadisha Valley and the
   Cedars, Baalbek, the Bekaa, the Chouf, Sidon and Tyre, with sourced sites, climate and the summer festivals. With two
   packs installed, Trip Studio shows the countries as chips; a draft stays in its own country.
+- **Trip Studio: live details.** A place's sheet can check what Tripadvisor, Google Maps and Wikipedia say about it
+  now: ratings, rankings, hours, whether it is open or closed, and a summary, each source on its own with its credit
+  and link. Admins add the Tripadvisor and Google Places keys in Settings > Integrations (Wikipedia needs none).
+  Only each source's id for the place is stored; nothing is fetched until someone asks.
+- **Trip Studio: finishing touches.** A trip made from a plan now has its places on the map, so the trip map, the Route
+  tab and routed legs work at once. Admins can download an installed pack (it installs again elsewhere) and its credits
+  (every source and image with its licence). Lebanon's legs show a car, screen readers hear which leg or dates a button
+  changes, and long plans render about three times faster on phones.
+- **Trip Studio: open travel sources.** A destination now shows the UK and US official travel advice for its country,
+  the next 16 days' forecast (your trip's days outlined) and its Wikivoyage guide. The plan marks public holidays on
+  the days they fall and shows the public transport journey between stays from published timetables (Transitous).
+  Live details add OpenStreetMap facts (hours, entry fee, wheelchair access) and nearby Wikimedia Commons photos with
+  their authors. None of these sources needs a key, and each is shown with its credit and a link.
+- **Trip Studio: duplicate a draft.** Copy a draft (from its name in the draft panel, or from Your drafts) to try another
+  itinerary while the original stays as it is: same dates, stops, nights, choices, pinned days and own travel times.
+  Your drafts now shows each draft's stops and nights. Duplicating a trip made from a draft (or imported from a file)
+  gives a copy that is no longer linked to it, so making the draft or importing the file again still updates the original only.
+- **Trip Studio: Read more and Editor's picks.** Destinations and places link to searches on Lonely Planet, Atlas
+  Obscura, Time Out, Culture Trip (and Rick Steves in Europe) and the Nomadic Matt, Earth Trekkers and Wanderlust
+  blogs, plus a few hand-picked articles from the pack (Tokyo, Kyoto, Osaka, the Three Star Road towns, Beirut,
+  Byblos, Baalbek). Nothing from those sites is copied.
 
 - **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
   "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,

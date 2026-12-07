@@ -8,7 +8,7 @@ import ParticleButton from '../../kokonutui/particle-button';
 import HoldButton from '../../kokonutui/hold-button';
 import { RpChip, RpSheet } from '../ui';
 import { RpField } from '../fields';
-import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, Mountains, type Icon } from '../../ui/hugeicons';
+import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, Mountains, Star, type Icon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { keyInfo, countKeys, type KeyField } from '../../../utils/settingsModel';
 import { card, FIELD, CANCEL_BTN, PaneHeader, StatusChip } from './SettingsParts';
@@ -34,6 +34,9 @@ const KEY_SERVICES: KeyService[] = [
     { id: 'aerodatabox', label: 'AeroDataBox', purpose: 'Gates, terminals, schedules and aircraft', icon: Database, field: 'aeroDataBoxApiKey', secret: true, test: 'aerodatabox', docs: 'https://aerodatabox.com' },
     { id: 'openaip', label: 'OpenAIP', purpose: 'Airspaces and navigation aids on the map', icon: Compass, field: 'openAipApiKey', secret: true, test: 'openaip', docs: 'https://www.openaip.net' },
     { id: 'mapbox', label: 'Mapbox', purpose: '3D city map on Moves. Use a public token (pk.) restricted to this site', icon: MapPin, field: 'mapboxAccessToken', secret: false, docs: 'https://account.mapbox.com/access-tokens/' },
+    // Trip Studio live place details (phase 4, docs/TRIP_STUDIO.md section 11). Called by the server only.
+    { id: 'tripadvisor', label: 'Tripadvisor', purpose: 'Trip Studio: ratings, rankings and hours on a place, fetched when asked. Content API key; 5,000 free calls a month', icon: Star, field: 'tripadvisorApiKey', secret: true, test: 'tripadvisor', docs: 'https://www.tripadvisor.com/developers' },
+    { id: 'google', label: 'Google Places', purpose: 'Trip Studio: Google Maps rating, hours and open status on a place, fetched when asked. Places API (New) key', icon: MapPin, field: 'googlePlacesApiKey', secret: true, test: 'google', docs: 'https://console.cloud.google.com/apis/library/places.googleapis.com' },
     { id: 'brandfetch', label: 'Brandfetch', purpose: 'Airline and hotel logos', icon: Globe, field: 'brandfetchApiKey', secret: false, test: 'brandfetch', docs: 'https://brandfetch.com/developers' },
 ];
 
@@ -285,7 +288,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                         detail: 'Trip Studio',
                         onSelect: () => setPacksOpen(true),
                     }],
-                    footer: isAdmin ? 'Sourced places, seasons and climate for Trip Studio. Packs are files on this server; nothing is fetched while planning.' : 'Only admins install packs.',
+                    footer: isAdmin ? 'Sourced places, seasons and climate for Trip Studio. Packs are files on this server; nothing is fetched while planning. Live details from Tripadvisor and Google Maps (keys above) and Wikipedia are fetched only when a member asks on a place.' : 'Only admins install packs.',
                 },
                 {
                     title: 'Free services',

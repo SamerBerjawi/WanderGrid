@@ -4,6 +4,7 @@
 import type { Plan, PlanDay, PlanItem } from '../backend_files/tripStudio/planCore.mjs';
 import { hoursText } from '../backend_files/tripStudio/planCore.mjs';
 import { INTERCHANGE_FORMAT, INTERCHANGE_VERSION, type InterchangeInput } from './tripInterchangeSchema';
+import type { Trip } from '../types';
 
 type OkPlan = Extract<Plan, { ok: true }>;
 
@@ -118,5 +119,58 @@ export const planToInterchange = (
             destination_id: safeId(d.base),
             date: d.date,
         }))),
+    };
+};
+
+/** A named point from the pack (Wikidata coordinates), handed to the import so the trip needs no geocoding for it. */
+export interface KnownPlace { name: string; lat: number; lng: number }
+
+/** The plan's sourced points: its stays, day-trip towns and placed places, first one per name. */
+export const planPlaces = (plan: OkPlan): KnownPlace[] => {
+    const out = new Map<string, KnownPlace>();
+    const add = (name: string, lat: number | null, lon: number | null) => {
+        if (lat === null || lon === null || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+        const k = name.trim().toLowerCase();
+        if (k && !out.has(k)) out.set(k, { name: name.trim(), lat, lng: lon });
+    };
+    for (const s of plan.stays) { add(s.name, s.lat, s.lon); for (const t of s.dayTrips) add(t.name, t.lat, t.lon); }
+    for (const d of plan.days) for (const it of d.items) add(it.name, it.lat, it.lon);
+    return [...out.values()];
+};
+
+/**
+ * Fills coordinates the trip does not have yet from known places, matched by exact name (case-insensitive): the trip's
+ * own point (its first stop), stops, the ends of ground legs and activities. Coordinates already on the trip are kept,
+ * and the interchange file itself still never carries any (docs/TRIP_INTERCHANGE.md).
+ */
+export const withKnownPlaces = <T extends Trip>(trip: T, places: KnownPlace[]): T => {
+    if (!places.length) return trip;
+    const at = new Map(places.map(p => [p.name.trim().toLowerCase(), p]));
+    const find = (name?: string | null) => (name ? at.get(name.trim().toLowerCase()) : undefined);
+    const has = (c?: { lat?: number; lng?: number } | null) => Boolean(c && Number.isFinite(c.lat) && Number.isFinite(c.lng));
+    const locations = (trip.locations || []).map(l => {
+        const p = has(l.coordinates) ? undefined : find(l.name);
+        return p ? { ...l, coordinates: { lat: p.lat, lng: p.lng } } : l;
+    });
+    const transports = (trip.transports || []).map(t => {
+        if (t.mode === 'Flight') return t;
+        let u = t;
+        const o = t.originLat == null || t.originLng == null ? find(t.origin) : undefined;
+        if (o) u = { ...u, originLat: o.lat, originLng: o.lng, originGeoKey: t.origin };
+        const d = t.destLat == null || t.destLng == null ? find(t.destination) : undefined;
+        if (d) u = { ...u, destLat: d.lat, destLng: d.lng, destGeoKey: t.destination };
+        return u;
+    });
+    const activities = (trip.activities || []).map(a => {
+        const p = has(a.coordinates) ? undefined : find(a.title);
+        return p ? { ...a, coordinates: { lat: p.lat, lng: p.lng } } : a;
+    });
+    const first = locations.find(l => has(l.coordinates))?.coordinates;
+    return {
+        ...trip,
+        ...(trip.locations ? { locations } : {}),
+        ...(trip.transports ? { transports } : {}),
+        ...(trip.activities ? { activities } : {}),
+        ...(!has(trip.coordinates) && first ? { coordinates: { lat: first.lat, lng: first.lng } } : {}),
     };
 };

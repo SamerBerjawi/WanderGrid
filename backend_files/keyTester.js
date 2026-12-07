@@ -39,6 +39,28 @@ const SERVICES = {
       headers: {},
     }),
   },
+  // Trip Studio live place details (tripStudio/providersCore.mjs). One search call (Tripadvisor's 5,000 free calls a
+  // month cover it); Google's ids-only place details is the cheapest call it has.
+  tripadvisor: {
+    name: 'Tripadvisor',
+    request: (key, ctx) => {
+      const url = new URL('https://api.content.tripadvisor.com/api/v1/location/search');
+      url.searchParams.set('key', key);
+      url.searchParams.set('searchQuery', 'Eiffel Tower');
+      url.searchParams.set('language', 'en');
+      return { url: url.toString(), headers: { accept: 'application/json', ...(ctx.referer ? { Referer: ctx.referer } : {}) } };
+    },
+    rejects: (body) => (body && body.error ? String(body.error.message || body.error.type || 'Key rejected') : ''),
+  },
+  google: {
+    name: 'Google Places',
+    request: (key) => ({
+      url: 'https://places.googleapis.com/v1/places/ChIJj61dQgK6j4AR4GeTYWZsKWw',
+      headers: { 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'id' },
+    }),
+    // Google answers a key it does not know with 400 (API_KEY_INVALID), not 401.
+    deniedStatuses: [400],
+  },
 };
 
 const SERVICE_KEYS = Object.keys(SERVICES);
@@ -61,7 +83,7 @@ async function testKey(service, key, ctx = {}, fetchImpl = globalThis.fetch) {
       if (problem) ok = false;
     }
     if (ok) return { service, name: config.name, success: true, latencyMs, message: `${config.name} accepted the key` };
-    const denied = res.status === 401 || res.status === 403;
+    const denied = res.status === 401 || res.status === 403 || (config.deniedStatuses || []).includes(res.status);
     return {
       service,
       name: config.name,
