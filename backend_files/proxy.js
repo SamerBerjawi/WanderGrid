@@ -538,7 +538,7 @@ module.exports = function registerProxyRoutes(app, {
   });
 
   // Tests a stored API key (Settings › Integrations). Admin only; the key is read here and never sent back.
-  const KEY_SERVICE_SETTING = { aviationstack: 'aviationStackApiKey', aerodatabox: 'aeroDataBoxApiKey', openaip: 'openAipApiKey' };
+  const KEY_SERVICE_SETTING = { aviationstack: 'aviationStackApiKey', aerodatabox: 'aeroDataBoxApiKey', openaip: 'openAipApiKey', tripadvisor: 'tripadvisorApiKey', google: 'googlePlacesApiKey' };
   app.post('/api/integrations/test-key/:service', requireAdmin, async (req, res) => {
       const service = String(req.params.service || '').toLowerCase();
       if (!SERVICE_KEYS.includes(service)) return res.status(400).json({ error: 'Unknown service' });
@@ -548,7 +548,8 @@ module.exports = function registerProxyRoutes(app, {
           else key = await workspaceSecret(KEY_SERVICE_SETTING[service]);
           const mode = String(await workspaceSecret('aeroDataBoxEndpoint') || process.env.INTEGRATIONS_AERO_DATA_BOX_ENDPOINT || 'rapidapi').toLowerCase();
           const cfg = AERODATABOX_ENDPOINTS[mode] || AERODATABOX_ENDPOINTS.rapidapi;
-          const result = await testKey(service, key, { ...cfg, host: mode === 'rapidapi' ? 'aerodatabox.p.rapidapi.com' : '' });
+          const referer = process.env.PUBLIC_URL ? `${process.env.PUBLIC_URL.replace(/\/+$/, '')}/` : '';
+          const result = await testKey(service, key, { ...cfg, host: mode === 'rapidapi' ? 'aerodatabox.p.rapidapi.com' : '', referer });
           return res.json(result);
       } catch (err) {
           return sendError(res, err, 500, 'The key could not be tested');

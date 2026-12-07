@@ -2,6 +2,7 @@
 // from the bundled pack in the browser (services/tripStudioLocal.ts) with the same shapes, so the page is the same.
 import type {
     StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse, StudioBrief,
+    StudioLiveResult, StudioProvider,
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
@@ -118,6 +119,16 @@ export const studio = {
     async places(q: StudioPlaceQuery): Promise<StudioPlacesResponse> {
         if (!useServer()) return (await local()).localPlaces(q);
         return api(`/studio/places${qs(placeParams(q))}`);
+    },
+    /** Phase 4: the outside sources and whether each is set up. Needs the server. */
+    async providers(): Promise<StudioProvider[]> {
+        if (!useServer()) return [];
+        return (await api<{ providers: StudioProvider[] }>('/studio/providers')).providers;
+    },
+    /** Live details for one place from each source, fetched now (paid sources bill per call: only on request). */
+    async livePlace(id: string): Promise<StudioLiveResult[]> {
+        if (!useServer()) throw new Error('Live details need the server.');
+        return (await api<{ results: StudioLiveResult[] }>(`/studio/places/${encodeURIComponent(id)}/live`)).results;
     },
     async place(id: string, brief?: StudioBrief): Promise<StudioPlaceDetail | null> {
         if (!useServer()) return (await local()).localPlace(id, brief);

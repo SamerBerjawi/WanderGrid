@@ -75,6 +75,10 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 - **Trip Studio: Lebanon.** A second country pack: Beirut, Byblos, Batroun, Tripoli, the Qadisha Valley and the
   Cedars, Baalbek, the Bekaa, the Chouf, Sidon and Tyre, with sourced sites, climate and the summer festivals. With two
   packs installed, Trip Studio shows the countries as chips; a draft stays in its own country.
+- **Trip Studio: live details.** A place's sheet can check what Tripadvisor, Google Maps and Wikipedia say about it
+  now: ratings, rankings, hours, whether it is open or closed, and a summary, each source on its own with its credit
+  and link. Admins add the Tripadvisor and Google Places keys in Settings > Integrations (Wikipedia needs none).
+  Only each source's id for the place is stored; nothing is fetched until someone asks.
 - **Trip Studio: finishing touches.** A trip made from a plan now has its places on the map, so the trip map, the Route
   tab and routed legs work at once. Admins can download an installed pack (it installs again elsewhere) and its credits
   (every source and image with its licence). Lebanon's legs show a car, screen readers hear which leg or dates a button

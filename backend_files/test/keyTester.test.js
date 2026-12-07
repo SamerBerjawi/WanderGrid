@@ -5,8 +5,22 @@ const { SERVICE_KEYS, testKey } = require('../keyTester.js');
 const reply = (status, body = {}) => async () => ({ status, ok: status >= 200 && status < 300, json: async () => body });
 
 describe('API key tester', () => {
-  test('covers the four keyed services', () => {
-    assert.deepEqual([...SERVICE_KEYS].sort(), ['aerodatabox', 'aviationstack', 'brandfetch', 'openaip']);
+  test('covers the keyed services', () => {
+    assert.deepEqual([...SERVICE_KEYS].sort(), ['aerodatabox', 'aviationstack', 'brandfetch', 'google', 'openaip', 'tripadvisor']);
+  });
+
+  test('Google answers an unknown key with 400, and that reads as rejected', async () => {
+    const r = await testKey('google', 'bad', {}, reply(400));
+    assert.equal(r.success, false);
+    assert.match(r.message, /rejected/i);
+  });
+
+  test('Tripadvisor sends the referer when the server knows its address', async () => {
+    let seen;
+    const r = await testKey('tripadvisor', 'k', { referer: 'https://trips.example.test/' }, async (url, init) => { seen = { url, init }; return { status: 200, ok: true, json: async () => ({ data: [] }) }; });
+    assert.equal(r.success, true);
+    assert.equal(seen.init.headers.Referer, 'https://trips.example.test/');
+    assert.match(seen.url, /location\/search/);
   });
 
   test('accepts a key the provider accepts, and says so without the key', async () => {

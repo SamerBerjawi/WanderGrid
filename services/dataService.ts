@@ -394,7 +394,7 @@ class DataService {
   }
 
   /** Asks the server whether a stored API key works (admin only). The key itself is never returned. */
-  async testApiKey(service: 'aviationstack' | 'aerodatabox' | 'openaip' | 'brandfetch'): Promise<{ success: boolean; latencyMs: number; message: string }> {
+  async testApiKey(service: 'aviationstack' | 'aerodatabox' | 'openaip' | 'brandfetch' | 'tripadvisor' | 'google'): Promise<{ success: boolean; latencyMs: number; message: string }> {
     return this.fetch(`/integrations/test-key/${service}`, { method: 'POST' });
   }
 
