@@ -102,7 +102,7 @@ export const checkExpense = (e: Pick<Expense, 'amount' | 'currency' | 'rate' | '
     const errors: string[] = [];
     if (!(e.amount > 0)) errors.push('Enter an amount above zero.');
     if (!/^[A-Za-z]{3}$/.test(e.currency || '')) errors.push('Enter the currency as a three-letter code, like EUR.');
-    if (!(e.rate > 0)) errors.push('Enter the exchange rate.');
+    if (!Number.isFinite(e.rate) || e.rate <= 0) errors.push('Enter the exchange rate.');
     if (!e.paidBy) errors.push('Choose who paid.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) errors.push('Choose the date.');
     if (!e.split.among.length) errors.push('Choose who shares it.');

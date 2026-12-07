@@ -200,7 +200,7 @@ function finishLocalAdoption() {
   if (!raw) return;
   const { tripId, adoptionId, flightIds } = JSON.parse(raw);
   const target = localRecords<Trip>('wandergrid_trips').find(t => t.id === tripId);
-  if (target?.flightAdoptionId === adoptionId) {
+  if (target && target.flightAdoptionId === adoptionId) {
     const ids = new Set(flightIds);
     const adopted = new Set(target.transports?.map(leg => leg.id));
     const flights = localRecords<LocalFlightRecord>('wandergrid_flights');
