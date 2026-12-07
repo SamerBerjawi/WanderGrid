@@ -1952,6 +1952,7 @@ class DataService {
           events: selected.calendar !== false && Array.isArray(cleanDbState.events) ? cleanDbState.events : [],
           entitlements: selected.calendar !== false && Array.isArray(cleanDbState.entitlements) ? cleanDbState.entitlements : [],
           configs: selected.calendar !== false && Array.isArray(cleanDbState.configs) ? cleanDbState.configs : [],
+          ...(selected.calendar !== false && Array.isArray(cleanDbState.leave) ? { leave: cleanDbState.leave } : {}),
           flights,
           visited: selected.visited !== false && Array.isArray(cleanDbState.visited) ? cleanDbState.visited : [],
           workspaceSettings: selected.settings !== false && cleanDbState.workspaceSettings && typeof cleanDbState.workspaceSettings === 'object' ? cleanDbState.workspaceSettings : {},
