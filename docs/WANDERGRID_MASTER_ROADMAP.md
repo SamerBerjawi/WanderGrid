@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 IN_REVIEW (D-16 decided, NAS repeat waived 2026-12-07; awaiting sign-off)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). Next eligible: WG-03 (plan only, awaiting approval)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -191,7 +191,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
-| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | IN_REVIEW | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench`; NAS repeat waived; awaiting sign-off |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
@@ -861,6 +861,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 ### 2026-12-07 — WG-02 — NAS repeat waived
 - Approval evidence: user, 2026-12-07 21:05 UTC: "I'm ok to skip it"
 - All WG-02 checklist items now checked; acceptance met on sandbox evidence (labelled). Awaiting the user's sign-off for DONE and a go to push `feat/wg-02-spatial-bench` as a PR
+
+### 2026-12-07 — WG-02 — DONE
+- State: IN_REVIEW → DONE
+- Approval evidence: user, 2026-12-07 21:07 UTC, "yes go ahead" to "push the benchmark branch, open its PR and mark WG-02 DONE?"
+- Merge status: branch `feat/wg-02-spatial-bench` pushed as a PR to `main`, stacked on the docs PR #165; not merged
+- Next eligible packages: WG-03 (needs WG-00 + WG-02, both DONE) and WG-01, WG-09, WG-10 (need WG-00). Recommended next: WG-03 Canonical Places Library; plan only, no implementation without approval
 
 ### Entry template (copy for each transition or material checkpoint)
 
