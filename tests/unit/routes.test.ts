@@ -21,6 +21,15 @@ describe('canonical paths open the New pages', () => {
         expect(page('/member/u1')).toMatchObject({ page: 'member', id: 'u1', redirectTo: null });
     });
 
+    it('opens Trip Studio and a draft in it; /planner stays the Trips page', () => {
+        expect(page('/studio')).toMatchObject({ page: 'studio', redirectTo: null });
+        expect(page('/studio/studio-1')).toMatchObject({ page: 'studio', id: 'studio-1', redirectTo: null });
+        expect(page('/trip-studio')).toMatchObject({ page: 'studio', redirectTo: '/studio' });
+        expect(page('/planner').page).toBe('trips');
+        expect(PATHS.studioDraft('a b')).toBe('/studio/a%20b');
+        expect(navPathFor('studio')).toBe(PATHS.trips);
+    });
+
     it('ignores a trailing slash', () => {
         expect(page('/flights/')).toMatchObject({ page: 'flights', redirectTo: null });
     });

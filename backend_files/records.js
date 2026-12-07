@@ -6,6 +6,7 @@ const { LEAVE_STATES } = require('./leaveEntries');
 const { cachedMapTrack } = require('./mapTrack');
 // Hike, Bike, Run (D-09): where an activity came from, and the bounds a stored activity must stay inside.
 const ACTIVITY_SOURCES = ['export', 'strava', 'file', 'apple', 'manual'];
+const STUDIO_ITEM_STATES = ['saved', 'must', 'skip'];
 const ACTIVITY_LIMITS = { trackChars: 600000, cells: 40000, streamSamples: 2000, streamPathChars: 40000, distanceM: 2e6, durationS: 30 * 86400, elevationM: 30000, heartRate: 300, calories: 100000 };
 // An activity's streams (utils/activityStreams.ts): one number per sample in each channel, the same count in all.
 const STREAM_CHANNELS = { d: false, t: false, m: false, e: true, hr: true, cad: true, pw: true };
@@ -190,6 +191,26 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
       },
+      // Trip Studio drafts (D-13): personal, owner-only plans that are not trips. Choices refer to catalog ids.
+      studio_drafts: (r) => {
+          if (!isStringOrMissing(r.name, 200)) return 'name must be text (max 200 characters)';
+          if (!isStringOrMissing(r.packId, 40) || !isStringOrMissing(r.packVersion, 40)) return 'packId/packVersion must be text';
+          if (!isPlainObjectOrMissing(r.brief)) return 'brief must be an object';
+          if (!isArrayOrMissing(r.destinations) || (r.destinations || []).length > 200) return 'destinations must be a list (max 200)';
+          if (!isArrayOrMissing(r.items) || (r.items || []).length > 2000) return 'items must be a list (max 2000)';
+          for (const item of r.items || []) {
+              if (!item || typeof item !== 'object' || typeof item.placeId !== 'string' || !item.placeId || item.placeId.length > 200) return 'each item needs a placeId';
+              if (!STUDIO_ITEM_STATES.includes(item.state)) return `item state must be one of ${STUDIO_ITEM_STATES.join(', ')}`;
+              if (!isStringOrMissing(item.note, 1000) || !isStringOrMissing(item.name, 200)) return 'item note/name must be text';
+          }
+          for (const d of r.destinations || []) {
+              if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !d.id || d.id.length > 200) return 'each destination needs an id';
+              if (!isNumberInRange(d.nights, 0, 365)) return 'destination nights must be 0-365';
+          }
+          if (!isArrayOrMissing(r.custom) || (r.custom || []).length > 200) return 'custom must be a list (max 200)';
+          if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
+          return null;
+      },
       users: (r) => {
           if (!isStringOrMissing(r.name, 200)) return 'name must be text (max 200 characters)';
           if (r.email !== undefined && r.email !== null && (typeof r.email !== 'string' || (r.email && !EMAIL_PATTERN.test(r.email.trim())))) return 'email is not valid';
@@ -289,6 +310,13 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
   const activityOwner = (rec, user) => !!user && !!rec.ownerId && rec.ownerId === user.id;
   OWNERSHIP.activities = {
       canRead: (rec, user) => activityOwner(rec, user) || rec.shared === true,
+      canWrite: activityOwner,
+      prepareNew: (rec, user) => ({ ...rec, ownerId: user.id }),
+      prepareUpdate: (incoming, existing) => ({ ...incoming, ownerId: existing.ownerId }),
+  };
+  // Trip Studio drafts (D-13) are personal like activities, with no sharing: only the owner reads or writes one.
+  OWNERSHIP.studio_drafts = {
+      canRead: activityOwner,
       canWrite: activityOwner,
       prepareNew: (rec, user) => ({ ...rec, ownerId: user.id }),
       prepareUpdate: (incoming, existing) => ({ ...incoming, ownerId: existing.ownerId }),
@@ -407,6 +435,11 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         conditions.push(`((data->>'ownerId') = $${params.length} OR (data->>'shared') = 'true')`);
       }
 
+      if (table === 'studio_drafts') {
+        params.push(req.user ? req.user.id : '');
+        conditions.push(`(data->>'ownerId') = $${params.length}`);
+      }
+
       let query = `SELECT data FROM ${table}`;
       if (conditions.length > 0) {
         query += ` WHERE ${conditions.join(' AND ')}`;
@@ -419,6 +452,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           query += ` ORDER BY (data->>'startTime') DESC`;
         } else if (table === 'trips' || table === 'events' || table === 'leave') {
           query += ` ORDER BY (data->>'startDate') DESC`;
+        } else if (table === 'studio_drafts') {
+          query += ` ORDER BY (data->>'updatedAt') DESC`;
         }
       } else if (sort === 'asc') {
         if (table === 'flights') {

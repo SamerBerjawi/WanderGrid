@@ -48,6 +48,11 @@ CREATE TABLE IF NOT EXISTS activities (
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+CREATE TABLE IF NOT EXISTS studio_drafts (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY CHECK (key <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
@@ -96,6 +101,23 @@ CREATE TABLE IF NOT EXISTS trip_shares (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS catalog_packs (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
+CREATE TABLE IF NOT EXISTS catalog_entities (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  pack_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  destination_id TEXT,
+  country_code TEXT,
+  lat DOUBLE PRECISION,
+  lon DOUBLE PRECISION,
+  search TEXT,
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
 -- Indexes
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users ((LOWER(data->>'email'))) WHERE (data->>'email' IS NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_users_calendar_token ON users ((data->>'calendarToken')) WHERE (data->>'calendarToken' IS NOT NULL);
@@ -104,6 +126,9 @@ CREATE INDEX IF NOT EXISTS idx_trips_start_date ON trips ((data->>'startDate'));
 CREATE INDEX IF NOT EXISTS idx_leave_member ON leave ((data->>'memberId'));
 CREATE INDEX IF NOT EXISTS idx_trips_end_date ON trips ((data->>'endDate'));
 CREATE INDEX IF NOT EXISTS idx_trips_privacy ON trips ((data->>'privacy'));
+CREATE INDEX IF NOT EXISTS idx_studio_drafts_owner ON studio_drafts ((data->>'ownerId'));
+CREATE INDEX IF NOT EXISTS idx_catalog_entities_pack_kind ON catalog_entities (pack_id, kind);
+CREATE INDEX IF NOT EXISTS idx_catalog_entities_destination ON catalog_entities (destination_id);
 CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'));
 CREATE INDEX IF NOT EXISTS idx_flights_departure_date ON flights ((data->>'departureDate'));
 CREATE INDEX IF NOT EXISTS idx_flights_provider_identifier ON flights ((data->>'provider'), (data->>'identifier'));

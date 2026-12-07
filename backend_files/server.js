@@ -28,6 +28,7 @@ const registerSettingsRoutes = require('./settings');
 const registerMapAreaRoutes = require('./mapAreas');
 const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
+const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerProxyRoutes = require('./proxy');
 const createInitDb = require('./dbSchema');
 const fxRates = require('./fxRates');
@@ -965,11 +966,19 @@ const strava = registerStravaRoutes(app, {
 });
 
 // Background jobs, backup, restore and wipe: see jobs.js
-const { activeJobs } = registerJobRoutes(app, {
+const { activeJobs, runBackgroundJob } = registerJobRoutes(app, {
     pool, sendError, requireAdmin, withTransaction, bulkUpsert, loadGlobalData, refreshAllGlobalDatasets, repairAfterRefresh, tripKind,
   isStoredPasswordHash, hashPassword, removeSensitiveData, SECRET_MASK, dropObsoleteSettings, invalidateSecretsCache, HttpError, BoundedMap,
 });
 
+
+// Trip Studio (D-13): destination packs, the catalog read API and personal drafts. See tripStudio/routes.js.
+const studio = registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction: store.withTransaction, runBackgroundJob, HttpError });
+app.get('/api/studio/drafts', store.getResources('studio_drafts'));
+app.post('/api/studio/drafts', store.createResource('studio_drafts'));
+app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));
+app.delete('/api/studio/drafts/:id', store.deleteResource('studio_drafts'));
+ready.then(() => studio.recoverInterrupted());
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.

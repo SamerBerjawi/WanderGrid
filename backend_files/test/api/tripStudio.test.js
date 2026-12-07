@@ -1,0 +1,140 @@
+// Trip Studio API: destination packs (admins install, members read) and owner-only drafts.
+// The uploaded pack is made up (test/fixtures/studioPack.js); the bundled pack is the real Japan pack.
+const { test, before, after, beforeEach } = require('node:test');
+const assert = require('node:assert/strict');
+const { startTestServer } = require('../helpers/testServer');
+const { studioPack } = require('../fixtures/studioPack');
+
+let srv, admin, member;
+before(async () => { srv = await startTestServer(); });
+after(async () => { await srv.close(); });
+beforeEach(async () => {
+    await srv.reset();
+    admin = (await srv.api('POST', '/api/auth/register', { body: { name: 'Admin', email: 'admin@test.dev', password: 'admin-pass-1' } })).json;
+    member = (await srv.api('POST', '/api/auth/register', { body: { name: 'Member', email: 'member@test.dev', password: 'member-pass-1' } })).json;
+});
+
+const waitJob = async (jobId, token) => {
+    for (let i = 0; i < 400; i++) {
+        const job = (await srv.api('GET', `/api/jobs/status/${jobId}`, { token })).json;
+        if (job?.status === 'Completed' || job?.status === 'Failed') return job;
+        await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error('job did not finish');
+};
+const upload = (doc, token = admin.token) => srv.api('POST', '/api/studio/packs/upload', {
+    token, body: typeof doc === 'string' ? doc : JSON.stringify(doc), headers: { 'Content-Type': 'application/octet-stream' },
+});
+const installUpload = async (doc) => {
+    const res = await upload(doc);
+    assert.equal(res.status, 202, JSON.stringify(res.json));
+    return waitJob(res.json.jobId, admin.token);
+};
+
+test('the catalog needs a session and starts empty', async () => {
+    assert.equal((await srv.api('GET', '/api/studio/packs')).status, 401);
+    const packs = (await srv.api('GET', '/api/studio/packs', { token: member.token })).json.packs;
+    const jp = packs.find(p => p.id === 'jp');
+    assert.equal(jp.status, 'not-installed');
+    assert.equal(jp.bundled, true);
+    assert.ok(jp.manifest.sources.length > 0);
+    assert.deepEqual((await srv.api('GET', '/api/studio/destinations', { token: member.token })).json.destinations, []);
+});
+
+test('only admins install, upload or remove packs', async () => {
+    assert.equal((await srv.api('POST', '/api/studio/packs/jp/install', { token: member.token })).status, 403);
+    assert.equal((await upload(studioPack(), member.token)).status, 403);
+    assert.equal((await srv.api('DELETE', '/api/studio/packs/jp', { token: member.token })).status, 403);
+    assert.equal((await srv.api('POST', '/api/studio/packs/nope/install', { token: admin.token })).status, 404);
+});
+
+test('installing the bundled Japan pack makes its destinations and places readable to members', async () => {
+    const started = await srv.api('POST', '/api/studio/packs/jp/install', { token: admin.token });
+    assert.equal(started.status, 202);
+    const job = await waitJob(started.json.jobId, admin.token);
+    assert.equal(job.status, 'Completed', JSON.stringify(job));
+    const jp = (await srv.api('GET', '/api/studio/packs', { token: member.token })).json.packs.find(p => p.id === 'jp');
+    assert.equal(jp.status, 'ready');
+    assert.equal(jp.installed.origin, 'bundled');
+    const dests = (await srv.api('GET', '/api/studio/destinations?month=4&year=2027', { token: member.token })).json.destinations;
+    const kyoto = dests.find(d => d.id === 'jp:kyoto');
+    assert.ok(kyoto.placeCount > 5);
+    assert.ok(kyoto.climateMonth && typeof kyoto.climateMonth.tmax === 'number');
+    assert.ok(kyoto.seasonHighlights.some(s => /cherry|sakura/i.test(s.label)), JSON.stringify(kyoto.seasonHighlights));
+    const detail = (await srv.api('GET', '/api/studio/destinations/jp:kyoto', { token: member.token })).json;
+    assert.equal(detail.seasonMonths.every(s => s.months.length === 12), true);
+    const places = (await srv.api('GET', '/api/studio/places?destination=jp:kyoto&limit=60', { token: member.token })).json;
+    assert.ok(places.total > 5);
+    const place = (await srv.api('GET', `/api/studio/places/${encodeURIComponent(places.places[0].id)}`, { token: member.token })).json;
+    assert.ok(place.sources.length > 0);
+    // Reinstalling the same file changes nothing.
+    const again = await waitJob((await srv.api('POST', '/api/studio/packs/jp/install', { token: admin.token })).json.jobId, admin.token);
+    assert.equal(again.status, 'Completed');
+    assert.equal(again.result?.unchanged, true, JSON.stringify(again));
+});
+
+test('an uploaded pack installs, filters by season and updates atomically', async () => {
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    const q = (url) => srv.api('GET', url, { token: member.token }).then(r => r.json);
+    assert.deepEqual((await q('/api/studio/places?pack=tp&month=7&year=2027')).places.map(p => p.id), ['tp:harbour:museum', 'tp:valley:walk', 'tp:harbour:market']);
+    const jan = await q('/api/studio/places?pack=tp&month=1&year=2027&inSeason=1');
+    assert.deepEqual(jan.places.map(p => p.id), ['tp:valley:bloom-walk']);
+    assert.equal((await q('/api/studio/places?pack=tp&q=market')).total, 1);
+    assert.equal((await q('/api/studio/places?pack=tp&cats=museums-art')).total, 1);
+    // A new version replaces the rows: a place it drops is gone, one it adds appears.
+    const v2 = studioPack();
+    v2.pack.version = '2026.02.01';
+    v2.places = v2.places.filter(p => p.id !== 'tp:harbour:market');
+    assert.equal((await installUpload(v2)).status, 'Completed');
+    assert.equal((await q('/api/studio/places?pack=tp&all=1')).total, 4);
+    const row = (await q('/api/studio/packs')).packs.find(p => p.id === 'tp');
+    assert.equal(row.installed.version, '2026.02.01');
+    assert.equal(row.previousVersion ?? null, null); // not exposed in the list; kept in the row
+});
+
+test('bad uploads are refused and the last good version stays', async () => {
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    assert.equal((await upload('{not json')).status, 400);
+    const bad = studioPack();
+    bad.pack.version = '2026.03.01';
+    bad.places[0].summary = '<script>x</script>';
+    const res = await upload(bad);
+    assert.equal(res.status, 422);
+    assert.ok(res.json.details.some(e => /markup/.test(e)));
+    const row = (await srv.api('GET', '/api/studio/packs', { token: admin.token })).json.packs.find(p => p.id === 'tp');
+    assert.equal(row.status, 'ready');
+    assert.equal(row.installed.version, '2026.01.01');
+    assert.equal((await srv.api('GET', '/api/studio/places?pack=tp&all=1', { token: member.token })).json.total, 5);
+});
+
+test('removing a pack removes its catalog rows and nothing else', async () => {
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    const draft = await srv.api('POST', '/api/studio/drafts', { token: member.token, body: { id: 'd1', name: 'Harbour weekend', packId: 'tp', items: [{ placeId: 'tp:harbour:museum', state: 'must' }] } });
+    assert.equal(draft.status, 201, JSON.stringify(draft.json));
+    assert.equal((await srv.api('DELETE', '/api/studio/packs/tp', { token: admin.token })).status, 200);
+    assert.equal((await srv.api('GET', '/api/studio/places?pack=tp&all=1', { token: member.token })).json.total, 0);
+    const drafts = (await srv.api('GET', '/api/studio/drafts', { token: member.token })).json;
+    assert.equal(drafts.length, 1);
+    assert.equal(drafts[0].items[0].placeId, 'tp:harbour:museum');
+});
+
+test('drafts are owner-only, validated and versioned', async () => {
+    const body = { id: 'draft-1', name: 'Spring in Kyoto', packId: 'jp', brief: { month: 4, year: 2027 }, destinations: [{ id: 'jp:kyoto', nights: 4 }], items: [{ placeId: 'jp:kyoto:kinkaku-ji', state: 'saved' }] };
+    const created = await srv.api('POST', '/api/studio/drafts', { token: member.token, body });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    assert.equal(created.json.ownerId, member.user.id);
+    // Others, the admin included, neither see nor change it.
+    assert.deepEqual((await srv.api('GET', '/api/studio/drafts', { token: admin.token })).json, []);
+    assert.equal((await srv.api('PUT', '/api/studio/drafts/draft-1', { token: admin.token, body: { ...created.json, name: 'Taken' } })).status, 403);
+    assert.equal((await srv.api('DELETE', '/api/studio/drafts/draft-1', { token: admin.token })).status, 403);
+    // Owner updates; a stale version conflicts.
+    const updated = await srv.api('PUT', '/api/studio/drafts/draft-1', { token: member.token, body: { ...created.json, items: [...body.items, { placeId: 'jp:kyoto:fushimi-inari-taisha', state: 'must' }] } });
+    assert.equal(updated.status, 200, JSON.stringify(updated.json));
+    assert.equal((await srv.api('PUT', '/api/studio/drafts/draft-1', { token: member.token, body: { ...created.json, name: 'Stale' } })).status, 409);
+    // Validation.
+    const bad = (b) => srv.api('POST', '/api/studio/drafts', { token: member.token, body: { id: 'x', name: 'x', ...b } }).then(r => r.status);
+    assert.equal(await bad({ items: [{ placeId: 'jp:a', state: 'maybe' }] }), 400);
+    assert.equal(await bad({ destinations: [{ id: 'jp:a', nights: 999 }] }), 400);
+    assert.equal(await bad({ items: 'nope' }), 400);
+    assert.equal((await srv.api('DELETE', '/api/studio/drafts/draft-1', { token: member.token })).status, 200);
+});

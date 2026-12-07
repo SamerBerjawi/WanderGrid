@@ -217,4 +217,23 @@ _Nothing open._
   takes an optional `source` for this and answers how many were deleted and kept; "Delete completely" still removes
   everything.
 
+### D-13 Trip Studio: destination packs, a shared catalog core and personal drafts
+- **Context:** the owner asked for an integrated travel advisor and itinerary builder ("Trip Studio") that works without
+  an AI account, a paid API or a live upstream, never invents prices, hours, crowds or availability, and reuses the
+  existing trip format instead of adding a second trip system. The design contract is [TRIP_STUDIO.md](TRIP_STUDIO.md).
+- **Options (data):** A) query public services live while planning; B) versioned destination packs installed on the
+  server; C) a hand-typed list in the app. **(storage):** A) generic `(id, data)` collections; B) catalog tables with
+  indexed columns.
+- **Decision (2026-12-06):** data B, storage B. A pack is one JSON document (`wandergrid-destination-pack`, schema 1.x)
+  built offline by `tools/trip-studio/build_pack.mjs` from a committed snapshot (Wikidata, Commons, JMA, Open-Meteo,
+  official sites, an editorial overlay), validated in full by `backend_files/tripStudio/packCore.mjs` and installed
+  into `catalog_packs` + `catalog_entities` in one transaction (a failed install keeps the last good version). The
+  Japan pack ships in the image, so installing needs no network. The core is one dependency-free ES module used by
+  the server, the app and local mode (like `icsFeed.mjs`); it has no clock or randomness. Unknown is a value (null,
+  never false); every record lists its sources per field group; images are Commons files shown with their credit,
+  linked rather than copied. Drafts (`studio_drafts`) are owner-only like activities (D-09), versioned and backed up;
+  they hold ids and name copies, so removing a pack never breaks a draft or a trip. Members read the catalog; only
+  admins install, upload (≤ 8 MB) or remove packs. Options not taken: live queries (rate limits and terms make them
+  unreliable for a self-hosted app, and they leak what members plan), and C (no provenance).
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._
