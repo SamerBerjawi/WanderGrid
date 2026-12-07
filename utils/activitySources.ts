@@ -59,7 +59,7 @@ const FILL_WORDS: Record<ActivityFillable, string> = {
     distanceM: 'distance', movingTimeS: 'moving time', elapsedTimeS: 'elapsed time', elevationGainM: 'climb', avgHeartRate: 'heart rate',
     maxHeartRate: 'heart rate', calories: 'calories', track: 'route', streams: 'charts', heartRateLine: 'heart-rate chart',
 };
-const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+export const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 
 /** The comparison for an activity with other sources merged in; null when it has only its own. */
 export const compareSources = (act: Act): SourceComparison | null => {
@@ -117,16 +117,25 @@ export const sourcesLine = (act: Pick<Act, 'source' | 'alsoFrom'>): string => {
 export type DeleteScope = SportActivitySource | 'all';
 const DELETE_ORDER: SportActivitySource[] = ['export', 'strava', 'apple', 'file', 'manual'];
 
-type Owned = Pick<SportActivitySummary, 'id' | 'source' | 'ownerId'>;
+type Owned = Pick<SportActivitySummary, 'id' | 'source' | 'ownerId' | 'alsoFrom'>;
 const mine = (a: Owned, me: string | undefined) => !a.ownerId || a.ownerId === me;
+/** Every source that recorded an activity: the one it shows, then the others merged into it. */
+export const sourcesOf = (a: Pick<Owned, 'source' | 'alsoFrom'>): SportActivitySource[] => [...new Set([a.source || 'manual', ...(a.alsoFrom || []).map(c => c.source)])];
+const recordedBy = (a: Owned, s: SportActivitySource) => sourcesOf(a).includes(s);
 
-/** The caller's activities to delete for a scope (never someone else's shared ones). */
+/** The caller's activities a scope touches (never someone else's shared ones): for a source, every one it recorded. */
 export const idsToDelete = (acts: Owned[], scope: DeleteScope, me: string | undefined): string[] =>
-    acts.filter(a => mine(a, me) && (scope === 'all' || (a.source || 'manual') === scope)).map(a => a.id);
+    acts.filter(a => mine(a, me) && (scope === 'all' || recordedBy(a, scope))).map(a => a.id);
 
-/** The choices with how many activities each would delete: every source the caller has, then All. */
-export const deleteChoices = (acts: Owned[], me: string | undefined): { scope: DeleteScope; label: string; count: number }[] => {
+/**
+ * The choices: every source the caller has, then All. `count` is how many activities that source recorded; `kept`
+ * how many of them another source also recorded, so they stay (under that source) when this one is removed.
+ */
+export const deleteChoices = (acts: Owned[], me: string | undefined): { scope: DeleteScope; label: string; count: number; kept: number }[] => {
     const own = acts.filter(a => mine(a, me));
-    const bySource = DELETE_ORDER.map(s => ({ scope: s as DeleteScope, label: sourceName(s), count: own.filter(a => (a.source || 'manual') === s).length })).filter(c => c.count > 0);
-    return own.length ? [...bySource, { scope: 'all', label: 'All activities', count: own.length }] : [];
+    const bySource = DELETE_ORDER.map(s => {
+        const touched = own.filter(a => recordedBy(a, s));
+        return { scope: s as DeleteScope, label: sourceName(s), count: touched.length, kept: touched.filter(a => sourcesOf(a).length > 1).length };
+    }).filter(c => c.count > 0);
+    return own.length ? [...bySource, { scope: 'all', label: 'All activities', count: own.length, kept: 0 }] : [];
 };

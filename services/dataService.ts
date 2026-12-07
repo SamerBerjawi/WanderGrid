@@ -1,6 +1,7 @@
 
 import { parseFeedOptions, type FeedOptions } from '../utils/icsContext';
-import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivityMapItem, StravaStatus, StravaAppInfo } from '../types';
+import { User, Trip, PublicHoliday, EntitlementType, SavedConfig, WorkspaceSettings, CustomEvent as TripCustomEvent, PackingItem, Carrier, BackupSelectionOptions, RestoreOptions, LeaveEntry, SportActivity, SportActivitySummary, SportActivitySource, SportActivityMapItem, StravaStatus, StravaAppInfo } from '../types';
+import { withoutSource } from '../utils/activityMerge';
 import { mapTrackOf } from '../utils/activityTrack';
 import type { AreaQueue, CityArea } from '../utils/cityMapStyle';
 import type { BuildPlace } from '../utils/cityMap';
@@ -800,11 +801,22 @@ class DataService {
       }
 
       if (endpoint === '/activities/delete' && method === 'POST') {
-          const ids = new Set((body as { ids: string[] }).ids);
+          const { ids: idList, source } = body as { ids: string[]; source?: SportActivitySource };
+          const ids = new Set(idList);
           const list = getCachedStorage<any[]>(key('activities'), []);
-          setCachedStorage(key('activities'), list.filter((a: any) => !ids.has(a.id)));
+          let deleted = 0, kept = 0;
+          const next: any[] = [];
+          for (const a of list) {
+              if (!ids.has(a.id)) { next.push(a); continue; }
+              const left = source ? withoutSource(a, source) : null;
+              if (left === a) { next.push(a); continue; }
+              if (!left || list.some((b: any) => b.id === left.id && b.id !== a.id)) { deleted++; continue; }
+              next.push({ ...left, version: (Number(a.version) || 0) + 1 });
+              kept++;
+          }
+          setCachedStorage(key('activities'), next);
           try { window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['activities'] } })); } catch (e) {}
-          return { success: true, count: ids.size } as unknown as T;
+          return { success: true, count: deleted + kept, deleted, kept } as unknown as T;
       }
 
       if (endpoint === '/activities/bulk' && method === 'POST') {
@@ -1581,11 +1593,19 @@ class DataService {
   }
   async deleteActivity(id: string): Promise<void> { await this.fetch(`/activities/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /** Deletes many of the caller's activities, 500 per request (each request all or none). */
-  async deleteActivities(ids: string[], onProgress?: (deleted: number) => void): Promise<void> {
+  /**
+   * With `source`, removes only what that source recorded: a workout another source also recorded stays, under that
+   * source. Returns how many activities were deleted and how many kept.
+   */
+  async deleteActivities(ids: string[], onProgress?: (done: number) => void, source?: SportActivitySource): Promise<{ deleted: number; kept: number }> {
+    const total = { deleted: 0, kept: 0 };
     for (let i = 0; i < ids.length; i += 500) {
-      await this.fetch('/activities/delete', { method: 'POST', body: JSON.stringify({ ids: ids.slice(i, i + 500) }) });
+      const r = await this.fetch<{ count?: number; deleted?: number; kept?: number }>('/activities/delete', { method: 'POST', body: JSON.stringify(source ? { ids: ids.slice(i, i + 500), source } : { ids: ids.slice(i, i + 500) }) });
+      total.deleted += r?.deleted ?? r?.count ?? 0;
+      total.kept += r?.kept ?? 0;
       onProgress?.(Math.min(ids.length, i + 500));
     }
+    return total;
   }
 
   /* ----------------------------- leave entries ----------------------------- */

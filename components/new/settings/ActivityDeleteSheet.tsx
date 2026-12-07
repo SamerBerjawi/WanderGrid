@@ -39,20 +39,21 @@ export const ActivityDeleteSheet: React.FC<{ open: boolean; onClose: () => void 
     const run = async () => {
         if (!acts || !chosen) return;
         const ids = idsToDelete(acts, chosen.scope, me);
+        const gone = ids.length - chosen.kept;
         const ok = await confirmDialog({
-            title: `Delete ${plural(ids.length)}?`,
+            title: chosen.scope === 'all' ? `Delete ${plural(ids.length)}?` : `Remove ${chosen.label} from ${plural(ids.length)}?`,
             message: chosen.scope === 'all'
                 ? 'Every activity of yours goes, with its route, charts and explored hexes. This can’t be undone, but you can import them again.'
-                : `Your activities from ${chosen.label} go, with their routes, charts and explored hexes. This can’t be undone, but you can import them again.`,
-            confirmLabel: 'Delete',
+                : `${gone ? `${plural(gone)} only ${chosen.label} recorded ${gone === 1 ? 'goes' : 'go'}, with routes, charts and explored hexes. ` : ''}${chosen.kept ? `${plural(chosen.kept)} another source also recorded ${chosen.kept === 1 ? 'stays' : 'stay'}, with that source’s figures. ` : ''}This can’t be undone, but you can import them again.`,
+            confirmLabel: chosen.scope === 'all' ? 'Delete' : 'Remove',
             danger: true,
         });
         if (!ok) return;
         setError(''); setResult('');
         setProgress({ done: 0, total: ids.length });
         try {
-            await dataService.deleteActivities(ids, done => setProgress({ done, total: ids.length }));
-            setResult(`Deleted ${plural(ids.length)}.`);
+            const r = await dataService.deleteActivities(ids, done => setProgress({ done, total: ids.length }), chosen.scope === 'all' ? undefined : chosen.scope);
+            setResult(r.kept ? `Deleted ${plural(r.deleted)}; ${plural(r.kept)} kept with ${r.kept === 1 ? 'its' : 'their'} other source.` : `Deleted ${plural(r.deleted)}.`);
             setScope(null);
             void load();
         } catch (e) {
@@ -66,7 +67,7 @@ export const ActivityDeleteSheet: React.FC<{ open: boolean; onClose: () => void 
             open={open}
             onClose={busy ? () => undefined : onClose}
             title="Delete activities"
-            subtitle="Remove what you imported or synced, for instance to import it again. Nothing changes on Strava or in Apple Health. A workout recorded by two sources is one activity, listed under the source it shows."
+            subtitle="Remove what you imported or synced, for instance to import it again. Nothing changes on Strava or in Apple Health. A workout two sources recorded stays with the other one."
             footer={(
                 <div className="flex flex-wrap justify-end gap-2">
                     <button type="button" onClick={onClose} disabled={busy} className={CANCEL_BTN}>{result ? 'Done' : 'Close'}</button>
@@ -76,7 +77,7 @@ export const ActivityDeleteSheet: React.FC<{ open: boolean; onClose: () => void 
                         disabled={!chosen || busy}
                         className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-rust px-5 text-sm font-medium text-rp-paper outline-none hover:bg-rp-rust/90 focus-visible:ring-2 focus-visible:ring-rp-rust disabled:opacity-50"
                     >
-                        <Trash size={16} aria-hidden /> {chosen ? `Delete ${plural(chosen.count)}` : 'Delete'}
+                        <Trash size={16} aria-hidden /> {chosen ? `${chosen.scope === 'all' ? 'Delete' : 'Remove from'} ${plural(chosen.count)}` : 'Delete'}
                     </button>
                 </div>
             )}
@@ -90,7 +91,10 @@ export const ActivityDeleteSheet: React.FC<{ open: boolean; onClose: () => void 
                         {choices.map(c => (
                             <label key={c.scope} className={cn('flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-4 py-2.5 text-sm text-rp-ink', scope === c.scope ? 'bg-rp-line' : 'bg-rp-inset')}>
                                 <input type="radio" name="delete-scope" value={c.scope} checked={scope === c.scope} onChange={() => setScope(c.scope)} className="size-4 accent-rp-rust" />
-                                <span className="flex-1 font-medium">{c.label}</span>
+                                <span className="flex flex-1 flex-col">
+                                    <span className="font-medium">{c.label}</span>
+                                    {c.kept ? <span className="text-xs text-rp-muted">{c.kept.toLocaleString('en-US')} also from another source, kept</span> : null}
+                                </span>
                                 <span className="rp-tabular text-rp-muted">{c.count.toLocaleString('en-US')}</span>
                             </label>
                         ))}

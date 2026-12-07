@@ -10,6 +10,9 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Fixed
 
+- **Deleting one source deleted the whole workout** when Strava and Apple Health had both recorded it. Removing a source
+  now keeps the activity with its other source (with that source's figures); the activity card asks whether to remove
+  one source or delete it completely, and Delete activities says how many will stay.
 - **A trip showed two or three times on the Calendar** once leave was added for it: the trip, then the leave named after
   it. Leave linked to a trip now shares the trip's bar (marked with a small sun) when it falls within the trip's dates;
   the day's detail shows them as one card, with the leave inside the trip. The Calendar also shows each trip's chosen icon instead of a plain suitcase.
@@ -36,6 +39,10 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Changed
 
+- **The activity card is a neutral sheet with colour where it counts.** The sport's colour is now an accent (a stripe
+  and a badge); each kind of figure has its own colour (time, pace, climb, heart rate, calories,
+  cadence, power) in the key figures, chart titles and charts; heart rate zones run cool to hot and the fastest split
+  stands out.
 - **New date pickers everywhere.** Every date field (trips, stays, legs, activities, leave, events, holidays,
   expenses, journeys, members, the Atlas and the Map filter) now opens a calendar in a popover, built on the Untitled UI
   date pickers, instead of the browser's own date input. Dates show in the format chosen in Settings, the calendar starts

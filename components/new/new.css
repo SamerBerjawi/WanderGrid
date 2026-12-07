@@ -166,3 +166,8 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Moves: the icon colour on the activity card's coloured figure dots (UI decision 348). */
+.rp-root { --rp-dot-ink: 255 255 255; }
+:root.dark .rp-root { --rp-dot-ink: 24 26 26; }
+.rp-hue-dot { color: rgb(var(--rp-dot-ink)); }

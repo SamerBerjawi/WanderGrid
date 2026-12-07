@@ -208,6 +208,14 @@ _Nothing open._
   matches a new activity from its list summary first and asks Strava for nothing more about one it already merged.
   Options not taken: keeping both records and hiding one (lists, stats and the map would all need to skip it), or
   replacing the stored one with the "better" source (it would undo edits and change ids).
+- **Removing one source (2026-12-06):** deleting a source (the activity card's "Remove <source>", or Delete
+  activities for one source) must not take a workout another source also recorded. `withoutSource` (both copies)
+  drops that source: from `alsoFrom` with whatever it filled in, or, when it is the source shown, the next source's
+  copy becomes the activity (its id, name, sport, start and totals; the owner, sharing and time zone stay) and keeps
+  only what the other remaining sources filled in. The removed source's route, streams and heart-rate line go with it,
+  since a copy keeps totals only. An activity is deleted only when no source is left. `POST /api/activities/delete`
+  takes an optional `source` for this and answers how many were deleted and kept; "Delete completely" still removes
+  everything.
 
 ### D-13 Trip Studio: destination packs, a shared catalog core and personal drafts
 - **Context:** the owner asked for an integrated travel advisor and itinerary builder ("Trip Studio") that works without
