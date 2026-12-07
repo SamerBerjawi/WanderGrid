@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_PROGRESS (approved 2026-12-07; slice 3a)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged 2026-12-07 as #169–#171, awaiting sign-off); WG-04 READY (plan awaiting approval)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -204,8 +204,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
-| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_PROGRESS | 2026-12-07 | Approved 2026-12-07 21:13 UTC ("approve WG-03. yes to all"); 3a PR #169; 3b built locally on `feat/wg-03b-places-ui` |
-| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
+| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
+| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | READY | 2026-12-07 | Plan in §7 WG-04; awaiting approval and decisions (1)–(4) |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
@@ -450,6 +450,28 @@ Remaining for WG-03 item 6: no load test of the screens with thousands of places
 - [ ] Test cross-member access, repeat visits, cancellations, deleted/merged places, import/migration and recalculation. Date passing alone cannot confirm a new POI visit.
 
 **Acceptance:** A user can save one place, put it into manual/dynamic collections, visit twice on different trips, rate each visit, and retain correct results after edits or catalog updates.
+
+**Investigation and plan (2026-12-07, GitHub `main` `8037f7a`; READY, awaiting approval):**
+
+*What exists today.* No record says "I was at this place". Evidence of travel is spread over: Atlas `visited` rows (country/city level, one `visitDate`, inferred from trips or entered by hand, `excluded` flag for cleared countries); trip activities, stays and stops (planned items with a date and `plan.bookingStatus`, now optionally linked by `placeId` after WG-03, but no done/skipped state); `saved_places` (one personal note, tags and a single rating per place, WG-03); Studio drafts (a per-draft "collection tray" of pack places with states, and "Been here" by visited cities within 20 km); the Atlas wishlist, which is a country/city residence status, not a list of places. The Places tab filters only by category, "mine" and name.
+
+*Proposed design (follows C-01, C-02, R-D05, D-16, D-17).*
+- **Visits** (`visits`, a standard owner-only `(id, data)` collection like `saved_places`, admins not exempt): `id` `visit-<uuid>`, `placeId` (required), `outcome` `visited` | `skipped` | `canceled`, `date` with `precision` `day` | `month` | `year` (optional `time` and the place's IANA `timezone` when precision is a day), optional `tripId` + `itemId` (the linked activity/stop/stay), `rating` 1–5, `note`, `source` `manual` | `trip` (provenance). Several visits per place are normal (repeats); one per member per trip item (re-confirming updates it instead of adding a copy).
+- **Planned and unconfirmed are derived, never stored.** A trip item linked to a place is "planned" before its date and "Did you go?" after it, computed when shown. Only the member's own action writes a visit, so a date passing can never confirm a POI visit, and Atlas country/city history stays as it is (it is not promoted to POI visits; it is shown as "inferred from trips" where useful).
+- **Collections** (`collections`, owner-only): `id` `collection-<uuid>`, `name`, `kind` `manual` | `smart`. Manual: an ordered `placeIds` list (deduplicated on save). Smart: a versioned rule `{ v: 1, match: 'all' | 'any', conditions: [...] }` with fields category, my tags, country, my state (saved / visited / not visited yet / skipped), visited in month(s), my rating at least N, within N km of a place or point. Rules are validated (unknown field or version rejected) and evaluated by a pure shared core `backend_files/places/collectionCore.mjs` (+ `.d.mts`, server, app, local mode); membership is computed when read, never stored, so it cannot duplicate and follows edits, merges and catalog updates.
+- **Merged places:** a visit or collection entry pointing at a merged place counts for the place it was merged into (via `mergedInto`); unmerge gives it back. Places still cannot be deleted (WG-03), so nothing dangles.
+- **API:** generic collection routes for `visits` and `collections` (versioned writes, `RECORD_RULES` validation, `OWNERSHIP` owner-only), plus `GET /api/collections/:id/places` (resolved membership). Backup/restore/wipe include both; local mode stores them through the same cores. No change to existing tables or rows; no migration beyond adding the two collections.
+- **UI:** place sheet gains "My visits" (add, edit, remove, rate each visit; "Did you go?" for past linked trip items with Yes / Skipped / Not this time). Places tab gains a **Visits** view (timeline by year, filter by outcome) and a **Collections** view (list, manual add/remove/reorder, smart rule editor with a live count). "Add to collection" on the place sheet and in the place picker. Trip page: on a past linked activity, a small "Did you go?" action. Studio: "Add from a collection" in the draft tray adds the collection's places that this pack knows (places with a `studio:<pack>:` provider id); others are listed as not in this pack. Collections never become trips. Phone: same views with sheets. Reuses `RpSheet`, `RpChip`, `RpEmpty`, the Atlas map.
+
+*Slices (each its own PR with tests and a check-in).* **4a** cores (`visitCore` checks inside `placeCore` or its own file, `collectionCore`), collections in `RECORD_RULES`/`OWNERSHIP`, routes, backup/restore, local mode, unit + API tests. **4b** visits UI (place sheet history, "Did you go?", Visits timeline, trip page action), e2e desktop + phone. **4c** collections UI (manual and smart, rule editor, save-to-collection actions, Studio "Add from a collection"), e2e.
+
+*Out of scope.* Sharing collections with the household or by link, automatic visit detection from GPS or Dawarich (WG-20), journal entries and photos on visits (WG-18), regional Atlas (WG-23), changing the Atlas wishlist (stays country/city), live-trip check-ins (WG-14).
+
+*Risks.* Rule language growth: kept to a fixed, versioned field list. Two ratings (overall on the saved place, per visit): the place sheet shows both clearly; the overall one stays the member's choice, not an average. Timezones: day precision stores a local date plus the place's timezone, never a UTC timestamp.
+
+*Tests and acceptance.* Unit: rule validation and evaluation (each field, all/any, distance across 180°, merged places, empty rule), visit checks, "Did you go?" derivation (past vs future, already answered, date alone never confirms). API: owner-only for visits and collections (another member and an admin get 404/403), repeat visits, one visit per trip item, canceled/skipped, merge/unmerge with visits and manual collections, backup round trip, pg-mem and real Postgres. e2e: save a place, add it to a manual and a smart collection, record two visits on two trips with different ratings, edit a place and see smart membership follow, phone layout. Checks as WG-03 (tsc, token lint, unit, backend, build, e2e, axe on new screens).
+
+*Decisions needed.* (1) Store only what happened (visited/skipped/canceled) and derive "planned" and "Did you go?" from linked trip items (recommended), or also store unconfirmed visit records. (2) Collections personal to each member for now (recommended), or shareable with the household in this package. (3) Smart rule fields v1 as listed above (recommended), or a shorter list. (4) Build in slices 4a → 4b → 4c with a check-in after each (recommended), or one PR.
 
 #### WG-05 — Universal place capture (P04)
 
@@ -962,6 +984,21 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests: see §7 WG-03 "Slice 3c progress"
 - Next action: user allows push + PR for 3c; then WG-03 can move to IN_REVIEW for sign-off
 - 2026-12-07 22:47 UTC: user "yes": 3c pushed and PR opened
+
+### 2026-12-07 — WG-03 — merged, IN_REVIEW
+- State: IN_PROGRESS → IN_REVIEW
+- Approval evidence: user, 2026-12-07, "merge them and proceed" (merge #169, #170, #171)
+- Review/PR/commit references: squash-merged in order: #169 → `1bb00be`, #170 → `d255040`, #171 → `8037f7a`; each branch brought up to date with `main` first and its tree checked identical to the CI-tested head (CI green on all three before merge)
+- Completed checklist items: 1–5; item 6 partly (access control, reference behaviour, backups and import/export verified by tests; no load test of the screens with thousands of places)
+- Next action and decision required: user signs off WG-03 as DONE (accepting the item 6 gap, recorded as a follow-up), or asks for the load test first
+
+### 2026-12-07 — WG-04 — planned
+- State: BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5); roadmap branch `docs/wg-04-plan` from `main` `8037f7a`
+- Dependencies verified: WG-03 merged (IN_REVIEW, awaiting sign-off)
+- Findings and plan: §7 WG-04 "Investigation and plan"; decisions (1)–(4) asked
+- Files changed: roadmap only
+- Next action: user approves WG-04 (and decisions 1–4) before any code
 
 ### Entry template (copy for each transition or material checkpoint)
 
