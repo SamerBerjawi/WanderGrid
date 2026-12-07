@@ -5,6 +5,7 @@ import type {
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
+import type { PlanResponse } from '../backend_files/tripStudio/planCore.mjs';
 
 const useServer = () => import.meta.env.PROD || dataService.isDatabaseMode();
 // Local mode is dev-only: production builds drop this branch (and the bundled pack chunk) entirely.
@@ -120,6 +121,12 @@ export const studio = {
         }
     },
 
+    /** The planner (phase 2): the draft as shown, planned from the installed pack. */
+    async plan(body: StudioPlanRequest): Promise<PlanResponse> {
+        if (!useServer()) return (await local()).localPlan(body);
+        return api('/studio/plan', { method: 'POST', body: JSON.stringify(body) });
+    },
+
     async drafts(): Promise<StudioDraft[]> {
         if (!useServer()) return (await local()).localDrafts();
         return api('/studio/drafts');
@@ -138,5 +145,15 @@ export const studio = {
         await api(`/studio/drafts/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
 };
+
+export interface StudioPlanRequest {
+    packId: string;
+    brief: StudioDraft['brief'];
+    destinations: { id: string; nights: number }[];
+    items: { placeId: string; state: string; name?: string }[];
+    pins?: { placeId: string; date: string }[];
+    year?: number;
+    windows?: { from: string; to: string; nights: number; freeDates?: string[]; limit?: number };
+}
 
 export { StudioApiError };

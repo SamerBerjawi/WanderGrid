@@ -1,12 +1,12 @@
 import React from 'react';
 import type { StudioDraft } from '../../../types/tripStudio';
 import { countStates, groupItems, totalNights } from '../../../utils/studioDraft';
-import { BookmarkSimple, Minus, Plus, Prohibit, Star, X } from '../../ui/hugeicons';
+import { BookmarkSimple, Minus, Path, Plus, Prohibit, Star, X } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 
 /**
  * The collection tray (docs/TRIP_STUDIO.md): the draft's destinations with nights, and the places chosen in each.
- * It is a draft, not a trip: nothing here books or schedules anything (making a trip from it is phase 3).
+ * It is a draft, not a trip: nothing here books anything. "Plan the days" opens the planner; making a trip is phase 3.
  */
 
 const ICON = { must: Star, saved: BookmarkSimple, skip: Prohibit } as const;
@@ -25,7 +25,9 @@ export const DraftPanel: React.FC<{
     onRemoveItem: (placeId: string) => void;
     onOpenPlace: (placeId: string) => void;
     onOpenDestination: (destinationId: string) => void;
-}> = ({ draft, destinationNames, saveState, onRename, onNights, onRemoveDestination, onRemoveItem, onOpenPlace, onOpenDestination }) => {
+    /** Opens the planner (phase 2); absent while it is open. */
+    onPlan?: () => void;
+}> = ({ draft, destinationNames, saveState, onRename, onNights, onRemoveDestination, onRemoveItem, onOpenPlace, onOpenDestination, onPlan }) => {
     if (!draft) {
         return (
             <div className="flex flex-col gap-2 p-1">
@@ -49,6 +51,12 @@ export const DraftPanel: React.FC<{
                     <span className={cn(saveState === 'error' && 'text-rp-rust')}>{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved' : saveState === 'error' ? 'Not saved' : ''}</span>
                 </p>
             </div>
+
+            {onPlan && draft.destinations.length ? (
+                <button type="button" onClick={onPlan} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-rp-ink px-4 text-sm font-medium text-rp-on-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted">
+                    <Path size={16} aria-hidden />Plan the days
+                </button>
+            ) : null}
 
             {draft.destinations.length ? (
                 <section className="flex flex-col gap-1.5">

@@ -136,5 +136,28 @@ test('drafts are owner-only, validated and versioned', async () => {
     assert.equal(await bad({ items: [{ placeId: 'jp:a', state: 'maybe' }] }), 400);
     assert.equal(await bad({ destinations: [{ id: 'jp:a', nights: 999 }] }), 400);
     assert.equal(await bad({ items: 'nope' }), 400);
+    assert.equal(await bad({ pins: [{ placeId: 'jp:a', date: 'soon' }] }), 400);
     assert.equal((await srv.api('DELETE', '/api/studio/drafts/draft-1', { token: member.token })).status, 200);
+});
+
+test('the planner plans a draft from the installed pack only', async () => {
+    const body = {
+        packId: 'tp', brief: { start: '2027-01-02', nights: 3, pace: 'balanced' },
+        destinations: [{ id: 'tp:harbour', nights: 3 }, { id: 'tp:valley', nights: 0 }],
+        items: [{ placeId: 'tp:harbour:museum', state: 'must' }, { placeId: 'tp:valley:bloom-walk', state: 'must' }],
+        windows: { from: '2027-01-01', to: '2027-03-31', nights: 3 },
+    };
+    assert.equal((await srv.api('POST', '/api/studio/plan', { body })).status, 401);
+    assert.equal((await srv.api('POST', '/api/studio/plan', { token: member.token, body })).status, 404, 'pack not installed yet');
+    assert.equal((await srv.api('POST', '/api/studio/plan', { token: member.token, body: { ...body, packId: '../x' } })).status, 400);
+    await installUpload(studioPack());
+    const res = await srv.api('POST', '/api/studio/plan', { token: member.token, body });
+    assert.equal(res.status, 200, JSON.stringify(res.json));
+    assert.equal(res.json.plan.ok, true);
+    assert.deepEqual(res.json.plan.stays.map(s => s.destinationId), ['tp:harbour']);
+    assert.equal(res.json.plan.summary.mustPlaced, 2);
+    assert.equal(res.json.months.length, 12);
+    assert.equal(res.json.alternatives.length, 3);
+    assert.ok(res.json.windows.length >= 1);
+    assert.deepEqual(res.json.pack, { id: 'tp', version: '2026.01.01' });
 });

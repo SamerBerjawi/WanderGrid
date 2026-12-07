@@ -62,6 +62,11 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   Drafts are private to their owner and included in backups. Maps show where the destinations are (with day trips
   from each base) and where a destination's places are, with nearby destinations by distance; sites show their
   OpenStreetMap opening hours where mapped, and every destination has its average weather.
+- **Trip Studio planner.** **Plan the days** turns a draft into a day-by-day plan: choose a start date and nights (or
+  pick from the best date windows of a month, ranked by what is in season, the leave days it costs with your public
+  holidays, and the weather), a pace and who is coming. It shares the nights between stays, turns nearby places into
+  day trips, keeps closed days and out-of-season picks off the plan, and says why each place is on its day; pin a place
+  to a day to move it. Everything comes from the installed pack; travel times are labelled estimates.
 
 - **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
   "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,
