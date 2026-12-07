@@ -15,12 +15,14 @@ import {
 } from '../../components/new/studio/StudioParts';
 import { DraftPanel, type SaveState } from '../../components/new/studio/DraftPanel';
 import {
-    MONTH_NAMES, briefLabel, itemState, newDraft, removeItem, setItemState, setNights, toggleDestination,
+    MONTH_NAMES, briefLabel, itemState, nearbyDestinations, newDraft, removeItem, setItemState, setNights, toggleDestination,
 } from '../../utils/studioDraft';
 import { formatDate } from '../../utils/formatters';
 import { cn } from '../../utils/cn';
 import { PATHS } from '../../utils/routes';
 
+// The maps (MapLibre) load with their own chunk.
+const StudioMap = lazy(() => import('../../components/new/studio/StudioMap'));
 const PlaceSheet = lazy(() => import('../../components/new/studio/PlaceSheet'));
 const StudioPacksSheet = lazy(() => import('../../components/new/studio/StudioPacksSheet'));
 
@@ -32,7 +34,8 @@ const StudioPacksSheet = lazy(() => import('../../components/new/studio/StudioPa
 
 const PILL = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted';
 const CARD = 'rounded-rp-card bg-rp-surface rp-shadow-rest';
-const PAGE = 24;
+// Destinations hold at most a few dozen places: one page shows them all on the list and the map.
+const PAGE = 60;
 const CHIP = 'shrink-0 whitespace-nowrap';
 const FILTER_CATS: CategoryId[] = ['culture-history', 'religious', 'nature', 'parks-gardens', 'museums-art', 'food-markets', 'events-festivals', 'hiking-adventure', 'wellness', 'family', 'shopping', 'nightlife'];
 
@@ -250,6 +253,8 @@ export const StudioNew: React.FC<{ draftId?: string }> = ({ draftId: routeDraftI
                                 {openDest ? (
                                     <DestinationView
                                         id={openDest}
+                                        dests={dests || []}
+                                        onOpenDestination={openDestination}
                                         brief={brief}
                                         query={query}
                                         draft={draft}
@@ -318,6 +323,19 @@ const DestinationGrid: React.FC<{
     if (!shown.length) return <div className={CARD}><RpEmpty title="No destinations match">Try another word.</RpEmpty></div>;
     return (
         <section aria-label="Destinations" className="flex flex-col gap-3">
+            <Suspense fallback={<div className="h-[300px] rounded-rp-tile bg-rp-inset sm:h-[420px]" />}>
+                <StudioMap
+                    points={shown.filter(d => d.lat != null && d.lon != null).map(d => ({
+                        id: d.id, name: d.name, lat: d.lat!, lon: d.lon!, weight: d.placeCount,
+                        tone: draft?.destinations.some(x => x.id === d.id) ? 'draft' : 'none',
+                    }))}
+                    links={shown.flatMap(d => d.dayTripFrom.map(from => ({ from, to: d.id })))}
+                    onSelect={onOpen}
+                    label={`Map of ${shown.length} destinations; destinations in your draft are green, dashed lines are day trips from a base`}
+                    className="h-[300px] sm:h-[420px]"
+                />
+            </Suspense>
+            <p className="px-1 text-2xs text-rp-muted">Green: in your draft. Dashed: a day trip from that base. Bigger dots have more places.</p>
             <h2 className="px-1 text-sm font-medium text-rp-muted">{shown.length} destinations{brief.month ? ` · ${briefLabel(brief)}` : ''}</h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {shown.map(d => {
@@ -363,6 +381,8 @@ const DestinationGrid: React.FC<{
 /** One destination: its summary, climate year and seasons, then its places with filters. */
 const DestinationView: React.FC<{
     id: string;
+    dests: DestinationCard[];
+    onOpenDestination: (id: string) => void;
     brief: StudioBrief;
     query: string;
     draft: StudioDraft | null;
@@ -370,7 +390,7 @@ const DestinationView: React.FC<{
     onOpenPlace: (id: string) => void;
     onState: (place: { id: string; name: string; destinationId: string }, s: StudioItemState) => void;
     onToggleDestination: (d: { id: string; name: string; stay?: { typical: number } | null }) => void;
-}> = ({ id, brief, query, draft, onBack, onOpenPlace, onState, onToggleDestination }) => {
+}> = ({ id, dests, onOpenDestination, brief, query, draft, onBack, onOpenPlace, onState, onToggleDestination }) => {
     const [detail, setDetail] = useState<StudioDestinationDetail | null>(null);
     const [error, setError] = useState('');
     const [cats, setCats] = useState<string[]>([]);
@@ -406,6 +426,8 @@ const DestinationView: React.FC<{
     }, [filterKey, offset]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const d = detail?.destination;
+    const self = dests.find(x => x.id === id);
+    const nearby = self ? nearbyDestinations(self, dests) : [];
     const inDraft = !!draft?.destinations.some(x => x.id === id);
     const month = brief.month;
     return (
@@ -429,6 +451,18 @@ const DestinationView: React.FC<{
                         </div>
                         <p className="text-[15px] leading-relaxed text-rp-ink">{d.summary}</p>
                         <div className="flex flex-wrap gap-1.5">{d.tags.map(t => <Tag key={t}>{categoryLabel(t)}</Tag>)}</div>
+                        {nearby.length ? (
+                            <div className="flex flex-col gap-1.5">
+                                <h3 className="text-xs font-medium text-rp-muted">Nearby destinations (straight line, not travel time)</h3>
+                                <div className="flex flex-wrap gap-1.5">
+                                    {nearby.map(n => (
+                                        <button key={n.dest.id} type="button" onClick={() => onOpenDestination(n.dest.id)} className={cn(PILL, 'min-h-11 bg-rp-inset px-3 text-rp-ink hover:bg-rp-line')}>
+                                            {n.dest.name}<span className="rp-tabular text-xs text-rp-muted">{Math.round(n.km)} km{d.dayTripFrom?.includes(n.dest.id) || n.dest.dayTripFrom.includes(d.id) ? ' · day trip' : ''}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        ) : null}
 
                         {detail!.climate ? (
                             <div className="flex flex-col gap-1.5">
@@ -491,6 +525,16 @@ const DestinationView: React.FC<{
                         </label>
                     ) : null}
                 </div>
+                {places.some(p => p.lat != null) ? (
+                    <Suspense fallback={<div className="h-[280px] rounded-rp-tile bg-rp-inset sm:h-[360px]" />}>
+                        <StudioMap
+                            points={places.filter(p => p.lat != null && p.lon != null).map(p => ({ id: p.id, name: p.name, lat: p.lat!, lon: p.lon!, tone: itemState(draft, p.id) ?? 'none' }))}
+                            onSelect={onOpenPlace}
+                            label={`Map of ${places.length} places; must-dos are yellow, saved places dark, skipped red`}
+                            className="h-[280px] sm:h-[360px]"
+                        />
+                    </Suspense>
+                ) : null}
                 {total === 0 ? <div className={CARD}><RpEmpty title="Nothing matches these filters">Clear a filter or pick another month.</RpEmpty></div> : null}
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {places.map(p => (

@@ -56,3 +56,14 @@ describe('Trip Studio drafts', () => {
         expect(briefLabel({})).toBe('Any time');
     });
 });
+
+describe('Trip Studio distances', () => {
+    it('measures straight-line distance and lists nearby destinations nearest first', async () => {
+        const { distanceKm, nearbyDestinations } = await import('../../utils/studioDraft');
+        // Two made-up points one degree of latitude apart: about 111 km.
+        expect(Math.round(distanceKm({ lat: 10, lon: 20 }, { lat: 11, lon: 20 }))).toBe(111);
+        const a = { id: 'a', lat: 10, lon: 20 };
+        const all = [a, { id: 'b', lat: 10.5, lon: 20 }, { id: 'c', lat: 10.2, lon: 20 }, { id: 'd', lat: 30, lon: 20 }, { id: 'e', lat: null, lon: null }];
+        expect(nearbyDestinations(a, all).map(x => x.dest.id)).toEqual(['c', 'b']);
+    });
+});

@@ -21,6 +21,8 @@ const curated = read('curated.json');
 const seasonsIn = read('seasons.json');
 const wd = read('snapshot/wikidata.json');
 const climateIn = read('snapshot/climate.json');
+// Opening hours from OpenStreetMap (ODbL), by Wikidata id. Optional: without the file every place's hours stay unknown.
+const hoursIn = fs.existsSync(path.join(dir, 'snapshot/osm_hours.json')) ? read('snapshot/osm_hours.json') : { retrieved: null, hours: {} };
 
 const P = meta.id;
 const pid = (...parts) => [P, ...parts].join(':');
@@ -98,6 +100,8 @@ const seasons = seasonsIn.seasons.map(s => ({
 const seasonIds = new Set(seasons.map(s => s.id));
 const sid = (x) => { const id = pid(x); if (!seasonIds.has(id)) throw new Error(`unknown season ${x}`); return id; };
 
+const osmSource = (h) => ({ id: 'osm', fields: ['openingHours'], ref: h.ref, url: `https://www.openstreetmap.org/${h.ref}`, retrieved: hoursIn.retrieved });
+
 // --- Places ---
 const places = [];
 const placeFrom = (a, kind, extra = {}) => {
@@ -123,7 +127,8 @@ const placeFrom = (a, kind, extra = {}) => {
         priority: a.priority || 'standard',
         hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: 'editorial' } : null,
         booking: a.booking || null,
-        openingHours: null,
+        // Only a site's own OSM object gives hours: an experience or an event at the same Wikidata item does not.
+        openingHours: kind === 'site' && hoursIn.hours[r.qid] ? { osm: hoursIn.hours[r.qid].osm, source: 'osm' } : null,
         price: a.price || null,
         seasons: [],
         events: (a.events || []).map(sid),
@@ -133,7 +138,7 @@ const placeFrom = (a, kind, extra = {}) => {
         image: imageOf(r),
         wikidata: r.qid,
         links: linksOf(r),
-        sources: sourcesFor(r, { coords: ownPoint }),
+        sources: [...sourcesFor(r, { coords: ownPoint }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
         ...extra,
     };
 };
@@ -177,7 +182,7 @@ const climate = Object.entries(climateIn.destinations).map(([key, c]) => ({
     kind: 'reanalysis-normal',
     grid: { lat: c.lat, lon: c.lon, elevation: c.elev },
     months: c.months.map(m => ({ tmax: m[0], tmin: m[1], precip: m[2], wetDays: m[3], daylightH: m[4] })),
-    sources: [{ id: 'open-meteo', ref: `ERA5 via Open-Meteo historical API, ${climateIn.period}, grid ${c.lat}, ${c.lon}`, retrieved: climateIn.retrieved }],
+    sources: [{ id: 'open-meteo', ref: `ERA5 via Open-Meteo historical API, ${climateIn.period}, grid ${c.lat}, ${c.lon}`, retrieved: c.retrieved || climateIn.retrieved }],
 }));
 
 places.sort((a, b) => (a.id < b.id ? -1 : 1));

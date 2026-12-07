@@ -28,5 +28,7 @@ amount, currency, date and source; anything a source does not give stays absent 
 
 Re-read the Wikidata items and Commons files listed in `curated.json` (keep the revision ids), and the Open-Meteo
 archive for each destination's coordinates (1991-01-01 to 2020-12-31, daily max/min temperature, precipitation and
-daylight, averaged per month). Bump `pack.json` `version` (YYYY.MM.DD) so installed servers see an update. Kawaguchiko,
-Hakone and Kamakura have no climate rows yet (the API's hourly limit was reached while the first snapshot was taken).
+daylight, averaged per month). Bump `pack.json` `version` (YYYY.MM.DD) so installed servers see an update. A climate row may carry
+its own `retrieved` date when it was read later than the rest. Opening hours: `snapshot/osm_hours.json` holds the
+`opening_hours` tag of the OSM feature that carries each site's Wikidata id (one Overpass query, keyed by QID, with the
+`way/123` reference); leave out features whose tag is only partial (such as `Su off`).

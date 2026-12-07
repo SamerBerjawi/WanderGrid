@@ -3,7 +3,7 @@
  "schema_version": "1.0.0",
  "pack": {
   "id": "jp",
-  "version": "2026.12.06",
+  "version": "2026.12.07",
   "title": "Japan",
   "description": "Thirteen destinations on the classic first-trip routes (Tokyo, Kyoto, Osaka, Nara, Hiroshima and Miyajima, Kanazawa, Takayama and Shirakawa-go, Nikko, the Fuji lakes, Hakone, Kamakura), with sourced sites, seasons and climate normals. Partial coverage: other regions are not in this pack.",
   "countries": [
@@ -68,6 +68,14 @@
     "retrieved": "2026-12-06"
    },
    {
+    "id": "osm",
+    "name": "OpenStreetMap (opening_hours tags, via the Overpass API)",
+    "url": "https://www.openstreetmap.org/",
+    "license": "ODbL-1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "retrieved": "2026-12-07"
+   },
+   {
     "id": "open-meteo",
     "name": "Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020",
     "url": "https://open-meteo.com/en/docs/historical-weather-api",
@@ -84,7 +92,7 @@
     "retrieved": "2026-12-06"
    }
   ],
-  "builtAt": "2026-12-06"
+  "builtAt": "2026-12-07"
  },
  "destinations": [
   {
@@ -1210,7 +1218,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -1272,6 +1283,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "node/5182750902",
+     "url": "https://www.openstreetmap.org/node/5182750902",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -1388,7 +1408,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "24/7",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -1450,6 +1473,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/553740875",
+     "url": "https://www.openstreetmap.org/way/553740875",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -2297,7 +2329,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mar 16-Sep 15 09:00-18:00; Sep 15-Mar 15 09:00-17:00; Dec 29-31 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:maple-hiroshima"
@@ -2350,6 +2385,15 @@
      "ref": "File:Hiroshima Shukkei-en Pond.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Hiroshima_Shukkei-en_Pond.jpg",
      "retrieved": "2026-12-06"
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/69827593",
+     "url": "https://www.openstreetmap.org/way/69827593",
+     "retrieved": "2026-12-07"
     },
     {
      "id": "wandergrid-editorial",
@@ -2479,7 +2523,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mar 16-Sep 15 09:00-18:00; Sep 15-Mar 15 09:00-17:00; Dec 29-31 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -2543,6 +2590,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/69827593",
+     "url": "https://www.openstreetmap.org/way/69827593",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -2571,7 +2627,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mar-Nov Mo-Su 08:30-16:30; Dec-Feb Mo-Su 08:30-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -2636,6 +2695,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/695600375",
+     "url": "https://www.openstreetmap.org/way/695600375",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -2764,7 +2832,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -2826,6 +2897,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/695597656",
+     "url": "https://www.openstreetmap.org/way/695597656",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -2858,7 +2938,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -2920,6 +3003,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/729414235",
+     "url": "https://www.openstreetmap.org/way/729414235",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -2949,7 +3041,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:30-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -3015,6 +3110,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/695599052",
+     "url": "https://www.openstreetmap.org/way/695599052",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -3044,7 +3148,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr-Sep Mo-Su 08:00-17:30; Oct-Mar Mo-Su 08:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -3109,6 +3216,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/606025831",
+     "url": "https://www.openstreetmap.org/way/606025831",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -3138,7 +3254,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 06:00-20:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -3203,6 +3322,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/34550401",
+     "url": "https://www.openstreetmap.org/way/34550401",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -3323,7 +3451,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Tu-Su 09:30-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -3385,6 +3516,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "node/2143998242",
+     "url": "https://www.openstreetmap.org/node/2143998242",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -3594,7 +3734,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Su-Th 10:00-18:00; Fr-Sa 10:00-20:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -3656,6 +3799,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/197980653",
+     "url": "https://www.openstreetmap.org/way/197980653",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -3685,7 +3837,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -3750,6 +3905,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/197980651",
+     "url": "https://www.openstreetmap.org/way/197980651",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -3963,7 +4127,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": "required",
-   "openingHours": null,
+   "openingHours": {
+    "osm": "09:00-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -4025,6 +4192,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/305375511",
+     "url": "https://www.openstreetmap.org/way/305375511",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -4226,7 +4402,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-18:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -4288,6 +4467,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/436975530",
+     "url": "https://www.openstreetmap.org/way/436975530",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -5628,7 +5816,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -5695,6 +5886,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/98115917",
+     "url": "https://www.openstreetmap.org/way/98115917",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -5725,7 +5925,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 06:00-18:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -5790,6 +5993,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/336641107",
+     "url": "https://www.openstreetmap.org/way/336641107",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -5819,7 +6031,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -5881,6 +6096,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/1243730752",
+     "url": "https://www.openstreetmap.org/way/1243730752",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -5910,7 +6134,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -5972,6 +6199,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/98106475",
+     "url": "https://www.openstreetmap.org/way/98106475",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6001,7 +6237,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-21:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6063,6 +6302,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/554879249",
+     "url": "https://www.openstreetmap.org/way/554879249",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6091,7 +6339,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Tu-Su 09:00-17:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6155,6 +6406,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/31843043",
+     "url": "https://www.openstreetmap.org/way/31843043",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6183,7 +6443,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Th-Tu 10:00-16:30; We off; Dec 30-Jan 01 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6245,6 +6508,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/290375264",
+     "url": "https://www.openstreetmap.org/way/290375264",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6274,7 +6546,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:30-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:maple-kyoto"
@@ -6330,6 +6605,15 @@
      "retrieved": "2026-12-06"
     },
     {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/768987591",
+     "url": "https://www.openstreetmap.org/way/768987591",
+     "retrieved": "2026-12-07"
+    },
+    {
      "id": "wandergrid-editorial",
      "fields": [
       "summary",
@@ -6365,7 +6649,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:45-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6432,6 +6719,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/57111281",
+     "url": "https://www.openstreetmap.org/way/57111281",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6460,7 +6756,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su,PH 10:00-18:00+",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6522,6 +6821,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/772134672",
+     "url": "https://www.openstreetmap.org/way/772134672",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6736,7 +7044,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6803,6 +7114,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/98103477",
+     "url": "https://www.openstreetmap.org/way/98103477",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -6832,7 +7152,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr 01-Nov 15 Mo-Su 08:30-17:00; Nov 16-Mar 31 Mo-Su 09:00-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -6897,6 +7220,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/31842037",
+     "url": "https://www.openstreetmap.org/way/31842037",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7015,7 +7347,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:30-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -7081,6 +7416,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/409723494",
+     "url": "https://www.openstreetmap.org/way/409723494",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7110,7 +7454,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:30-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -7175,6 +7522,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/768987591",
+     "url": "https://www.openstreetmap.org/way/768987591",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7204,7 +7560,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 05:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [
@@ -7272,6 +7631,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/359896810",
+     "url": "https://www.openstreetmap.org/way/359896810",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7392,7 +7760,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -7454,6 +7825,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/111989802",
+     "url": "https://www.openstreetmap.org/way/111989802",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7673,7 +8053,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "24/7",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:sakura-nara"
@@ -7728,6 +8111,15 @@
      "retrieved": "2026-12-06"
     },
     {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/456314269",
+     "url": "https://www.openstreetmap.org/way/456314269",
+     "retrieved": "2026-12-07"
+    },
+    {
      "id": "wandergrid-editorial",
      "fields": [
       "summary",
@@ -7763,7 +8155,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Nov 04-Feb 21 Mo-Su 08:00-16:30; Feb 22-Nov 03 Mo-Su 08:30-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -7833,6 +8228,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/43549741",
+     "url": "https://www.openstreetmap.org/way/43549741",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7863,7 +8267,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "We-Mo 09:00-16:30; Tu off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -7927,6 +8334,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/97082272",
+     "url": "https://www.openstreetmap.org/way/97082272",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -7956,7 +8372,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 06:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -8022,6 +8441,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/1134481286",
+     "url": "https://www.openstreetmap.org/way/1134481286",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -8147,7 +8575,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "24/7",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:maple-nara"
@@ -8202,6 +8633,15 @@
      "retrieved": "2026-12-06"
     },
     {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/456314269",
+     "url": "https://www.openstreetmap.org/way/456314269",
+     "retrieved": "2026-12-07"
+    },
+    {
      "id": "wandergrid-editorial",
      "fields": [
       "summary",
@@ -8236,7 +8676,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo off; Tu-Su 09:30-17:00; Dec 28-Jan 01 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -8300,6 +8743,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/921353198",
+     "url": "https://www.openstreetmap.org/way/921353198",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -8330,7 +8782,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "24/7",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -8394,6 +8849,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/456314269",
+     "url": "https://www.openstreetmap.org/way/456314269",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -8424,7 +8888,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Nov-Mar Mo-Su 08:00-17:00; Apr-Oct Mo-Su 07:30-17:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -8490,6 +8957,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/1134669589",
+     "url": "https://www.openstreetmap.org/way/1134669589",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -8518,7 +8994,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr 01-Oct 31 Mo-Su 08:00-17:00; Nov 01-Mar 31 Mo-Su 08:00-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -8584,6 +9063,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/388017140",
+     "url": "https://www.openstreetmap.org/way/388017140",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -8984,7 +9472,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr-Oct 09:00-17:00; Nov-Mar 09:00-16:00; \"Final admission 30 min before closing\"",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -9050,6 +9541,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/388017091",
+     "url": "https://www.openstreetmap.org/way/388017091",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -9079,7 +9579,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr-Oct Mo-Su 08:00-17:00; Nov-Mar 08:00-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -9145,6 +9648,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/699236460",
+     "url": "https://www.openstreetmap.org/way/699236460",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -9530,7 +10042,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:sakura-osaka"
@@ -9591,6 +10106,15 @@
      "retrieved": "2026-12-06"
     },
     {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/34619038",
+     "url": "https://www.openstreetmap.org/way/34619038",
+     "retrieved": "2026-12-07"
+    },
+    {
      "id": "wandergrid-editorial",
      "fields": [
       "summary",
@@ -9626,7 +10150,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 10:00-20:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -9688,6 +10215,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "relation/6994284",
+     "url": "https://www.openstreetmap.org/relation/6994284",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -9802,7 +10338,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -9872,6 +10411,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/34619038",
+     "url": "https://www.openstreetmap.org/way/34619038",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -10619,7 +11167,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mar 01-Nov 30 Mo-Su 09:00-17:00; Dec 01-Feb 29 Mo-Su 09:00-16:30",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [
@@ -10678,6 +11229,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/1321807790",
+     "url": "https://www.openstreetmap.org/way/1321807790",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -10887,7 +11447,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr 01-Oct 31 Mo-Su 08:45-17:00; Nov 01-Mar 31 Mo-Su 08:45-16:30; Dec 29-Jan 03 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -10951,6 +11514,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/240742820",
+     "url": "https://www.openstreetmap.org/way/240742820",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -10984,7 +11556,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Apr-Sep 09:30-17:30; Oct-Mar 09:30-16:30; Mo off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -11046,6 +11621,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/35548710",
+     "url": "https://www.openstreetmap.org/way/35548710",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -11074,7 +11658,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": "required-timed",
-   "openingHours": null,
+   "openingHours": {
+    "osm": "We-Mo 10:00-18:00; Tu off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -11131,6 +11718,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/155535768",
+     "url": "https://www.openstreetmap.org/way/155535768",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -11159,7 +11755,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00; Dec 29-Jan 01 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -11221,6 +11820,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/7836744",
+     "url": "https://www.openstreetmap.org/way/7836744",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -11252,7 +11860,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo off; Oct 01-Mar 14 Tu-Su 09:00-16:30; Mar 15-Jun 30 Tu-Su 09:00-18:00; Jul 01-Aug 20 Tu-Su 09:00-19:00; Aug 21-Sep 30 Tu-Su 09:00-18:00; Dec 29-Jan 03 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:sakura-tokyo"
@@ -11305,6 +11916,15 @@
      "retrieved": "2026-12-06"
     },
     {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/15772074",
+     "url": "https://www.openstreetmap.org/way/15772074",
+     "retrieved": "2026-12-07"
+    },
+    {
      "id": "wandergrid-editorial",
      "fields": [
       "summary",
@@ -11342,7 +11962,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "09:30-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:sakura-tokyo"
@@ -11393,6 +12016,15 @@
      "ref": "File:UenoPark Hanami.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:UenoPark_Hanami.jpg",
      "retrieved": "2026-12-06"
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "relation/5413419",
+     "url": "https://www.openstreetmap.org/relation/5413419",
+     "retrieved": "2026-12-07"
     },
     {
      "id": "wandergrid-editorial",
@@ -11520,7 +12152,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Fr 09:00-17:00; Dec 29-Jan 01 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -11587,6 +12222,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/20028327",
+     "url": "https://www.openstreetmap.org/way/20028327",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -11616,7 +12260,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Jan 06:40-16:20; Feb 06:20-16:50; Mar 05:40-17:20; Apr 05:10-17:50; May 05:00-18:10; Jun 05:00-18:30; Jul 05:00-18:20; Aug 05:00-18:00; Sep 05:20-17:20; Oct 05:40-16:40; Nov 06:10-16:10; Dec 06:40-16:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -11680,6 +12327,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/469908925",
+     "url": "https://www.openstreetmap.org/way/469908925",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -11708,7 +12364,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [
     "jp:maple-tokyo"
@@ -11764,6 +12423,15 @@
      "retrieved": "2026-12-06"
     },
     {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/249498496",
+     "url": "https://www.openstreetmap.org/way/249498496",
+     "retrieved": "2026-12-07"
+    },
+    {
      "id": "wandergrid-editorial",
      "fields": [
       "summary",
@@ -11797,7 +12465,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "We-Mo 10:00-22:00; Tu 10:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -11859,6 +12530,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "node/1420786660",
+     "url": "https://www.openstreetmap.org/node/1420786660",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -11980,7 +12660,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Tu-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -12044,6 +12727,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/203960902",
+     "url": "https://www.openstreetmap.org/way/203960902",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -12075,7 +12767,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 06:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -12139,6 +12834,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/464629204",
+     "url": "https://www.openstreetmap.org/way/464629204",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -12167,7 +12871,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -12232,6 +12939,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/249498496",
+     "url": "https://www.openstreetmap.org/way/249498496",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -12445,7 +13161,10 @@
    "priority": "iconic",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 06:00-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -12507,6 +13226,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/173154847",
+     "url": "https://www.openstreetmap.org/way/173154847",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -12629,7 +13357,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo off; Oct 01-Mar 14 Tu-Su 09:00-16:30; Mar 15-Jun 30 Tu-Su 09:00-18:00; Jul 01-Aug 20 Tu-Su 09:00-19:00; Aug 21-Sep 30 Tu-Su 09:00-18:00; Dec 29-Jan 03 off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -12691,6 +13422,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/15772074",
+     "url": "https://www.openstreetmap.org/way/15772074",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -12988,7 +13728,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo, We-Th 09:30-17:00; Fr-Su 09:30-20:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -13052,6 +13795,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/33439660",
+     "url": "https://www.openstreetmap.org/way/33439660",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -13082,7 +13834,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 08:00-22:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -13144,6 +13899,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/288269147",
+     "url": "https://www.openstreetmap.org/way/288269147",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -13262,7 +14026,10 @@
    "priority": "highlight",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "09:30-17:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -13324,6 +14091,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "relation/5413419",
+     "url": "https://www.openstreetmap.org/relation/5413419",
+     "retrieved": "2026-12-07"
     }
    ]
   },
@@ -13355,7 +14131,10 @@
     "basis": "editorial"
    },
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "24/7",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -13417,6 +14196,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "relation/13744633",
+     "url": "https://www.openstreetmap.org/relation/13744633",
+     "retrieved": "2026-12-07"
     }
    ]
   }
@@ -14022,6 +14810,109 @@
  ],
  "climate": [
   {
+   "destinationId": "jp:hakone",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 35.184532,
+    "lon": 139.13264,
+    "elevation": 110
+   },
+   "months": [
+    {
+     "tmax": 8.6,
+     "tmin": 2.2,
+     "precip": 96,
+     "wetDays": 10,
+     "daylightH": 10.1
+    },
+    {
+     "tmax": 9.2,
+     "tmin": 2.1,
+     "precip": 108,
+     "wetDays": 10.6,
+     "daylightH": 10.9
+    },
+    {
+     "tmax": 12.3,
+     "tmin": 4.9,
+     "precip": 185,
+     "wetDays": 15.8,
+     "daylightH": 12
+    },
+    {
+     "tmax": 16.8,
+     "tmin": 9.3,
+     "precip": 176,
+     "wetDays": 14.1,
+     "daylightH": 13.1
+    },
+    {
+     "tmax": 20.8,
+     "tmin": 14.1,
+     "precip": 186,
+     "wetDays": 14.4,
+     "daylightH": 14
+    },
+    {
+     "tmax": 23.6,
+     "tmin": 18.1,
+     "precip": 254,
+     "wetDays": 17.4,
+     "daylightH": 14.5
+    },
+    {
+     "tmax": 27.4,
+     "tmin": 22.1,
+     "precip": 240,
+     "wetDays": 17.8,
+     "daylightH": 14.3
+    },
+    {
+     "tmax": 28.5,
+     "tmin": 23.3,
+     "precip": 181,
+     "wetDays": 16,
+     "daylightH": 13.5
+    },
+    {
+     "tmax": 25.5,
+     "tmin": 20.4,
+     "precip": 266,
+     "wetDays": 16.6,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 20.5,
+     "tmin": 15.3,
+     "precip": 257,
+     "wetDays": 15.3,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 15.9,
+     "tmin": 10,
+     "precip": 131,
+     "wetDays": 11.8,
+     "daylightH": 10.3
+    },
+    {
+     "tmax": 11.1,
+     "tmin": 5,
+     "precip": 90,
+     "wetDays": 10.2,
+     "daylightH": 9.8
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 35.184532, 139.13264",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
    "destinationId": "jp:hiroshima",
    "period": "1991-2020",
    "kind": "reanalysis-normal",
@@ -14125,6 +15016,109 @@
    ]
   },
   {
+   "destinationId": "jp:kamakura",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 35.32513,
+    "lon": 139.60358,
+    "elevation": 23
+   },
+   "months": [
+    {
+     "tmax": 8.7,
+     "tmin": 3,
+     "precip": 76,
+     "wetDays": 7.9,
+     "daylightH": 10.1
+    },
+    {
+     "tmax": 9.2,
+     "tmin": 3,
+     "precip": 76,
+     "wetDays": 9,
+     "daylightH": 10.9
+    },
+    {
+     "tmax": 12,
+     "tmin": 5.8,
+     "precip": 138,
+     "wetDays": 13.4,
+     "daylightH": 12
+    },
+    {
+     "tmax": 16.1,
+     "tmin": 10.2,
+     "precip": 126,
+     "wetDays": 12.5,
+     "daylightH": 13.1
+    },
+    {
+     "tmax": 19.8,
+     "tmin": 14.8,
+     "precip": 141,
+     "wetDays": 12.4,
+     "daylightH": 14
+    },
+    {
+     "tmax": 22.6,
+     "tmin": 18.5,
+     "precip": 185,
+     "wetDays": 14.7,
+     "daylightH": 14.5
+    },
+    {
+     "tmax": 26,
+     "tmin": 22.3,
+     "precip": 172,
+     "wetDays": 14.5,
+     "daylightH": 14.3
+    },
+    {
+     "tmax": 27.5,
+     "tmin": 23.7,
+     "precip": 124,
+     "wetDays": 13.2,
+     "daylightH": 13.5
+    },
+    {
+     "tmax": 24.9,
+     "tmin": 20.9,
+     "precip": 202,
+     "wetDays": 14.5,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 20.2,
+     "tmin": 15.9,
+     "precip": 213,
+     "wetDays": 13.2,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 15.7,
+     "tmin": 10.7,
+     "precip": 100,
+     "wetDays": 10.4,
+     "daylightH": 10.3
+    },
+    {
+     "tmax": 11.2,
+     "tmin": 5.7,
+     "precip": 68,
+     "wetDays": 7.8,
+     "daylightH": 9.8
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 35.32513, 139.60358",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
    "destinationId": "jp:kanazawa",
    "period": "1991-2020",
    "kind": "reanalysis-normal",
@@ -14224,6 +15218,109 @@
      "id": "open-meteo",
      "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 36.590508, 136.64922",
      "retrieved": "2026-12-06"
+    }
+   ]
+  },
+  {
+   "destinationId": "jp:kawaguchiko",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 35.536026,
+    "lon": 138.7548,
+    "elevation": 873
+   },
+   "months": [
+    {
+     "tmax": 3.9,
+     "tmin": -5.6,
+     "precip": 79,
+     "wetDays": 8,
+     "daylightH": 10.1
+    },
+    {
+     "tmax": 4.7,
+     "tmin": -5.4,
+     "precip": 89,
+     "wetDays": 9.4,
+     "daylightH": 10.9
+    },
+    {
+     "tmax": 8.5,
+     "tmin": -1.7,
+     "precip": 156,
+     "wetDays": 14.4,
+     "daylightH": 12
+    },
+    {
+     "tmax": 14.3,
+     "tmin": 3.9,
+     "precip": 155,
+     "wetDays": 13.7,
+     "daylightH": 13.1
+    },
+    {
+     "tmax": 18.9,
+     "tmin": 9.5,
+     "precip": 159,
+     "wetDays": 14.5,
+     "daylightH": 14
+    },
+    {
+     "tmax": 21.8,
+     "tmin": 14.3,
+     "precip": 224,
+     "wetDays": 18.7,
+     "daylightH": 14.5
+    },
+    {
+     "tmax": 25.7,
+     "tmin": 18.6,
+     "precip": 233,
+     "wetDays": 19.8,
+     "daylightH": 14.3
+    },
+    {
+     "tmax": 26.4,
+     "tmin": 19.4,
+     "precip": 174,
+     "wetDays": 19.4,
+     "daylightH": 13.5
+    },
+    {
+     "tmax": 22.8,
+     "tmin": 16,
+     "precip": 246,
+     "wetDays": 17.3,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 17.6,
+     "tmin": 10.2,
+     "precip": 243,
+     "wetDays": 15.5,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 12.5,
+     "tmin": 3.8,
+     "precip": 110,
+     "wetDays": 10.9,
+     "daylightH": 10.3
+    },
+    {
+     "tmax": 6.9,
+     "tmin": -1.9,
+     "precip": 75,
+     "wetDays": 8.2,
+     "daylightH": 9.8
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 35.536026, 138.7548",
+     "retrieved": "2026-12-07"
     }
    ]
   },

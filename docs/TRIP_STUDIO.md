@@ -181,12 +181,19 @@ that gate them. Built by `tools/trip-studio/build_pack.mjs` from:
 | Official sites (fujisan-climb.jp for the 2026 Fuji climbing season and fee; JNTO national parks for Oku-Nikko autumn timing) | Specific dated facts, cited per record | Facts only, no copied text |
 | WanderGrid editorial overlay (`tools/trip-studio/japan/curated.json`) | Original one-line descriptions, categories, visit-duration and stay-length estimates, hidden-gem reasons, concept explanations | Written for WanderGrid; marked `basis: "editorial"` |
 
-Climate normals for Kawaguchiko, Hakone and Kamakura are missing from the first snapshot (Open-Meteo's hourly limit was
-reached while it was taken); their pages say so, and the next snapshot adds them.
+| OpenStreetMap (`opening_hours` of the feature carrying the place's Wikidata tag, read once through the Overpass API on 2026-12-07, `snapshot/osm_hours.json`) | Opening hours of 57 sites, raw OSM syntax shown as written with "check before you go" | ODbL 1.0, "© OpenStreetMap contributors" |
 
-Not included yet, on purpose: opening hours (OpenStreetMap enrichment through Overpass was at capacity when the
-snapshot was taken; hours stay unknown rather than typed from memory), prices other than the official Fuji fee, crowd
-levels, accessibility claims, and any commercial listing.
+All 13 destinations have climate normals (Kawaguchiko, Hakone and Kamakura were read on 2026-12-07, after Open-Meteo's
+hourly limit cut the first snapshot short; each climate row carries its own date read). A site whose OSM feature has no
+`opening_hours` tag, or only a partial one, keeps **Unknown** hours.
+
+Not included yet, on purpose: prices other than the official Fuji fee, crowd levels, accessibility claims, and any
+commercial listing.
+
+**Maps.** The destination list shows a map of the country's destinations (dot size by number of places, green when in
+the draft, dashed lines from a base to its day trips), and a destination shows a map of its places (coloured by draft
+state: must do, saved, skipped) and its nearby destinations with the straight-line distance (`nearbyDestinations` in
+`utils/studioDraft.ts`, 150 km, marked as not a travel time). Real transfer times come in phase 2.
 
 ## 8. Operations
 
