@@ -77,4 +77,4 @@ export function planTrip(input: PlanInput, catalog: PlanCatalog, options?: { pac
 export function planAlternatives(input: PlanInput, catalog: PlanCatalog): PlanAlternative[];
 export function monthOverview(input: PlanInput, catalog: PlanCatalog, year: number): MonthRow[];
 export function dateWindows(input: PlanInput, catalog: PlanCatalog, options: { from: string; to: string; nights: number; freeDates?: string[]; weekend?: number[]; limit?: number }): DateWindow[];
-export function planResponse(body: unknown, catalog: PlanCatalog, options?: { year?: number; routes?: PlanInput['routes'] }): PlanResponse;
+export function planResponse(body: unknown, catalog: PlanCatalog, options?: { year?: number; routes?: PlanInput['routes']; travelModes?: ('rail' | 'road')[] }): PlanResponse;

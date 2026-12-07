@@ -110,6 +110,7 @@
     {
       "id": "miyajima",
       "qid": "Q875301",
+      "name": "Miyajima",
       "region": "Chugoku",
       "kind": "daytrip",
       "nights": [
@@ -170,6 +171,7 @@
     {
       "id": "shirakawago",
       "qid": "Q1203744",
+      "name": "Shirakawa-go",
       "region": "Chubu",
       "kind": "daytrip",
       "nights": [
@@ -213,6 +215,7 @@
     {
       "id": "kawaguchiko",
       "qid": "Q1004231",
+      "name": "Kawaguchiko",
       "region": "Chubu",
       "kind": "both",
       "nights": [
@@ -1882,6 +1885,7 @@
       "priority": "highlight",
       "kind": "experience",
       "summary": "Climbing Japan's highest mountain on an official trail during the summer season; usually done over two days with a mountain hut night.",
+      "price": { "amount": 4000, "currency": "JPY", "per": "person", "asOf": "2026", "note": "Yoshida Trail hiking fee, paid at the 5th-station gate or in advance", "source": "fujisan-climb" },
       "events": [
         "fuji-climbing-season"
       ],

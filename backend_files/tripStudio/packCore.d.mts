@@ -61,11 +61,13 @@ export interface PackManifest {
     id: string; version: string; title: string; description: string | null; countries: string[]; coverage: 'partial' | 'complete';
     builtAt: string | null; schemaVersion: string; sources: PackSource[];
     counts: { destinations: number; places: number; seasons: number; climate: number };
+    /** Ways of travel between stays the planner offers (absent in packs installed before this field: both). */
+    travel?: ('rail' | 'road')[];
 }
 
 export interface PackDocument {
     format: string; schema_version: string;
-    pack: { id: string; version: string; title: string; description?: string; countries: string[]; coverage: 'partial' | 'complete'; sources: PackSource[]; builtAt?: string };
+    pack: { id: string; version: string; title: string; description?: string; countries: string[]; coverage: 'partial' | 'complete'; sources: PackSource[]; builtAt?: string; travel?: ('rail' | 'road')[] };
     destinations: Destination[]; places: Place[]; seasons?: Season[]; climate?: Climate[];
 }
 
@@ -93,6 +95,8 @@ export interface PlaceFilters {
 }
 
 export const PACK_FORMAT: string;
+export const IMAGE_LICENSE: RegExp;
+export const TRAVEL_MODES: readonly ('rail' | 'road')[];
 export const PACK_MAJOR: number;
 export const MAX_PACK_BYTES: number;
 export const CATEGORIES: Readonly<Record<CategoryId, string>>;

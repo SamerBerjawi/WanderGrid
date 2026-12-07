@@ -4,11 +4,15 @@
 // give byte-identical output. The pack is validated with the same packCore.mjs the server installs with.
 //
 //   node tools/trip-studio/build_pack.mjs japan            → backend_files/tripStudio/packs/jp.json
+//   node tools/trip-studio/build_pack.mjs lebanon          → backend_files/tripStudio/packs/lb.json
 //   node tools/trip-studio/build_pack.mjs japan --check    → validate only
+//
+// Nothing here is specific to one country: pack.json's `build` block names the country code, time zone and the
+// snapshot column that holds the local-language name; curated.json carries names that differ from Wikidata's label.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validatePack, PACK_FORMAT } from '../../backend_files/tripStudio/packCore.mjs';
+import { validatePack, PACK_FORMAT, IMAGE_LICENSE } from '../../backend_files/tripStudio/packCore.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const country = process.argv[2] || 'japan';
@@ -16,7 +20,12 @@ const checkOnly = process.argv.includes('--check');
 const dir = path.join(here, country);
 const read = (f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 
-const meta = read('pack.json');
+const { build, ...meta } = read('pack.json');
+if (!build || !/^[A-Z]{2}$/.test(build.countryCode || '') || !build.timezone) throw new Error('pack.json needs build.countryCode (ISO 3166-1 alpha-2) and build.timezone');
+// The snapshot column with the local-language label ("ja", "ar"…); none means no local name.
+const localOf = (r) => (build.localLabel ? r[build.localLabel] || null : null);
+// Words dropped from the end of an English label when the curated entry gives no name (Japan: " Temple").
+const dropSuffix = build.dropNameSuffix ? new RegExp(`${build.dropNameSuffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : null;
 const curated = read('curated.json');
 const seasonsIn = read('seasons.json');
 const wd = read('snapshot/wikidata.json');
@@ -41,7 +50,11 @@ const FREE_OF_CREDIT = /^(CC0|Public domain)$/i;
 const droppedImages = [];
 const imageOf = (r) => {
     if (!r.image) return null;
-    if (!r.artist && !FREE_OF_CREDIT.test(r.license || '')) { droppedImages.push(r.image); return null; }
+    // Only licences the pack format accepts (free licences met by a credit); others (GFDL, Free Art…) are left out.
+    // The pack format refuses file names with path characters ("/", "\\", ".."), even when Commons allows them.
+    if (/[/\\]|\.\./.test(r.image)) { droppedImages.push(`${r.image} (file name the pack format refuses)`); return null; }
+    if (!IMAGE_LICENSE.test(r.license || '')) { droppedImages.push(`${r.image} (licence ${r.license || 'unknown'})`); return null; }
+    if (!r.artist && !FREE_OF_CREDIT.test(r.license || '')) { droppedImages.push(`${r.image} (no author stated for its licence)`); return null; }
     return { file: r.image, author: r.artist || null, license: r.license, ratio: r.ratio ?? null };
 };
 const heritageOf = (r) => (r.heritage ? r.heritage.split(' ').map(q => wd.heritageLabels[q]).filter(Boolean) : []);
@@ -64,11 +77,11 @@ const destinations = curated.destinations.map(d => {
     const r = need(d.qid, `destination ${d.id}`);
     return {
         id: pid(d.id),
-        name: d.name || (d.qid === 'Q875301' ? 'Miyajima' : d.qid === 'Q1203744' ? 'Shirakawa-go' : d.qid === 'Q1004231' ? 'Kawaguchiko' : r.en),
-        localName: r.ja,
-        countryCode: 'JP',
+        name: d.name || r.en,
+        localName: localOf(r),
+        countryCode: build.countryCode,
         region: d.region,
-        timezone: 'Asia/Tokyo',
+        timezone: build.timezone,
         lat: r.lat,
         lon: r.lon,
         kind: d.kind,
@@ -116,8 +129,8 @@ const placeFrom = (a, kind, extra = {}) => {
         kind,
         parentId: null,
         concept: !!a.concept,
-        name: a.name || r.en.replace(/ Temple$/, '').replace(/^(\w)/, c => c.toUpperCase()),
-        localName: r.ja,
+        name: a.name || (dropSuffix ? r.en.replace(dropSuffix, '') : r.en).replace(/^(\w)/, c => c.toUpperCase()),
+        localName: localOf(r),
         categories: a.cats,
         summary: a.summary,
         lat: ownPoint ? r.lat : null,
@@ -171,9 +184,6 @@ for (const v of curated.variants) {
         sources: [...parentPlace.sources.filter(s => s.id !== 'wandergrid-editorial'), { id: 'wandergrid-editorial', fields: ['summary', 'categories', 'duration'] }],
     });
 }
-// The Fuji climbing fee is an official, dated figure; everything else stays without a price.
-const fuji = places.find(p => p.id === pid('kawaguchiko', 'mount-fuji-climb'));
-if (fuji) fuji.price = { amount: 4000, currency: 'JPY', per: 'person', asOf: '2026', note: 'Yoshida Trail hiking fee, paid at the 5th-station gate or in advance', source: 'fujisan-climb' };
 
 // --- Climate normals ---
 const climate = Object.entries(climateIn.destinations).map(([key, c]) => ({
@@ -200,7 +210,7 @@ const doc = {
     climate,
 };
 const json = `${JSON.stringify(doc, null, 1)}\n`;
-for (const f of [...new Set(droppedImages)]) console.warn(`image left out (no author stated for its licence): ${f}`);
+for (const f of [...new Set(droppedImages)]) console.warn(`image left out: ${f}`);
 const result = validatePack(doc, { byteLength: Buffer.byteLength(json) });
 for (const w of result.warnings) console.warn(`warning: ${w}`);
 if (!result.ok) {

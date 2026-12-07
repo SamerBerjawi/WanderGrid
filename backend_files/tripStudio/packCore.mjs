@@ -34,6 +34,8 @@ export const CATEGORIES = Object.freeze({
     unique: 'Unique experiences',
 });
 
+/** Ways of travel between stays a pack may offer the planner. */
+export const TRAVEL_MODES = Object.freeze(['rail', 'road']);
 export const PRIORITIES = Object.freeze(['iconic', 'highlight', 'standard', 'hidden-gem']);
 export const PLACE_KINDS = Object.freeze(['site', 'experience', 'variant', 'event']);
 export const DESTINATION_KINDS = Object.freeze(['base', 'daytrip', 'both']);
@@ -46,7 +48,7 @@ export const CONFIDENCE = Object.freeze(['observed-normal', 'official', 'documen
 export const PACK_STATUSES = Object.freeze(['not-installed', 'importing', 'ready', 'stale', 'failed']);
 
 /** Image licences a pack may use: free licences whose terms we can meet by showing a credit. */
-const IMAGE_LICENSE = /^(CC0|Public domain|CC BY(-SA)? \d\.\d( [a-z]{2})?)$/i;
+export const IMAGE_LICENSE = /^(CC0|Public domain|CC BY(-SA)? \d\.\d( [a-z]{2})?)$/i;
 /** Licences a source may declare (SPDX-like ids or plain names). */
 const SOURCE_LICENSE = /^(CC0-1\.0|CC-BY-4\.0|CC-BY-SA-3\.0|CC-BY-SA-4\.0|ODbL-1\.0|Apache-2\.0|government-terms|facts-only|editorial)$/;
 
@@ -200,6 +202,9 @@ export const validatePack = (doc, { byteLength } = {}) => {
     text(pack.description, 'pack.description', errors, { max: 1000 });
     if (!Array.isArray(pack.countries) || pack.countries.length === 0 || pack.countries.some(c => !/^[A-Z]{2}$/.test(String(c)))) errors.push('pack.countries: ISO 3166-1 alpha-2 codes');
     if (!['partial', 'complete'].includes(pack.coverage)) errors.push('pack.coverage: partial or complete');
+    // Ways of travel between stays the country offers (Lebanon has no passenger trains). Absent: train and car.
+    if (pack.travel !== undefined && (!Array.isArray(pack.travel) || pack.travel.length === 0 || pack.travel.length > TRAVEL_MODES.length
+        || pack.travel.some(t => !TRAVEL_MODES.includes(t)) || new Set(pack.travel).size !== pack.travel.length)) errors.push(`pack.travel: some of ${TRAVEL_MODES.join(', ')}`);
     const sourceIds = new Set();
     if (!Array.isArray(pack.sources) || pack.sources.length === 0) errors.push('pack.sources: at least one source');
     else pack.sources.forEach((s, i) => {
@@ -339,6 +344,7 @@ export const validatePack = (doc, { byteLength } = {}) => {
     const manifest = isObj(pack) ? {
         id: pack.id, version: pack.version, title: pack.title, description: pack.description ?? null, countries: pack.countries,
         coverage: pack.coverage, builtAt: pack.builtAt ?? null, schemaVersion: doc.schema_version, sources: pack.sources, counts,
+        travel: Array.isArray(pack.travel) && pack.travel.length ? pack.travel : [...TRAVEL_MODES],
     } : null;
     return { ok: errors.length === 0, errors: errors.slice(0, 50), warnings: warnings.slice(0, 50), counts, manifest };
 };

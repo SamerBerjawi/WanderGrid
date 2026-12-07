@@ -9,16 +9,25 @@ before(async () => { core = await import('../tripStudio/packCore.mjs'); });
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
-test('the fixture and the bundled Japan pack validate', () => {
+test('the fixture and every bundled pack validate', () => {
     assert.deepEqual(core.validatePack(studioPack()).errors, []);
-    const jp = require('../tripStudio/packs/jp.json');
-    const r = core.validatePack(jp, { byteLength: JSON.stringify(jp).length });
-    assert.equal(r.ok, true, r.errors.join('\n'));
-    assert.ok(r.counts.destinations >= 10 && r.counts.places >= 100);
-    // Every place has at least one source, and every image that needs a credit has one.
-    for (const p of jp.places) {
-        assert.ok(p.sources.length > 0, p.id);
-        if (p.image && !/^(CC0|Public domain)$/i.test(p.image.license)) assert.ok(p.image.author, p.id);
+    const dir = require('node:path').join(__dirname, '..', 'tripStudio', 'packs');
+    const files = require('node:fs').readdirSync(dir).filter(f => f.endsWith('.json')).sort();
+    assert.deepEqual(files, ['jp.json', 'lb.json']);
+    for (const f of files) {
+        const doc = require(`../tripStudio/packs/${f}`);
+        const r = core.validatePack(doc, { byteLength: JSON.stringify(doc).length });
+        assert.equal(r.ok, true, `${f}: ${r.errors.join('\n')}`);
+        assert.equal(doc.pack.id, f.replace('.json', ''));
+        assert.ok(r.counts.destinations >= 10 && r.counts.places >= 60, f);
+        // Build options stay in the builder; every destination is in the pack's own country.
+        assert.equal(doc.pack.build, undefined, f);
+        for (const d of doc.destinations) assert.ok(doc.pack.countries.includes(d.countryCode), d.id);
+        // Every place has at least one source, and every image that needs a credit has one.
+        for (const p of doc.places) {
+            assert.ok(p.sources.length > 0, p.id);
+            if (p.image && !/^(CC0|Public domain)$/i.test(p.image.license)) assert.ok(p.image.author, p.id);
+        }
     }
 });
 
@@ -38,6 +47,10 @@ test('malicious and malformed packs are refused before anything is read', () => 
     assert.match(bad(d => { d.places[1].id = d.places[0].id; }).errors.join(), /duplicate id/);
     assert.match(bad(d => { d.places[0].destinationId = 'tp:nowhere'; }).errors.join(), /unknown destination/);
     assert.match(bad(d => { d.places[4].seasons = ['tp:nope']; }).errors.join(), /unknown season/);
+    assert.match(bad(d => { d.pack.travel = ['plane']; }).errors.join(), /pack\.travel/);
+    assert.match(bad(d => { d.pack.travel = []; }).errors.join(), /pack\.travel/);
+    assert.deepEqual(core.validatePack(studioPack()).manifest.travel, ['rail', 'road']);
+    assert.deepEqual(core.validatePack({ ...studioPack(), pack: { ...studioPack().pack, travel: ['road'] } }).manifest.travel, ['road']);
     assert.match(bad(d => { d.places[0].sources = [{ id: 'made-up-source' }]; }).errors.join(), /unknown source/);
     assert.match(bad(d => { d.places[0].lat = 123; }).errors.join(), /impossible coordinates/);
     assert.match(bad(d => { d.places[0].image = { file: 'a.jpg', license: 'All rights reserved' }; }).errors.join(), /licence/);

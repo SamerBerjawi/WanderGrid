@@ -4,6 +4,7 @@
   "title": "Japan",
   "description": "Thirteen destinations on the classic first-trip routes (Tokyo, Kyoto, Osaka, Nara, Hiroshima and Miyajima, Kanazawa, Takayama and Shirakawa-go, Nikko, the Fuji lakes, Hakone, Kamakura), with sourced sites, seasons and climate normals. Partial coverage: other regions are not in this pack.",
   "countries": ["JP"],
+  "build": { "countryCode": "JP", "timezone": "Asia/Tokyo", "localLabel": "ja", "dropNameSuffix": " Temple" },
   "coverage": "partial",
   "sources": [
     { "id": "wikidata", "name": "Wikidata", "url": "https://www.wikidata.org/", "license": "CC0-1.0", "attribution": null, "retrieved": "2026-12-06" },

@@ -359,7 +359,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
             const year = new Date().getUTCFullYear();
             // First pass on straight lines to learn which legs the plan uses; then ask the route store for them (stored
             // answers at once, misses queued) and plan again with what is known. The app asks again while any is pending.
-            let out = planResponse(req.body, catalog, { year });
+            let out = planResponse(req.body, catalog, { year, travelModes: packRow.manifest?.travel });
             let routesPending = 0;
             const legs = out.plan.ok ? out.plan.legs.slice(0, 40) : [];
             if (routeService && legs.length) {
@@ -376,7 +376,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
                     if (r.status === 'ok') routes[id] = { mode: id.startsWith('road|') ? 'road' : 'rail', km: r.distanceKm, minutes: r.durationMin };
                     else if (r.status === 'pending') routesPending++;
                 }
-                if (Object.keys(routes).length) out = planResponse(req.body, catalog, { year, routes });
+                if (Object.keys(routes).length) out = planResponse(req.body, catalog, { year, routes, travelModes: packRow.manifest?.travel });
             }
             res.json({ ...out, routesPending, pack: { id: packId, version: packRow.installed.version } });
         } catch (err) {
