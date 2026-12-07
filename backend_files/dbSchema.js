@@ -13,7 +13,7 @@ module.exports = function createInitDb({ pool, onReady }) {
         try {
           // We use a generic structure where 'data' contains the JSON object
           // and 'id' is extracted for easier lookups.
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'saved_places'];
           
           for (const table of tables) {
             await client.query(`
@@ -146,6 +146,26 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Places (WG-03): shared place identities with real position columns under a B-tree (decision D-16), and the
+          // provider-id index that keeps one Wikidata/OSM/Studio id on one live place. Saved places are a collection above.
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS places (
+                id TEXT PRIMARY KEY CHECK (id <> ''),
+                lat DOUBLE PRECISION NOT NULL,
+                lon DOUBLE PRECISION NOT NULL,
+                merged_into TEXT,
+                data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+              );
+          `);
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS place_refs (
+                provider TEXT NOT NULL,
+                external_id TEXT NOT NULL,
+                place_id TEXT NOT NULL,
+                PRIMARY KEY (provider, external_id)
+              );
+          `);
+
           // Whole-document GIN indexes were never used by any query but were rewritten on every save, and the
           // dataset tables had duplicate iata indexes; drop them on existing databases (PERF-012).
           console.log('Creating database indexes on core tables...');
@@ -166,6 +186,9 @@ module.exports = function createInitDb({ pool, onReady }) {
           await client.query("CREATE INDEX IF NOT EXISTS idx_trips_end_date ON trips ((data->>'endDate'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_trips_privacy ON trips ((data->>'privacy'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_studio_drafts_owner ON studio_drafts ((data->>'ownerId'))");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_places_lat_lon ON places (lat, lon)");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_place_refs_place ON place_refs (place_id)");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_saved_places_owner ON saved_places ((data->>'ownerId'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_catalog_entities_pack_kind ON catalog_entities (pack_id, kind)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_catalog_entities_destination ON catalog_entities (destination_id)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'))");

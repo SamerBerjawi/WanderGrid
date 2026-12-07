@@ -4,6 +4,7 @@
 const crypto = require('crypto');
 const { convertTripLeave } = require('./leaveEntries');
 const { convertLegacyAllowances } = require('./legacyLeave');
+const { restorePlaces, placesProblem } = require('./places/routes');
 
 module.exports = function registerJobRoutes(app, {
   pool, sendError, requireAdmin, withTransaction, bulkUpsert, loadGlobalData, refreshAllGlobalDatasets, repairAfterRefresh, tripKind,
@@ -94,7 +95,7 @@ module.exports = function registerJobRoutes(app, {
       const backup = await withTransaction(async (client) => {
           // A move between collections must appear entirely before or entirely after this export.
           await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places'];
           const snapshot = {};
           for (let i = 0; i < tables.length; i++) {
               const table = tables[i];
@@ -176,7 +177,7 @@ module.exports = function registerJobRoutes(app, {
           return res.status(400).json({ error: 'Validation failed: Backup payload must be a JSON object' });
       }
       
-      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts'];
+      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places'];
       for (const table of tables) {
           if (data[table] !== undefined) {
               if (!Array.isArray(data[table])) {
@@ -195,6 +196,12 @@ module.exports = function registerJobRoutes(app, {
       
       if (data.workspaceSettings !== undefined && (typeof data.workspaceSettings !== 'object' || data.workspaceSettings === null)) {
           return res.status(400).json({ error: "Validation failed: 'workspaceSettings' must be an object" });
+      }
+
+      // Places are checked in full before anything is written (WG-03): a bad one would otherwise fail the job half-way.
+      if (Array.isArray(data.places)) {
+          const problem = await placesProblem(data.places);
+          if (problem) return res.status(400).json({ error: `Validation failed: ${problem}` });
       }
 
       const restoreOptions = rawBody.restoreOptions || data.restoreOptions || {};
@@ -369,6 +376,15 @@ module.exports = function registerJobRoutes(app, {
               await bulkUpsert(client, 'studio_drafts', data.studio_drafts);
           }
 
+          // 4d. RESTORE PLACES (WG-03): shared places, then the provider-id index rebuilt from them, then saved places.
+          if (selected.places !== false && data.places && Array.isArray(data.places)) {
+              await restorePlaces(client, data.places, { replace: mode === 'replace' });
+          }
+          if (selected.places !== false && data.saved_places && Array.isArray(data.saved_places)) {
+              if (mode === 'replace') await client.query('TRUNCATE TABLE saved_places');
+              await bulkUpsert(client, 'saved_places', data.saved_places);
+          }
+
           // 5. RESTORE CALENDAR / EVENTS / ENTITLEMENTS / CONFIGS
           if (selected.calendar !== false) {
               const calTables = ['events', 'entitlements', 'configs', 'leave'];
@@ -426,7 +442,7 @@ module.exports = function registerJobRoutes(app, {
   app.post('/api/wipe', requireAdmin, async (req, res) => {
       try {
           await withTransaction(async (client) => {
-              const tables = ['map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'settings'];
+              const tables = ['map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'settings'];
               for (const table of tables) {
                   await client.query(`TRUNCATE TABLE ${table} CASCADE`);
               }

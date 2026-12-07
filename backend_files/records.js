@@ -55,6 +55,12 @@ function activitySourcesProblem(r) {
   return null;
 }
 
+// Places (WG-03): the shared validation for saved places, and the id shape a trip item may link to. placeCore is ESM,
+// loaded once at startup; the server answers requests only after the database is ready, long after this resolves.
+let placeCore = null;
+const placeCoreLoading = import('./places/placeCore.mjs').then((m) => { placeCore = m; });
+const PLACE_LINK = /^place-[0-9a-z][0-9a-z-]{5,80}$/;
+
 module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_PATTERN }) {
   // --- Generic CRUD Handlers & Transactions ---
 
@@ -132,6 +138,10 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
               for (const field of ['days', 'stays', 'dayTrips', 'hiddenGems', 'travellers']) if (!isArrayOrMissing(r.plan[field])) return `plan.${field} must be a list`;
               if (Array.isArray(r.plan.stays) && !r.plan.stays.every(s => s && typeof s === 'object' && Array.isArray(s.candidates))) return 'plan.stays must each have a candidates list';
               if (!isPlainObjectOrMissing(r.plan.budget) || (r.plan.budget && r.plan.budget.target != null && !(typeof r.plan.budget.target === 'number' && r.plan.budget.target >= 0))) return 'plan.budget.target must be a number of 0 or more';
+          }
+          // An item may link to a shared place (WG-03); its own name and coordinates stay as they were saved.
+          for (const field of ['accommodations', 'activities', 'locations']) {
+              if (Array.isArray(r[field]) && r[field].some(x => x && x.placeId !== undefined && x.placeId !== null && (typeof x.placeId !== 'string' || !PLACE_LINK.test(x.placeId)))) return `${field}[].placeId must be a place id`;
           }
           for (const field of ['transports', 'accommodations', 'activities', 'locations']) {
               if (Array.isArray(r[field]) && r[field].some(x => x && x.plan !== undefined && x.plan !== null && (typeof x.plan !== 'object' || Array.isArray(x.plan)))) return `${field}[].plan must be an object`;
@@ -221,6 +231,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
       },
+      // A member's own note, tags and rating on a shared place (WG-03, places/placeCore.mjs).
+      saved_places: (r) => (placeCore ? placeCore.savedPlaceProblem(r) : 'the server is still starting'),
       users: (r) => {
           if (!isStringOrMissing(r.name, 200)) return 'name must be text (max 200 characters)';
           if (r.email !== undefined && r.email !== null && (typeof r.email !== 'string' || (r.email && !EMAIL_PATTERN.test(r.email.trim())))) return 'email is not valid';
@@ -331,6 +343,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       prepareNew: (rec, user) => ({ ...rec, ownerId: user.id }),
       prepareUpdate: (incoming, existing) => ({ ...incoming, ownerId: existing.ownerId }),
   };
+  // Saved places (WG-03) are personal too: what someone keeps, rates or notes about a place is theirs alone.
+  OWNERSHIP.saved_places = OWNERSHIP.studio_drafts;
   // A list view needs the summary, not every track and cell list (an activity can be over a megabyte).
   const activitySummary = (rec) => {
       const { track, cells, streams, ...rest } = rec;
@@ -445,7 +459,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         conditions.push(`((data->>'ownerId') = $${params.length} OR (data->>'shared') = 'true')`);
       }
 
-      if (table === 'studio_drafts') {
+      if (table === 'studio_drafts' || table === 'saved_places') {
         params.push(req.user ? req.user.id : '');
         conditions.push(`(data->>'ownerId') = $${params.length}`);
       }
@@ -611,5 +625,5 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
     }
   };
 
-  return { withTransaction, validateRecord, isTripParticipant, OWNERSHIP, withNextVersion, guardedBulkUpsert, versionMap, guardedDelete, getResources, bulkUpsert, createResource, updateResource, deleteResource };
+  return { placeCoreLoading, withTransaction, validateRecord, isTripParticipant, OWNERSHIP, withNextVersion, guardedBulkUpsert, versionMap, guardedDelete, getResources, bulkUpsert, createResource, updateResource, deleteResource };
 };

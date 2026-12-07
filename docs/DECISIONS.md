@@ -12,6 +12,21 @@ _Nothing open._
 
 ## Decided
 
+### D-17 Places: one shared identity, personal saved places
+- **Context:** roadmap WG-03. Trip items, Studio places, Atlas entries and map pins each kept their own name and
+  coordinates, so one real place appeared many times with nothing joining them.
+- **Options:** A) a household-wide place identity with provider ids, and each member's notes, tags and rating in a
+  separate owner-only record; B) personal places only (no sharing); C) the Studio catalog as the place store.
+- **Recommendation:** A. Places are facts about the world that the household shares; what someone thinks of a place
+  is theirs (like activities, D-09). C mixes curated pack data with household data and is replaced on reinstall.
+- **Decision (2026-12-07):** A, approved by the owner with the WG-03 plan ("approve WG-03. yes to all").
+  Implementation (slice 3a): `places` table with real `lat`/`lon` columns and a B-tree (D-16), `place_refs` with one
+  live place per provider id (only ids are stored, per D-14), `saved_places` owner-only collection (admins not
+  exempt), optional `placeId` on trip accommodations, activities and locations (their own snapshot stays). Matching
+  rules in `backend_files/places/placeCore.mjs`: an exact provider id is `same`; otherwise within 300 m, name and
+  alias similarity, category and locality decide `same` / `maybe` / `different`. Nothing merges on its own; a merge
+  is explicit, keeps the merged place (`mergedInto`) so links resolve, and is undone with unmerge.
+
 ### D-16 Spatial queries: plain PostgreSQL or PostGIS
 - **Context:** roadmap WG-02. Places, discovery, route corridors and the regional Atlas will need location queries
   on the server; there are none today. Measured in [SPATIAL_EVALUATION.md](SPATIAL_EVALUATION.md) with
