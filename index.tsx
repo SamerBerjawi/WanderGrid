@@ -4,10 +4,13 @@ import './styles.css';
 import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { sharedTokenFrom } from './utils/sharedTrip';
+import { sharedMapTokenFrom } from './utils/sharedMap';
 
-// A public trip link opens on its own page, with no sign-in and none of the app around it.
+// Public trip and map snapshot links open on their own standalone pages, with no sign-in and none of the app chrome around them.
 const SharedTripPage = lazy(() => import('./views/new/SharedTrip').then(m => ({ default: m.SharedTripPage })));
+const SharedMapPage = lazy(() => import('./views/new/SharedMapPage').then(m => ({ default: m.SharedMapPage })));
 const sharedToken = sharedTokenFrom(window.location.pathname);
+const sharedMapToken = sharedMapTokenFrom(window.location.pathname);
 
 const originalWarn = console.warn;
 console.warn = (...args) => {
@@ -44,7 +47,11 @@ const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
     <ErrorBoundary>
-      {sharedToken ? <Suspense fallback={null}><SharedTripPage token={sharedToken} /></Suspense> : <App />}
+      {sharedToken
+        ? <Suspense fallback={null}><SharedTripPage token={sharedToken} /></Suspense>
+        : sharedMapToken
+          ? <Suspense fallback={null}><SharedMapPage token={sharedMapToken} /></Suspense>
+          : <App />}
     </ErrorBoundary>
   </React.StrictMode>
 );

@@ -5,7 +5,7 @@ import { MapboxOverlay } from '@deck.gl/mapbox';
 import { TripsLayer } from '@deck.gl/geo-layers';
 import { PathLayer, ScatterplotLayer } from '@deck.gl/layers';
 import { RpGlobeCullExtension } from './RpGlobeCullExtension';
-import type { CountryResidenceStatus, PredefinedMapMode } from '../../../types';
+import type { CountryResidenceStatus, PredefinedMapMode, SportActivityMapItem } from '../../../types';
 import { getEffectiveBasemap, normalizeAirportDetail, type MapAppearanceSettings } from '../../../types/mapAppearance';
 import {
     AIRPORT_SOURCE_ID, GLYPHS_URL, createAirportOverlaySource, createAirportOverlayLayers, getAirportOverlayGroups,
@@ -19,13 +19,24 @@ import { getCachedMultiModalRoute, fetchMultiModalRoute, getGeodesicArcPoints } 
 import { NIGHT_LIGHTS_SOURCE_ID, composeNightLightsStyle, nightLightsTileSize } from '../../../services/nightLights';
 import { getTwilightGradientGeoJSON } from '../../../services/solarTerminator';
 import { calculateDistance } from '../../../services/geocoding';
-import { getLatestRainRadarTileUrl } from '../../../services/rainViewer';
+import { fetchRainRadarStatus, RAIN_RADAR_REFRESH_MS } from '../../../services/rainViewer';
+import type { ScratchCityPin } from '../../../hooks/useExpeditionMapData';
 import { attachMissingImageLoader, initMapLibre } from './mapEngineInit';
 import { normalizePlaceLabels } from './basemapLabels';
 import { cn } from '../../../utils/cn';
 import { readRpPalette, rpTokensReady, rgba, css, mix, type RGB, type RpPalette } from './mapPalette';
 import { featureCentroid, geoColor, gradientRuns, staticRouteColor } from './mapGeoColor';
 import type { MapModel, MapPlace, MapRoute, LngLat } from './mapModel';
+import type { SavedCameraState } from '../../../utils/mapCamera';
+import { buildActivitiesGeoJSON } from '../../../utils/mapActivities';
+import { annotationsToGeoJSON, type MapAnnotation } from '../../../utils/mapAnnotations';
+import type { PlaceCard } from '../../../types/tripStudio';
+import { discoveryPlacesToGeoJSON } from '../../../utils/mapDiscovery';
+import { renderBudgetFor, resolveRenderProfile } from '../../../utils/mapPerformance';
+import {
+    compositeCanvasesToPng, type SnapshotCaptureOptions, type SnapshotCaptureResult,
+} from '../../../utils/mapSnapshot';
+import type { MapAnalyticsOverlayData } from './MapAnalyticsSheet';
 import { markerSizes, scratchKindOf, scratchToggles } from './mapScratch';
 
 /**
@@ -40,6 +51,11 @@ export interface RpMapHandle {
     fitAll: () => void;
     flyTo: (lng: number, lat: number, zoom?: number, duration?: number) => void;
     fitBounds: (bounds: [LngLat, LngLat], options?: { maxZoom?: number; duration?: number }) => void;
+    getBounds: () => [LngLat, LngLat] | null;
+    resetNorth: () => void;
+    getCamera: () => SavedCameraState | null;
+    setCamera: (camera: SavedCameraState, options?: { animate?: boolean }) => void;
+    captureSnapshot: (options: SnapshotCaptureOptions) => Promise<SnapshotCaptureResult>;
 }
 
 export interface RpMapPadding { top: number; right: number; bottom: number; left: number }
@@ -48,7 +64,16 @@ export type RpMapHover =
     | { kind: 'route'; x: number; y: number; route: MapRoute }
     | { kind: 'place'; x: number; y: number; place: MapPlace }
     | { kind: 'country'; x: number; y: number; code: string; name: string; statuses: CountryResidenceStatus[] }
-    | { kind: 'pin'; x: number; y: number; name: string };
+    | { kind: 'pin'; x: number; y: number; name: string; pin?: ScratchCityPin }
+    | { kind: 'activity'; x: number; y: number; activity: SportActivityMapItem }
+    | { kind: 'discovery'; x: number; y: number; place: PlaceCard };
+
+export interface RainRadarStatus {
+    formattedTime?: string;
+    relativeTime?: string;
+    stale: boolean;
+    unavailable: boolean;
+}
 
 export interface RpMapCanvasProps {
     model: MapModel;
@@ -57,15 +82,18 @@ export interface RpMapCanvasProps {
     isDark: boolean;
     visitedCountryCodes: string[];
     countryStatusMap: Record<string, CountryResidenceStatus[] | CountryResidenceStatus>;
-    visitedPlaces: { lat: number; lng: number; name: string }[];
+    visitedPlaces: ScratchCityPin[];
     openAipAvailable: boolean;
     defaultBasemapLight?: string;
     defaultBasemapDark?: string;
     padding: RpMapPadding;
     onRouteClick?: (route: MapRoute) => void;
     onPlaceClick?: (place: MapPlace) => void;
+    onPinClick?: (pin: ScratchCityPin) => void;
     onCountryClick?: (code: string, name: string) => void;
     onHover?: (hover: RpMapHover | null) => void;
+    onMapReady?: () => void;
+    onRadarStatus?: (status: RainRadarStatus | null) => void;
     /** Routes to emphasise (a selected route, or the routes of a selected place); the rest fade back. */
     highlightRouteIds?: string[] | null;
     /** Route replay extras: countries filled as they are first reached (in any mode), and a plane flying the newest routes. */
@@ -75,6 +103,20 @@ export interface RpMapCanvasProps {
     };
     /** Called once when the chosen basemap fails and a backup basemap is shown instead. */
     onBasemapFallback?: (failed: string) => void;
+    initialCamera?: SavedCameraState | null;
+    onCameraChange?: (camera: SavedCameraState) => void;
+    measuring?: boolean;
+    measureMode?: 'distance' | 'area';
+    measurePoints?: LngLat[];
+    onMeasureClick?: (pt: LngLat) => void;
+    annotations?: MapAnnotation[] | null;
+    analyticsOverlay?: MapAnalyticsOverlayData | null;
+    activities?: SportActivityMapItem[] | null;
+    onActivityClick?: (activity: SportActivityMapItem) => void;
+    discoveryPlaces?: PlaceCard[] | null;
+    selectedDiscoveryId?: string | null;
+    savedDiscoveryIds?: string[];
+    onDiscoveryClick?: (place: PlaceCard) => void;
     className?: string;
 }
 
@@ -104,8 +146,8 @@ const removeLayer = (map: maplibregl.Map, id: string) => { if (map.getLayer(id))
 const removeSource = (map: maplibregl.Map, id: string) => { if (map.getSource(id)) map.removeSource(id); };
 
 /** A flat great-circle path, or a raised arc for the globe. */
-const geodesic = (from: LngLat, to: LngLat, raised: boolean): number[][] => {
-    const pts = getGeodesicArcPoints(from[1], from[0], to[1], to[0], 64, raised ? 0.15 : 0);
+const geodesic = (from: LngLat, to: LngLat, raised: boolean, segments = 64): number[][] => {
+    const pts = getGeodesicArcPoints(from[1], from[0], to[1], to[0], segments, raised ? 0.15 : 0);
     // Unwrap longitudes so a path across the antimeridian stays continuous.
     const out: number[][] = [];
     let prev: number | null = null;
@@ -136,13 +178,17 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
     const {
         model, mode, appearance, isDark, visitedCountryCodes, countryStatusMap, visitedPlaces,
         openAipAvailable, defaultBasemapLight, defaultBasemapDark, padding,
-        onRouteClick, onPlaceClick, onCountryClick, onHover, highlightRouteIds, onBasemapFallback, className, replay,
+        onRouteClick, onPlaceClick, onPinClick, onCountryClick, onHover, onMapReady, onRadarStatus,
+        highlightRouteIds, onBasemapFallback, initialCamera, onCameraChange, measuring, measureMode = 'distance', measurePoints, onMeasureClick,
+        annotations, analyticsOverlay, activities, onActivityClick, discoveryPlaces, selectedDiscoveryId, savedDiscoveryIds, onDiscoveryClick, className, replay,
     } = props;
 
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const overlayRef = useRef<MapboxOverlay | null>(null);
     const [styleVersion, setStyleVersion] = useState(0);
+    const [mapInitFailed, setMapInitFailed] = useState<string | null>(null);
+    const [webglLost, setWebglLost] = useState(false);
     const [zoom, setZoom] = useState(WORLD.zoom);
     const [routeVersion, setRouteVersion] = useState(0);
     const [now, setNow] = useState(() => new Date());
@@ -152,7 +198,12 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
     const [countries, setCountries] = useState<any>(null);
     const [radarUrl, setRadarUrl] = useState<string | null>(null);
     const [palette, setPalette] = useState<RpPalette>(() => readRpPalette(null));
-    const fittedRef = useRef(false);
+    const fittedRef = useRef(Boolean(initialCamera));
+    const cameraChangeRef = useRef(onCameraChange);
+    cameraChangeRef.current = onCameraChange;
+    const projectionRef = useRef(appearance.projection);
+    projectionRef.current = appearance.projection;
+    const scaleCtrlRef = useRef<maplibregl.ScaleControl | null>(null);
     const paddingRef = useRef(padding);
     paddingRef.current = padding;
     const modelRef = useRef(model);
@@ -161,6 +212,14 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
     const isGlobe = appearance.projection === 'globe';
     const airportsOnly = Boolean(appearance.airportsOnly);
     const reducedMotion = useMemo(() => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+    const renderBudget = useMemo(
+        () => renderBudgetFor(resolveRenderProfile(
+            appearance.renderProfile,
+            typeof window !== 'undefined' && window.innerWidth < 768,
+            reducedMotion,
+        )),
+        [appearance.renderProfile, reducedMotion]
+    );
 
     // Re-read the token colours whenever the theme flips, waiting for the stylesheet if it is still loading.
     useEffect(() => {
@@ -222,17 +281,26 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
     useEffect(() => {
         const container = containerRef.current;
         if (!container) return;
-        initMapLibre();
-        const map = new maplibregl.Map({
-            container,
-            center: WORLD.center,
-            zoom: WORLD.zoom,
-            attributionControl: false,
-            transformRequest: withApiAuth as any,
-            renderWorldCopies: true,
-            dragRotate: false,
-            pitchWithRotate: false,
-        });
+        let map: maplibregl.Map;
+        try {
+            initMapLibre();
+            map = new maplibregl.Map({
+                container,
+                center: initialCamera?.center ?? WORLD.center,
+                zoom: initialCamera?.zoom ?? WORLD.zoom,
+                bearing: initialCamera?.bearing ?? 0,
+                pitch: initialCamera?.pitch ?? 0,
+                attributionControl: false,
+                transformRequest: withApiAuth as any,
+                renderWorldCopies: true,
+                dragRotate: false,
+                pitchWithRotate: false,
+            });
+        } catch {
+            setMapInitFailed('Interactive map rendering requires WebGL support in your browser.');
+            return;
+        }
+        setMapInitFailed(null);
         map.setStyle(baseStyle as any, styleOptionsRef.current() as any);
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
         attachMissingImageLoader(map);
@@ -245,8 +313,17 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         mapRef.current = map;
         if (import.meta.env.DEV) (window as any).__rpMap = map;
 
+        const canvas = map.getCanvas();
+        const onContextLost = (ev: Event) => {
+            ev.preventDefault?.();
+            setWebglLost(true);
+        };
+        const onContextRestored = () => setWebglLost(false);
+        canvas?.addEventListener('webglcontextlost', onContextLost);
+        canvas?.addEventListener('webglcontextrestored', onContextRestored);
+
         map.on('style.load', () => setStyleVersion(v => v + 1));
-        const OVERLAY_SOURCES = new Set(['rp-dem', 'rp-rail', 'rp-radar', 'rp-night', NIGHT_LIGHTS_SOURCE_ID, 'rp-countries', 'rp-routes', 'rp-places', 'rp-pins', 'rp-airports', AIRPORT_SOURCE_ID, OPENAIP_AIRSPACE_SOURCE_ID]);
+        const OVERLAY_SOURCES = new Set(['rp-dem', 'rp-rail', 'rp-radar', 'rp-night', NIGHT_LIGHTS_SOURCE_ID, 'rp-countries', 'rp-routes', 'rp-route-arrows', 'rp-measure', 'rp-annotations-poly', 'rp-annotations-lines', 'rp-annotations-pts', 'rp-discovery', 'rp-analytics-density', 'rp-analytics-rings', 'rp-activities-pts', 'rp-activities-lines', 'rp-places', 'rp-pins', 'rp-airports', AIRPORT_SOURCE_ID, OPENAIP_AIRSPACE_SOURCE_ID]);
         let errorTimes: number[] = [];
         map.on('error', (e: any) => {
             const f = fallbackRef.current;
@@ -263,11 +340,27 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
             }
         });
         map.on('zoomend', () => setZoom(map.getZoom()));
+        map.on('moveend', () => {
+            const c = map.getCenter();
+            cameraChangeRef.current?.({
+                center: [c.lng, c.lat],
+                zoom: map.getZoom(),
+                bearing: map.getBearing(),
+                pitch: map.getPitch(),
+                projection: projectionRef.current === 'flat' ? 'flat' : 'globe',
+            });
+        });
 
         const ro = new ResizeObserver(() => map.resize());
         ro.observe(container);
         return () => {
+            canvas?.removeEventListener('webglcontextlost', onContextLost);
+            canvas?.removeEventListener('webglcontextrestored', onContextRestored);
             ro.disconnect();
+            if (scaleCtrlRef.current) {
+                try { map.removeControl(scaleCtrlRef.current); } catch { /* control removed */ }
+                scaleCtrlRef.current = null;
+            }
             overlayRef.current = null;
             mapRef.current = null;
             map.remove();
@@ -275,6 +368,14 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         // The map is created once; style changes go through setStyle below.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const readyNotifiedRef = useRef(false);
+    useEffect(() => {
+        if (styleVersion > 0 && !readyNotifiedRef.current) {
+            readyNotifiedRef.current = true;
+            onMapReady?.();
+        }
+    }, [styleVersion, onMapReady]);
 
     const firstStyle = useRef(true);
     useEffect(() => {
@@ -310,14 +411,88 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         isGlobe ? map.dragRotate.enable() : map.dragRotate.disable();
     }, [styleVersion, isGlobe, appearance.atmosphere, palette, lightBasemap]);
 
+    // Flat map metric scale bar (removed cleanly in globe projection where horizontal scale varies sharply).
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !styleVersion) return;
+        if (isGlobe) {
+            if (scaleCtrlRef.current) {
+                try { map.removeControl(scaleCtrlRef.current); } catch { /* already removed */ }
+                scaleCtrlRef.current = null;
+            }
+            return;
+        }
+        if (!scaleCtrlRef.current) {
+            const ctrl = new maplibregl.ScaleControl({ maxWidth: 110, unit: 'metric' });
+            map.addControl(ctrl, 'bottom-left');
+            scaleCtrlRef.current = ctrl;
+        }
+        return () => {
+            if (scaleCtrlRef.current) {
+                try { map.removeControl(scaleCtrlRef.current); } catch { /* already removed */ }
+                scaleCtrlRef.current = null;
+            }
+        };
+    }, [styleVersion, isGlobe]);
+
     /* ------------------------------------------------------------------ native overlays */
 
-    // Rain radar tiles are time-stamped: fetch the latest URL when the layer turns on.
+    // Rain radar tiles are time-stamped: fetch on enable, refresh on RainViewer cadence while visible, abort on disable/unmount (MAP-08).
+    const radarStatusRef = useRef(onRadarStatus);
+    radarStatusRef.current = onRadarStatus;
     useEffect(() => {
-        if (!appearance.rainRadar) { setRadarUrl(null); return; }
+        if (!appearance.rainRadar) {
+            setRadarUrl(null);
+            radarStatusRef.current?.(null);
+            return;
+        }
         let alive = true;
-        getLatestRainRadarTileUrl(appearance.rainRadarColorScheme || 2).then(url => { if (alive) setRadarUrl(url); }).catch(() => undefined);
-        return () => { alive = false; };
+        let controller: AbortController | null = null;
+        let lastSuccessAt = 0;
+
+        const pull = async (force: boolean) => {
+            controller?.abort();
+            controller = new AbortController();
+            const res = await fetchRainRadarStatus(appearance.rainRadarColorScheme || 2, {
+                signal: controller.signal,
+                force,
+            });
+            if (!alive || controller.signal.aborted) return;
+            if (res.metadata) {
+                setRadarUrl(res.metadata.tileUrl);
+                if (!res.stale) lastSuccessAt = Date.now();
+                radarStatusRef.current?.({
+                    formattedTime: res.metadata.formattedTime,
+                    relativeTime: res.metadata.relativeTime,
+                    stale: res.stale,
+                    unavailable: false,
+                });
+            } else {
+                setRadarUrl(null);
+                radarStatusRef.current?.({ stale: false, unavailable: true });
+            }
+        };
+
+        void pull(false);
+        const intervalId = window.setInterval(() => {
+            if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+                void pull(true);
+            }
+        }, RAIN_RADAR_REFRESH_MS);
+
+        const onVis = () => {
+            if (document.visibilityState === 'visible' && Date.now() - lastSuccessAt >= RAIN_RADAR_REFRESH_MS) {
+                void pull(true);
+            }
+        };
+        document.addEventListener('visibilitychange', onVis);
+
+        return () => {
+            alive = false;
+            controller?.abort();
+            window.clearInterval(intervalId);
+            document.removeEventListener('visibilitychange', onVis);
+        };
     }, [appearance.rainRadar, appearance.rainRadarColorScheme]);
 
     const airportLayerIds = useRef<string[]>([]);
@@ -439,19 +614,36 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         return () => window.clearInterval(id);
     }, [appearance.timeOfDay]);
 
-    // Animated routes.
+    // Animated routes pause cleanly in hidden tabs and obey the active render budget (INF-02).
     useEffect(() => {
-        if (!appearance.animateRoutes || reducedMotion) return;
+        if (!appearance.animateRoutes || reducedMotion || !renderBudget.allowPulse) return;
         let frame = 0;
         const start = performance.now();
         const tick = (t: number) => {
+            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+                frame = 0;
+                return;
+            }
             // The clock is in km travelled; every route restarts together once the longest has finished.
             setAnimTime((((t - start) / 1000) * PULSE_KM_PER_S) % pulseLoopKmRef.current);
             frame = requestAnimationFrame(tick);
         };
-        frame = requestAnimationFrame(tick);
-        return () => cancelAnimationFrame(frame);
-    }, [appearance.animateRoutes, reducedMotion]);
+        const startLoop = () => {
+            if (!frame && (typeof document === 'undefined' || document.visibilityState === 'visible')) {
+                frame = requestAnimationFrame(tick);
+            }
+        };
+        const onVis = () => {
+            if (document.visibilityState === 'visible') startLoop();
+            else if (frame) { cancelAnimationFrame(frame); frame = 0; }
+        };
+        startLoop();
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+        return () => {
+            if (frame) cancelAnimationFrame(frame);
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+        };
+    }, [appearance.animateRoutes, reducedMotion, renderBudget.allowPulse]);
 
     // A replay's plane: 0 to 1 over the step, restarting whenever a new step begins.
     const flight = replay?.flight ?? null;
@@ -469,21 +661,81 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         return () => cancelAnimationFrame(frame);
     }, [flight?.key, flight?.durationMs, reducedMotion]);
 
-    // Route geometry: great circles for flights, traced roads, rails and sea lanes for the rest.
+    const showRoutes = !airportsOnly && mode !== 'none' && (mode !== 'scratch' || model.routes.length > 0);
+
+    // Asynchronous road/rail route tracing runs in a controlled effect with batched UI updates (never inside useMemo).
+    useEffect(() => {
+        if (appearance.routeTracing === false || !showRoutes) return;
+        let alive = true;
+        let batchTimer: ReturnType<typeof setTimeout> | null = null;
+        const scheduleRefresh = () => {
+            if (!alive || batchTimer !== null) return;
+            batchTimer = setTimeout(() => {
+                batchTimer = null;
+                if (alive) setRouteVersion(ver => ver + 1);
+            }, 120);
+        };
+
+        for (const r of model.routes) {
+            if (r.mode === 'flight') continue;
+            const variants = r.pathVariants?.length
+                ? r.pathVariants
+                : [{ id: r.id, waypoints: r.waypoints, from: r.from, to: r.to, legKeys: r.legs.map(l => l.key), count: r.count, distanceKm: r.distanceKm, geometryProvenance: r.geometryProvenance ?? 'geodesic' }];
+            for (const v of variants) {
+                if (v.track && v.track.length >= 2) continue;
+                const cached = getCachedMultiModalRoute(r.rawMode, v.from[1], v.from[0], v.to[1], v.to[0], v.waypoints);
+                if (!cached) {
+                    void fetchMultiModalRoute(r.rawMode, v.from[1], v.from[0], v.to[1], v.to[0], scheduleRefresh, v.waypoints);
+                }
+            }
+        }
+
+        return () => {
+            alive = false;
+            if (batchTimer !== null) clearTimeout(batchTimer);
+        };
+    }, [model.routes, appearance.routeTracing, showRoutes]);
+
+    // Pure route geometry computation reading only already-cached geometries and tracks.
     const routePaths = useMemo(() => {
         const traced = appearance.routeTracing !== false;
-        return model.routes.map(r => {
-            if (r.mode === 'flight') return { route: r, path: geodesic(r.from, r.to, false), traced: true };
-            if (traced) {
-                const cached = getCachedMultiModalRoute(r.rawMode, r.from[1], r.from[0], r.to[1], r.to[0], r.waypoints);
-                if (cached) return { route: r, path: cached.map(([lng, lat]) => [lng, lat]), traced: true };
-                void fetchMultiModalRoute(r.rawMode, r.from[1], r.from[0], r.to[1], r.to[0], () => setRouteVersion(v => v + 1), r.waypoints);
+        const segments = renderBudget.arcSegments;
+        const unwrapTrack = (pts: LngLat[]): number[][] => {
+            const out: number[][] = [];
+            let prev: number | null = null;
+            for (const [lng, lat] of pts) {
+                let x = lng;
+                if (prev !== null) {
+                    while (x - prev > 180) x -= 360;
+                    while (x - prev < -180) x += 360;
+                }
+                prev = x;
+                out.push([x, lat]);
             }
-            return { route: r, path: geodesic(r.from, r.to, false), traced: !traced };
+            return out;
+        };
+
+        return model.routes.flatMap(r => {
+            const variants = r.pathVariants?.length
+                ? r.pathVariants
+                : [{ id: r.id, waypoints: r.waypoints, from: r.from, to: r.to, legKeys: r.legs.map(l => l.key), count: r.count, distanceKm: r.distanceKm, geometryProvenance: r.geometryProvenance ?? 'geodesic' }];
+            return variants.map(v => {
+                if (v.track && v.track.length >= 2) {
+                    return { route: r, variantId: v.id, path: unwrapTrack(v.track), traced: true };
+                }
+                if (r.mode === 'flight') {
+                    return { route: r, variantId: v.id, path: geodesic(v.from, v.to, false, segments), traced: true };
+                }
+                if (traced) {
+                    const cached = getCachedMultiModalRoute(r.rawMode, v.from[1], v.from[0], v.to[1], v.to[0], v.waypoints);
+                    if (cached) return { route: r, variantId: v.id, path: cached.map(([lng, lat]) => [lng, lat]), traced: true };
+                }
+                return { route: r, variantId: v.id, path: geodesic(v.from, v.to, false, segments), traced: !traced };
+            });
         });
-        // routeVersion re-reads the routing cache when a traced route arrives
+        // routeVersion re-reads the routing cache when batched traced routes arrive
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [model.routes, appearance.routeTracing, routeVersion]);
+    }, [model.routes, appearance.routeTracing, routeVersion, renderBudget.arcSegments]);
 
     const maxCount = useMemo(() => Math.max(1, ...model.routes.map(r => r.count)), [model.routes]);
 
@@ -498,34 +750,50 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
 
     // Drawn with MapLibre's own layers so they follow both the flat map and the globe.
     const hex = (c: RGB) => `#${c.map(v => v.toString(16).padStart(2, '0')).join('')}`;
-    const showRoutes = !airportsOnly && mode !== 'none' && (mode !== 'scratch' || model.routes.length > 0);
     // 'default' (the old Status colouring) no longer exists: stored settings fall back to the gradient.
     const colorMode = appearance.routeColorMode === 'frequency' ? 'frequency' : appearance.routeColorMode === 'static' ? 'static' : 'gradient';
 
-    const routesGeo = useMemo(() => {
+    const { routesGeo, routeFeatureMap } = useMemo(() => {
         const base = ROUTE_WIDTH[appearance.routeScale || 'normal'];
         const features: any[] = [];
+        const featureMap = new Map<string, string[]>();
+        let seq = 0;
         if (showRoutes) routePaths.forEach(({ route: r, path, traced }) => {
             const width = (appearance.routeWidthMode === 'frequency' ? base * (1 + Math.log2(r.count) * 0.6) : base) * (r.mode === 'flight' ? 1 : 0.85);
             const opacity = traced ? (r.status === 'past' ? 0.85 : 0.95) : 0.35;
-            const feature = (color: RGB, coordinates: any) => ({
-                type: 'Feature' as const,
-                id: r.id,
-                properties: { id: r.id, mode: r.mode, color: hex(color), width, opacity },
-                geometry: { type: 'LineString' as const, coordinates },
-            });
-            const fixed = fixedColor(r.mode, r.status);
+            const feature = (color: RGB, coordinates: any) => {
+                const featureId = `${r.id}#${seq++}`;
+                const list = featureMap.get(r.id);
+                if (list) list.push(featureId);
+                else featureMap.set(r.id, [featureId]);
+                const singleDirection = !(r.directions && r.directions.forward > 0 && r.directions.reverse > 0);
+                return {
+                    type: 'Feature' as const,
+                    id: featureId,
+                    properties: { featureId, id: r.id, mode: r.mode, color: hex(color), width, opacity, singleDirection },
+                    geometry: { type: 'LineString' as const, coordinates },
+                };
+            };
+            const ownerTag = analyticsOverlay?.routeComparisonMap?.[r.id];
+            const ownerColor: RGB | null = ownerTag === 'a'
+                ? palette.rust
+                : ownerTag === 'b'
+                    ? palette.green
+                    : ownerTag === 'shared'
+                        ? palette.mustard
+                        : null;
+            const fixed = ownerColor ?? fixedColor(r.mode, r.status);
             if (fixed) features.push(feature(fixed, path));
             else if (colorMode === 'frequency') features.push(feature(mix(palette.mustard, palette.rust, (r.count - 1) / Math.max(1, maxCount - 1)), path));
             else {
                 // Region colour of the origin blends into that of the destination along the route.
                 const from = geoColor(r.from[1], r.from[0], palette);
                 const to = geoColor(r.to[1], r.to[0], palette);
-                gradientRuns(path as [number, number][], from, to, 4).forEach(run => features.push(feature(run.color, run.path)));
+                gradientRuns(path as [number, number][], from, to, renderBudget.gradientRuns).forEach(run => features.push(feature(run.color, run.path)));
             }
         });
-        return { type: 'FeatureCollection' as const, features };
-    }, [showRoutes, routePaths, colorMode, palette, maxCount, fixedColor, appearance.routeScale, appearance.routeWidthMode]);
+        return { routesGeo: { type: 'FeatureCollection' as const, features }, routeFeatureMap: featureMap };
+    }, [showRoutes, routePaths, colorMode, palette, maxCount, fixedColor, appearance.routeScale, appearance.routeWidthMode, analyticsOverlay?.routeComparisonMap, renderBudget.gradientRuns]);
 
     const sizes = markerSizes(mode === 'scratch', appearance);
 
@@ -534,7 +802,7 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         const byTraffic = appearance.airportMode !== 'uniform';
         const features = (showRoutes || airportsOnly) && size > 0 ? model.airports.map(a => ({
             type: 'Feature' as const,
-            id: `a:${a.id}`,
+            id: a.id,
             properties: { key: a.id, label: a.id.length <= 4 ? a.id : a.label, radius: byTraffic ? size * Math.min(2.4, 0.8 + Math.sqrt(a.count) * 0.32) : size },
             geometry: { type: 'Point' as const, coordinates: a.coords },
         })) : [];
@@ -545,7 +813,7 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         const size = sizes.city;
         const features = showRoutes && size > 0 ? model.places.map(p => ({
             type: 'Feature' as const,
-            id: `p:${p.id}`,
+            id: p.id,
             properties: { key: p.id, radius: size * Math.min(1.8, 0.85 + Math.sqrt(p.count) * 0.2) },
             geometry: { type: 'Point' as const, coordinates: p.coords },
         })) : [];
@@ -554,10 +822,10 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
 
     const pinsGeo = useMemo(() => {
         const size = sizes.pins;
-        const features = mode === 'scratch' && !airportsOnly && size > 0 ? visitedPlaces.map((v, i) => ({
+        const features = mode === 'scratch' && !airportsOnly && size > 0 ? visitedPlaces.map(v => ({
             type: 'Feature' as const,
-            id: i,
-            properties: { name: v.name, radius: size },
+            id: v.id,
+            properties: { id: v.id, name: v.name, radius: size },
             geometry: { type: 'Point' as const, coordinates: [v.lng, v.lat] },
         })) : [];
         return { type: 'FeatureCollection' as const, features };
@@ -565,7 +833,9 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
 
     const countriesGeo = useMemo(() => {
         const rc = replay?.countries;
-        if ((mode !== 'scratch' && !rc) || !borders || airportsOnly) return { type: 'FeatureCollection' as const, features: [] as any[] };
+        const choropleth = analyticsOverlay?.choropleth;
+        const showChoropleth = !rc && mode === 'analytics' && Boolean(choropleth);
+        if ((mode !== 'scratch' && !rc && !showChoropleth) || !borders || airportsOnly) return { type: 'FeatureCollection' as const, features: [] as any[] };
         if (rc) {
             // A replay fills each country as it is first reached, the newest one lit, whatever the mode.
             const reached = new Set(rc.reached.map(c => c.toUpperCase()));
@@ -577,6 +847,23 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
                 let opacity = 0.01;
                 if (newest.has(code)) { fill = hex(palette.mustard); opacity = 0.9; }
                 else if (reached.has(code)) { const centre = featureCentroid(f.geometry); fill = hex(geoColor(centre.lat, centre.lng, palette)); opacity = 0.6; }
+                return { type: 'Feature', id: i, properties: { code, name, fill, opacity }, geometry: f.geometry };
+            });
+            return { type: 'FeatureCollection' as const, features };
+        }
+        if (showChoropleth && choropleth) {
+            const maxVal = Math.max(1, choropleth.max);
+            const features = borders.features.map((f: any, i: number) => {
+                const code = countryCodeOf(f.properties);
+                const name = String(f.properties?.NAME || code);
+                const val = choropleth.values[code];
+                let fill = hex(palette.surface);
+                let opacity = 0.01;
+                if (typeof val === 'number' && val > 0) {
+                    const t = Math.min(1, val / maxVal);
+                    fill = hex(mix(palette.mustard, palette.rust, t));
+                    opacity = 0.25 + t * 0.6;
+                }
                 return { type: 'Feature', id: i, properties: { code, name, fill, opacity }, geometry: f.geometry };
             });
             return { type: 'FeatureCollection' as const, features };
@@ -602,7 +889,31 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         return { type: 'FeatureCollection' as const, features };
         // appearance is read through scratchToggles; only its three toggles matter
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mode, borders, airportsOnly, visitedCountryCodes, countryStatusMap, palette, replay?.countries, appearance.showLivedCountries, appearance.showVisitedCountries, appearance.showLayoverCountries, appearance.showWishlistCountries]);
+    }, [mode, borders, airportsOnly, visitedCountryCodes, countryStatusMap, palette, replay?.countries, analyticsOverlay?.choropleth, appearance.showLivedCountries, appearance.showVisitedCountries, appearance.showLayoverCountries, appearance.showWishlistCountries]);
+
+    const densityGeo = useMemo(() => {
+        const pts = mode === 'analytics' ? (analyticsOverlay?.densityPoints ?? []) : [];
+        return {
+            type: 'FeatureCollection' as const,
+            features: pts.map(p => ({
+                type: 'Feature' as const,
+                properties: { weight: p.weight, label: p.label, radius: Math.min(24, 6 + Math.sqrt(p.weight) * 4) },
+                geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] },
+            })),
+        };
+    }, [mode, analyticsOverlay?.densityPoints]);
+
+    const ringsGeo = useMemo(
+        () => (mode === 'analytics' && analyticsOverlay?.distanceRings
+            ? analyticsOverlay.distanceRings
+            : { type: 'FeatureCollection' as const, features: [] as any[] }),
+        [mode, analyticsOverlay?.distanceRings]
+    );
+
+    const activitiesGeo = useMemo(
+        () => buildActivitiesGeoJSON(!airportsOnly && activities?.length ? activities : []),
+        [airportsOnly, activities]
+    );
 
     // Eight stacked caps (civil, nautical, astronomical twilight, then night): each adds a little shade,
     // so the edge fades from dusk into deep night instead of a hard line.
@@ -610,7 +921,53 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         appearance.timeOfDay && !airportsOnly ? getTwilightGradientGeoJSON(now) : { type: 'FeatureCollection', features: [] }
     ), [appearance.timeOfDay, airportsOnly, now]);
 
-    const DATA_LAYERS = ['rp-night', 'rp-country-fill', 'rp-country-line', 'rp-routes', 'rp-routes-sea', 'rp-places', 'rp-pins', 'rp-airports', 'rp-airport-labels'];
+    const measureGeo = useMemo(() => {
+        const pts = measurePoints ?? [];
+        const features: any[] = [];
+        if (measureMode === 'area' && pts.length >= 3) {
+            features.push({
+                type: 'Feature',
+                properties: { kind: 'poly' },
+                geometry: { type: 'Polygon', coordinates: [[...pts, pts[0]]] },
+            });
+        }
+        for (let i = 1; i < pts.length; i += 1) {
+            const arc = geodesic(pts[i - 1], pts[i], false);
+            features.push({
+                type: 'Feature',
+                properties: { kind: 'line' },
+                geometry: { type: 'LineString', coordinates: arc },
+            });
+        }
+        if (measureMode === 'area' && pts.length >= 3) {
+            const closing = geodesic(pts[pts.length - 1], pts[0], false);
+            features.push({
+                type: 'Feature',
+                properties: { kind: 'line' },
+                geometry: { type: 'LineString', coordinates: closing },
+            });
+        }
+        pts.forEach((pt, idx) => {
+            features.push({
+                type: 'Feature',
+                properties: { kind: 'pt', idx },
+                geometry: { type: 'Point', coordinates: pt },
+            });
+        });
+        return { type: 'FeatureCollection' as const, features };
+    }, [measurePoints, measureMode]);
+
+    const annotationsGeo = useMemo(
+        () => annotationsToGeoJSON(annotations ?? []),
+        [annotations]
+    );
+
+    const discoveryGeo = useMemo(
+        () => discoveryPlacesToGeoJSON(discoveryPlaces ?? [], selectedDiscoveryId, new Set(savedDiscoveryIds ?? [])),
+        [discoveryPlaces, selectedDiscoveryId, savedDiscoveryIds]
+    );
+
+    const DATA_LAYERS = ['rp-night', 'rp-country-fill', 'rp-country-line', 'rp-analytics-rings-line', 'rp-routes', 'rp-routes-sea', 'rp-route-arrows', 'rp-activities-lines', 'rp-activities-pts', 'rp-analytics-density-circle', 'rp-annotations-fill', 'rp-annotations-line', 'rp-annotations-pts', 'rp-places', 'rp-pins', 'rp-airports', 'rp-airport-labels', 'rp-discovery-pts', 'rp-measure-fill', 'rp-measure-line', 'rp-measure-pts'];
 
     // Create the sources and layers after each style load, then keep their data and paint current.
     useEffect(() => {
@@ -625,18 +982,51 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         };
         source('rp-night', nightGeo);
         source('rp-countries', countriesGeo, { tolerance: 0.15 });
-        source('rp-routes', routesGeo, { lineMetrics: true, promoteId: 'id' });
+        source('rp-routes', routesGeo, { lineMetrics: true, promoteId: 'featureId' });
         source('rp-places', placesGeo, { promoteId: 'key' });
-        source('rp-pins', pinsGeo);
+        source('rp-pins', pinsGeo, { promoteId: 'id' });
         source('rp-airports', airportsGeo, { promoteId: 'key' });
+        source('rp-measure', measureGeo);
+        source('rp-annotations-poly', annotationsGeo.polygons);
+        source('rp-annotations-lines', annotationsGeo.lines);
+        source('rp-annotations-pts', annotationsGeo.points);
+        source('rp-discovery', discoveryGeo, { promoteId: 'id' });
+        source('rp-analytics-density', densityGeo);
+        source('rp-analytics-rings', ringsGeo);
+        source('rp-activities-lines', activitiesGeo.lines, { promoteId: 'id' });
+        source('rp-activities-pts', activitiesGeo.points, { promoteId: 'id' });
 
         const below = beforeFirstSymbol(map);
         const add = (layer: any, before?: string) => { if (!map.getLayer(layer.id)) map.addLayer(layer, before); };
         add({ id: 'rp-country-fill', type: 'fill', source: 'rp-countries', paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'opacity'] } }, below);
         add({ id: 'rp-country-line', type: 'line', source: 'rp-countries', layout: { 'line-join': 'round' }, paint: { 'line-width': 0.5 } }, below);
         add({ id: 'rp-night', type: 'fill', source: 'rp-night', paint: {} });
+        add({ id: 'rp-analytics-rings-line', type: 'line', source: 'rp-analytics-rings', layout: { 'line-join': 'round' }, paint: {} }, below);
         add({ id: 'rp-routes', type: 'line', source: 'rp-routes', filter: ['!=', ['get', 'mode'], 'sea'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {} });
         add({ id: 'rp-routes-sea', type: 'line', source: 'rp-routes', filter: ['==', ['get', 'mode'], 'sea'], layout: { 'line-join': 'round' }, paint: { 'line-dasharray': [2, 1.5] } });
+        add({
+            id: 'rp-route-arrows',
+            type: 'symbol',
+            source: 'rp-routes',
+            minzoom: 3,
+            filter: ['==', ['get', 'singleDirection'], true],
+            layout: {
+                'symbol-placement': 'line',
+                'symbol-spacing': 120,
+                'text-field': '▸',
+                'text-size': 13,
+                'text-keep-upright': false,
+                'text-rotation-alignment': 'map',
+                'text-allow-overlap': true,
+            },
+            paint: {},
+        });
+        add({ id: 'rp-activities-lines', type: 'line', source: 'rp-activities-lines', minzoom: 9, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {} });
+        add({ id: 'rp-activities-pts', type: 'circle', source: 'rp-activities-pts', maxzoom: 10, paint: {} });
+        add({ id: 'rp-analytics-density-circle', type: 'circle', source: 'rp-analytics-density', paint: {} });
+        add({ id: 'rp-annotations-fill', type: 'fill', source: 'rp-annotations-poly', paint: {} });
+        add({ id: 'rp-annotations-line', type: 'line', source: 'rp-annotations-lines', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {} });
+        add({ id: 'rp-annotations-pts', type: 'circle', source: 'rp-annotations-pts', paint: {} });
         add({ id: 'rp-places', type: 'circle', source: 'rp-places', paint: {} });
         add({ id: 'rp-pins', type: 'circle', source: 'rp-pins', paint: {} });
         add({ id: 'rp-airports', type: 'circle', source: 'rp-airports', paint: {} });
@@ -645,6 +1035,10 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
             layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Bold'], 'text-size': 12, 'text-offset': [0, -1.4], 'text-anchor': 'bottom', 'text-optional': true },
             paint: {},
         });
+        add({ id: 'rp-discovery-pts', type: 'circle', source: 'rp-discovery', paint: {} });
+        add({ id: 'rp-measure-fill', type: 'fill', source: 'rp-measure', filter: ['==', ['geometry-type'], 'Polygon'], paint: {} });
+        add({ id: 'rp-measure-line', type: 'line', source: 'rp-measure', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: {} });
+        add({ id: 'rp-measure-pts', type: 'circle', source: 'rp-measure', filter: ['==', ['geometry-type'], 'Point'], paint: {} });
 
         // Paint follows the palette, the theme and the settings.
         const hover = (on: any, off: any): any => ['case', ['boolean', ['feature-state', 'hover'], false], on, off];
@@ -660,12 +1054,12 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
             map.setPaintProperty(id, 'line-opacity', highlighted ? ['case', highlighted, 1, 0.14] : ['get', 'opacity']);
             map.setPaintProperty(id, 'line-color', ['get', 'color']);
         });
-        map.setPaintProperty('rp-places', 'circle-radius', ['get', 'radius']);
-        map.setPaintProperty('rp-places', 'circle-color', hex(p.ink));
+        map.setPaintProperty('rp-places', 'circle-radius', hover(['+', ['get', 'radius'], 2], ['get', 'radius']));
+        map.setPaintProperty('rp-places', 'circle-color', hover(hex(p.mustard), hex(p.ink)));
         map.setPaintProperty('rp-places', 'circle-stroke-color', hex(p.surface));
         map.setPaintProperty('rp-places', 'circle-stroke-width', 1.5);
-        map.setPaintProperty('rp-pins', 'circle-radius', ['get', 'radius']);
-        map.setPaintProperty('rp-pins', 'circle-color', hex(p.ink));
+        map.setPaintProperty('rp-pins', 'circle-radius', hover(['+', ['get', 'radius'], 2], ['get', 'radius']));
+        map.setPaintProperty('rp-pins', 'circle-color', hover(hex(p.mustard), hex(p.ink)));
         map.setPaintProperty('rp-pins', 'circle-stroke-color', hex(p.surface));
         map.setPaintProperty('rp-pins', 'circle-stroke-width', 1.5);
         map.setPaintProperty('rp-airports', 'circle-radius', hover(['+', ['get', 'radius'], 2], ['get', 'radius']));
@@ -675,8 +1069,57 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         map.setPaintProperty('rp-airport-labels', 'text-color', hex(p.ink));
         map.setPaintProperty('rp-airport-labels', 'text-halo-color', hex(p.surface));
         map.setPaintProperty('rp-airport-labels', 'text-halo-width', 2);
+        map.setPaintProperty('rp-route-arrows', 'text-color', hex(p.ink));
+        map.setPaintProperty('rp-route-arrows', 'text-halo-color', hex(p.surface));
+        map.setPaintProperty('rp-route-arrows', 'text-halo-width', 1.25);
+        map.setPaintProperty('rp-measure-fill', 'fill-color', css(p.mustard, 0.18));
+        map.setPaintProperty('rp-measure-line', 'line-color', hex(p.mustard));
+        map.setPaintProperty('rp-measure-line', 'line-width', 2.5);
+        map.setPaintProperty('rp-measure-line', 'line-dasharray', [2, 1.5]);
+        map.setPaintProperty('rp-measure-pts', 'circle-radius', 5.5);
+        map.setPaintProperty('rp-measure-pts', 'circle-color', hex(p.surface));
+        map.setPaintProperty('rp-measure-pts', 'circle-stroke-color', hex(p.mustard));
+        map.setPaintProperty('rp-measure-pts', 'circle-stroke-width', 2);
+        const annotationColor = mix(p.mustard, p.rust, 0.35);
+        map.setPaintProperty('rp-annotations-fill', 'fill-color', css(annotationColor, 0.2));
+        map.setPaintProperty('rp-annotations-line', 'line-color', hex(annotationColor));
+        map.setPaintProperty('rp-annotations-line', 'line-width', 2);
+        map.setPaintProperty('rp-annotations-pts', 'circle-radius', 5.5);
+        map.setPaintProperty('rp-annotations-pts', 'circle-color', hex(annotationColor));
+        map.setPaintProperty('rp-annotations-pts', 'circle-stroke-color', hex(p.surface));
+        map.setPaintProperty('rp-annotations-pts', 'circle-stroke-width', 1.5);
+        map.setPaintProperty('rp-analytics-rings-line', 'line-color', css(p.rust, 0.55));
+        map.setPaintProperty('rp-analytics-rings-line', 'line-width', 1.5);
+        map.setPaintProperty('rp-analytics-rings-line', 'line-dasharray', [4, 3]);
+        map.setPaintProperty('rp-analytics-density-circle', 'circle-radius', ['get', 'radius']);
+        map.setPaintProperty('rp-analytics-density-circle', 'circle-color', css(p.rust, 0.28));
+        map.setPaintProperty('rp-analytics-density-circle', 'circle-stroke-color', hex(p.rust));
+        map.setPaintProperty('rp-analytics-density-circle', 'circle-stroke-width', 1);
+        map.setPaintProperty('rp-activities-lines', 'line-color', hex(p.green));
+        map.setPaintProperty('rp-activities-lines', 'line-width', 2.5);
+        map.setPaintProperty('rp-activities-lines', 'line-opacity', 0.85);
+        map.setPaintProperty('rp-activities-pts', 'circle-radius', 5);
+        map.setPaintProperty('rp-activities-pts', 'circle-color', hex(p.green));
+        map.setPaintProperty('rp-activities-pts', 'circle-stroke-color', hex(p.surface));
+        map.setPaintProperty('rp-activities-pts', 'circle-stroke-width', 1.5);
+        map.setPaintProperty('rp-discovery-pts', 'circle-radius', ['case', ['==', ['get', 'selected'], true], 8, ['==', ['get', 'saved'], true], 6.5, 5.5]);
+        map.setPaintProperty('rp-discovery-pts', 'circle-color', ['case', ['==', ['get', 'selected'], true], hex(p.mustard), ['==', ['get', 'saved'], true], hex(p.rust), hex(p.green)]);
+        map.setPaintProperty('rp-discovery-pts', 'circle-stroke-color', hex(p.surface));
+        map.setPaintProperty('rp-discovery-pts', 'circle-stroke-width', 2);
         // A marker size of Off hides its layers outright, so no dot or label can draw at radius 0.
         const shown = (on: boolean) => (on ? 'visible' : 'none');
+        map.setLayoutProperty('rp-discovery-pts', 'visibility', shown(discoveryGeo.features.length > 0));
+        map.setLayoutProperty('rp-activities-lines', 'visibility', shown(!airportsOnly && activitiesGeo.lines.features.length > 0));
+        map.setLayoutProperty('rp-activities-pts', 'visibility', shown(!airportsOnly && activitiesGeo.points.features.length > 0));
+        map.setLayoutProperty('rp-analytics-rings-line', 'visibility', shown(mode === 'analytics' && ringsGeo.features.length > 0));
+        map.setLayoutProperty('rp-analytics-density-circle', 'visibility', shown(mode === 'analytics' && densityGeo.features.length > 0));
+        map.setLayoutProperty('rp-route-arrows', 'visibility', shown(Boolean(appearance.showDirectionArrows) && showRoutes && !isGlobe));
+        map.setLayoutProperty('rp-measure-fill', 'visibility', shown(measureMode === 'area' && (measurePoints?.length ?? 0) >= 3));
+        map.setLayoutProperty('rp-measure-line', 'visibility', shown((measurePoints?.length ?? 0) >= 2));
+        map.setLayoutProperty('rp-measure-pts', 'visibility', shown((measurePoints?.length ?? 0) > 0));
+        map.setLayoutProperty('rp-annotations-fill', 'visibility', shown(annotationsGeo.polygons.features.length > 0));
+        map.setLayoutProperty('rp-annotations-line', 'visibility', shown(annotationsGeo.lines.features.length > 0));
+        map.setLayoutProperty('rp-annotations-pts', 'visibility', shown(annotationsGeo.points.features.length > 0));
         map.setLayoutProperty('rp-places', 'visibility', shown(sizes.city > 0));
         map.setLayoutProperty('rp-pins', 'visibility', shown(sizes.pins > 0));
         map.setLayoutProperty('rp-airports', 'visibility', shown(sizes.airport > 0));
@@ -685,7 +1128,7 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         DATA_LAYERS.slice(2).forEach(id => { if (map.getLayer(id)) map.moveLayer(id); });
         // On the globe, flights are raised deck.gl arcs (below); the flat lines would double them.
         map.setFilter('rp-routes', isGlobe ? ['all', ['!=', ['get', 'mode'], 'sea'], ['!=', ['get', 'mode'], 'flight']] : ['!=', ['get', 'mode'], 'sea']);
-    }, [styleVersion, palette, isDark, lightBasemap, isGlobe, colorMode, routesGeo, airportsGeo, placesGeo, pinsGeo, countriesGeo, nightGeo, highlightRouteIds, sizes.city, sizes.pins, sizes.airport]);
+    }, [styleVersion, palette, isDark, lightBasemap, isGlobe, colorMode, routesGeo, airportsGeo, placesGeo, pinsGeo, countriesGeo, nightGeo, measureGeo, annotationsGeo, discoveryGeo, densityGeo, ringsGeo, activitiesGeo, measurePoints, measureMode, highlightRouteIds, sizes.city, sizes.pins, sizes.airport, appearance.showDirectionArrows, showRoutes, airportsOnly, mode]);
 
     /* ------------------------------------------------------------------ raised arcs (globe) and the moving pulse */
 
@@ -825,72 +1268,142 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
 
     /* ------------------------------------------------------------------ interaction */
 
+    const pickIndexes = useMemo(() => ({
+        routes: new Map(model.routes.map(r => [r.id, r])),
+        airports: new Map(model.airports.map(a => [a.id, a])),
+        places: new Map(model.places.map(p => [p.id, p])),
+        pinsById: new Map(visitedPlaces.map(vp => [vp.id, vp])),
+        pinsByName: new Map(visitedPlaces.map(vp => [vp.name, vp])),
+        activities: new Map((activities ?? []).map(a => [a.id, a])),
+        discovery: new Map((discoveryPlaces ?? []).map(p => [p.id, p])),
+    }), [model.routes, model.airports, model.places, visitedPlaces, activities, discoveryPlaces]);
+
     const hoverRef = useRef(onHover);
     hoverRef.current = onHover;
-    const clickRef = useRef({ onRouteClick, onPlaceClick, onCountryClick });
-    clickRef.current = { onRouteClick, onPlaceClick, onCountryClick };
-    const lookupRef = useRef({ model, countryStatusMap });
-    lookupRef.current = { model, countryStatusMap };
+    const clickRef = useRef({ onRouteClick, onPlaceClick, onPinClick, onCountryClick, onActivityClick, onDiscoveryClick });
+    clickRef.current = { onRouteClick, onPlaceClick, onPinClick, onCountryClick, onActivityClick, onDiscoveryClick };
+    const lookupRef = useRef({ countryStatusMap, routeFeatureMap, pickIndexes });
+    lookupRef.current = { countryStatusMap, routeFeatureMap, pickIndexes };
+    const measureRef = useRef({ measuring: Boolean(measuring), onMeasureClick });
+    measureRef.current = { measuring: Boolean(measuring), onMeasureClick };
 
     useEffect(() => {
         const map = mapRef.current;
         if (!map) return;
-        let hovered: { source: string; id: string | number } | null = null;
-        const TOL = 8;
-        const pick = (point: maplibregl.Point): RpMapHover | null => {
-            const arc = (overlayRef.current as any)?.pickObject?.({ x: point.x, y: point.y, radius: TOL, layerIds: ['rp-flight-arcs'] });
+        let hovered: Array<{ source: string; id: string | number }> = [];
+        let hoveredSignature = '';
+        let hoverRafId = 0;
+
+        const pick = (point: maplibregl.Point, tol = 8): RpMapHover | null => {
+            const arc = (overlayRef.current as any)?.pickObject?.({ x: point.x, y: point.y, radius: tol, layerIds: ['rp-flight-arcs'] });
             if (arc?.object?.route) return { kind: 'route', x: point.x, y: point.y, route: arc.object.route };
-            const box: [maplibregl.PointLike, maplibregl.PointLike] = [[point.x - TOL, point.y - TOL], [point.x + TOL, point.y + TOL]];
-            const layers = ['rp-airports', 'rp-places', 'rp-pins', 'rp-routes', 'rp-routes-sea', 'rp-country-fill'].filter(id => map.getLayer(id));
+            const box: [maplibregl.PointLike, maplibregl.PointLike] = [[point.x - tol, point.y - tol], [point.x + tol, point.y + tol]];
+            const layers = ['rp-discovery-pts', 'rp-airports', 'rp-places', 'rp-pins', 'rp-activities-pts', 'rp-activities-lines', 'rp-routes', 'rp-routes-sea', 'rp-country-fill'].filter(id => map.getLayer(id));
             if (!layers.length) return null;
             const hits = map.queryRenderedFeatures(box, { layers });
             const rank = (id: string) => layers.indexOf(id);
             const f = hits.sort((a, b) => rank(a.layer.id) - rank(b.layer.id))[0];
             if (!f) return null;
-            const { model: m, countryStatusMap: csm } = lookupRef.current;
+            const { countryStatusMap: csm, pickIndexes: idx } = lookupRef.current;
             const at = { x: point.x, y: point.y };
+            if (f.layer.id === 'rp-discovery-pts') {
+                const dp = idx.discovery.get(String(f.properties.id));
+                return dp ? { kind: 'discovery', ...at, place: dp } : null;
+            }
             if (f.layer.id === 'rp-airports' || f.layer.id === 'rp-places') {
-                const list = f.layer.id === 'rp-airports' ? m.airports : m.places;
-                const place = list.find(pl => pl.id === f.properties.key);
+                const place = (f.layer.id === 'rp-airports' ? idx.airports : idx.places).get(String(f.properties.key));
                 return place ? { kind: 'place', ...at, place } : null;
             }
-            if (f.layer.id === 'rp-pins') return { kind: 'pin', ...at, name: String(f.properties.name) };
+            if (f.layer.id === 'rp-pins') {
+                const pin = idx.pinsById.get(String(f.properties.id)) ?? idx.pinsByName.get(String(f.properties.name));
+                return { kind: 'pin', ...at, name: String(f.properties.name), pin };
+            }
+            if (f.layer.id === 'rp-activities-pts' || f.layer.id === 'rp-activities-lines') {
+                const activity = idx.activities.get(String(f.properties.id));
+                return activity ? { kind: 'activity', ...at, activity } : null;
+            }
             if (f.layer.id.startsWith('rp-routes')) {
-                const route = m.routes.find(r => r.id === f.properties.id);
+                const route = idx.routes.get(String(f.properties.id));
                 return route ? { kind: 'route', ...at, route } : null;
             }
             const code = String(f.properties.code || '');
             const name = String(f.properties.name || code);
             return { kind: 'country', ...at, code, name, statuses: asList(csm[code] ?? csm[name.toUpperCase()]) };
         };
-        const setHover = (next: { source: string; id: string | number } | null) => {
-            if (hovered && map.getSource(hovered.source)) map.setFeatureState(hovered, { hover: false });
+        const setHover = (next: Array<{ source: string; id: string | number }>) => {
+            const sig = next.map(item => `${item.source}:${item.id}`).join('|');
+            if (sig === hoveredSignature) return;
+            hoveredSignature = sig;
+            for (const prev of hovered) {
+                if (map.getSource(prev.source)) {
+                    try { map.setFeatureState(prev, { hover: false }); } catch { /* feature removed */ }
+                }
+            }
             hovered = next;
-            if (hovered && map.getSource(hovered.source)) map.setFeatureState(hovered, { hover: true });
+            for (const cur of hovered) {
+                if (map.getSource(cur.source)) {
+                    try { map.setFeatureState(cur, { hover: true }); } catch { /* feature missing */ }
+                }
+            }
         };
         const onMove = (e: maplibregl.MapMouseEvent) => {
-            const h = pick(e.point);
-            map.getCanvas().style.cursor = h ? 'pointer' : '';
-            if (h?.kind === 'route') setHover({ source: 'rp-routes', id: h.route.id });
-            else if (h?.kind === 'place' && h.place.kind === 'airport') setHover({ source: 'rp-airports', id: h.place.id });
-            else setHover(null);
-            hoverRef.current?.(h);
+            if (measureRef.current.measuring) {
+                map.getCanvas().style.cursor = 'crosshair';
+                setHover([]);
+                hoverRef.current?.(null);
+                return;
+            }
+            const pt = e.point;
+            if (hoverRafId) cancelAnimationFrame(hoverRafId);
+            hoverRafId = requestAnimationFrame(() => {
+                hoverRafId = 0;
+                const h = pick(pt, 8);
+                map.getCanvas().style.cursor = h ? 'pointer' : '';
+                if (h?.kind === 'route') {
+                    const fids = lookupRef.current.routeFeatureMap.get(h.route.id) ?? [];
+                    setHover(fids.map(id => ({ source: 'rp-routes', id })));
+                } else if (h?.kind === 'place') {
+                    setHover([{ source: h.place.kind === 'airport' ? 'rp-airports' : 'rp-places', id: h.place.id }]);
+                } else if (h?.kind === 'pin' && h.pin) {
+                    setHover([{ source: 'rp-pins', id: h.pin.id }]);
+                } else {
+                    setHover([]);
+                }
+                hoverRef.current?.(h);
+            });
         };
-        const onLeave = () => { setHover(null); hoverRef.current?.(null); };
+        const onLeave = () => {
+            if (hoverRafId) { cancelAnimationFrame(hoverRafId); hoverRafId = 0; }
+            setHover([]);
+            hoverRef.current?.(null);
+        };
         const onClick = (e: maplibregl.MapMouseEvent) => {
-            const h = pick(e.point);
+            if (measureRef.current.measuring) {
+                measureRef.current.onMeasureClick?.([e.lngLat.lng, e.lngLat.lat]);
+                return;
+            }
+            const isTouch = typeof (e.originalEvent as PointerEvent | undefined)?.pointerType === 'string'
+                && (e.originalEvent as PointerEvent).pointerType !== 'mouse';
+            const h = pick(e.point, isTouch ? 14 : 8);
             if (!h) return;
             if (h.kind === 'route') clickRef.current.onRouteClick?.(h.route);
             if (h.kind === 'place') clickRef.current.onPlaceClick?.(h.place);
+            if (h.kind === 'pin' && h.pin) clickRef.current.onPinClick?.(h.pin);
+            if (h.kind === 'activity') clickRef.current.onActivityClick?.(h.activity);
+            if (h.kind === 'discovery') clickRef.current.onDiscoveryClick?.(h.place);
             if (h.kind === 'country') clickRef.current.onCountryClick?.(h.code, h.name);
         };
+        const onStyle = () => { hovered = []; hoveredSignature = ''; };
         map.on('mousemove', onMove);
         map.on('mouseout', onLeave);
         map.on('click', onClick);
+        map.on('style.load', onStyle);
         return () => {
+            if (hoverRafId) cancelAnimationFrame(hoverRafId);
             map.off('mousemove', onMove);
             map.off('mouseout', onLeave);
             map.off('click', onClick);
+            map.off('style.load', onStyle);
         };
     }, []);
 
@@ -922,13 +1435,96 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         zoomOut: () => mapRef.current?.zoomOut(),
         fitAll,
         flyTo: (lng, lat, z, duration) => mapRef.current?.flyTo({ center: [lng, lat], zoom: z ?? 6, padding: paddingRef.current, duration: reducedMotion ? 0 : duration ?? 1100 }),
-        fitBounds: (b, o) => mapRef.current?.fitBounds(b as any, { padding: paddingRef.current, maxZoom: o?.maxZoom ?? 7, duration: reducedMotion ? 0 : o?.duration ?? 900 }),
-    }), [fitAll, reducedMotion]);
+        fitBounds: (b, o) => {
+            const map = mapRef.current;
+            if (!map) return;
+            if (Math.abs(b[1][0] - b[0][0]) <= 0.01 && Math.abs(b[1][1] - b[0][1]) <= 0.01) {
+                map.flyTo({ center: b[0], zoom: o?.maxZoom ?? 7, padding: paddingRef.current, duration: reducedMotion ? 0 : o?.duration ?? 900 });
+            } else {
+                map.fitBounds(b as any, { padding: paddingRef.current, maxZoom: o?.maxZoom ?? 7, duration: reducedMotion ? 0 : o?.duration ?? 900 });
+            }
+        },
+        getBounds: () => {
+            const map = mapRef.current;
+            if (!map) return null;
+            const b = map.getBounds();
+            return [[b.getWest(), b.getSouth()], [b.getEast(), b.getNorth()]];
+        },
+        resetNorth: () => {
+            mapRef.current?.easeTo({ bearing: 0, pitch: 0, duration: reducedMotion ? 0 : 400 });
+        },
+        getCamera: () => {
+            const map = mapRef.current;
+            if (!map) return null;
+            const c = map.getCenter();
+            return {
+                center: [c.lng, c.lat],
+                zoom: map.getZoom(),
+                bearing: map.getBearing(),
+                pitch: map.getPitch(),
+                projection: isGlobe ? 'globe' : 'flat',
+            };
+        },
+        setCamera: (camera, opts) => {
+            const map = mapRef.current;
+            if (!map) return;
+            map.easeTo({
+                center: camera.center,
+                zoom: camera.zoom,
+                bearing: camera.bearing ?? 0,
+                pitch: camera.pitch ?? 0,
+                duration: reducedMotion || opts?.animate === false ? 0 : 750,
+            });
+        },
+        captureSnapshot: (opts) => new Promise(resolve => {
+            const map = mapRef.current;
+            const container = containerRef.current;
+            if (!map || !container) {
+                resolve({ ok: false, reason: 'unavailable', message: 'Map is not ready yet.' });
+                return;
+            }
+            let done = false;
+            const captureNow = () => {
+                if (done) return;
+                done = true;
+                try {
+                    (overlayRef.current as any)?._deck?.redraw?.('snapshot');
+                } catch { /* optional overlay redraw */ }
+                const canvases = Array.from(container.querySelectorAll('canvas')) as HTMLCanvasElement[];
+                resolve(compositeCanvasesToPng(canvases, opts));
+            };
+            const timer = window.setTimeout(captureNow, 250);
+            map.once('render', () => {
+                window.clearTimeout(timer);
+                captureNow();
+            });
+            map.triggerRepaint();
+        }),
+    }), [fitAll, reducedMotion, isGlobe]);
 
     // MapLibre sets `position: relative` on its container, so positioning lives on a wrapper.
     return (
         <div className={cn(className, isGlobe && appearance.atmosphere !== false && !lightBasemap && 'rp-stars')} aria-label="Travel map" role="region">
             <div ref={containerRef} className="h-full w-full" />
+            {(mapInitFailed || webglLost) ? (
+                <div role="alert" className="absolute inset-0 z-raised flex items-center justify-center bg-rp-canvas/95 p-6 text-center">
+                    <div className="max-w-sm rounded-rp-card bg-rp-surface p-6 rp-shadow-float">
+                        <p className="text-base font-semibold text-rp-ink">
+                            {mapInitFailed ? 'Map unavailable' : 'Map graphics context paused'}
+                        </p>
+                        <p className="mt-2 text-sm text-rp-muted">
+                            {mapInitFailed ?? 'WebGL context was interrupted by your browser. Reload the page to restore the map.'}
+                        </p>
+                        <button
+                            type="button"
+                            onClick={() => window.location.reload()}
+                            className="mt-4 min-h-11 rounded-full bg-rp-ink px-5 text-sm font-medium text-rp-on-ink"
+                        >
+                            Reload page
+                        </button>
+                    </div>
+                </div>
+            ) : null}
         </div>
     );
 });

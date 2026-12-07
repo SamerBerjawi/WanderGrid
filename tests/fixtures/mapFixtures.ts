@@ -1,0 +1,556 @@
+import type { Transport, Trip, User, VisitedItem } from '../../types';
+
+/**
+ * Synthetic (non-personal) fixtures covering all BASE-03 reproducible correctness cases
+ * for WanderGrid Map 2.0 Phase 0/1 verification.
+ */
+
+export const TEST_TODAY = '2026-06-15';
+
+export const SYNTHETIC_USERS: User[] = [
+    {
+        id: 'user-admin',
+        name: 'Alex Admin',
+        email: 'alex@example.test',
+        role: 'Admin',
+        leaveBalance: 20,
+        takenLeave: 5,
+        allowance: 25,
+    },
+    {
+        id: 'user-partner',
+        name: 'Sam Partner',
+        email: 'sam@example.test',
+        role: 'Partner',
+        leaveBalance: 18,
+        takenLeave: 2,
+        allowance: 20,
+    },
+];
+
+const baseTransport = (overrides: Partial<Transport>): Transport => ({
+    id: 'tr-default',
+    itineraryId: 'it-default',
+    type: 'One-Way',
+    mode: 'Flight',
+    provider: 'Test Air',
+    identifier: 'TA100',
+    confirmationCode: 'ABC123',
+    origin: 'BRU',
+    destination: 'LIS',
+    departureDate: '2026-01-10',
+    departureTime: '09:00',
+    arrivalDate: '2026-01-10',
+    arrivalTime: '11:45',
+    ...overrides,
+});
+
+/** Case 1: Repeated routes (4x 3,150 km legs on BRU <-> LIS in both directions, distinct dates). */
+export const REPEATED_CORRIDOR_TRIP: Trip = {
+    id: 'trip-repeated-bru-lis',
+    name: 'Frequent Lisbon Visits',
+    location: 'Lisbon, Portugal',
+    startDate: '2025-02-10',
+    endDate: '2026-04-20',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Private',
+    transports: [
+        baseTransport({
+            id: 'rep-1',
+            origin: 'BRU',
+            destination: 'LIS',
+            originLat: 50.901,
+            originLng: 4.4844,
+            destLat: 38.7742,
+            destLng: -9.1342,
+            departureDate: '2025-02-10',
+            arrivalDate: '2025-02-10',
+            distance: 3150,
+            provider: 'Brussels Airlines',
+            identifier: 'SN3815',
+        }),
+        baseTransport({
+            id: 'rep-2',
+            origin: 'LIS',
+            destination: 'BRU',
+            originLat: 38.7742,
+            originLng: -9.1342,
+            destLat: 50.901,
+            destLng: 4.4844,
+            departureDate: '2025-02-14',
+            arrivalDate: '2025-02-14',
+            distance: 3150,
+            provider: 'TAP Air Portugal',
+            identifier: 'TP642',
+        }),
+        baseTransport({
+            id: 'rep-3',
+            origin: 'BRU',
+            destination: 'LIS',
+            originLat: 50.901,
+            originLng: 4.4844,
+            destLat: 38.7742,
+            destLng: -9.1342,
+            departureDate: '2026-04-16',
+            arrivalDate: '2026-04-16',
+            distance: 3150,
+            provider: 'Brussels Airlines',
+            identifier: 'SN3815',
+        }),
+        baseTransport({
+            id: 'rep-4',
+            origin: 'LIS',
+            destination: 'BRU',
+            originLat: 38.7742,
+            originLng: -9.1342,
+            destLat: 50.901,
+            destLng: 4.4844,
+            departureDate: '2026-04-20',
+            arrivalDate: '2026-04-20',
+            distance: 3150,
+            provider: 'TAP Air Portugal',
+            identifier: 'TP642',
+        }),
+    ],
+};
+
+/** Case 2: Mixed-status ongoing trip (outbound past leg + return upcoming leg) + Cancelled trip. */
+export const MIXED_STATUS_TRIP: Trip = {
+    id: 'trip-mixed-ongoing',
+    name: 'Ongoing Berlin Conference',
+    location: 'Berlin, Germany',
+    startDate: '2026-06-10',
+    endDate: '2026-06-20',
+    status: 'Upcoming',
+    participants: ['user-admin', 'user-partner'],
+    privacy: 'Shared',
+    transports: [
+        baseTransport({
+            id: 'mix-out',
+            origin: 'LHR',
+            destination: 'BER',
+            originLat: 51.47,
+            originLng: -0.4543,
+            destLat: 52.3667,
+            destLng: 13.5033,
+            departureDate: '2026-06-10',
+            arrivalDate: '2026-06-10',
+            distance: 930,
+        }),
+        baseTransport({
+            id: 'mix-ret',
+            origin: 'BER',
+            destination: 'LHR',
+            originLat: 52.3667,
+            originLng: 13.5033,
+            destLat: 51.47,
+            destLng: -0.4543,
+            departureDate: '2026-06-20',
+            arrivalDate: '2026-06-20',
+            distance: 930,
+        }),
+    ],
+};
+
+export const CANCELLED_TRIP: Trip = {
+    id: 'trip-cancelled',
+    name: 'Cancelled Rome Weekend',
+    location: 'Rome, Italy',
+    startDate: '2026-03-01',
+    endDate: '2026-03-04',
+    status: 'Cancelled',
+    participants: ['user-admin'],
+    privacy: 'Private',
+    transports: [
+        baseTransport({
+            id: 'can-1',
+            origin: 'BRU',
+            destination: 'FCO',
+            originLat: 50.901,
+            originLng: 4.4844,
+            destLat: 41.8003,
+            destLng: 12.2389,
+            departureDate: '2026-03-01',
+            distance: 1170,
+        }),
+    ],
+};
+
+/** Case 3: Trip spanning New Year (2025-12-28 to 2026-01-04). */
+export const NEW_YEAR_SPAN_TRIP: Trip = {
+    id: 'trip-new-year',
+    name: 'New Year in Vienna',
+    location: 'Vienna, Austria',
+    startDate: '2025-12-28',
+    endDate: '2026-01-04',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Public',
+    transports: [
+        baseTransport({
+            id: 'ny-out',
+            mode: 'Train',
+            provider: 'ÖBB',
+            identifier: 'NJ425',
+            origin: 'Brussels',
+            destination: 'Vienna',
+            originLat: 50.8357,
+            originLng: 4.3365,
+            destLat: 48.1851,
+            destLng: 16.3764,
+            departureDate: '2025-12-28',
+            arrivalDate: '2025-12-29',
+            distance: 1090,
+        }),
+        baseTransport({
+            id: 'ny-ret',
+            mode: 'Train',
+            provider: 'ÖBB',
+            identifier: 'NJ424',
+            origin: 'Vienna',
+            destination: 'Brussels',
+            originLat: 48.1851,
+            originLng: 16.3764,
+            destLat: 50.8357,
+            destLng: 4.3365,
+            departureDate: '2026-01-04',
+            arrivalDate: '2026-01-05',
+            distance: 1090,
+        }),
+    ],
+};
+
+/** Case 4 & 5: Missing / invalid / (0,0) coordinates vs valid Equator (lat=0) & Prime Meridian (lng=0). */
+export const COORDINATE_EDGE_TRIP: Trip = {
+    id: 'trip-coord-edges',
+    name: 'Equator & Prime Meridian Edge Cases',
+    location: 'Quito & Greenwich',
+    startDate: '2025-09-01',
+    endDate: '2025-09-10',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Public',
+    transports: [
+        // Valid equator & prime meridian coordinates (must NOT be rejected by truthy checks!)
+        baseTransport({
+            id: 'eq-pm-valid',
+            mode: 'Car Rental',
+            provider: 'Local',
+            identifier: '',
+            origin: 'Mitad del Mundo',
+            destination: 'Greenwich Observatory',
+            originLat: 0,
+            originLng: -78.4558,
+            destLat: 51.4769,
+            destLng: 0,
+            departureDate: '2025-09-02',
+            distance: 9200,
+        }),
+        // Missing / (0, 0) null island / NaN coordinates (must NOT draw at 0,0)
+        baseTransport({
+            id: 'null-island-invalid',
+            mode: 'Car Rental',
+            provider: 'Unknown',
+            identifier: '',
+            origin: 'Unknown Origin',
+            destination: 'Unknown Dest',
+            originLat: 0,
+            originLng: 0,
+            destLat: Number.NaN,
+            destLng: 200,
+            departureDate: '2025-09-03',
+        }),
+    ],
+};
+
+/** Case 6: Same-name places in different countries (Paris, France vs Paris, Texas). */
+export const SAME_NAME_PLACES_TRIP: Trip = {
+    id: 'trip-same-name-paris',
+    name: 'Two Parises Road & Rail',
+    location: 'Paris',
+    startDate: '2025-07-01',
+    endDate: '2025-07-15',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Public',
+    transports: [
+        baseTransport({
+            id: 'paris-fr',
+            mode: 'Train',
+            provider: 'Eurostar',
+            identifier: '9014',
+            origin: 'London',
+            destination: 'Paris',
+            originLat: 51.5313,
+            originLng: -0.1261,
+            destLat: 48.8566,
+            destLng: 2.3522,
+            departureDate: '2025-07-01',
+            distance: 450,
+        }),
+        baseTransport({
+            id: 'paris-tx',
+            mode: 'Personal Car',
+            provider: 'Road',
+            identifier: '',
+            origin: 'Dallas',
+            destination: 'Paris',
+            originLat: 32.7767,
+            originLng: -96.797,
+            destLat: 33.6609,
+            destLng: -95.5555,
+            departureDate: '2025-07-10',
+            distance: 170,
+        }),
+    ],
+};
+
+/** Case 7: Road trips with distinct waypoints between the same two endpoints. */
+export const DISTINCT_WAYPOINT_ROADS_TRIP: Trip = {
+    id: 'trip-road-waypoints',
+    name: 'Two Routes SF to LA',
+    location: 'California',
+    startDate: '2025-05-01',
+    endDate: '2025-05-12',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Public',
+    transports: [
+        baseTransport({
+            id: 'sf-la-coast',
+            mode: 'Personal Car',
+            provider: 'Road',
+            identifier: 'PCH',
+            origin: 'San Francisco',
+            destination: 'Los Angeles',
+            originLat: 37.7749,
+            originLng: -122.4194,
+            destLat: 34.0522,
+            destLng: -118.2437,
+            departureDate: '2025-05-01',
+            distance: 720,
+            waypoints: [
+                { id: 'wp-bigsur', name: 'Big Sur', type: 'Sightseeing', coordinates: { lat: 36.2704, lng: -121.8081 } },
+            ],
+        }),
+        baseTransport({
+            id: 'sf-la-inland',
+            mode: 'Personal Car',
+            provider: 'Road',
+            identifier: 'I-5',
+            origin: 'San Francisco',
+            destination: 'Los Angeles',
+            originLat: 37.7749,
+            originLng: -122.4194,
+            destLat: 34.0522,
+            destLng: -118.2437,
+            departureDate: '2025-05-10',
+            distance: 615,
+            waypoints: [
+                { id: 'wp-bakersfield', name: 'Bakersfield', type: 'Stop', coordinates: { lat: 35.3733, lng: -119.0187 } },
+            ],
+        }),
+    ],
+};
+
+/** Case 8: Antimeridian crossings (179E/179W and NRT <-> HNL). */
+export const ANTIMERIDIAN_TRIP: Trip = {
+    id: 'trip-antimeridian',
+    name: 'Pacific Crossing',
+    location: 'Pacific',
+    startDate: '2025-08-01',
+    endDate: '2025-08-12',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Public',
+    transports: [
+        baseTransport({
+            id: 'pac-1',
+            origin: 'NRT',
+            destination: 'HNL',
+            originLat: 35.7647,
+            originLng: 140.3864,
+            destLat: 21.3187,
+            destLng: -157.9225,
+            departureDate: '2025-08-01',
+            distance: 6140,
+        }),
+        baseTransport({
+            id: 'pac-2',
+            mode: 'Ferry',
+            provider: 'Fiji Ferry',
+            identifier: 'FF1',
+            origin: 'Taveuni',
+            destination: 'Samoa West',
+            originLat: -16.8,
+            originLng: 179.9,
+            destLat: -13.8,
+            destLng: -179.2,
+            departureDate: '2025-08-06',
+            distance: 350,
+        }),
+    ],
+};
+
+/** Case 9: Grouped London airports (LHR, LGW, LCY within 60 km). */
+export const LONDON_AIRPORTS_TRIP: Trip = {
+    id: 'trip-london-airports',
+    name: 'London Multi-Airport',
+    location: 'London',
+    startDate: '2025-04-01',
+    endDate: '2025-04-15',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Public',
+    transports: [
+        baseTransport({
+            id: 'lon-lhr',
+            origin: 'LHR',
+            destination: 'JFK',
+            originLat: 51.47,
+            originLng: -0.4543,
+            destLat: 40.6413,
+            destLng: -73.7781,
+            departureDate: '2025-04-01',
+            distance: 5540,
+        }),
+        baseTransport({
+            id: 'lon-lgw',
+            origin: 'LGW',
+            destination: 'BCN',
+            originLat: 51.1537,
+            originLng: -0.1821,
+            destLat: 41.2974,
+            destLng: 2.0833,
+            departureDate: '2025-04-10',
+            distance: 1110,
+        }),
+        baseTransport({
+            id: 'lon-lcy',
+            origin: 'LCY',
+            destination: 'DUB',
+            originLat: 51.5053,
+            originLng: 0.0553,
+            destLat: 53.4213,
+            destLng: -6.2701,
+            departureDate: '2025-04-14',
+            distance: 465,
+        }),
+    ],
+};
+
+/** Case 10: Upcoming trip deep-link target (hidden under default Past filter). */
+export const UPCOMING_DEEP_LINK_TRIP: Trip = {
+    id: 'trip-upcoming-kyoto',
+    name: 'Upcoming Autumn in Kyoto',
+    location: 'Kyoto, Japan',
+    startDate: '2027-10-15',
+    endDate: '2027-10-29',
+    status: 'Upcoming',
+    participants: ['user-admin'],
+    privacy: 'Private',
+    transports: [
+        baseTransport({
+            id: 'kyoto-flight',
+            origin: 'CDG',
+            destination: 'KIX',
+            originLat: 49.0097,
+            originLng: 2.5479,
+            destLat: 34.4347,
+            destLng: 135.244,
+            departureDate: '2027-10-15',
+            distance: 9630,
+        }),
+    ],
+};
+
+/** Case 11: Atlas-only city (VisitedItem with no transport legs). */
+export const ATLAS_VISITED_FIXTURES: VisitedItem[] = [
+    {
+        id: 'atlas-city-kyoto',
+        type: 'city',
+        code: 'KYOTO',
+        name: 'Kyoto',
+        countryCode: 'JP',
+        lat: 35.0116,
+        lng: 135.7681,
+        residenceStatus: 'visited',
+        residenceStatuses: ['visited'],
+        isManual: true,
+        visitDate: '2024-11-02',
+    },
+    {
+        id: 'atlas-country-pt',
+        type: 'country',
+        code: 'PT',
+        name: 'Portugal',
+        residenceStatus: 'visited',
+        residenceStatuses: ['visited'],
+        isManual: true,
+    },
+    {
+        id: 'atlas-country-is',
+        type: 'country',
+        code: 'IS',
+        name: 'Iceland',
+        residenceStatus: 'wishlist',
+        residenceStatuses: ['wishlist'],
+        isManual: true,
+    },
+];
+
+/** Case 12: Standalone flight & standalone road trip synthetic trips (matching useExpeditionMapData). */
+export const STANDALONE_FLIGHT_RECORD: Transport = baseTransport({
+    id: 'solo-flight-1',
+    origin: 'AMS',
+    destination: 'CPH',
+    originLat: 52.3086,
+    originLng: 4.7639,
+    destLat: 55.618,
+    destLng: 12.656,
+    departureDate: '2025-11-05',
+    provider: 'KLM',
+    identifier: 'KL1129',
+    distance: 635,
+});
+
+export const STANDALONE_ROAD_RECORD: Transport = baseTransport({
+    id: 'solo-road-1',
+    mode: 'Personal Car',
+    provider: 'Self Drive',
+    identifier: 'E40',
+    origin: 'Brussels',
+    destination: 'Bruges',
+    originLat: 50.8503,
+    originLng: 4.3517,
+    destLat: 51.2093,
+    destLng: 3.2247,
+    departureDate: '2025-11-20',
+    distance: 98,
+});
+
+/** Case 13: Member access restricted private trip (not visible to user-partner). */
+export const PRIVATE_ADMIN_ONLY_TRIP: Trip = {
+    id: 'trip-private-admin',
+    name: 'Private Surprise Trip',
+    location: 'Zurich, Switzerland',
+    startDate: '2026-02-01',
+    endDate: '2026-02-05',
+    status: 'Past',
+    participants: ['user-admin'],
+    privacy: 'Private',
+    transports: [
+        baseTransport({
+            id: 'priv-1',
+            origin: 'BRU',
+            destination: 'ZRH',
+            originLat: 50.901,
+            originLng: 4.4844,
+            destLat: 47.4582,
+            destLng: 8.5555,
+            departureDate: '2026-02-01',
+            distance: 490,
+        }),
+    ],
+};

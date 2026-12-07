@@ -56,15 +56,15 @@ export const shortPlaceLabel = (id: string, max = 10): string => {
 
 interface Tally { route: MapRoute; other: string; count: number }
 
-const tally = (placeId: string, routes: MapRoute[], side: FlowSide): Tally[] => {
+const tally = (placeIds: Set<string>, routes: MapRoute[], side: FlowSide): Tally[] => {
     const out: Tally[] = [];
     routes.forEach(route => {
         // Legs know their direction; a route (one per corridor and mode) holds both ways.
-        const legs = route.legs.filter(l => (side === 'in' ? l.destination === placeId : l.origin === placeId));
+        const legs = route.legs.filter(l => (side === 'in' ? placeIds.has(l.destination) : placeIds.has(l.origin)));
         if (!legs.length) return;
         // The other end is the opposite endpoint of the route's legs.
         const other = side === 'in' ? legs[0].origin : legs[0].destination;
-        if (other === placeId) return;
+        if (placeIds.has(other)) return;
         out.push({ route, other, count: legs.length });
     });
     return out.sort((a, b) => b.count - a.count || a.other.localeCompare(b.other));
@@ -100,10 +100,15 @@ const sideNodes = (items: Tally[], side: FlowSide, top: number): FlowNode[] => {
     return shown;
 };
 
-export const buildPlaceFlows = (placeId: string, routes: MapRoute[], top = DEFAULT_TOP): PlaceFlows => {
-    const mine = routes.filter(r => r.origin === placeId || r.destination === placeId);
-    const ins = tally(placeId, mine, 'in');
-    const outs = tally(placeId, mine, 'out');
+export const buildPlaceFlows = (placeId: string, routes: MapRoute[], top = DEFAULT_TOP, memberIds?: string[]): PlaceFlows => {
+    const ids = new Set(memberIds?.length ? memberIds : [placeId]);
+    const mine = routes.filter(r =>
+        ids.has(r.origin)
+        || ids.has(r.destination)
+        || r.legs.some(l => ids.has(l.origin) || ids.has(l.destination))
+    );
+    const ins = tally(ids, mine, 'in');
+    const outs = tally(ids, mine, 'out');
     const incoming = sideNodes(ins, 'in', top);
     const outgoing = sideNodes(outs, 'out', top);
     const mark = (nodes: FlowNode[], opposite: Tally[]) => {

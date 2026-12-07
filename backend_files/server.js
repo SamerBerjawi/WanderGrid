@@ -13,6 +13,7 @@ const compression = require('compression');
 const rateLimit = require('express-rate-limit');
 const { fetchUpstream } = require('./upstream');
 const sharedTrip = require('./sharedTrip');
+const { registerSharedMapRoutes } = require('./sharedMap');
 const { resolveIcaoCallsign } = require('./carrierMapping');
 const { handleRouteProxy, handleRailRouteProxy } = require('./routeProxy');
 const { createRouteService } = require('./routeStore');
@@ -26,6 +27,7 @@ const registerRecordRoutes = require('./recordRoutes');
 const registerAuthRoutes = require('./auth');
 const registerSettingsRoutes = require('./settings');
 const registerMapAreaRoutes = require('./mapAreas');
+const { registerMapLibraryRoutes } = require('./mapLibrary');
 const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
@@ -244,8 +246,8 @@ function authenticateToken(req, res, next) {
     
     const fullPath = req.baseUrl + req.path;
     
-    // Bypass authentication for public paths, calendar feeds and public trip links
-    const isPublic = publicPaths.some(p => fullPath === p) || (fullPath.startsWith('/api/calendar/') && fullPath.endsWith('/feed.ics')) || fullPath.startsWith('/api/public/trips/');
+    // Bypass authentication for public paths, calendar feeds and public trip/map snapshot links
+    const isPublic = publicPaths.some(p => fullPath === p) || (fullPath.startsWith('/api/calendar/') && fullPath.endsWith('/feed.ics')) || fullPath.startsWith('/api/public/trips/') || fullPath.startsWith('/api/public/map/');
     
     if (isPublic) {
         return next();
@@ -783,6 +785,12 @@ const { SECRET_MASK, dropObsoleteSettings, invalidateSecretsCache, workspaceSecr
 
 // City areas for the 3D city map (built offline by tools/city-areas): see mapAreas.js
 registerMapAreaRoutes(app, { sendError, requireAdmin });
+
+// Optional local PMTiles map library inventory and admin management: see mapLibrary.js
+registerMapLibraryRoutes(app, { sendError, requireAdmin });
+
+// Privacy-aware public map snapshot links: see sharedMap.js
+registerSharedMapRoutes(app, { pool, sendError });
 
 // External-service proxies and the airport/carrier lookups: see proxy.js
 const { routeService } = registerProxyRoutes(app, {

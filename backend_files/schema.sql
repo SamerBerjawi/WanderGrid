@@ -101,6 +101,15 @@ CREATE TABLE IF NOT EXISTS trip_shares (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS map_shares (
+  token TEXT PRIMARY KEY CHECK (token <> ''),
+  owner_id TEXT NOT NULL,
+  title TEXT,
+  snapshot JSONB NOT NULL,
+  expires_at TIMESTAMP,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS catalog_packs (
   id TEXT PRIMARY KEY CHECK (id <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')

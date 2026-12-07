@@ -128,7 +128,13 @@ export interface MapAppearanceSettings {
 
     // Route Intelligence & Tracing (Road & Rail)
     routeTracing?: boolean; // Realistic road (OSRM) and rail (OSM) tracing
+    preferRecordedTracks?: boolean; // Use recorded GPS / ADS-B tracks when present (false falls back to calculated/great-circle)
+    renderProfile?: 'auto' | 'low' | 'balanced' | 'high'; // Adaptive GPU/geometry density profile
     animateRoutes?: boolean; // Moving pulse along routes (New map; the original map keeps it as page state)
+    showDirectionArrows?: boolean; // Show directional chevrons along single-direction routes
+    landSeaModes?: ('road' | 'rail' | 'sea')[]; // Granular Land & Sea switches
+    showActivitiesOverlay?: boolean; // Optional overlay for authorized Hike, Bike, Run tracks
+    activitySports?: ('hike' | 'bike' | 'run' | 'other')[];
 
     // Layers Tab
     timeOfDay: boolean; // Live solar day/night shading
@@ -171,6 +177,12 @@ export const DEFAULT_MAP_APPEARANCE: MapAppearanceSettings = {
     routeScale: 'normal',
     routeColorMode: 'gradient',
     routeTracing: true,
+    preferRecordedTracks: true,
+    renderProfile: 'auto',
+    showDirectionArrows: false,
+    landSeaModes: ['road', 'rail', 'sea'],
+    showActivitiesOverlay: false,
+    activitySports: ['hike', 'bike', 'run', 'other'],
     timeOfDay: false,
     atmosphere: true,
     rainRadar: false,
