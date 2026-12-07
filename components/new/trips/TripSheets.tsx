@@ -53,7 +53,7 @@ const STAY_TYPES: Accommodation['type'][] = ['Hotel', 'Airbnb', 'Resort', 'Villa
 const ACTIVITY_TYPES = ['Activity', 'Dining', 'Tour', 'Sightseeing', 'Museum', 'Outdoor', 'Entertainment', 'Shopping', 'Wellness', 'Nightlife'];
 
 const emptyDraft = (status: Trip['status']): TripDraft => ({
-    name: '', destination: '', startDate: '', endDate: '', status, classification: 'Personal', excludeCostsFromAnalytics: false,
+    tripId: crypto.randomUUID(), name: '', destination: '', startDate: '', endDate: '', status, classification: 'Personal', excludeCostsFromAnalytics: false,
     participants: [], companions: [], notes: '', icon: undefined,
     privacy: 'Private', entitlementId: undefined, allocations: [], coordinates: undefined, transports: [], stays: [], activities: [],
 });
@@ -791,6 +791,7 @@ export const TripSheet: React.FC<{
     const [touched, setTouched] = useState(false);
     const [step, setStep] = useState(0);
     const [reached, setReached] = useState(0);
+    const adoptionAttempt = useRef<{ draft: string; id: string } | null>(null);
     const commitStepRef = useRef<(() => Partial<TripDraft> | undefined) | null>(null);
     const flightHistory = useMemo<JourneyRecord[]>(
         () => trips.flatMap(trip => (trip.transports || []).filter(isFlightLeg).map(flight => ({ flight, trip }))),
@@ -801,6 +802,7 @@ export const TripSheet: React.FC<{
 
     useEffect(() => {
         if (!target) return;
+        adoptionAttempt.current = null;
         setTouched(false);
         setStep(target.kind === 'edit' ? target.step ?? 0 : 0);
         setReached(target.kind === 'edit' ? EDIT_STEPS.length - 1 : 0);
@@ -827,7 +829,15 @@ export const TripSheet: React.FC<{
         setTouched(true);
         if (!basicsValid) { setStep(0); throw new Error('invalid'); }
         const stepPatch = step > 0 ? commitStepRef.current?.() : undefined;
-        await onSave(stepPatch ? { ...draft, ...stepPatch } : draft, editing);
+        const submitted = { ...draft, ...stepPatch };
+        if (submitted.adoptedFlightIds?.length) {
+            const signature = JSON.stringify(submitted);
+            if (adoptionAttempt.current?.draft !== signature) {
+                adoptionAttempt.current = { draft: signature, id: crypto.randomUUID() };
+            }
+            submitted.adoptionId = adoptionAttempt.current.id;
+        }
+        await onSave(submitted, editing);
         onClose();
     };
 

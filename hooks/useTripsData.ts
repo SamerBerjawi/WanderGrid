@@ -10,6 +10,8 @@ import { isRealTrip } from '../utils/tripKind';
 
 /** What the New trip sheet collects. */
 export interface TripDraft {
+    tripId?: string;
+    adoptionId?: string;
     name: string;
     destination: string;
     startDate: string;
@@ -95,11 +97,14 @@ const syncStops = (trip: Trip, before?: Trip) => {
     });
 };
 
-/** Flights adopted from the Flights log now live on the trip, so they leave the independent list (only those still on it). */
-const releaseAdopted = async (draft: TripDraft, saved: Trip) => {
-    const onTrip = new Set((saved.transports || []).map(t => t.id));
-    const ids = (draft.adoptedFlightIds || []).filter(id => onTrip.has(id));
-    if (ids.length) await dataService.applyBatch({ deleteFlights: ids });
+const saveDraftTrip = (trip: Trip, draft: TripDraft, creating: boolean) => {
+    const onTrip = new Set((trip.transports || []).map(t => t.id));
+    const adopted = [...new Set(draft.adoptedFlightIds)].filter(id => onTrip.has(id));
+    if (adopted.length && draft.adoptionId) {
+        return dataService.adoptFlights(trip, adopted, draft.adoptionId, creating);
+    }
+    if (adopted.length) throw new Error('Reopen the trip form to save these flights.');
+    return creating ? dataService.addTrip(trip) : dataService.updateTrip(trip);
 };
 
 const toTransport = (t: Partial<Transport>, fallbackDate: string): Transport => ({
@@ -252,7 +257,7 @@ export const useTripsData = () => {
         const start = draft.startDate;
         const end = draft.endDate || draft.startDate;
         const payload: Trip = {
-            id: uid(),
+            id: draft.tripId ?? uid(),
             name,
             location: destination,
             startDate: start,
@@ -274,10 +279,9 @@ export const useTripsData = () => {
             accommodations: (draft.stays || []).map(a => toStay(a, destination, start, end)),
             activities: (draft.activities || []).map(a => toActivity(a, start)),
         };
-        const saved = await dataService.addTrip(withIntent(payload));
-        await releaseAdopted(draft, saved);
+        const saved = await saveDraftTrip(withIntent(payload), draft, true);
         await syncLeave(saved, undefined, draft);
-        setTrips(prev => [...prev, saved]);
+        setTrips(prev => [...prev.filter(t => t.id !== saved.id), saved]);
         syncStops(saved);
         return saved;
     }, []);
@@ -315,9 +319,8 @@ export const useTripsData = () => {
         };
         const next = withIntent(drafted, trip);
         replace(next);
-        const saved = await guarded(() => dataService.updateTrip(next));
+        const saved = await guarded(() => saveDraftTrip(next, draft, false));
         replace(saved);
-        await releaseAdopted(draft, saved);
         await syncLeave(saved, trip, draft);
         syncStops(saved, trip);
         return saved;

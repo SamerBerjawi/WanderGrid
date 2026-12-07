@@ -19,17 +19,47 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
               : item && typeof item === 'object' && typeof item.id === 'string' && item.id);
           if (!valid) return res.status(400).json({ error: `${key} must be an array of ${isDelete ? 'ids' : 'records with an id'}` });
       }
+      const adoption = body.flightAdoption;
+      if (adoption !== undefined && adoption !== 'create' && adoption !== 'edit') {
+          return res.status(400).json({ error: 'Invalid flight adoption mode' });
+      }
+      const trip = body.upsertTrips?.[0];
+      if (adoption && (body.upsertTrips?.length !== 1 || typeof trip.flightAdoptionId !== 'string' || !trip.flightAdoptionId ||
+          !body.deleteFlights?.length || !Array.isArray(trip.transports) ||
+          !body.deleteFlights.every(id => trip.transports.some(t => t?.id === id)))) {
+          return res.status(400).json({ error: 'Adopted flights must be included on the saved trip' });
+      }
       const versions = {};
+      let savedTrip;
       try {
           await withTransaction(async (client) => {
-              if (body.upsertTrips) versions.trips = versionMap(await guardedBulkUpsert(client, 'trips', body.upsertTrips, req.user));
+              if (adoption) {
+                  // Claim each source before changing its destination. A competing trip cannot adopt it twice.
+                  for (const id of [...new Set(body.deleteFlights)].sort()) {
+                      const { rows } = await client.query('SELECT data FROM flights WHERE id = $1 FOR UPDATE', [id]);
+                      const source = rows[0]?.data;
+                      const leg = trip.transports.find(t => t.id === id);
+                      if (!source || (leg.version != null && leg.version !== source.version)) {
+                          throw new HttpError(409, 'A selected flight changed or was already moved. Reload the flight log.');
+                      }
+                  }
+                  const destination = await client.query('SELECT id FROM trips WHERE id = $1 FOR UPDATE', [trip.id]);
+                  if ((adoption === 'create') === (destination.rows.length > 0)) {
+                      throw new HttpError(409, 'This trip changed. Reload it before moving flights.');
+                  }
+              }
+              if (body.upsertTrips) {
+                  const saved = await guardedBulkUpsert(client, 'trips', body.upsertTrips, req.user);
+                  versions.trips = versionMap(saved);
+                  if (adoption) savedTrip = saved[0];
+              }
               if (body.upsertFlights) versions.flights = versionMap(await guardedBulkUpsert(client, 'flights', body.upsertFlights, req.user));
               if (body.upsertLeave) versions.leave = versionMap(await guardedBulkUpsert(client, 'leave', body.upsertLeave, req.user));
               for (const id of body.deleteTrips || []) await guardedDelete(client, 'trips', id, req.user);
               for (const id of body.deleteFlights || []) await guardedDelete(client, 'flights', id, req.user);
               for (const id of body.deleteLeave || []) await guardedDelete(client, 'leave', id, req.user);
           });
-          res.json({ success: true, versions });
+          res.json({ success: true, versions, savedTrip });
       } catch (err) {
           if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
           sendError(res, err, 500, 'Failed to apply changes');

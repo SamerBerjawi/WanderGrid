@@ -181,6 +181,38 @@ function setCachedStorage<T>(storageKey: string, value: T, immediate = false) {
   }, 100);
 }
 
+// A local flight move spans two storage keys. Commit the destination before removing any source.
+const ADOPTION_JOURNAL = 'wandergrid_pending_flight_adoption';
+type LocalFlightRecord = { id: string; version?: number };
+
+function localRecords<T>(key: string): T[] {
+  return pendingWrites.get(key) ?? JSON.parse(localStorage.getItem(key) || '[]');
+}
+
+function persistRecords(key: string, records: unknown[]) {
+  if (!safeStorage.setItem(key, JSON.stringify(records))) throw new Error('Unable to save the flight move on this device. Free some space and retry.');
+  memoryCache[key] = records;
+  pendingWrites.delete(key);
+}
+
+function finishLocalAdoption() {
+  const raw = localStorage.getItem(ADOPTION_JOURNAL);
+  if (!raw) return;
+  const { tripId, adoptionId, flightIds } = JSON.parse(raw);
+  const target = localRecords<Trip>('wandergrid_trips').find(t => t.id === tripId);
+  if (target?.flightAdoptionId === adoptionId) {
+    const ids = new Set(flightIds);
+    const adopted = new Set(target.transports?.map(leg => leg.id));
+    const flights = localRecords<LocalFlightRecord>('wandergrid_flights');
+    persistRecords('wandergrid_flights', flights.filter(f => !ids.has(f.id) || !adopted.has(f.id)));
+  }
+  localStorage.removeItem(ADOPTION_JOURNAL);
+}
+
+function withAdoptionLock<T>(run: () => T): Promise<T> {
+  return navigator.locks ? navigator.locks.request(ADOPTION_JOURNAL, run) : Promise.resolve().then(run);
+}
+
 // --- Browser Security Hashing helpers (Standard Web Crypto API) ---
 export async function hashPasswordInBrowser(password: string, saltHex?: string): Promise<string> {
   const isSecureContextAvailable = typeof window !== 'undefined' && 
@@ -722,6 +754,9 @@ class DataService {
       const body = options?.body ? JSON.parse(options.body as string) : null;
       const key = (k: string) => `wandergrid_${k}`;
       
+      if (/^\/(trips|flights)(\/|$)/.test(endpoint) && localStorage.getItem(ADOPTION_JOURNAL)) {
+          await withAdoptionLock(finishLocalAdoption);
+      }
       if (endpoint === '/settings') {
           if (method === 'GET') {
               const s = getCachedStorage<any>(key('settings'), null);
@@ -1373,6 +1408,46 @@ class DataService {
     }
 
     return intelligentTrip;
+  }
+
+  async adoptFlights(trip: Trip, ids: string[], adoptionId: string, creating: boolean): Promise<Trip> {
+    const prepared = creating ? await this.prepareNewTrip(trip) : await this.processGeocoding(trip);
+    const target = { ...this.rebaseVersion('trips', prepared), flightAdoptionId: adoptionId };
+    if (creating) target.version = 0;
+    if (this.isDatabaseMode()) {
+      try {
+        const result = await this.fetch<{ savedTrip?: Trip }>('/batch', {
+          method: 'POST',
+          body: JSON.stringify({ flightAdoption: creating ? 'create' : 'edit', upsertTrips: [target], deleteFlights: ids }),
+        });
+        if (!result.savedTrip) throw new Error('Could not confirm the saved trip.');
+        this.rememberVersion('trips', trip.id, target.version, result.savedTrip.version);
+        return result.savedTrip;
+      } catch (error) {
+        // A dropped acknowledgement can arrive as a network error, or as a missing source on retry.
+        const committed = await this.getTrip(trip.id).catch(() => undefined);
+        if (committed?.flightAdoptionId !== adoptionId) throw error;
+        return committed;
+      }
+    }
+
+    const saved = await withAdoptionLock(() => {
+      finishLocalAdoption();
+      const trips = localRecords<Trip>('wandergrid_trips');
+      const existing = trips.find(t => t.id === trip.id);
+      if (existing?.flightAdoptionId === adoptionId) return existing;
+      if ((creating && existing) || (!creating && !existing)) throw new Error('This trip changed. Reload it before moving flights.');
+      const flights = localRecords<LocalFlightRecord>('wandergrid_flights');
+      if (!ids.every(id => flights.some(f => f.id === id) && target.transports?.some(t => t.id === id))) {
+        throw new Error('A selected flight is missing or was already moved. Reload the flight log.');
+      }
+      localStorage.setItem(ADOPTION_JOURNAL, JSON.stringify({ tripId: trip.id, adoptionId, flightIds: ids }));
+      persistRecords('wandergrid_trips', existing ? trips.map(t => t.id === trip.id ? target : t) : [...trips, target]);
+      finishLocalAdoption();
+      return target;
+    });
+    window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['trips', 'flights'] } }));
+    return saved;
   }
 
   /**
