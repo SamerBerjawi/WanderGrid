@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 is READY (baseline review presented 2026-12-07); no package is approved for implementation yet  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 READY (plan presented, awaiting approval); no package is approved for implementation yet  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -189,9 +189,9 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 
 | Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
 |---|---:|---|---|---|---|---|---|---|
-| WG-00 | 0 | — | Baseline audit & architecture review | None | M | READY | 2026-12-07 | §3 re-verified baseline; §10 entry 2026-12-07; awaiting sign-off of baseline and R-D15–R-D17 |
+| WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
-| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | BACKLOG | — | — |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | READY | 2026-12-07 | Plan in §7 WG-02 "Investigation and plan"; chosen as next package by the user 2026-12-07 |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
@@ -295,9 +295,9 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 - [x] Verify current HEAD, deployed version if supplied, active branches/PRs, ongoing audits and Trip Studio status; reclassify all 31 feature gaps with code/test references. _(2026-12-07: §3 re-verified baseline, §4 reclassification; deployed NAS version not supplied)_
 - [x] Inventory trip, itinerary, place, Atlas, activity, leave, member, ownership, schema/migration, routing, media, storage and synchronization interfaces. Identify duplicated data models and risky coupling. _(2026-12-07: §3 interfaces inventory; risky overlap = Map 2.0 workstream, R-D15)_
-- [ ] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner. _(Proposed in R-D01, awaiting the user)_
-- [ ] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly. _(Automated suites green at `06df290`, see §3. Not done: Docker fresh install/upgrade, `docs/SMOKE_TEST.md`, NAS/phone performance)_
-- [ ] _(Drafted below as C-01–C-07, awaiting agreement)_ Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
+- [x] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner. _(R-D01 accepted with the WG-00 sign-off, 2026-12-07)_
+- [x] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly. _(Automated suites green at `06df290`, see §3. Not done, recorded as B-03: Docker fresh install/upgrade, `docs/SMOKE_TEST.md`, NAS/phone performance)_
+- [x] _(C-01–C-07 below, accepted as the working contracts with the WG-00 sign-off 2026-12-07; each is refined and implemented only inside its approved package)_ Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
 - [x] Identify migration risks, package boundaries, parallel opportunities, and choices requiring user approval; update §3–5 and §9 with evidence. _(2026-12-07)_
 - [x] Present a baseline review and proposed next package for explicit approval; no unrequested application changes. _(2026-12-07, project thread; no application files changed)_
 
@@ -340,6 +340,28 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 - [ ] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production.
 
 **Acceptance:** Reproducible benchmark or documented blocker, clear recommendation and user-approved spatial contract for subsequent packages.
+
+**Investigation and plan (2026-12-07, status READY, awaiting approval):**
+
+*Current state.* Postgres 15 (`postgres:15-alpine` in `docker-compose.yml` and the CI `backend-postgres` job); API tests and the e2e suite run on pg-mem, which has no PostGIS. There is no server-side spatial query today: `catalog_entities` has plain `lat`/`lon` columns with no spatial index (indexes are `pack_id, kind` and `destination_id`), and Studio filters a pack's few hundred places in memory (`packs/jp.json` 349 KB, `lb.json` 186 KB). Trip stops, activities and Atlas rows keep coordinates inside JSONB. Activities store an encoded track, a `bbox` and up to 40,000 H3 res-10 cells (`records.js`), computed in the browser (`h3-js` is a frontend dependency only). Distance is computed by at least five separate haversine helpers (`services/placeSearch.ts` `distanceKm`, `utils/activityTrack.ts` `haversineM`, `backend_files/routeProxy.js` `haversineKm`, `services/maritimeRouting.ts`, `utils/journeysModel.ts`).
+
+*Workloads* (from WG-03/05/06/07/11/13/23): Q1 radius search (places within 0.5–25 km of a hotel); Q2 viewport (map bounding box, including one crossing 180°); Q3 route corridor (places within 1–5 km of a 5–1,500 km road polyline); Q4 k-nearest (10 closest); Q5 duplicate candidates (same-name place within 300 m, WG-03 matching); Q6 containment (which admin-1 region holds a point, WG-23). Sizes: 10k, 100k, 1M places.
+
+*Options compared.* A) plain Postgres: B-tree on `(lat, lon)` or a generated bounding-box filter, exact haversine in SQL; B) H3: indexed cell column (res 7 and 9), `gridDisk` for radius, polygon cover for corridors, exact distance after; C) the stock `cube` + `earthdistance` contrib extensions (ship with the current image, GiST); D) PostGIS `geography` with GiST (needs the `postgis/postgis:15` image, a deployment change). Q6 is compared only between JS point-in-polygon on bbox-filtered rows and PostGIS, since A–C have no polygons.
+
+*Measures.* Correctness against a brute-force haversine reference (results must match exactly for exact methods; recall stated for approximations), p50/p95 latency warm and cold, index and table size, import time, memory, plus edge cases: antimeridian (Fiji), near-pole points, lon/lat order, invalid and multi-part polygons, distance units. Every figure is labelled with its environment; nothing is estimated.
+
+*Data.* Synthetic places clustered around real city centres (made-up names, no personal data), generated by a seeded script. Admin-1 polygons for Belgium, Japan, France and the US from geoBoundaries (CC BY 4.0), downloaded at run time and never committed. Optional: a regional Overture Places extract as a realism check, also not committed.
+
+*Environment.* The agent sandbox (16 cores, 15 GB RAM, Docker available) runs the full matrix; labelled as not representative. A one-command Docker run (`docker compose -f tools/spatial-bench/compose.yml up`) lets the user repeat it on the NAS in separate throwaway containers that never touch the WanderGrid database.
+
+*Deliverables (files).* `tools/spatial-bench/` (seeded generator, query runner, compose file for postgres:15 and postgis:15, README); `docs/SPATIAL_EVALUATION.md` (method, raw results, recommendation); decision D-16 in `docs/DECISIONS.md` and R-D03 here. No change to the app, its schema, `package.json` dependencies, CI or deployment. The bench uses `pg` and `h3-js`, both already in the repository.
+
+*Working hypothesis (to test, not a result).* At household scale A or C will be fast enough for Q1/Q2/Q4/Q5, H3 is attractive because activities already use it, and PostGIS earns its cost mainly for Q3 corridors over long routes and Q6 regions. Possible outcomes: keep plain Postgres (+ a shared distance helper), adopt H3/cube as a bounded index, PostGIS only for boundaries, or full PostGIS; any adoption gets its own migration sub-plan (fresh install, upgrade with data, backup/restore, rollback, pg-mem test impact).
+
+*Decisions needed.* (1) Approve committing the bench tool under `tools/spatial-bench/` (recommended; the alternative keeps it outside the repo and only the results are committed). (2) Whether the user will run the NAS repeat (optional; results stand without it, labelled). (3) Synthetic data plus geoBoundaries only (recommended), or also a regional Overture extract.
+
+*Acceptance for this package.* `node tools/spatial-bench/run.mjs` (or the compose command) reproduces the tables from a seed; exact methods match the reference on every query; results and limitations in `docs/SPATIAL_EVALUATION.md`; D-16/R-D03 recorded with the user's choice; existing checks still pass (`npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`).
 
 ### Phase 2 — Places and Visits Foundation
 
@@ -749,7 +771,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 
 | ID | Decision / question | Proposed direction | Status | Affected packages |
 |---|---|---|---|---|
-| R-D01 | Studio and audit baseline | Verified 2026-12-07: Studio phases 1–3 done, 4 built, audits closed. Proposed baseline = `main` at `06df290`; no Studio work is a prerequisite. Studio phase 5 (AI) is folded into WG-27; new region packs (e.g. Basque Country) stay Studio work outside this roadmap; Studio's provider registries are WG-06's starting point | PROPOSED (awaiting user) | WG-00/06/10/17/27 |
+| R-D01 | Studio and audit baseline | Accepted 2026-12-07 (WG-00 sign-off). Verified 2026-12-07: Studio phases 1–3 done, 4 built, audits closed. Proposed baseline = `main` at `06df290`; no Studio work is a prerequisite. Studio phase 5 (AI) is folded into WG-27; new region packs (e.g. Basque Country) stay Studio work outside this roadmap; Studio's provider registries are WG-06's starting point | DECIDED 2026-12-07 | WG-00/06/10/17/27 |
 | R-D02 | Canonical place storage and migration | Add stable reference layer, retain readable snapshots and existing Atlas history | PROPOSED | WG-03/04/05 |
 | R-D03 | Spatial database | Benchmark current PostgreSQL/H3 vs PostGIS; adoption conditional | OPEN | WG-02/03/06/07/23 |
 | R-D04 | Provider licensing and caching | Open/free first, source-specific provenance and storage policies | PROPOSED | WG-06/07/11/12/13 |
@@ -803,6 +825,17 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Limitations or blockers: B-01–B-03; NAS deployment version not checked; local `main` 6 commits behind GitHub
 - Review/PR/commit references: none pushed
 - Next action and decision required: user signs off WG-00 (baseline, R-D01, R-D15–R-D17, C-01–C-07) and picks the next package to plan. Recommended: WG-02 (critical path to WG-03; benchmark/decision only, no app code)
+
+### 2026-12-07 — WG-00 signed off; WG-02 planned
+- State: WG-00 READY → DONE; WG-02 BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5); GitHub `main` `06df290`; roadmap branch `docs/wg-00-baseline` (not pushed)
+- Approval evidence: user tapped "WG-02 spatial evaluation" on the card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). No implementation approval for WG-02 yet
+- Dependencies verified: WG-00 DONE
+- Current-state findings: §7 WG-02 "Investigation and plan"
+- Decisions / scope changes: R-D01 decided; R-D15–R-D17 still open; WG-02 decisions (1)–(3) asked
+- Files/components changed: roadmap only
+- Tests: none new (read-only); baseline from the WG-00 entry stands
+- Next action and decision required: user approves the WG-02 plan (and decisions 1–3) before any file outside the roadmap is added
 
 ### Entry template (copy for each transition or material checkpoint)
 
