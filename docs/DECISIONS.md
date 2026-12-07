@@ -12,6 +12,21 @@ _Nothing open._
 
 ## Decided
 
+### D-16 Spatial queries: plain PostgreSQL or PostGIS
+- **Context:** roadmap WG-02. Places, discovery, route corridors and the regional Atlas will need location queries
+  on the server; there are none today. Measured in [SPATIAL_EVALUATION.md](SPATIAL_EVALUATION.md) with
+  `tools/spatial-bench` (10k–1M synthetic places, every answer checked against a brute-force reference).
+- **Options:** A) plain PostgreSQL: `lat`/`lon` columns, a B-tree `(lat, lon)` index and one shared spherical module;
+  B) H3 cell columns; C) `cube` + `earthdistance`; D) PostGIS now; E) PostGIS only for boundaries.
+- **Recommendation:** A now, with PostGIS deferred until a trigger: a corridor search over 300 ms at p95 on the NAS,
+  a places table past 100k rows, or boundaries needing more than ~100 MB of server memory. A was the fastest for
+  every point query (PostGIS adds ~2 ms of planning per query) and needs no image change; PostGIS was 10–25 times
+  faster for route corridors, which stay fast enough with A at household scale (8–18 ms at 10k places). H3 and
+  earthdistance were never the best choice. D would change the database image of every install and stop the API
+  tests from running on pg-mem.
+- **Decision (2026-12-07):** A, chosen by the owner. Places use plain columns and a B-tree; PostGIS gets its own
+  migration sub-plan only when a trigger above is met. The owner waived a NAS repeat of the benchmark.
+
 
 ### D-02 What is a member allowed to see?
 - **Context:** the server treats flights and atlas entries as a shared household log (everyone reads all), trips

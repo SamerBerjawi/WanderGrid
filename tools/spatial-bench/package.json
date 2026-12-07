@@ -1,0 +1,14 @@
+{
+  "name": "wandergrid-spatial-bench",
+  "private": true,
+  "description": "Roadmap WG-02: compares spatial query approaches on Postgres 15 and PostGIS. Not part of the app.",
+  "type": "module",
+  "scripts": {
+    "bench": "node run.mjs",
+    "test": "node --test geo.test.mjs"
+  },
+  "dependencies": {
+    "h3-js": "4.5.0",
+    "pg": "8.23.0"
+  }
+}
