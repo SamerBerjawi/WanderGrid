@@ -7,13 +7,13 @@ import { errorMessage } from '../../../services/toast';
 import { useLeaveRules } from '../../../hooks/useLeaveRules';
 import { RpChip } from '../ui';
 import { RpDatePicker } from '../DateFields';
-import { ArrowLeft, ArrowUpRight, BookmarkSimple, Clock, Suitcase, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
+import { ArrowLeft, ArrowUpRight, BookmarkSimple, Car, Clock, Suitcase, Minus, Plus, Star, Train, Warning, X } from '../../ui/hugeicons';
 import { MONTH_NAMES, totalNights } from '../../../utils/studioDraft';
 import { formatDate } from '../../../utils/formatters';
 import { cn } from '../../../utils/cn';
 import type { Trip, User } from '../../../types';
 import { dataService } from '../../../services/dataService';
-import { planToInterchange, studioExternalId } from '../../../utils/studioTrip';
+import { planPlaces, planToInterchange, studioExternalId, type KnownPlace } from '../../../utils/studioTrip';
 import type { TripImportResult } from '../trips/TripImportSheet';
 
 const StudioMap = lazy(() => import('./StudioMap'));
@@ -99,7 +99,7 @@ export const StudioPlanner: React.FC<{
     const plan = result?.plan;
 
     // Phase 3: the plan becomes a trip through the itinerary import (preview, merge into the same trip next time, undo).
-    const [making, setMaking] = useState<{ text: string; trips: Trip[] } | null>(null);
+    const [making, setMaking] = useState<{ text: string; trips: Trip[]; places: KnownPlace[] } | null>(null);
     const [trips, setTrips] = useState<Trip[] | null>(null);
     useEffect(() => { dataService.getTrips().then(t => setTrips(t || [])).catch(() => setTrips([])); }, []);
     const madeTrip = useMemo(() => (trips || []).find(t => t.plan?.source?.externalId === studioExternalId(draft.id) && !t.archived) || null, [trips, draft.id]);
@@ -107,7 +107,7 @@ export const StudioPlanner: React.FC<{
         if (!plan?.ok) return;
         const list = await dataService.getTrips().catch(() => trips || []);
         const doc = planToInterchange(draft, plan, { id: draft.packId, title: packTitle, version: result?.pack?.version ?? draft.packVersion ?? null }, new Date().toISOString());
-        setMaking({ text: JSON.stringify(doc), trips: list || [] });
+        setMaking({ text: JSON.stringify(doc), trips: list || [], places: planPlaces(plan) });
     };
     const made = (r: TripImportResult) => {
         setTrips(list => [r.trip, ...(list || []).filter(t => t.id !== r.trip.id)]);
@@ -179,7 +179,7 @@ export const StudioPlanner: React.FC<{
                     <span className="w-full text-xs text-rp-muted sm:w-auto">Pace</span>
                     {(['relaxed', 'balanced', 'intensive'] as Pace[]).map(p => (
                         <RpChip key={p} selected={(brief.pace || 'balanced') === p} onClick={() => setBrief({ ...brief, pace: p })} className="shrink-0 whitespace-nowrap">
-                            {p[0].toUpperCase() + p.slice(1)} <span className="text-xs opacity-70">{PACE_HINT[p]}</span>
+                            {p[0].toUpperCase() + p.slice(1)} <span className="text-xs font-normal">{PACE_HINT[p]}</span>
                         </RpChip>
                     ))}
                 </div>
@@ -240,7 +240,7 @@ export const StudioPlanner: React.FC<{
                                                 <p className="text-sm font-medium text-rp-ink">{formatDate(w.start, 'weekday-short')} to {formatDate(w.end, 'weekday-short')}</p>
                                                 <p className="text-xs text-rp-muted">{w.reason}{w.inSeason.length ? `: ${w.inSeason.slice(0, 3).join(', ')}${w.inSeason.length > 3 ? '…' : ''}` : ''}</p>
                                             </div>
-                                            <button type="button" onClick={() => chooseWindow(w)} className={cn(PILL, brief.start === w.start ? 'bg-rp-green text-rp-on-ink' : 'bg-rp-ink text-rp-on-ink')}>{brief.start === w.start ? 'Chosen' : 'Use these dates'}</button>
+                                            <button type="button" onClick={() => chooseWindow(w)} aria-pressed={brief.start === w.start} aria-label={`${brief.start === w.start ? 'Chosen' : 'Use'} ${formatDate(w.start, 'weekday-short')} to ${formatDate(w.end, 'weekday-short')}`} className={cn(PILL, brief.start === w.start ? 'bg-rp-green text-rp-on-ink' : 'bg-rp-ink text-rp-on-ink')}>{brief.start === w.start ? 'Chosen' : 'Use these dates'}</button>
                                         </li>
                                     ))}
                                 </ul>
@@ -296,7 +296,7 @@ export const StudioPlanner: React.FC<{
                             {plan.stays.map((s, i) => (
                                 <li key={s.destinationId} className="flex flex-col gap-0.5">
                                     {i > 0 && plan.transfers[i - 1] ? (
-                                        <LegLine leg={plan.transfers[i - 1]} own={ownTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to)?.hours ?? null}
+                                        <LegLine leg={plan.transfers[i - 1]} label={`${plan.stays[i - 1].name} to ${s.name}`} road={plan.travel === 'road'} own={ownTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to)?.hours ?? null}
                                             onOwn={h => setOwnTime(plan.transfers[i - 1].from, plan.transfers[i - 1].to, h)} />
                                     ) : null}
                                     <p className="text-sm font-medium text-rp-ink">{s.name} <span className="font-normal text-rp-muted">· {formatDate(s.from, 'weekday-short')} to {formatDate(s.to, 'weekday-short')} · {s.reason}</span></p>
@@ -305,7 +305,7 @@ export const StudioPlanner: React.FC<{
                                         return (
                                             <div key={t.destinationId} className="flex flex-col pl-3">
                                                 <p className="text-xs text-rp-muted">{t.name}: {t.reason}</p>
-                                                {day ? <LegLine leg={{ km: day.km, hours: day.hours / 2, basis: day.basis, note: day.note || '' }} each own={ownTime(s.destinationId, t.destinationId)?.hours ?? null}
+                                                {day ? <LegLine leg={{ km: day.km, hours: day.hours / 2, basis: day.basis, note: day.note || '' }} label={`${s.name} to ${t.name}`} each road={plan.travel === 'road'} own={ownTime(s.destinationId, t.destinationId)?.hours ?? null}
                                                     onOwn={h => setOwnTime(s.destinationId, t.destinationId, h)} /> : null}
                                             </div>
                                         );
@@ -346,7 +346,7 @@ export const StudioPlanner: React.FC<{
 
                     {making ? (
                         <Suspense fallback={null}>
-                            <TripImportSheet open trips={making.trips} initialText={making.text} onClose={() => setMaking(null)} onImported={made}
+                            <TripImportSheet open trips={making.trips} initialText={making.text} knownPlaces={making.places} onClose={() => setMaking(null)} onImported={made}
                                 onOpenTrip={onOpenTrip ? (id) => { setMaking(null); onOpenTrip(id); } : undefined} />
                         </Suspense>
                     ) : null}
@@ -365,25 +365,26 @@ const BASIS_LABEL = { own: 'your time', routed: 'routed', estimate: 'straight-li
 /** One leg between stays (or to a day trip): distance, time, where the time comes from, and the person's own time. */
 const LegLine: React.FC<{
     leg: { km: number | null; hours: number; basis: keyof typeof BASIS_LABEL; note: string };
-    own: number | null; each?: boolean; onOwn: (hours: number | null) => void;
-}> = ({ leg, own, each, onOwn }) => {
+    /** The leg in words ("Tokyo to Kyoto"), so its buttons say which leg they change. */
+    label: string; own: number | null; each?: boolean; road?: boolean; onOwn: (hours: number | null) => void;
+}> = ({ leg, label, own, each, road, onOwn }) => {
     const [editing, setEditing] = useState(false);
     const inputId = useId();
     return (
         <div className="flex flex-wrap items-center gap-x-2 pb-1 text-xs text-rp-muted">
-            <Train size={14} aria-hidden />
+            {road ? <Car size={14} aria-hidden /> : <Train size={14} aria-hidden />}
             <span>{leg.km != null ? `${Math.round(leg.km)} km, ` : ''}about {hoursText(leg.hours)}{each ? ' each way' : ''} ({BASIS_LABEL[leg.basis] || 'estimate'})</span>
             {leg.basis !== 'own' && leg.note ? <span className="opacity-80">{leg.note}</span> : null}
             {editing ? (
                 <form className="flex items-center gap-1" onSubmit={e => { e.preventDefault(); const v = Number((new FormData(e.currentTarget).get('h') as string || '').replace(',', '.')); onOwn(Number.isFinite(v) && v >= 0 && v <= 48 ? v : null); setEditing(false); }}>
-                    <label className="sr-only" htmlFor={inputId}>Your time in hours</label>
+                    <label className="sr-only" htmlFor={inputId}>Your time in hours, {label}</label>
                     <input id={inputId} name="h" inputMode="decimal" autoFocus defaultValue={own ?? ''} placeholder="hours" className="min-h-11 w-20 rounded-full bg-rp-inset/60 px-3 text-xs text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted" />
                     <button type="submit" className="min-h-11 rounded-full px-3 font-medium text-rp-ink hover:bg-rp-line">Save</button>
                 </form>
             ) : (
-                <button type="button" onClick={() => setEditing(true)} className="min-h-11 rounded-full px-2 font-medium text-rp-ink hover:underline">{own != null ? 'Change your time' : 'Set your time'}</button>
+                <button type="button" onClick={() => setEditing(true)} aria-label={`${own != null ? 'Change your time' : 'Set your time'}, ${label}`} className="min-h-11 rounded-full px-2 font-medium text-rp-ink hover:underline">{own != null ? 'Change your time' : 'Set your time'}</button>
             )}
-            {own != null && !editing ? <button type="button" onClick={() => onOwn(null)} className="min-h-11 rounded-full px-2 hover:underline">Use the estimate</button> : null}
+            {own != null && !editing ? <button type="button" onClick={() => onOwn(null)} aria-label={`Use the estimate, ${label}`} className="min-h-11 rounded-full px-2 hover:underline">Use the estimate</button> : null}
         </div>
     );
 };

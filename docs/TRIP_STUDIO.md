@@ -138,6 +138,7 @@ by car whatever the draft's brief says (`planResponse` option `travelModes`).
 | `GET /api/studio/packs` | member | Bundled and installed packs with status (`not-installed`, `importing`, `ready`, `stale`, `failed`), version, counts, sources, last error |
 | `POST /api/studio/packs/:id/install` | admin | Installs the bundled pack as a background job (202 + `jobId`) |
 | `POST /api/studio/packs/upload` | admin | Installs an uploaded pack file (JSON, ≤ 8 MB) as a job |
+| `GET /api/studio/packs/:id/export` | admin | The installed pack as a pack file (attachment `<id>-<version>.json`), rebuilt from its rows and validated; re-installable by upload |
 | `DELETE /api/studio/packs/:id` | admin | Removes a pack's catalog rows. Trips and drafts keep working (they hold names and ids, not catalog rows) |
 | `GET /api/studio/destinations?pack=&q=&tags=&kind=&month=` | member | Destination summaries with season fit for the month |
 | `GET /api/studio/places?destination=&q=&cats=&setting=&maxMinutes=&priority=&month=&date=&inSeason=&limit=&offset=` | member | A page (≤ 60) of places with season status; full catalog never sent |
@@ -155,7 +156,7 @@ local mode), through the same `packCore.mjs` functions.
 | --- | --- | --- | --- |
 | 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **Done** (PR 154, 2026-12-07) |
 | 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **Done** (section 9): planner (PR 155), routed transfers and Atlas visits |
-| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | **Commit and re-open on this branch** (section 10); catalog admin refresh/export, image cache and the accessibility pass later |
+| 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | **Done** (section 10): commit and re-open, made trips carry the pack's coordinates, pack export with credits, accessibility and speed pass. The optional image cache is deferred (images stay lazy links to Wikimedia) |
 | 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
 | 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
 
@@ -233,6 +234,11 @@ state: must do, saved, skipped) and its nearby destinations with the straight-li
 - Backup: drafts are included; catalog rows are not (reinstall from the pack). Restoring a backup on an instance
   without the pack leaves drafts readable and shows "pack not installed".
 - Removing a pack never touches trips or drafts.
+- Export (admins, Destination packs sheet): **Pack file** downloads the installed pack rebuilt from its stored rows
+  (`GET /api/studio/packs/:id/export`, `packFromCatalog`), validated before it leaves, records sorted by id; it installs
+  again with **Upload a pack file** on any WanderGrid. **Credits** downloads a text file (`packCredits`) with each
+  source, its licence, attribution and retrieval date, then every image with its author, licence and Commons page, so
+  the attributions travel with the data. **Update** shows when the app ships a newer version of an installed pack.
 
 ## 9. Planner (phase 2)
 
@@ -307,4 +313,13 @@ and saves in one atomic write (with undo on the trip pages). Nothing new stores 
   proposed Train (or Personal Car) legs with the time's source in the notes; day trips → a round-trip leg and a day-trip
   plan. The trip's notes name the pack and version and say that times are estimates.
 - Nothing is booked, priced or timed: no costs, no clock times, no flights (the person adds those in the trip).
+- Coordinates: the interchange file carries none, so the import sheet gets the plan's places (`planPlaces`) and the
+  made trip takes the pack's coordinates for its stops, legs and activities (`withKnownPlaces`; anything that already
+  has coordinates keeps them). The trip map, the Route tab and routed legs then work without geocoding.
+- Checked on a made trip (2026-12-07): Trip (canvas and map), Itinerary, Route (routed legs), Bookings (legs Not booked,
+  Stay shortlist), Costs (empty, nothing priced) and Calendar (trip bar).
+- Accessibility and speed (2026-12-07, axe-core WCAG 2 AA on phone and desktop, keyboard walk): one main landmark per
+  page, every control named (leg buttons say which leg, date windows say their dates), season strips read as one image
+  with their months. A 90-place, 18-night plan renders on a phone in under 2 s with no task over 200 ms, after
+  `formatDate` stopped building a new date formatter on every call (it had taken most of the render time).
 

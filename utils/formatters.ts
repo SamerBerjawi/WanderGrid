@@ -65,6 +65,15 @@ export type DateFormatterStyle =
   | 'month-year'    // e.g. Sep 2026
   | 'month-short';   // e.g. Sep
 
+// One formatter per name style, made once: toLocaleDateString builds a new formatter on every call, which made long
+// lists of dates (a Trip Studio plan has hundreds) spend most of their render time here. Same output.
+const NAME_FORMAT = {
+  monthShort: new Intl.DateTimeFormat('en-US', { month: 'short' }),
+  monthLong: new Intl.DateTimeFormat('en-US', { month: 'long' }),
+  weekdayShort: new Intl.DateTimeFormat('en-US', { weekday: 'short' }),
+  weekdayLong: new Intl.DateTimeFormat('en-US', { weekday: 'long' }),
+};
+
 /**
  * Safely parse date value into a valid Date object or null
  */
@@ -109,10 +118,10 @@ export function formatDate(
   const monthNum = String(d.getMonth() + 1).padStart(2, '0');
   const dayNum = String(d.getDate()).padStart(2, '0');
 
-  const monthShort = d.toLocaleDateString('en-US', { month: 'short' });
-  const monthLong = d.toLocaleDateString('en-US', { month: 'long' });
-  const weekdayShort = d.toLocaleDateString('en-US', { weekday: 'short' });
-  const weekdayLong = d.toLocaleDateString('en-US', { weekday: 'long' });
+  const monthShort = NAME_FORMAT.monthShort.format(d);
+  const monthLong = NAME_FORMAT.monthLong.format(d);
+  const weekdayShort = NAME_FORMAT.weekdayShort.format(d);
+  const weekdayLong = NAME_FORMAT.weekdayLong.format(d);
 
   switch (style) {
     case 'numeric':
@@ -197,10 +206,10 @@ export function formatDateRange(
 
   const sYear = s.getFullYear();
   const eYear = e.getFullYear();
-  const sMonth = s.toLocaleDateString('en-US', { month: 'short' });
-  const eMonth = e.toLocaleDateString('en-US', { month: 'short' });
-  const sWeekday = s.toLocaleDateString('en-US', { weekday: 'short' });
-  const eWeekday = e.toLocaleDateString('en-US', { weekday: 'short' });
+  const sMonth = NAME_FORMAT.monthShort.format(s);
+  const eMonth = NAME_FORMAT.monthShort.format(e);
+  const sWeekday = NAME_FORMAT.weekdayShort.format(s);
+  const eWeekday = NAME_FORMAT.weekdayShort.format(e);
   const sDay = s.getDate();
   const eDay = e.getDate();
 

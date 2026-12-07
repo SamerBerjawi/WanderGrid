@@ -1,3 +1,4 @@
+import { withKnownPlaces, type KnownPlace } from '../../../utils/studioTrip';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Trip } from '../../../types';
 import { dataService } from '../../../services/mockDb';
@@ -93,7 +94,9 @@ export const TripImportSheet: React.FC<{
     onShowGuide?: () => void;
     /** A file made in the app (Trip Studio's plan): checked as soon as the sheet opens, so it starts at the preview. */
     initialText?: string;
-}> = ({ open, trips, onClose, onImported, tripId: presetTripId, onOpenTrip, onShowGuide, initialText }) => {
+    /** Points the caller already knows by name (Trip Studio's sourced coordinates), filled in where the trip has none. */
+    knownPlaces?: KnownPlace[];
+}> = ({ open, trips, onClose, onImported, tripId: presetTripId, onOpenTrip, onShowGuide, initialText, knownPlaces }) => {
     const fileInput = useRef<HTMLInputElement>(null);
     const mobile = useIsMobile();
     const newTripId = useRef(newId());
@@ -176,9 +179,10 @@ export const TripImportSheet: React.FC<{
     const run = async () => {
         if (!plan || !adapted) throw new Error('Nothing to import.');
         try {
-            if (chosenTrip) await dataService.applyBatch({ upsertTrips: [plan.trip] });
-            else await dataService.applyBatch({ newTrips: [plan.trip] });
-            const result: TripImportResult = { trip: plan.trip, previous: chosenTrip ?? null, summary: plan.summary };
+            const trip = knownPlaces?.length ? withKnownPlaces(plan.trip, knownPlaces) : plan.trip;
+            if (chosenTrip) await dataService.applyBatch({ upsertTrips: [trip] });
+            else await dataService.applyBatch({ newTrips: [trip] });
+            const result: TripImportResult = { trip, previous: chosenTrip ?? null, summary: plan.summary };
             onImported(result);
             const usedFileFields = plan.conflicts.filter(conflict => choices[conflict.key] === 'incoming').length;
             setDone({

@@ -290,7 +290,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                         </div>
 
                         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-                            <main className="min-w-0">
+                            <div className="min-w-0">
                                 {planning && draft ? (
                                     <Suspense fallback={<div className={cn(CARD, 'h-40')} />}>
                                         <StudioPlanner draft={draft} onChange={change} onBack={() => openPlanner(false)} onOpenPlace={openPlace} onOpenTrip={onOpenTrip}
@@ -322,7 +322,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                                         onToggle={d => change(toggleDestination(ensureDraft(), d))}
                                     />
                                 )}
-                            </main>
+                            </div>
                             {!mobile ? <aside aria-label="This draft" className={cn(CARD, 'sticky top-2 p-4')}>{panel}</aside> : null}
                         </div>
                     </>
@@ -550,7 +550,7 @@ const DestinationView: React.FC<{
                                         return (
                                             <li key={s.id} className="grid grid-cols-[minmax(0,10rem)_1fr] items-center gap-2 sm:grid-cols-[minmax(0,14rem)_1fr]">
                                                 <span className="truncate text-sm text-rp-ink" title={s.note || undefined}>{s.label}</span>
-                                                <span className="grid grid-cols-12 gap-0.5" aria-label={`${s.label}: ${months.map((st, i) => `${MONTH_NAMES[i]} ${seasonWord(st)}`).filter((_, i) => months[i] === 'in' || months[i] === 'edge').join(', ') || 'no months this year'}`}>
+                                                <span role="img" className="grid grid-cols-12 gap-0.5" aria-label={`${s.label}: ${months.map((st, i) => `${MONTH_NAMES[i]} ${seasonWord(st)}`).filter((_, i) => months[i] === 'in' || months[i] === 'edge').join(', ') || 'no months this year'}`}>
                                                     {months.map((st, i) => <span key={i} aria-hidden className={cn('h-4 rounded-sm', st === 'in' ? 'bg-rp-green' : st === 'edge' ? 'bg-rp-mustard' : 'bg-rp-inset', month === i + 1 && 'ring-2 ring-rp-ink')} />)}
                                                 </span>
                                             </li>

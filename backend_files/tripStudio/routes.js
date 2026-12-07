@@ -196,6 +196,29 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
         }
     });
 
+    // An installed pack as a pack file again (admins), to keep, check or install on another WanderGrid. Built from the
+    // stored records, so it is what this server actually serves, and validated before it leaves.
+    app.get('/api/studio/packs/:id/export', requireAdmin, async (req, res) => {
+        const { id } = req.params;
+        if (!PACK_ID.test(id)) return res.status(400).json({ error: 'Unknown pack' });
+        try {
+            const row = await readPackRow(pool, id);
+            if (!row?.installed || !row.manifest) return res.status(404).json({ error: 'Pack not installed' });
+            const { rows } = await pool.query('SELECT kind, data FROM catalog_entities WHERE pack_id = $1', [id]);
+            const records = { destinations: [], places: [], seasons: [], climate: [] };
+            const into = { destination: records.destinations, place: records.places, season: records.seasons, climate: records.climate };
+            for (const r of rows) into[r.kind]?.push(r.data);
+            const core = await coreModule;
+            const doc = core.packFromCatalog(row.manifest, records);
+            const check = core.validatePack(doc);
+            if (!check.ok) return res.status(500).json({ error: 'The stored pack no longer validates; install it again', details: check.errors.slice(0, 10) });
+            res.setHeader('Content-Disposition', `attachment; filename="${id}-${doc.pack.version}.json"`);
+            res.json(doc);
+        } catch (err) {
+            sendError(res, err, 500, 'Failed to export the pack');
+        }
+    });
+
     // Removing a pack deletes its catalog rows only. Trips and drafts keep their own copies of names and ids.
     app.delete('/api/studio/packs/:id', requireAdmin, async (req, res) => {
         const { id } = req.params;
