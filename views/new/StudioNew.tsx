@@ -76,9 +76,14 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [saveState, setSaveState] = useState<SaveState>('idle');
+    // The country (pack) being explored when no draft decides it; a draft always stays in its own pack.
+    const [packChoice, setPackChoice] = useState<string | null>(null);
 
     const brief = draft?.brief ?? looseBrief;
     const readyPacks = useMemo(() => (packs || []).filter(p => p.installed), [packs]);
+    const isReady = (id?: string | null) => Boolean(id && readyPacks.some(p => p.id === id));
+    const activePackId = isReady(draft?.packId) ? draft!.packId : isReady(packChoice) ? packChoice : readyPacks[0]?.id ?? null;
+    const activePack = readyPacks.find(p => p.id === activePackId) || null;
 
     // --- Loading ---
 
@@ -102,9 +107,9 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
     useEffect(() => {
         if (!readyPacks.length) { setDests(readyPacks.length === 0 && packs ? [] : null); return; }
         let live = true;
-        studio.destinations(brief).then(r => { if (live) setDests(r.destinations); }).catch(e => { if (live) { setDests([]); setLoadError(errorMessage(e, 'Could not read destinations.')); } });
+        studio.destinations(brief, activePackId || undefined).then(r => { if (live) setDests(r.destinations); }).catch(e => { if (live) { setDests([]); setLoadError(errorMessage(e, 'Could not read destinations.')); } });
         return () => { live = false; };
-    }, [readyPacks, briefKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [readyPacks, briefKey, activePackId]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const destNames = useMemo(() => new Map((dests || []).map(d => [d.id, d.name])), [dests]);
 
@@ -159,7 +164,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
     /** The current draft, made on the first choice when there is none. */
     const ensureDraft = (): StudioDraft => {
         if (draft) return draft;
-        const pack = readyPacks[0];
+        const pack = activePack || readyPacks[0];
         const d = newDraft(newId(), pack?.id || 'unknown', pack?.installed?.version, looseBrief, `${pack?.manifest?.title || 'Trip'} idea`);
         writeUrl(d.id, {});
         return d;
@@ -176,7 +181,25 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
         setDraft(null); setLooseBrief(brief); setSaveState('idle'); setDraftsOpen(false); setPlanning(false); writeUrl(null, { view: null });
         toast.info('Your next choice starts a new draft.');
     };
-    const pickDraft = (d: StudioDraft) => { setDraft(d); setDraftsOpen(false); setSaveState('idle'); writeUrl(d.id, {}); };
+    /** Switches the country explored. A draft belongs to one pack, so another country starts a new draft. */
+    const choosePack = (id: string) => {
+        if (id === activePackId) return;
+        setPackChoice(id);
+        setOpenDest(null);
+        setPlaceId(null);
+        if (draft && draft.packId !== id) {
+            setDraft(null); setLooseBrief(brief); setSaveState('idle'); setPlanning(false);
+            writeUrl(null, { d: null, place: null, view: null });
+            const title = readyPacks.find(p => p.id === id)?.manifest?.title;
+            toast.info(title ? `Your next choice starts a new ${title} draft.` : 'Your next choice starts a new draft.');
+        } else writeUrl(draft?.id ?? null, { d: null, place: null });
+    };
+    const pickDraft = (d: StudioDraft) => {
+        const otherCountry = d.packId !== activePackId;
+        setDraft(d); setDraftsOpen(false); setSaveState('idle');
+        if (otherCountry) { setPackChoice(d.packId); setOpenDest(null); setPlaceId(null); }
+        writeUrl(d.id, otherCountry ? { d: null, place: null } : {});
+    };
     const deleteDraft = async (d: StudioDraft) => {
         try {
             await studio.deleteDraft(d.id);
@@ -237,11 +260,18 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                             title="No destination packs installed"
                             action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => setPacksOpen(true)}><Database size={16} aria-hidden />{isAdmin ? 'Install a pack' : 'See packs'}</button>}
                         >
-                            {isAdmin ? 'A pack holds the destinations, places, seasons and climate Trip Studio shows. Japan ships with this version.' : 'Ask an admin to install one in Settings > Integrations.'}
+                            {isAdmin ? 'A pack holds the destinations, places, seasons and climate Trip Studio shows. Japan and Lebanon ship with this version.' : 'Ask an admin to install one in Settings > Integrations.'}
                         </RpEmpty>
                     </div>
                 ) : (
                     <>
+                        {readyPacks.length > 1 ? (
+                            <div role="group" aria-label="Country" className={cn('-mb-2 flex gap-2 overflow-x-auto px-1 pb-1', planning && draft && 'hidden')}>
+                                {readyPacks.map(p => (
+                                    <RpChip key={p.id} selected={p.id === activePackId} onClick={() => choosePack(p.id)} className={CHIP}>{p.manifest?.title || p.id}</RpChip>
+                                ))}
+                            </div>
+                        ) : null}
                         <div className={cn('flex flex-col gap-2', planning && draft && 'hidden')}>
                             <div className="flex items-center gap-2 px-1 text-sm text-rp-muted">
                                 <CalendarBlank size={16} aria-hidden />
@@ -264,7 +294,8 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                                 {planning && draft ? (
                                     <Suspense fallback={<div className={cn(CARD, 'h-40')} />}>
                                         <StudioPlanner draft={draft} onChange={change} onBack={() => openPlanner(false)} onOpenPlace={openPlace} onOpenTrip={onOpenTrip}
-                                            packTitle={readyPacks.find(p => p.id === draft.packId)?.manifest?.title} />
+                                            packTitle={readyPacks.find(p => p.id === draft.packId)?.manifest?.title}
+                                            travelModes={readyPacks.find(p => p.id === draft.packId)?.manifest?.travel} />
                                     </Suspense>
                                 ) : openDest ? (
                                     <DestinationView
@@ -374,7 +405,7 @@ const DestinationGrid: React.FC<{
                                 <div className="flex flex-1 flex-col gap-2 p-4">
                                     <div className="flex items-baseline justify-between gap-2">
                                         <h3 className="text-lg font-medium text-rp-ink group-hover:underline group-hover:decoration-rp-line group-hover:underline-offset-4">{d.name}</h3>
-                                        {d.localName ? <span className="truncate text-sm text-rp-muted">{d.localName}</span> : null}
+                                        {d.localName ? <bdi className="truncate text-sm text-rp-muted">{d.localName}</bdi> : null}
                                     </div>
                                     <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rp-muted">
                                         {d.region ? <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{d.region}</span> : null}
@@ -471,7 +502,7 @@ const DestinationView: React.FC<{
                     <div className="flex flex-col gap-4 p-5">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                             <div className="min-w-0">
-                                <h2 className="text-2xl font-semibold text-rp-ink">{d.name} {d.localName ? <span className="text-lg font-normal text-rp-muted">{d.localName}</span> : null}</h2>
+                                <h2 className="text-2xl font-semibold text-rp-ink">{d.name} {d.localName ? <bdi className="text-lg font-normal text-rp-muted">{d.localName}</bdi> : null}</h2>
                                 <p className="text-sm text-rp-muted">{[d.region, d.stay ? (d.stay.typical === 0 ? 'Day trip' : `Usually ${d.stay.min}–${d.stay.max} nights`) : null].filter(Boolean).join(' · ')}</p>
                                 {visit ? <p className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-rp-green"><Check size={14} aria-hidden />{visitLabel(visit)}{visit.name && visit.name !== d.name ? ` · ${visit.name} in your Atlas` : ''}</p> : null}
                             </div>

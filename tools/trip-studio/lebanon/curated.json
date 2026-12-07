@@ -1,0 +1,1613 @@
+{
+ "$comment": "WanderGrid editorial overlay for the Lebanon pack. Original wording, written for WanderGrid. Durations, stay lengths, priorities and suitability notes are editorial estimates, not measured facts; the builder labels them so. Facts that come from a source (coordinates, images, opening hours, season windows, climate normals) are filled in by build_pack.mjs from the snapshot, never here.",
+ "destinations": [
+  {
+   "id": "beirut",
+   "qid": "Q3820",
+   "region": "Beirut",
+   "kind": "base",
+   "nights": [
+    2,
+    3,
+    5
+   ],
+   "tags": [
+    "iconic",
+    "museums-art",
+    "food-markets",
+    "nightlife",
+    "culture-history",
+    "architecture"
+   ],
+   "summary": "Lebanon's capital on a headland: the National Museum, a rebuilt downtown, the seafront Corniche and lively neighbourhoods of cafés, bars and restaurants; the gateway with the country's only international airport."
+  },
+  {
+   "id": "jounieh",
+   "qid": "Q26155",
+   "region": "Keserwan, Mount Lebanon",
+   "kind": "daytrip",
+   "nights": [
+    0,
+    0,
+    1
+   ],
+   "dayTripFrom": [
+    "beirut",
+    "byblos"
+   ],
+   "tags": [
+    "nature",
+    "religious",
+    "photography",
+    "family"
+   ],
+   "summary": "A bay town north of Beirut, base for the Jeita caves, the Harissa shrine above the bay and the Nahr al-Kalb stelae; the mountain resorts of Faraya are further up."
+  },
+  {
+   "id": "byblos",
+   "qid": "Q173532",
+   "region": "Jbeil, Mount Lebanon",
+   "kind": "both",
+   "nights": [
+    0,
+    1,
+    2
+   ],
+   "dayTripFrom": [
+    "beirut"
+   ],
+   "tags": [
+    "heritage",
+    "culture-history",
+    "iconic",
+    "beaches",
+    "food-markets"
+   ],
+   "summary": "One of the oldest continuously inhabited towns, with a Crusader castle over layers of Bronze Age, Phoenician and Roman ruins by the sea, an old souk and a small harbour."
+  },
+  {
+   "id": "batroun",
+   "qid": "Q3285145",
+   "region": "North Lebanon",
+   "kind": "both",
+   "nights": [
+    0,
+    1,
+    2
+   ],
+   "dayTripFrom": [
+    "beirut",
+    "byblos"
+   ],
+   "tags": [
+    "beaches",
+    "heritage",
+    "religious",
+    "nightlife"
+   ],
+   "summary": "A small coastal town with a Phoenician sea wall, old churches by the harbour, beaches and bars, and the Mseilha fort and Nourieh monastery close by."
+  },
+  {
+   "id": "tripoli",
+   "qid": "Q168954",
+   "region": "North Lebanon",
+   "kind": "both",
+   "nights": [
+    0,
+    1,
+    2
+   ],
+   "dayTripFrom": [
+    "beirut",
+    "batroun"
+   ],
+   "tags": [
+    "heritage",
+    "religious",
+    "food-markets",
+    "shopping",
+    "architecture"
+   ],
+   "summary": "Lebanon's second city, with a hilltop citadel over a large Mamluk old town of mosques, khans, hammams and working souks, and Niemeyer's modernist fairground."
+  },
+  {
+   "id": "bsharri",
+   "qid": "Q181167",
+   "region": "North Lebanon (Qadisha)",
+   "kind": "both",
+   "nights": [
+    1,
+    2,
+    3
+   ],
+   "dayTripFrom": [
+    "batroun",
+    "tripoli"
+   ],
+   "tags": [
+    "nature",
+    "hiking-adventure",
+    "religious",
+    "heritage",
+    "iconic"
+   ],
+   "summary": "A mountain town on the rim of the Qadisha Valley, home of the Gibran Museum and close to the Cedars of God grove; base for walks between the valley's monasteries and for winter skiing at the Cedars."
+  },
+  {
+   "id": "baalbek",
+   "qid": "Q178835",
+   "name": "Baalbek",
+   "region": "Bekaa",
+   "kind": "both",
+   "nights": [
+    0,
+    0,
+    1
+   ],
+   "dayTripFrom": [
+    "zahle",
+    "beirut"
+   ],
+   "tags": [
+    "heritage",
+    "iconic",
+    "culture-history",
+    "events-festivals"
+   ],
+   "summary": "The Roman temple complex of Heliopolis, among the largest of the Roman world, with the Temple of Bacchus nearly whole and the giant cut stones of its quarry."
+  },
+  {
+   "id": "zahle",
+   "qid": "Q26569",
+   "region": "Bekaa",
+   "kind": "base",
+   "nights": [
+    1,
+    1,
+    2
+   ],
+   "tags": [
+    "food-markets",
+    "heritage",
+    "nature"
+   ],
+   "summary": "The main town of the Bekaa valley, known for riverside restaurants and nearby wineries; a base for Baalbek, Anjar and the Roman temples of Niha."
+  },
+  {
+   "id": "deir-el-qamar",
+   "qid": "Q613943",
+   "name": "Deir el Qamar",
+   "region": "Chouf, Mount Lebanon",
+   "kind": "both",
+   "nights": [
+    0,
+    1,
+    2
+   ],
+   "dayTripFrom": [
+    "beirut"
+   ],
+   "tags": [
+    "heritage",
+    "architecture",
+    "nature",
+    "hiking-adventure",
+    "events-festivals"
+   ],
+   "summary": "A stone village that was the seat of the emirs of Mount Lebanon, next to Beiteddine Palace and the cedar forests of the Shouf reserve."
+  },
+  {
+   "id": "sidon",
+   "qid": "Q163490",
+   "region": "South Lebanon",
+   "kind": "daytrip",
+   "nights": [
+    0,
+    0,
+    1
+   ],
+   "dayTripFrom": [
+    "beirut",
+    "tyre"
+   ],
+   "tags": [
+    "heritage",
+    "food-markets",
+    "museums-art",
+    "shopping"
+   ],
+   "summary": "An old port city with a Crusader sea castle, a dense souk with caravanserais and a soap museum, and the Phoenician temple of Eshmun just outside."
+  },
+  {
+   "id": "tyre",
+   "qid": "Q82070",
+   "region": "South Lebanon",
+   "kind": "both",
+   "nights": [
+    0,
+    1,
+    2
+   ],
+   "dayTripFrom": [
+    "beirut",
+    "sidon"
+   ],
+   "tags": [
+    "heritage",
+    "beaches",
+    "nature",
+    "culture-history"
+   ],
+   "summary": "A Phoenician city whose Roman remains (a colonnaded street, a necropolis and a hippodrome) are a World Heritage Site, with sandy beaches in a nature reserve to the south."
+  }
+ ],
+ "activities": [
+  {
+   "id": "national-museum",
+   "qid": "Q2915627",
+   "dest": "beirut",
+   "cats": [
+    "museums-art",
+    "culture-history",
+    "iconic"
+   ],
+   "dur": [
+    90,
+    120,
+    180
+   ],
+   "setting": "indoor",
+   "priority": "iconic",
+   "summary": "Lebanon's main archaeology museum, from prehistoric tools to Phoenician sarcophagi and Roman mosaics; the building stood on the civil-war front line.",
+   "name": "National Museum of Beirut"
+  },
+  {
+   "id": "sursock-museum",
+   "qid": "Q287360",
+   "dest": "beirut",
+   "cats": [
+    "museums-art",
+    "architecture"
+   ],
+   "dur": [
+    60,
+    90,
+    120
+   ],
+   "setting": "indoor",
+   "priority": "highlight",
+   "summary": "Modern and contemporary art in a white 1912 mansion in Achrafieh, restored after the 2020 port explosion."
+  },
+  {
+   "id": "mohammad-al-amin-mosque",
+   "qid": "Q1942724",
+   "dest": "beirut",
+   "cats": [
+    "religious",
+    "architecture"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "mixed",
+   "priority": "highlight",
+   "summary": "The large blue-domed mosque on Martyrs' Square, completed in 2008.",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "st-george-greek-orthodox",
+   "qid": "Q10661349",
+   "dest": "beirut",
+   "cats": [
+    "religious",
+    "culture-history",
+    "museums-art"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "indoor",
+   "priority": "standard",
+   "summary": "Beirut's oldest church still in use; a museum below it shows the layers down to Roman times.",
+   "name": "St George Greek Orthodox Cathedral"
+  },
+  {
+   "id": "st-george-maronite",
+   "qid": "Q7401302",
+   "dest": "beirut",
+   "cats": [
+    "religious",
+    "architecture"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "indoor",
+   "priority": "standard",
+   "summary": "The Maronite cathedral beside the mosque on Martyrs' Square, its design inspired by Santa Maria Maggiore in Rome.",
+   "name": "St George Maronite Cathedral"
+  },
+  {
+   "id": "raouche",
+   "qid": "Q7293719",
+   "dest": "beirut",
+   "cats": [
+    "nature",
+    "photography",
+    "iconic"
+   ],
+   "dur": [
+    30,
+    45,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "Two sea stacks off the city's western tip, seen from the cliff-top promenade, or from below by small boat.",
+   "name": "Raouché (Pigeon Rocks)"
+  },
+  {
+   "id": "corniche",
+   "qid": "Q728168",
+   "dest": "beirut",
+   "cats": [
+    "photography",
+    "family"
+   ],
+   "dur": [
+    45,
+    75,
+    120
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "The seafront promenade from Ain el Mreisseh to Raouché, for walking, running and sunset.",
+   "name": "Corniche Beirut"
+  },
+  {
+   "id": "beit-beirut",
+   "qid": "Q4881422",
+   "dest": "beirut",
+   "cats": [
+    "museums-art",
+    "architecture",
+    "culture-history"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "summary": "A 1920s apartment building on the former Green Line, used as a sniper post in the civil war and kept as a museum of the city's memory.",
+   "gemReason": "A building that tells the civil war through its own scarred walls, apart from the main museums; it opens for exhibitions, so check its programme."
+  },
+  {
+   "id": "martyrs-square",
+   "qid": "Q2919220",
+   "dest": "beirut",
+   "cats": [
+    "culture-history",
+    "photography"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "Downtown's central square, named for nationalists executed in 1916, with the Martyrs' Statue and the city's protest history.",
+   "name": "Martyrs' Square"
+  },
+  {
+   "id": "gemmayzeh",
+   "qid": "Q47459312",
+   "dest": "beirut",
+   "cats": [
+    "nightlife",
+    "food-markets",
+    "architecture"
+   ],
+   "dur": [
+    60,
+    120,
+    180
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "A neighbourhood of old Lebanese houses, stairways, cafés and bars east of downtown."
+  },
+  {
+   "id": "mar-mikhael",
+   "qid": "Q18352478",
+   "dest": "beirut",
+   "cats": [
+    "nightlife",
+    "food-markets",
+    "shopping"
+   ],
+   "dur": [
+    60,
+    120,
+    180
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "The street beyond Gemmayzeh: workshops turned into design shops, galleries, bars and restaurants.",
+   "name": "Mar Mikhael"
+  },
+  {
+   "id": "hamra-street",
+   "qid": "Q3126585",
+   "dest": "beirut",
+   "cats": [
+    "shopping",
+    "food-markets",
+    "nightlife"
+   ],
+   "dur": [
+    60,
+    90,
+    150
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "West Beirut's long commercial street near the American University, with cafés, bookshops and bars."
+  },
+  {
+   "id": "mouawad-museum",
+   "qid": "Q7347853",
+   "dest": "beirut",
+   "cats": [
+    "museums-art",
+    "architecture"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "summary": "A private collection of antiquities, jewellery, manuscripts and Islamic ceramics in a restored villa.",
+   "gemReason": "A villa museum of fine objects that most visitors skip in favour of the National Museum."
+  },
+  {
+   "id": "aub-museum",
+   "qid": "Q4785443",
+   "dest": "beirut",
+   "cats": [
+    "museums-art",
+    "culture-history"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "summary": "The American University of Beirut's archaeological museum, founded in 1868, with Bronze Age, Phoenician and Roman finds.",
+   "name": "AUB Archaeological Museum",
+   "gemReason": "One of the oldest museums in the Middle East, on a leafy campus above the sea."
+  },
+  {
+   "id": "roman-baths",
+   "qid": "Q22948573",
+   "dest": "beirut",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "Excavated remains of Roman Berytus's baths below the Grand Serail, seen from the paths around them.",
+   "name": "Roman Baths"
+  },
+  {
+   "id": "beirut-souks",
+   "qid": "Q3491599",
+   "dest": "beirut",
+   "cats": [
+    "shopping"
+   ],
+   "dur": [
+    45,
+    90,
+    150
+   ],
+   "setting": "mixed",
+   "priority": "standard",
+   "summary": "The rebuilt downtown shopping district, laid out on the old souks' street plan."
+  },
+  {
+   "id": "jeita-grotto",
+   "qid": "Q1552568",
+   "dest": "jounieh",
+   "cats": [
+    "nature",
+    "iconic",
+    "family"
+   ],
+   "dur": [
+    90,
+    120,
+    180
+   ],
+   "setting": "mixed",
+   "priority": "iconic",
+   "summary": "Two linked limestone caves in the Nahr al-Kalb valley: an upper gallery visited on foot and a lower river cave seen by boat.",
+   "suitabilityNotes": [
+    "Photography is not allowed inside the caves."
+   ]
+  },
+  {
+   "id": "our-lady-of-lebanon",
+   "qid": "Q2898390",
+   "dest": "jounieh",
+   "cats": [
+    "religious",
+    "photography",
+    "iconic"
+   ],
+   "dur": [
+    45,
+    75,
+    120
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "A Marian shrine on the hill of Harissa above Jounieh Bay, with a bronze statue reached by a spiral stair; by road or by cable car from Jounieh."
+  },
+  {
+   "id": "casino-du-liban",
+   "qid": "Q2941131",
+   "dest": "jounieh",
+   "cats": [
+    "nightlife"
+   ],
+   "dur": [
+    90,
+    120,
+    240
+   ],
+   "setting": "indoor",
+   "priority": "standard",
+   "summary": "The casino and show venue on the bay at Maameltein, opened in 1959.",
+   "suitabilityNotes": [
+    "The gaming rooms are for adults only."
+   ]
+  },
+  {
+   "id": "nahr-al-kalb",
+   "qid": "Q1963736",
+   "dest": "jounieh",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "Commemorative stelae carved into the cliffs at the Dog River's mouth by armies passing from Ramesses II to the twentieth century.",
+   "name": "Nahr al-Kalb stelae",
+   "gemReason": "Three thousand years of conquerors' inscriptions on one rock face, on UNESCO's Memory of the World register, beside the motorway north of Beirut."
+  },
+  {
+   "id": "qalaat-faqra",
+   "qid": "Q16510512",
+   "dest": "jounieh",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "Roman temple and tower ruins among rock outcrops high in the Kfardebian mountains.",
+   "name": "Faqra Roman ruins",
+   "gemReason": "Mountain-top Roman ruins near the ski resorts, rarely on the coastal itineraries."
+  },
+  {
+   "id": "mzaar",
+   "qid": "Q787069",
+   "dest": "jounieh",
+   "cats": [
+    "hiking-adventure",
+    "nature"
+   ],
+   "dur": [
+    240,
+    360,
+    480
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "Lebanon's largest ski area, on the slopes above Faraya and Kfardebian; skiing in a snow-dependent winter season, walks in summer."
+  },
+  {
+   "id": "byblos-castle",
+   "qid": "Q1619788",
+   "dest": "byblos",
+   "cats": [
+    "heritage",
+    "culture-history",
+    "iconic"
+   ],
+   "dur": [
+    60,
+    90,
+    150
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "The Crusader castle at the entrance of the archaeological site; one ticket covers the castle, the Bronze Age temples, the royal tombs and the Roman theatre by the sea."
+  },
+  {
+   "id": "temple-of-the-obelisks",
+   "qid": "Q78355364",
+   "dest": "byblos",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "A Bronze Age temple with a court of small standing obelisks, inside the archaeological site."
+  },
+  {
+   "id": "royal-necropolis",
+   "qid": "Q3346912",
+   "dest": "byblos",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "The shaft tombs of Byblos's kings, where King Ahiram's inscribed sarcophagus (now in the National Museum) was found.",
+   "name": "Royal necropolis"
+  },
+  {
+   "id": "st-john-mark",
+   "qid": "Q2319181",
+   "dest": "byblos",
+   "cats": [
+    "religious",
+    "architecture"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "mixed",
+   "priority": "standard",
+   "summary": "A twelfth-century Crusader church with an open-air baptistery, near the souk.",
+   "name": "St John-Mark Church"
+  },
+  {
+   "id": "wax-museum",
+   "qid": "Q5003959",
+   "dest": "byblos",
+   "cats": [
+    "museums-art",
+    "family"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "indoor",
+   "priority": "standard",
+   "summary": "Wax figures of Lebanese history and village life, from the Phoenicians to the twentieth century."
+  },
+  {
+   "id": "afqa-grotto",
+   "qid": "Q383537",
+   "dest": "byblos",
+   "cats": [
+    "nature",
+    "hiking-adventure",
+    "photography"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "The cave spring of the Adonis (Abraham) river high in the mountains, with the ruins of a temple of Venus nearby.",
+   "gemReason": "The mythical source of the Adonis river, a long mountain drive from the coast."
+  },
+  {
+   "id": "mseilha-fort",
+   "qid": "Q1127667",
+   "dest": "batroun",
+   "cats": [
+    "heritage",
+    "photography"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "A small seventeenth-century fort built on a rock in the Nahr al-Jawz valley, guarding the old coast road."
+  },
+  {
+   "id": "our-lady-of-nourieh",
+   "qid": "Q7110928",
+   "dest": "batroun",
+   "cats": [
+    "religious",
+    "photography"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "A monastery on the cliffs of Ras al-Shaqaa, high above the sea north of Batroun.",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "st-stephen-batroun",
+   "qid": "Q120478456",
+   "dest": "batroun",
+   "cats": [
+    "religious",
+    "architecture"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "indoor",
+   "priority": "standard",
+   "summary": "The Maronite cathedral of Batroun, facing the old harbour.",
+   "name": "St Stephen's Cathedral"
+  },
+  {
+   "id": "tripoli-citadel",
+   "qid": "Q49977",
+   "dest": "tripoli",
+   "cats": [
+    "heritage",
+    "photography",
+    "iconic"
+   ],
+   "dur": [
+    60,
+    90,
+    120
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "A large hilltop fortress over the old city, begun by the Crusaders and rebuilt by the Mamluks and Ottomans.",
+   "name": "Citadel of Tripoli"
+  },
+  {
+   "id": "mansouri-great-mosque",
+   "qid": "Q3906652",
+   "dest": "tripoli",
+   "cats": [
+    "religious",
+    "heritage"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "mixed",
+   "priority": "highlight",
+   "summary": "The late-thirteenth-century Mamluk congregational mosque of the old city, its minaret thought to be an older bell tower.",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "taynal-mosque",
+   "qid": "Q3906401",
+   "dest": "tripoli",
+   "cats": [
+    "religious",
+    "architecture"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "mixed",
+   "priority": "hidden-gem",
+   "summary": "A fourteenth-century Mamluk mosque with a richly carved black-and-white marble portal.",
+   "gemReason": "Some of the finest Mamluk stonework in Lebanon, at the edge of the old city.",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "khan-al-khayyatin",
+   "qid": "Q115921512",
+   "dest": "tripoli",
+   "cats": [
+    "shopping",
+    "heritage"
+   ],
+   "dur": [
+    15,
+    30,
+    45
+   ],
+   "setting": "mixed",
+   "priority": "standard",
+   "summary": "The tailors' khan: a long covered lane of workshops in the old souks."
+  },
+  {
+   "id": "khan-al-askar",
+   "qid": "Q115920616",
+   "dest": "tripoli",
+   "cats": [
+    "heritage"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "The soldiers' khan, a large caravanserai in the old city."
+  },
+  {
+   "id": "souk-haraj",
+   "qid": "Q139761991",
+   "dest": "tripoli",
+   "cats": [
+    "shopping",
+    "heritage"
+   ],
+   "dur": [
+    20,
+    30,
+    60
+   ],
+   "setting": "mixed",
+   "priority": "standard",
+   "summary": "A historic covered market under a vaulted hall held up by old granite columns."
+  },
+  {
+   "id": "rashid-karami-fair",
+   "qid": "Q66132776",
+   "dest": "tripoli",
+   "cats": [
+    "architecture",
+    "heritage"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "Oscar Niemeyer's unfinished modernist fairground of the 1960s, with its concrete dome, arches and open-air theatre.",
+   "gemReason": "A rare modernist ensemble by Niemeyer, a striking contrast with the medieval city; visits may need a guide or permission."
+  },
+  {
+   "id": "palm-islands",
+   "qid": "Q7128050",
+   "dest": "tripoli",
+   "cats": [
+    "nature",
+    "wildlife",
+    "beaches"
+   ],
+   "dur": [
+    180,
+    240,
+    360
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "Three small islands off Tripoli protected for sea turtles and nesting birds, reached by boat from El Mina."
+  },
+  {
+   "id": "cedars-of-god",
+   "qid": "Q60945",
+   "dest": "bsharri",
+   "cats": [
+    "nature",
+    "iconic",
+    "heritage"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "A grove of ancient Lebanon cedars below the country's highest peaks, part of a World Heritage Site with the Qadisha Valley."
+  },
+  {
+   "id": "gibran-museum",
+   "qid": "Q5559245",
+   "dest": "bsharri",
+   "cats": [
+    "museums-art"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "indoor",
+   "priority": "highlight",
+   "summary": "The poet and painter Khalil Gibran's tomb, paintings and belongings in a former hermitage above Bsharri."
+  },
+  {
+   "id": "qadisha-valley",
+   "qid": "Q29384",
+   "dest": "bsharri",
+   "cats": [
+    "nature",
+    "hiking-adventure",
+    "religious",
+    "photography"
+   ],
+   "dur": [
+    180,
+    300,
+    480
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "The 'holy valley' of rock-cut hermitages and monasteries below Bsharri, walked on trails between them.",
+   "name": "Qadisha Valley",
+   "suitabilityNotes": [
+    "Steep trails; sturdy shoes and a fair level of fitness help."
+   ]
+  },
+  {
+   "id": "qozhaya",
+   "qid": "Q542263",
+   "dest": "bsharri",
+   "cats": [
+    "religious",
+    "heritage"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "mixed",
+   "priority": "highlight",
+   "summary": "The monastery of St Anthony at the head of the valley, with a hermit's grotto and a museum of an early printing press.",
+   "name": "Monastery of Qozhaya",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "qannoubine",
+   "qid": "Q28015774",
+   "dest": "bsharri",
+   "cats": [
+    "religious",
+    "heritage",
+    "hiking-adventure"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "A monastery built into the cliff, seat of the Maronite patriarchs for centuries.",
+   "name": "Qannoubine Monastery",
+   "gemReason": "Reached only on foot down the valley, so the walk is part of the visit.",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "cedars-ski",
+   "qid": "Q22948609",
+   "dest": "bsharri",
+   "cats": [
+    "hiking-adventure",
+    "nature"
+   ],
+   "dur": [
+    240,
+    360,
+    480
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "The ski area above the cedar grove, one of the highest in Lebanon; the season depends on snow.",
+   "name": "The Cedars ski area"
+  },
+  {
+   "id": "horsh-ehden",
+   "qid": "Q3936486",
+   "dest": "bsharri",
+   "cats": [
+    "nature",
+    "hiking-adventure",
+    "wildlife"
+   ],
+   "dur": [
+    120,
+    180,
+    300
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "A mountain forest reserve near Ehden with cedar, fir and juniper and marked trails.",
+   "gemReason": "Mixed mountain forest with rare plants, a different side of the cedar country."
+  },
+  {
+   "id": "temple-of-bacchus",
+   "qid": "Q1991217",
+   "dest": "baalbek",
+   "cats": [
+    "heritage",
+    "iconic",
+    "culture-history"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "One of the best-preserved Roman temples anywhere, with its carved doorway and ceiling largely intact."
+  },
+  {
+   "id": "temple-of-jupiter",
+   "qid": "Q21079381",
+   "dest": "baalbek",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "The six standing columns of the great Temple of Jupiter, on a podium of enormous stone blocks; seen on the same visit as Bacchus."
+  },
+  {
+   "id": "temple-of-venus",
+   "qid": "Q126726821",
+   "dest": "baalbek",
+   "cats": [
+    "heritage"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "A small round temple below the main complex.",
+   "name": "Temple of Venus"
+  },
+  {
+   "id": "baalbek-stones",
+   "qid": "Q662865",
+   "dest": "baalbek",
+   "cats": [
+    "heritage",
+    "photography",
+    "unique"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "The Roman quarry outside town where the largest cut stones of antiquity lie, among them the Stone of the Pregnant Woman.",
+   "name": "Baalbek quarry stones"
+  },
+  {
+   "id": "ksara",
+   "qid": "Q1090490",
+   "dest": "zahle",
+   "cats": [
+    "food-markets",
+    "culture-history"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "mixed",
+   "priority": "highlight",
+   "summary": "Lebanon's oldest winery, founded by Jesuits in 1857, with Roman-era caves used as cellars.",
+   "suitabilityNotes": [
+    "Wine tasting is for adults."
+   ]
+  },
+  {
+   "id": "anjar",
+   "qid": "Q123302044",
+   "dest": "zahle",
+   "cats": [
+    "heritage",
+    "culture-history",
+    "iconic"
+   ],
+   "dur": [
+    60,
+    75,
+    120
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "The ruins of an eighth-century Umayyad town, with a grid of streets, palaces and arcades of shops, a World Heritage Site.",
+   "name": "Anjar Umayyad city"
+  },
+  {
+   "id": "niha-temples",
+   "qid": "Q1989857",
+   "dest": "zahle",
+   "cats": [
+    "heritage"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "Two Roman temples in a hill village above the Bekaa, north of Zahle.",
+   "name": "Niha Roman temples",
+   "gemReason": "Well-kept Roman temples close to Zahle that most Bekaa day trips skip for Baalbek."
+  },
+  {
+   "id": "lake-qaraoun",
+   "qid": "Q2306372",
+   "dest": "zahle",
+   "cats": [
+    "nature",
+    "photography"
+   ],
+   "dur": [
+    30,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "Lebanon's largest reservoir, on the Litani river in the West Bekaa."
+  },
+  {
+   "id": "beiteddine-palace",
+   "qid": "Q814899",
+   "dest": "deir-el-qamar",
+   "cats": [
+    "heritage",
+    "architecture",
+    "iconic"
+   ],
+   "dur": [
+    60,
+    90,
+    120
+   ],
+   "setting": "mixed",
+   "priority": "iconic",
+   "summary": "The early-nineteenth-century palace of Emir Bashir II: courtyards, painted reception rooms, a hammam and a museum of Byzantine mosaics."
+  },
+  {
+   "id": "fakhreddine-mosque",
+   "qid": "Q3906405",
+   "dest": "deir-el-qamar",
+   "cats": [
+    "religious",
+    "heritage"
+   ],
+   "dur": [
+    10,
+    15,
+    20
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "A small fifteenth-century mosque on the old village square.",
+   "name": "Fakhreddine Mosque",
+   "suitabilityNotes": [
+    "Modest dress is expected inside places of worship."
+   ]
+  },
+  {
+   "id": "moussa-castle",
+   "qid": "Q6926158",
+   "dest": "deir-el-qamar",
+   "cats": [
+    "museums-art",
+    "family",
+    "unique"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "mixed",
+   "priority": "standard",
+   "summary": "A castle built by one man, Moussa al-Maamari, over decades, filled with dioramas of village life and old weapons."
+  },
+  {
+   "id": "sidon-sea-castle",
+   "qid": "Q2918974",
+   "dest": "sidon",
+   "cats": [
+    "heritage",
+    "photography",
+    "iconic"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "A thirteenth-century Crusader fortress on a small island, joined to the shore by a stone causeway."
+  },
+  {
+   "id": "khan-al-franj",
+   "qid": "Q109974224",
+   "dest": "sidon",
+   "cats": [
+    "heritage",
+    "architecture"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "A seventeenth-century caravanserai built for French merchants around a large courtyard."
+  },
+  {
+   "id": "soap-museum",
+   "qid": "Q7509465",
+   "dest": "sidon",
+   "cats": [
+    "museums-art",
+    "family",
+    "local-traditions"
+   ],
+   "dur": [
+    30,
+    45,
+    60
+   ],
+   "setting": "indoor",
+   "priority": "highlight",
+   "summary": "The story of olive-oil soap making, shown in an old soap factory in the souks.",
+   "name": "Soap Museum"
+  },
+  {
+   "id": "debbane-palace",
+   "qid": "Q97403226",
+   "dest": "sidon",
+   "cats": [
+    "architecture",
+    "museums-art"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "summary": "An eighteenth-century merchant house with painted wooden ceilings and tiled rooms, inside the old souks.",
+   "gemReason": "A restored Ottoman-era house tucked into the souk, easy to walk past."
+  },
+  {
+   "id": "saint-louis-castle",
+   "qid": "Q2967982",
+   "dest": "sidon",
+   "cats": [
+    "heritage"
+   ],
+   "dur": [
+    15,
+    20,
+    30
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "The remains of a land castle on a mound at the south of the old city.",
+   "name": "Castle of St Louis"
+  },
+  {
+   "id": "temple-of-eshmun",
+   "qid": "Q1367140",
+   "dest": "sidon",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "summary": "The Phoenician sanctuary of the healing god Eshmun, just north of the city.",
+   "gemReason": "One of the best-preserved Phoenician sites in Lebanon, a short ride out of Sidon."
+  },
+  {
+   "id": "al-mina-site",
+   "qid": "Q3991738",
+   "dest": "tyre",
+   "cats": [
+    "heritage",
+    "iconic",
+    "culture-history"
+   ],
+   "dur": [
+    60,
+    90,
+    120
+   ],
+   "setting": "outdoor",
+   "priority": "iconic",
+   "summary": "Roman colonnaded streets, baths and mosaic floors on the former island of Tyre, by the sea.",
+   "name": "Al Mina archaeological site"
+  },
+  {
+   "id": "al-bass-necropolis",
+   "qid": "Q15060274",
+   "dest": "tyre",
+   "cats": [
+    "heritage",
+    "culture-history"
+   ],
+   "dur": [
+    60,
+    75,
+    120
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "A Roman and Byzantine necropolis with hundreds of sarcophagi along a paved road and a monumental arch.",
+   "name": "Al-Bass necropolis"
+  },
+  {
+   "id": "tyre-hippodrome",
+   "qid": "Q28194835",
+   "dest": "tyre",
+   "cats": [
+    "heritage"
+   ],
+   "dur": [
+    20,
+    30,
+    45
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "One of the largest Roman hippodromes known, inside the Al-Bass site."
+  },
+  {
+   "id": "tyre-coast-reserve",
+   "qid": "Q22948894",
+   "dest": "tyre",
+   "cats": [
+    "beaches",
+    "nature",
+    "wildlife"
+   ],
+   "dur": [
+    120,
+    180,
+    300
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "Sandy beaches and wetlands south of the city, protected as a nesting ground for sea turtles."
+  }
+ ],
+ "variants": [],
+ "experiences": [
+  {
+   "id": "mezze-lunch",
+   "qid": "Q818674",
+   "dest": "beirut",
+   "cats": [
+    "food-markets",
+    "local-traditions"
+   ],
+   "dur": [
+    90,
+    120,
+    180
+   ],
+   "setting": "indoor",
+   "priority": "highlight",
+   "summary": "A long Lebanese meal of many small shared dishes (hummus, tabbouleh, kibbeh and more) before grilled meats or fish. A concept, not a place: any good restaurant serves it.",
+   "concept": true,
+   "name": "A long mezze lunch"
+  },
+  {
+   "id": "souk-el-tayeb",
+   "qid": "Q7564134",
+   "dest": "beirut",
+   "cats": [
+    "food-markets",
+    "local-traditions"
+   ],
+   "dur": [
+    45,
+    60,
+    90
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "Beirut's farmers' market of small producers from around the country; check the current day and place before you go.",
+   "name": "Souk el Tayeb farmers' market"
+  },
+  {
+   "id": "lebanon-mountain-trail",
+   "qid": "Q6511108",
+   "dest": "bsharri",
+   "cats": [
+    "hiking-adventure",
+    "nature"
+   ],
+   "dur": [
+    240,
+    360,
+    480
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "A day section of the long-distance trail along the Mount Lebanon range; the stretches around the Qadisha Valley and Ehden start near Bsharri. Local guides lead sections.",
+   "concept": true
+  },
+  {
+   "id": "shouf-reserve",
+   "qid": "Q22678001",
+   "dest": "deir-el-qamar",
+   "cats": [
+    "nature",
+    "hiking-adventure",
+    "wildlife"
+   ],
+   "dur": [
+    120,
+    180,
+    300
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "Walking among the cedar forests of the Shouf Biosphere Reserve, Lebanon's largest nature reserve, from the entrances at Barouk, Maasser el Chouf or Ain Zhalta.",
+   "name": "Shouf Biosphere Reserve"
+  }
+ ],
+ "events": [
+  {
+   "id": "baalbeck-festival-event",
+   "qid": "Q2662166",
+   "dest": "baalbek",
+   "cats": [
+    "events-festivals",
+    "iconic"
+   ],
+   "dur": [
+    150,
+    180,
+    240
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "Concerts, opera and dance at night in the temple precinct, held most summers since the 1950s, with breaks in years of war.",
+   "season": "baalbeck-festival",
+   "name": "Baalbeck International Festival"
+  },
+  {
+   "id": "byblos-festival-event",
+   "qid": "Q5003958",
+   "dest": "byblos",
+   "cats": [
+    "events-festivals",
+    "nightlife"
+   ],
+   "dur": [
+    150,
+    180,
+    240
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "An open-air summer concert series by the harbour and the old town.",
+   "season": "byblos-festival",
+   "name": "Byblos International Festival"
+  },
+  {
+   "id": "beiteddine-festival-event",
+   "qid": "Q3070111",
+   "dest": "deir-el-qamar",
+   "cats": [
+    "events-festivals"
+   ],
+   "dur": [
+    150,
+    180,
+    240
+   ],
+   "setting": "outdoor",
+   "priority": "standard",
+   "summary": "A summer series of concerts and performances in the courtyards of Beiteddine Palace.",
+   "season": "beiteddine-festival",
+   "name": "Beiteddine Festival"
+  }
+ ]
+}

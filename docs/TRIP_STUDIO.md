@@ -41,7 +41,7 @@ The removed Gemini trip AI (`/api/ai/generate`) stays removed. Nothing here call
 2. **Packs are versioned files, installed into Postgres.** A pack is one JSON document (`format:
    "wandergrid-destination-pack"`, `schema_version` 1.x). Installing validates it fully, then replaces that pack's rows in
    one transaction (atomic promotion); a failed install leaves the previous version in place. The Japan pack ships inside
-   the image (`backend_files/tripStudio/packs/jp.json`), so installing needs no network. Other packs can be uploaded by an
+   the image (`backend_files/tripStudio/packs/jp.json`, and Lebanon's `lb.json`), so installing needs no network. Other packs can be uploaded by an
    admin (size-capped). Remote pack download is a later, opt-in feature.
 3. **Tables, not collections, for the catalog.** `catalog_packs` (one row per pack: status, version, checksum, manifest,
    error, last good version) and `catalog_entities` (destinations, places, seasons and climate rows with indexed
@@ -113,6 +113,10 @@ address or `localhost`, records without a source, images without a licence or wi
 (CC0, public domain, CC BY, CC BY-SA, by version), and season windows whose dates do not exist.
 Warnings (install still possible): places without coordinates, destinations without a climate row, unknown categories.
 
+Optional manifest field `pack.travel` (added with the Lebanon pack): the ways of travel between stays the planner
+offers, some of `["rail", "road"]`; absent means both. A pack with `["road"]` hides the train choice and plans every leg
+by car whatever the draft's brief says (`planResponse` option `travelModes`).
+
 ## 4. Seasons: how dates become "in season"
 
 `seasonStatus(season, date)` returns `in | edge | out | unknown` with a reason:
@@ -167,7 +171,9 @@ local mode), through the same `packCore.mjs` functions.
 - [x] Local mode on the bundled pack
 - [x] Checks: `npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`, `npx vite build`; screenshots
 
-## 7. The Japan pack (initial content)
+## 7. The bundled packs
+
+### Japan
 
 13 destinations (Tokyo, Kyoto, Osaka, Nara, Hiroshima, Miyajima, Kanazawa, Takayama, Shirakawa-go, Nikko,
 Kawaguchiko, Hakone, Kamakura), about 100 sites, 13 seasonal variants, 8 experience concepts and the seasons and events
@@ -191,6 +197,29 @@ hourly limit cut the first snapshot short; each climate row carries its own date
 Not included yet, on purpose: prices other than the official Fuji fee, crowd levels, accessibility claims, and any
 commercial listing.
 
+### Lebanon
+
+11 destinations (Beirut, Jounieh, Byblos, Batroun, Tripoli, Bsharri, Baalbek, Zahle, Deir el Qamar, Sidon, Tyre), 67
+sites, 4 experiences (a mezze lunch, Souk el Tayeb, a Lebanon Mountain Trail section, the Shouf reserve) and the three
+summer festivals (Baalbeck, Byblos, Beiteddine). Built from `tools/trip-studio/lebanon/` with the same sources and rules
+as Japan: Wikidata and Commons (snapshot 2026-12-07, Arabic local names), Open-Meteo normals for all 11 destinations,
+OpenStreetMap opening hours (read through the QLever OSM endpoint because Overpass was down; only 4 sites carry a
+complete tag, the rest stay **Unknown**), festival windows from Wikipedia (Beiteddine is only "summer" there, so its
+window is the whole summer, marked approximate), and an editorial overlay. There is no phenology source like JMA's, so
+Lebanon has no nature seasons. Lebanon has no passenger railway, so its pack sets `travel: ["road"]` and the planner
+plans by car. The pack description says that travel advice changes often and to check one's
+government's advice; the pack makes no safety claims of its own. Images under licences the pack format does not accept
+(GFDL, Free Art) are left out by the builder.
+
+**Several packs.** With more than one pack installed, Trip Studio shows the countries as chips above the month row.
+A draft belongs to one pack: choosing another country starts a new draft (the old one stays in Your drafts), and
+opening a draft switches to its country.
+
+**Adding a country.** Copy a country folder under `tools/trip-studio/`, set `pack.json` (id, title, sources, and
+`build`: ISO country code, IANA time zone, the snapshot column with the local-language name, optional English suffix to
+drop), write `curated.json` and `seasons.json`, read the snapshot files (see the builder README), then
+`node tools/trip-studio/build_pack.mjs <folder>`. The server and local mode pick up every file in `packs/`.
+
 **Maps.** The destination list shows a map of the country's destinations (dot size by number of places, green when in
 the draft, dashed lines from a base to its day trips), and a destination shows a map of its places (coloured by draft
 state: must do, saved, skipped) and its nearby destinations with the straight-line distance (`nearbyDestinations` in
@@ -198,7 +227,7 @@ state: must do, saved, skipped) and its nearby destinations with the straight-li
 
 ## 8. Operations
 
-- Footprint: the Japan pack is about 0.3 MB of JSON and a few hundred rows; installing takes well under a second.
+- Footprint: the Japan pack is about 0.3 MB of JSON and a few hundred rows (Lebanon about 0.2 MB); installing takes well under a second.
 - Nothing downloads on startup. Installing the bundled pack needs no network. Images load from Wikimedia only when a
   card is on screen (lazy).
 - Backup: drafts are included; catalog rows are not (reinstall from the pack). Restoring a backup on an instance

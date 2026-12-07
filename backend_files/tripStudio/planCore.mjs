@@ -687,9 +687,12 @@ const asList = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
  * What POST /api/studio/plan (and local mode) answers for a draft: the plan at the brief's pace, the three paces
  * compared, the twelve months, and date windows when asked. `body` is untrusted: only the known fields are read.
  */
-export const planResponse = (body, catalog, { year, routes } = {}) => {
+export const planResponse = (body, catalog, { year, routes, travelModes } = {}) => {
     const b = body && typeof body === 'object' ? body : {};
     const brief = b.brief && typeof b.brief === 'object' ? b.brief : {};
+    // The pack's ways of travel (a country without trains plans by car whatever the brief says).
+    const modes = Array.isArray(travelModes) && travelModes.length ? travelModes.filter(t => t === 'rail' || t === 'road') : ['rail', 'road'];
+    const wanted = brief.travel === 'road' ? 'road' : 'rail';
     const input = {
         brief: {
             start: isIso(brief.start) ? brief.start : undefined,
@@ -697,7 +700,7 @@ export const planResponse = (body, catalog, { year, routes } = {}) => {
             nights: Number.isInteger(brief.nights) && brief.nights >= 0 && brief.nights <= 90 ? brief.nights : undefined,
             pace: PACES[brief.pace] ? brief.pace : 'balanced',
             route: brief.route === 'draft' ? 'draft' : 'nearest',
-            travel: brief.travel === 'road' ? 'road' : 'rail',
+            travel: modes.includes(wanted) ? wanted : modes[0] || 'rail',
             needs: { stroller: brief.needs?.stroller === true, wheelchair: brief.needs?.wheelchair === true },
             travellers: { childAges: asList(brief.travellers?.childAges, 20).filter(n => Number.isInteger(n) && n >= 0 && n < 18) },
         },

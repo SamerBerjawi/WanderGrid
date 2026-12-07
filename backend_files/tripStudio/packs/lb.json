@@ -1,0 +1,8760 @@
+{
+ "format": "wandergrid-destination-pack",
+ "schema_version": "1.0.0",
+ "pack": {
+  "id": "lb",
+  "version": "2026.12.07",
+  "title": "Lebanon",
+  "description": "Eleven destinations across the small country (Beirut, Jounieh and Jeita, Byblos, Batroun, Tripoli, Bsharri and the Qadisha Valley, Baalbek, Zahle and the Bekaa, Deir el Qamar and the Chouf, Sidon, Tyre), with sourced sites, summer festivals and climate normals. Partial coverage. Travel advice for Lebanon changes often, especially for the south and the Bekaa: check your government's advice before you go.",
+  "countries": [
+   "LB"
+  ],
+  "travel": [
+   "road"
+  ],
+  "coverage": "partial",
+  "sources": [
+   {
+    "id": "wikidata",
+    "name": "Wikidata",
+    "url": "https://www.wikidata.org/",
+    "license": "CC0-1.0",
+    "attribution": null,
+    "retrieved": "2026-12-07"
+   },
+   {
+    "id": "commons",
+    "name": "Wikimedia Commons",
+    "url": "https://commons.wikimedia.org/",
+    "license": "facts-only",
+    "attribution": "Each image is credited to its author under its own licence, shown with the image.",
+    "retrieved": "2026-12-07"
+   },
+   {
+    "id": "wikipedia",
+    "name": "English Wikipedia (dates of festivals)",
+    "url": "https://en.wikipedia.org/",
+    "license": "facts-only",
+    "attribution": null,
+    "retrieved": "2026-12-07"
+   },
+   {
+    "id": "osm",
+    "name": "OpenStreetMap (opening_hours tags, via the QLever OSM endpoint)",
+    "url": "https://www.openstreetmap.org/",
+    "license": "ODbL-1.0",
+    "attribution": "© OpenStreetMap contributors",
+    "retrieved": "2026-12-07"
+   },
+   {
+    "id": "open-meteo",
+    "name": "Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "license": "CC-BY-4.0",
+    "attribution": "Weather data by Open-Meteo.com",
+    "retrieved": "2026-12-07"
+   },
+   {
+    "id": "wandergrid-editorial",
+    "name": "WanderGrid editorial overlay",
+    "url": "https://github.com/SamerBerjawi/WanderGrid/blob/main/tools/trip-studio/lebanon/curated.json",
+    "license": "editorial",
+    "attribution": "Descriptions, categories, durations and stay lengths are WanderGrid estimates.",
+    "retrieved": "2026-12-07"
+   }
+  ],
+  "builtAt": "2026-12-07"
+ },
+ "destinations": [
+  {
+   "id": "lb:baalbek",
+   "name": "Baalbek",
+   "localName": "بعلبك",
+   "countryCode": "LB",
+   "region": "Bekaa",
+   "timezone": "Asia/Beirut",
+   "lat": 34.00611,
+   "lon": 36.20861,
+   "kind": "both",
+   "stay": {
+    "min": 0,
+    "typical": 0,
+    "max": 1,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:zahle",
+    "lb:beirut"
+   ],
+   "tags": [
+    "heritage",
+    "iconic",
+    "culture-history",
+    "events-festivals"
+   ],
+   "summary": "The Roman temple complex of Heliopolis, among the largest of the Roman world, with the Temple of Bacchus nearly whole and the giant cut stones of its quarry.",
+   "image": {
+    "file": "Temple of Bacchus.jpg",
+    "author": "Saadedine AL SAIDI",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.78
+   },
+   "wikidata": "Q178835",
+   "website": null,
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Baalbek"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Baalbek"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q178835",
+     "revision": 2578626150,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q178835"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Temple of Bacchus.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Temple_of_Bacchus.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:batroun",
+   "name": "Batroun",
+   "localName": "البترون",
+   "countryCode": "LB",
+   "region": "North Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 34.25484,
+   "lon": 35.65896,
+   "kind": "both",
+   "stay": {
+    "min": 0,
+    "typical": 1,
+    "max": 2,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut",
+    "lb:byblos"
+   ],
+   "tags": [
+    "beaches",
+    "heritage",
+    "religious",
+    "nightlife"
+   ],
+   "summary": "A small coastal town with a Phoenician sea wall, old churches by the harbour, beaches and bars, and the Mseilha fort and Nourieh monastery close by.",
+   "image": {
+    "file": "Batroun Makaad El Mir.jpg",
+    "author": "TheGrg",
+    "license": "CC0",
+    "ratio": 0.75
+   },
+   "wikidata": "Q3285145",
+   "website": "http://www.batroun.com/",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Batroun"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Batroun"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3285145",
+     "revision": 2563724923,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3285145"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Batroun Makaad El Mir.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Batroun_Makaad_El_Mir.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut",
+   "name": "Beirut",
+   "localName": "بيروت",
+   "countryCode": "LB",
+   "region": "Beirut",
+   "timezone": "Asia/Beirut",
+   "lat": 33.88694,
+   "lon": 35.51306,
+   "kind": "base",
+   "stay": {
+    "min": 2,
+    "typical": 3,
+    "max": 5,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [],
+   "tags": [
+    "iconic",
+    "museums-art",
+    "food-markets",
+    "nightlife",
+    "culture-history",
+    "architecture"
+   ],
+   "summary": "Lebanon's capital on a headland: the National Museum, a rebuilt downtown, the seafront Corniche and lively neighbourhoods of cafés, bars and restaurants; the gateway with the country's only international airport.",
+   "image": {
+    "file": "Beirutcity.jpg",
+    "author": "Yoniw",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.53
+   },
+   "wikidata": "Q3820",
+   "website": "http://www.beirut.gov.lb/",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Beirut"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3820",
+     "revision": 2573193780,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3820"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Beirutcity.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beirutcity.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri",
+   "name": "Bsharri",
+   "localName": "بشري",
+   "countryCode": "LB",
+   "region": "North Lebanon (Qadisha)",
+   "timezone": "Asia/Beirut",
+   "lat": 34.2512,
+   "lon": 36.01231,
+   "kind": "both",
+   "stay": {
+    "min": 1,
+    "typical": 2,
+    "max": 3,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:batroun",
+    "lb:tripoli"
+   ],
+   "tags": [
+    "nature",
+    "hiking-adventure",
+    "religious",
+    "heritage",
+    "iconic"
+   ],
+   "summary": "A mountain town on the rim of the Qadisha Valley, home of the Gibran Museum and close to the Cedars of God grove; base for walks between the valley's monasteries and for winter skiing at the Cedars.",
+   "image": {
+    "file": "Bsharri (Becharre) village as seen from the slopes of Mt Lebanon, Bsharri, Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q181167",
+   "website": null,
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Bsharri"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q181167",
+     "revision": 2518105091,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q181167"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Bsharri (Becharre) village as seen from the slopes of Mt Lebanon, Bsharri, Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Bsharri_(Becharre)_village_as_seen_from_the_slopes_of_Mt_Lebanon%2C_Bsharri%2C_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos",
+   "name": "Byblos",
+   "localName": "جبيل",
+   "countryCode": "LB",
+   "region": "Jbeil, Mount Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 34.11667,
+   "lon": 35.65,
+   "kind": "both",
+   "stay": {
+    "min": 0,
+    "typical": 1,
+    "max": 2,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut"
+   ],
+   "tags": [
+    "heritage",
+    "culture-history",
+    "iconic",
+    "beaches",
+    "food-markets"
+   ],
+   "summary": "One of the oldest continuously inhabited towns, with a Crusader castle over layers of Bronze Age, Phoenician and Roman ruins by the sea, an old souk and a small harbour.",
+   "image": {
+    "file": "Byblos Libanon 2003.JPG",
+    "author": "Orient at de.wikipedia",
+    "license": "CC BY-SA 2.0 de",
+    "ratio": 1.49
+   },
+   "wikidata": "Q173532",
+   "website": "http://www.jbail-byblos.gov.lb/",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Byblos"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Byblos"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q173532",
+     "revision": 2578789126,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q173532"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Byblos Libanon 2003.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Byblos_Libanon_2003.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:deir-el-qamar",
+   "name": "Deir el Qamar",
+   "localName": "دير القمر",
+   "countryCode": "LB",
+   "region": "Chouf, Mount Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 33.7,
+   "lon": 35.56667,
+   "kind": "both",
+   "stay": {
+    "min": 0,
+    "typical": 1,
+    "max": 2,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut"
+   ],
+   "tags": [
+    "heritage",
+    "architecture",
+    "nature",
+    "hiking-adventure",
+    "events-festivals"
+   ],
+   "summary": "A stone village that was the seat of the emirs of Mount Lebanon, next to Beiteddine Palace and the cedar forests of the Shouf reserve.",
+   "image": {
+    "file": "DeirAlQamar-Saidet.jpg",
+    "author": "Heretiq",
+    "license": "CC BY-SA 2.5",
+    "ratio": 1.33
+   },
+   "wikidata": "Q613943",
+   "website": null,
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Deir_el_Qamar"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Deir_al-Qamar"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q613943",
+     "revision": 2569324550,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q613943"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:DeirAlQamar-Saidet.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:DeirAlQamar-Saidet.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh",
+   "name": "Jounieh",
+   "localName": "جونيه",
+   "countryCode": "LB",
+   "region": "Keserwan, Mount Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 33.96972,
+   "lon": 35.61556,
+   "kind": "daytrip",
+   "stay": {
+    "min": 0,
+    "typical": 0,
+    "max": 1,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut",
+    "lb:byblos"
+   ],
+   "tags": [
+    "nature",
+    "religious",
+    "photography",
+    "family"
+   ],
+   "summary": "A bay town north of Beirut, base for the Jeita caves, the Harissa shrine above the bay and the Nahr al-Kalb stelae; the mountain resorts of Faraya are further up.",
+   "image": {
+    "file": "Jounieh Bay, Jounieh, Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q26155",
+   "website": "http://www.jounieh.gov.lb/",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Jounieh"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Jounieh"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q26155",
+     "revision": 2558025082,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q26155"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Jounieh Bay, Jounieh, Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Jounieh_Bay%2C_Jounieh%2C_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon",
+   "name": "Sidon",
+   "localName": "صيدا",
+   "countryCode": "LB",
+   "region": "South Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 33.56056,
+   "lon": 35.37583,
+   "kind": "daytrip",
+   "stay": {
+    "min": 0,
+    "typical": 0,
+    "max": 1,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut",
+    "lb:tyre"
+   ],
+   "tags": [
+    "heritage",
+    "food-markets",
+    "museums-art",
+    "shopping"
+   ],
+   "summary": "An old port city with a Crusader sea castle, a dense souk with caravanserais and a soap museum, and the Phoenician temple of Eshmun just outside.",
+   "image": {
+    "file": "SidonNewCity.jpg",
+    "author": "Heretiq",
+    "license": "CC BY-SA 2.5",
+    "ratio": 1.38
+   },
+   "wikidata": "Q163490",
+   "website": null,
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Sidon"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Sidon"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q163490",
+     "revision": 2573988438,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q163490"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:SidonNewCity.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:SidonNewCity.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli",
+   "name": "Tripoli",
+   "localName": "طرابلس",
+   "countryCode": "LB",
+   "region": "North Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 34.43667,
+   "lon": 35.83444,
+   "kind": "both",
+   "stay": {
+    "min": 0,
+    "typical": 1,
+    "max": 2,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut",
+    "lb:batroun"
+   ],
+   "tags": [
+    "heritage",
+    "religious",
+    "food-markets",
+    "shopping",
+    "architecture"
+   ],
+   "summary": "Lebanon's second city, with a hilltop citadel over a large Mamluk old town of mosques, khans, hammams and working souks, and Niemeyer's modernist fairground.",
+   "image": {
+    "file": "The skyline of Tripoli, Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.78
+   },
+   "wikidata": "Q168954",
+   "website": "http://tripoli-lebanon.org/",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Tripoli_(Lebanon)"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Tripoli%2C_Lebanon"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q168954",
+     "revision": 2575325351,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q168954"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:The skyline of Tripoli, Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:The_skyline_of_Tripoli%2C_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tyre",
+   "name": "Tyre",
+   "localName": "صور",
+   "countryCode": "LB",
+   "region": "South Lebanon",
+   "timezone": "Asia/Beirut",
+   "lat": 33.26667,
+   "lon": 35.2,
+   "kind": "both",
+   "stay": {
+    "min": 0,
+    "typical": 1,
+    "max": 2,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [
+    "lb:beirut",
+    "lb:sidon"
+   ],
+   "tags": [
+    "heritage",
+    "beaches",
+    "nature",
+    "culture-history"
+   ],
+   "summary": "A Phoenician city whose Roman remains (a colonnaded street, a necropolis and a hippodrome) are a World Heritage Site, with sandy beaches in a nature reserve to the south.",
+   "image": {
+    "file": "SubmergedEgyptianHarbour TyreSour Lebanon RomanDeckert04112019.jpg",
+    "author": "RomanDeckert",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q82070",
+   "website": "http://www.tyremunicipality.com/",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Tyre"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Tyre%2C_Lebanon"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q82070",
+     "revision": 2568496254,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q82070"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:SubmergedEgyptianHarbour TyreSour Lebanon RomanDeckert04112019.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:SubmergedEgyptianHarbour_TyreSour_Lebanon_RomanDeckert04112019.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:zahle",
+   "name": "Zahlé",
+   "localName": "زحلة",
+   "countryCode": "LB",
+   "region": "Bekaa",
+   "timezone": "Asia/Beirut",
+   "lat": 33.84389,
+   "lon": 35.90722,
+   "kind": "base",
+   "stay": {
+    "min": 1,
+    "typical": 1,
+    "max": 2,
+    "basis": "editorial",
+    "unit": "nights"
+   },
+   "dayTripFrom": [],
+   "tags": [
+    "food-markets",
+    "heritage",
+    "nature"
+   ],
+   "summary": "The main town of the Bekaa valley, known for riverside restaurants and nearby wineries; a base for Baalbek, Anjar and the Roman temples of Niha.",
+   "image": {
+    "file": "Zahle,Lebanon.JPG",
+    "author": "Nassif.seif",
+    "license": "Public domain",
+    "ratio": 1.33
+   },
+   "wikidata": "Q26569",
+   "website": null,
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Zahle"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Zahl%C3%A9"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q26569",
+     "revision": 2565822106,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q26569"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Zahle,Lebanon.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Zahle%2CLebanon.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  }
+ ],
+ "places": [
+  {
+   "id": "lb:baalbek:baalbeck-festival-event",
+   "destinationId": "lb:baalbek",
+   "kind": "event",
+   "parentId": null,
+   "concept": false,
+   "name": "Baalbeck International Festival",
+   "localName": "مهرجان بعلبك الدولي",
+   "categories": [
+    "events-festivals",
+    "iconic"
+   ],
+   "summary": "Concerts, opera and dance at night in the temple precinct, held most summers since the 1950s, with breaks in years of war.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 150,
+    "typical": 180,
+    "max": 240,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [
+    "lb:baalbeck-festival"
+   ],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q2662166",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Baalbeck_International_Festival"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q2662166",
+     "revision": 2292525640,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2662166"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:baalbek:baalbek-stones",
+   "destinationId": "lb:baalbek",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Baalbek quarry stones",
+   "localName": "صخرة المرأة الحامل",
+   "categories": [
+    "heritage",
+    "photography",
+    "unique"
+   ],
+   "summary": "The Roman quarry outside town where the largest cut stones of antiquity lie, among them the Stone of the Pregnant Woman.",
+   "lat": 33.99845,
+   "lon": 36.19879,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Baalbek Stone 2.jpg",
+    "author": "Freedom's Falcon",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.78
+   },
+   "wikidata": "Q662865",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Baalbek_Stones"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q662865",
+     "revision": 2562667501,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q662865"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Baalbek Stone 2.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Baalbek_Stone_2.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:baalbek:temple-of-bacchus",
+   "destinationId": "lb:baalbek",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Temple of Bacchus",
+   "localName": "معبد باخوس",
+   "categories": [
+    "heritage",
+    "iconic",
+    "culture-history"
+   ],
+   "summary": "One of the best-preserved Roman temples anywhere, with its carved doorway and ceiling largely intact.",
+   "lat": 34.00607,
+   "lon": 36.20394,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Lebanon, Baalbek, Temple of Bacchus 2.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q1991217",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Temple_of_Bacchus"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1991217",
+     "revision": 2560062572,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1991217"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Lebanon, Baalbek, Temple of Bacchus 2.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Lebanon%2C_Baalbek%2C_Temple_of_Bacchus_2.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:baalbek:temple-of-jupiter",
+   "destinationId": "lb:baalbek",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Temple of Jupiter",
+   "localName": "معبد جوبيتر",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "The six standing columns of the great Temple of Jupiter, on a podium of enormous stone blocks; seen on the same visit as Bacchus.",
+   "lat": 34.00667,
+   "lon": 36.20333,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "UNESCO World Heritage Site"
+   ],
+   "website": null,
+   "image": {
+    "file": "Baalbeck Temple.jpg",
+    "author": "Paul Saad",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.78
+   },
+   "wikidata": "Q21079381",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Temple_of_Jupiter_(Baalbek)"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q21079381",
+     "revision": 2560062206,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q21079381"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Baalbeck Temple.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Baalbeck_Temple.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:baalbek:temple-of-venus",
+   "destinationId": "lb:baalbek",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Temple of Venus",
+   "localName": null,
+   "categories": [
+    "heritage"
+   ],
+   "summary": "A small round temple below the main complex.",
+   "lat": 34.0061,
+   "lon": 36.2063,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Temple of Venus, Baalbek, 1891.jpg",
+    "author": "Kimberlyblaker",
+    "license": "Public domain",
+    "ratio": 0.75
+   },
+   "wikidata": "Q126726821",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q126726821",
+     "revision": 2578860800,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q126726821"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Temple of Venus, Baalbek, 1891.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Temple_of_Venus%2C_Baalbek%2C_1891.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:batroun:mseilha-fort",
+   "destinationId": "lb:batroun",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Mseilha Fort",
+   "localName": "قلعة المسيلحة",
+   "categories": [
+    "heritage",
+    "photography"
+   ],
+   "summary": "A small seventeenth-century fort built on a rock in the Nahr al-Jawz valley, guarding the old coast road.",
+   "lat": 34.2738,
+   "lon": 35.69008,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "قلعة المسيلحة.jpg",
+    "author": "بانزو",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q1127667",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Mseilha_Fort"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1127667",
+     "revision": 2464739470,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1127667"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:قلعة المسيلحة.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:%D9%82%D9%84%D8%B9%D8%A9_%D8%A7%D9%84%D9%85%D8%B3%D9%8A%D9%84%D8%AD%D8%A9.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:batroun:our-lady-of-nourieh",
+   "destinationId": "lb:batroun",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Our Lady of Nourieh",
+   "localName": "دير سيدة النورية",
+   "categories": [
+    "religious",
+    "photography"
+   ],
+   "summary": "A monastery on the cliffs of Ras al-Shaqaa, high above the sea north of Batroun.",
+   "lat": 34.30972,
+   "lon": 35.69374,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q7110928",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Our_Lady_of_Nourieh"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q7110928",
+     "revision": 2578829345,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7110928"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:batroun:st-stephen-batroun",
+   "destinationId": "lb:batroun",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "St Stephen's Cathedral",
+   "localName": null,
+   "categories": [
+    "religious",
+    "architecture"
+   ],
+   "summary": "The Maronite cathedral of Batroun, facing the old harbour.",
+   "lat": 34.25717,
+   "lon": 35.65874,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Lebanon - 20150614 - Batroun - St Stephen's church.jpg",
+    "author": "Clément Bucco-Lechat",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.51
+   },
+   "wikidata": "Q120478456",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q120478456",
+     "revision": 2563089901,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q120478456"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Lebanon - 20150614 - Batroun - St Stephen's church.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Lebanon_-_20150614_-_Batroun_-_St_Stephen's_church.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:aub-museum",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "AUB Archaeological Museum",
+   "localName": "المتحف الأثري في الجامعة الأمريكية في بيروت",
+   "categories": [
+    "museums-art",
+    "culture-history"
+   ],
+   "summary": "The American University of Beirut's archaeological museum, founded in 1868, with Bronze Age, Phoenician and Roman finds.",
+   "lat": 33.89946,
+   "lon": 35.48364,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "One of the oldest museums in the Middle East, on a leafy campus above the sea.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": {
+    "osm": "Mo-Fr 09:00-17:00",
+    "source": "osm"
+   },
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "https://www.aub.edu.lb/museum_archeo/Pages/default.aspx",
+   "image": {
+    "file": "American University of beirut3.jpg",
+    "author": "BlingBling10 at English Wikipedia",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q4785443",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Archaeological_Museum_of_the_American_University_of_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q4785443",
+     "revision": 2501213705,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q4785443"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:American University of beirut3.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:American_University_of_beirut3.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "node/5486326800",
+     "url": "https://www.openstreetmap.org/node/5486326800",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:beirut-souks",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Beirut Souks",
+   "localName": "أسواق بيروت",
+   "categories": [
+    "shopping"
+   ],
+   "summary": "The rebuilt downtown shopping district, laid out on the old souks' street plan.",
+   "lat": 33.89902,
+   "lon": 35.50397,
+   "duration": {
+    "min": 45,
+    "typical": 90,
+    "max": 150,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": {
+    "osm": "10:00-22:00",
+    "source": "osm"
+   },
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Beirut Souks Downtown.jpg",
+    "author": null,
+    "license": "Public domain",
+    "ratio": 1.88
+   },
+   "wikidata": "Q3491599",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Beirut_Souks"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3491599",
+     "revision": 2376918305,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3491599"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Beirut Souks Downtown.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beirut_Souks_Downtown.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "relation/7186324",
+     "url": "https://www.openstreetmap.org/relation/7186324",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:beit-beirut",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Beit Beirut",
+   "localName": "بيت بيروت",
+   "categories": [
+    "museums-art",
+    "architecture",
+    "culture-history"
+   ],
+   "summary": "A 1920s apartment building on the former Green Line, used as a sniper post in the civil war and kept as a museum of the city's memory.",
+   "lat": 33.88696,
+   "lon": 35.5084,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "A building that tells the civil war through its own scarred walls, apart from the main museums; it opens for exhibitions, so check its programme.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://beitbeirut.org/",
+   "image": {
+    "file": "Yellow House small'.jpg",
+    "author": "Elie plus",
+    "license": "CC0",
+    "ratio": 2.37
+   },
+   "wikidata": "Q4881422",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Beit_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q4881422",
+     "revision": 2308648768,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q4881422"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Yellow House small'.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Yellow_House_small'.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:corniche",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Corniche Beirut",
+   "localName": "كورنيش بيروت",
+   "categories": [
+    "photography",
+    "family"
+   ],
+   "summary": "The seafront promenade from Ain el Mreisseh to Raouché, for walking, running and sunset.",
+   "lat": 33.9,
+   "lon": 35.4708,
+   "duration": {
+    "min": 45,
+    "typical": 75,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Beirut Corniche, Beirut, Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q728168",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Corniche_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q728168",
+     "revision": 2017832071,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q728168"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Beirut Corniche, Beirut, Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beirut_Corniche%2C_Beirut%2C_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:gemmayzeh",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Gemmayzeh",
+   "localName": null,
+   "categories": [
+    "nightlife",
+    "food-markets",
+    "architecture"
+   ],
+   "summary": "A neighbourhood of old Lebanese houses, stairways, cafés and bars east of downtown.",
+   "lat": 33.89541,
+   "lon": 35.51023,
+   "duration": {
+    "min": 60,
+    "typical": 120,
+    "max": 180,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Beyrouth - Achrafieh 2.jpg",
+    "author": "Fblancart",
+    "license": "CC BY-SA 4.0",
+    "ratio": 0.67
+   },
+   "wikidata": "Q47459312",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q47459312",
+     "revision": 2543179486,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q47459312"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Beyrouth - Achrafieh 2.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beyrouth_-_Achrafieh_2.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:hamra-street",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Hamra Street",
+   "localName": "شارع الحمراء",
+   "categories": [
+    "shopping",
+    "food-markets",
+    "nightlife"
+   ],
+   "summary": "West Beirut's long commercial street near the American University, with cafés, bookshops and bars.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 60,
+    "typical": 90,
+    "max": 150,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Orien Watches.jpg",
+    "author": "craigfinlay",
+    "license": "CC BY 2.0",
+    "ratio": 1.5
+   },
+   "wikidata": "Q3126585",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Hamra_Street"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q3126585",
+     "revision": 2563440001,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3126585"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Orien Watches.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Orien_Watches.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:mar-mikhael",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Mar Mikhael",
+   "localName": "مار مخايل",
+   "categories": [
+    "nightlife",
+    "food-markets",
+    "shopping"
+   ],
+   "summary": "The street beyond Gemmayzeh: workshops turned into design shops, galleries, bars and restaurants.",
+   "lat": 33.89944,
+   "lon": 35.52472,
+   "duration": {
+    "min": 60,
+    "typical": 120,
+    "max": 180,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q18352478",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Mar_Mikha%C3%ABl"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q18352478",
+     "revision": 2309310374,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q18352478"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:martyrs-square",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Martyrs' Square",
+   "localName": "ساحة الشهداء، بيروت",
+   "categories": [
+    "culture-history",
+    "photography"
+   ],
+   "summary": "Downtown's central square, named for nationalists executed in 1916, with the Martyrs' Statue and the city's protest history.",
+   "lat": 33.89639,
+   "lon": 35.50722,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q2919220",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Martyrs'_Square%2C_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2919220",
+     "revision": 2265047626,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2919220"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Ye old opera house..jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Ye_old_opera_house..jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:mezze-lunch",
+   "destinationId": "lb:beirut",
+   "kind": "experience",
+   "parentId": null,
+   "concept": true,
+   "name": "A long mezze lunch",
+   "localName": "مقبلات",
+   "categories": [
+    "food-markets",
+    "local-traditions"
+   ],
+   "summary": "A long Lebanese meal of many small shared dishes (hummus, tabbouleh, kibbeh and more) before grilled meats or fish. A concept, not a place: any good restaurant serves it.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 90,
+    "typical": 120,
+    "max": 180,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Syria, Al-Husn, Arabic meze or mezze.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q818674",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Meze"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q818674",
+     "revision": 2577973035,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q818674"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Syria, Al-Husn, Arabic meze or mezze.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Syria%2C_Al-Husn%2C_Arabic_meze_or_mezze.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:mohammad-al-amin-mosque",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Mohammad Al-Amin Mosque",
+   "localName": "جامع محمد الأمين",
+   "categories": [
+    "religious",
+    "architecture"
+   ],
+   "summary": "The large blue-domed mosque on Martyrs' Square, completed in 2008.",
+   "lat": 33.89497,
+   "lon": 35.50637,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Mohammad Al-Amin Mosque during 2019 Lebanese revolution.jpg",
+    "author": "NicolasGaron",
+    "license": "CC BY-SA 4.0",
+    "ratio": 0.75
+   },
+   "wikidata": "Q1942724",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Mohammad_Al-Amin_Mosque"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1942724",
+     "revision": 2476250093,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1942724"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Mohammad Al-Amin Mosque during 2019 Lebanese revolution.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Mohammad_Al-Amin_Mosque_during_2019_Lebanese_revolution.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:mouawad-museum",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Robert Mouawad Private Museum",
+   "localName": "متحف روبير معوض الخاص",
+   "categories": [
+    "museums-art",
+    "architecture"
+   ],
+   "summary": "A private collection of antiquities, jewellery, manuscripts and Islamic ceramics in a restored villa.",
+   "lat": 33.89533,
+   "lon": 35.49898,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "A villa museum of fine objects that most visitors skip in favour of the National Museum.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://www.rmpm.info/",
+   "image": null,
+   "wikidata": "Q7347853",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Robert_Mouawad_Private_Museum"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q7347853",
+     "revision": 2309044677,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7347853"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Beyrouth Robert Mouawad Private Museum 0584.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beyrouth_Robert_Mouawad_Private_Museum_0584.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:national-museum",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "National Museum of Beirut",
+   "localName": "متحف بيروت الوطني",
+   "categories": [
+    "museums-art",
+    "culture-history",
+    "iconic"
+   ],
+   "summary": "Lebanon's main archaeology museum, from prehistoric tools to Phoenician sarcophagi and Roman mosaics; the building stood on the civil-war front line.",
+   "lat": 33.87822,
+   "lon": 35.5149,
+   "duration": {
+    "min": 90,
+    "typical": 120,
+    "max": 180,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": {
+    "osm": "Tu-Su 09:30-17:00",
+    "source": "osm"
+   },
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "https://web.archive.org/web/20191017200458/http://www.beirutnationalmuseum.com/index.htm",
+   "image": {
+    "file": "Beirut Museum.jpg",
+    "author": "Elie plus",
+    "license": "Public domain",
+    "ratio": 1.33
+   },
+   "wikidata": "Q2915627",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/National_Museum_of_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2915627",
+     "revision": 2464149448,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2915627"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Beirut Museum.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beirut_Museum.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/26220147",
+     "url": "https://www.openstreetmap.org/way/26220147",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:raouche",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Raouché (Pigeon Rocks)",
+   "localName": "الروشة",
+   "categories": [
+    "nature",
+    "photography",
+    "iconic"
+   ],
+   "summary": "Two sea stacks off the city's western tip, seen from the cliff-top promenade, or from below by small boat.",
+   "lat": 33.8875,
+   "lon": 35.475,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q7293719",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Beirut%2FRawcheh"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Raouch%C3%A9"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q7293719",
+     "revision": 2416202972,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7293719"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:roman-baths",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Roman Baths",
+   "localName": "الحمامات الرومانية في بيروت",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "Excavated remains of Roman Berytus's baths below the Grand Serail, seen from the paths around them.",
+   "lat": 33.8969,
+   "lon": 35.5026,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Roman baths beirut.jpg",
+    "author": "A.K.Khalifeh",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.5
+   },
+   "wikidata": "Q22948573",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Roman_Baths%2C_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q22948573",
+     "revision": 2305975211,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q22948573"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Roman baths beirut.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Roman_baths_beirut.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:souk-el-tayeb",
+   "destinationId": "lb:beirut",
+   "kind": "experience",
+   "parentId": null,
+   "concept": false,
+   "name": "Souk el Tayeb farmers' market",
+   "localName": "سوق الطيب",
+   "categories": [
+    "food-markets",
+    "local-traditions"
+   ],
+   "summary": "Beirut's farmers' market of small producers from around the country; check the current day and place before you go.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q7564134",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Souk_el_Tayeb"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q7564134",
+     "revision": 2563909887,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7564134"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:st-george-greek-orthodox",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "St George Greek Orthodox Cathedral",
+   "localName": "كاتدرائية القديس جاورجيوس للروم الأرثوذكس",
+   "categories": [
+    "religious",
+    "culture-history",
+    "museums-art"
+   ],
+   "summary": "Beirut's oldest church still in use; a museum below it shows the layers down to Roman times.",
+   "lat": 33.89634,
+   "lon": 35.50514,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "St. Georg (beirut, griechisch-orthodox).jpg",
+    "author": "Gregor Rom",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q10661349",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Saint_George_Greek_Orthodox_Cathedral"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q10661349",
+     "revision": 2561459411,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q10661349"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:St. Georg (beirut, griechisch-orthodox).jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:St._Georg_(beirut%2C_griechisch-orthodox).jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:st-george-maronite",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "St George Maronite Cathedral",
+   "localName": "كاتدرائية مار جرجس المارونية",
+   "categories": [
+    "religious",
+    "architecture"
+   ],
+   "summary": "The Maronite cathedral beside the mosque on Martyrs' Square, its design inspired by Santa Maria Maggiore in Rome.",
+   "lat": 33.89527,
+   "lon": 35.50531,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Saint George Maronite Cathedral and Mohammad Al-Amin Mosque by Lebnen18.jpg",
+    "author": "Lebnen18",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.06
+   },
+   "wikidata": "Q7401302",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Maronite_Cathedral_of_Saint_George%2C_Beirut"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q7401302",
+     "revision": 2574364444,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7401302"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Saint George Maronite Cathedral and Mohammad Al-Amin Mosque by Lebnen18.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Saint_George_Maronite_Cathedral_and_Mohammad_Al-Amin_Mosque_by_Lebnen18.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:beirut:sursock-museum",
+   "destinationId": "lb:beirut",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Sursock Museum",
+   "localName": "قصر سرسق",
+   "categories": [
+    "museums-art",
+    "architecture"
+   ],
+   "summary": "Modern and contemporary art in a white 1912 mansion in Achrafieh, restored after the 2020 port explosion.",
+   "lat": 33.89294,
+   "lon": 35.51623,
+   "duration": {
+    "min": 60,
+    "typical": 90,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "https://sursock.museum/",
+   "image": {
+    "file": "Sursock house.jpg",
+    "author": "Bertilvidet",
+    "license": "CC BY 2.5",
+    "ratio": 1.5
+   },
+   "wikidata": "Q287360",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Sursock_Museum"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q287360",
+     "revision": 2517643307,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q287360"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Sursock house.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Sursock_house.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:cedars-of-god",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Cedars of God",
+   "localName": "أرز الرب",
+   "categories": [
+    "nature",
+    "iconic",
+    "heritage"
+   ],
+   "summary": "A grove of ancient Lebanon cedars below the country's highest peaks, part of a World Heritage Site with the Qadisha Valley.",
+   "lat": 34.24361,
+   "lon": 36.04833,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "Part of a UNESCO World Heritage Site"
+   ],
+   "website": null,
+   "image": {
+    "file": "Forest of The cedars of God.jpg",
+    "author": "BlingBling10 at English Wikipedia",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q60945",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Cedars_of_God"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q60945",
+     "revision": 2541579658,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q60945"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Forest of The cedars of God.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Forest_of_The_cedars_of_God.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:cedars-ski",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "The Cedars ski area",
+   "localName": "منتجع الأرز للتزلج",
+   "categories": [
+    "hiking-adventure",
+    "nature"
+   ],
+   "summary": "The ski area above the cedar grove, one of the highest in Lebanon; the season depends on snow.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 240,
+    "typical": 360,
+    "max": 480,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Cedars under the snow.jpg",
+    "author": "Jixavius at English Wikipedia",
+    "license": "Public domain",
+    "ratio": 1.49
+   },
+   "wikidata": "Q22948609",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Cedars_Ski_Resort"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q22948609",
+     "revision": 1738831799,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q22948609"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Cedars under the snow.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Cedars_under_the_snow.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:gibran-museum",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Gibran Museum",
+   "localName": "متحف جبران",
+   "categories": [
+    "museums-art"
+   ],
+   "summary": "The poet and painter Khalil Gibran's tomb, paintings and belongings in a former hermitage above Bsharri.",
+   "lat": 34.24972,
+   "lon": 36.01889,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://www.gibrankhalilgibran.org",
+   "image": {
+    "file": "Gibran Museum.JPG",
+    "author": "Xtcrider at English Wikipedia",
+    "license": "Public domain",
+    "ratio": 1.33
+   },
+   "wikidata": "Q5559245",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Gibran_Museum"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q5559245",
+     "revision": 2346088084,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q5559245"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Gibran Museum.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Gibran_Museum.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:horsh-ehden",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Horsh Ehden",
+   "localName": "محمية حرش إهدن الطبيعية",
+   "categories": [
+    "nature",
+    "hiking-adventure",
+    "wildlife"
+   ],
+   "summary": "A mountain forest reserve near Ehden with cedar, fir and juniper and marked trails.",
+   "lat": 34.31222,
+   "lon": 35.985,
+   "duration": {
+    "min": 120,
+    "typical": 180,
+    "max": 300,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "Mixed mountain forest with rare plants, a different side of the cedar country.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://www.horshehden.org/",
+   "image": null,
+   "wikidata": "Q3936486",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Horsh_Ehden"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3936486",
+     "revision": 2561507872,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3936486"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:lebanon-mountain-trail",
+   "destinationId": "lb:bsharri",
+   "kind": "experience",
+   "parentId": null,
+   "concept": true,
+   "name": "Lebanon Mountain Trail",
+   "localName": "درب الجبل اللبناني",
+   "categories": [
+    "hiking-adventure",
+    "nature"
+   ],
+   "summary": "A day section of the long-distance trail along the Mount Lebanon range; the stretches around the Qadisha Valley and Ehden start near Bsharri. Local guides lead sections.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 240,
+    "typical": 360,
+    "max": 480,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q6511108",
+   "links": [
+    {
+     "label": "Wikivoyage",
+     "url": "https://en.wikivoyage.org/wiki/Lebanon_Mountain_Trail"
+    },
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Lebanon_Mountain_Trail"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q6511108",
+     "revision": 2353667193,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q6511108"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:qadisha-valley",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Qadisha Valley",
+   "localName": "وادي قاديشا",
+   "categories": [
+    "nature",
+    "hiking-adventure",
+    "religious",
+    "photography"
+   ],
+   "summary": "The 'holy valley' of rock-cut hermitages and monasteries below Bsharri, walked on trails between them.",
+   "lat": 34.28294,
+   "lon": 35.95161,
+   "duration": {
+    "min": 180,
+    "typical": 300,
+    "max": 480,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Steep trails; sturdy shoes and a fair level of fitness help."
+    ]
+   },
+   "heritage": [
+    "Part of a UNESCO World Heritage Site"
+   ],
+   "website": null,
+   "image": {
+    "file": "A mystical canyon of Qadisha (Holy) Valley in northern Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q29384",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Kadisha_Valley"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q29384",
+     "revision": 2550120651,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q29384"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:A mystical canyon of Qadisha (Holy) Valley in northern Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:A_mystical_canyon_of_Qadisha_(Holy)_Valley_in_northern_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:qannoubine",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Qannoubine Monastery",
+   "localName": "دير سيدة قنوبين",
+   "categories": [
+    "religious",
+    "heritage",
+    "hiking-adventure"
+   ],
+   "summary": "A monastery built into the cliff, seat of the Maronite patriarchs for centuries.",
+   "lat": 34.25786,
+   "lon": 35.94946,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "Reached only on foot down the valley, so the walk is part of the visit.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q28015774",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Qannoubine"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q28015774",
+     "revision": 2549845688,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q28015774"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:bsharri:qozhaya",
+   "destinationId": "lb:bsharri",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Monastery of Qozhaya",
+   "localName": "دير مار أنطونيوس قزحيا",
+   "categories": [
+    "religious",
+    "heritage"
+   ],
+   "summary": "The monastery of St Anthony at the head of the valley, with a hermit's grotto and a museum of an early printing press.",
+   "lat": 34.28306,
+   "lon": 35.94722,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Qozhaya01072003.jpg",
+    "author": "Yellaban",
+    "license": "Public domain",
+    "ratio": 1.81
+   },
+   "wikidata": "Q542263",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Monastery_of_Qozhaya"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q542263",
+     "revision": 2576768324,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q542263"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Qozhaya01072003.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Qozhaya01072003.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:afqa-grotto",
+   "destinationId": "lb:byblos",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Afqa Grotto",
+   "localName": "مغارة أفقا",
+   "categories": [
+    "nature",
+    "hiking-adventure",
+    "photography"
+   ],
+   "summary": "The cave spring of the Adonis (Abraham) river high in the mountains, with the ruins of a temple of Venus nearby.",
+   "lat": 34.06781,
+   "lon": 35.89328,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "The mythical source of the Adonis river, a long mountain drive from the coast.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Afqa Remains of Temple and Cave.jpg",
+    "author": "Seoras2005",
+    "license": "CC BY 3.0",
+    "ratio": 1.5
+   },
+   "wikidata": "Q383537",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q383537",
+     "revision": 2267660438,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q383537"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Afqa Remains of Temple and Cave.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Afqa_Remains_of_Temple_and_Cave.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:byblos-castle",
+   "destinationId": "lb:byblos",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Byblos Castle",
+   "localName": "قلعة جبيل",
+   "categories": [
+    "heritage",
+    "culture-history",
+    "iconic"
+   ],
+   "summary": "The Crusader castle at the entrance of the archaeological site; one ticket covers the castle, the Bronze Age temples, the royal tombs and the Roman theatre by the sea.",
+   "lat": 34.12,
+   "lon": 35.6464,
+   "duration": {
+    "min": 60,
+    "typical": 90,
+    "max": 150,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://www.lgic.org/en/photos2_byblos.php",
+   "image": {
+    "file": "ByblosCrusaderCastle1.jpg",
+    "author": "Heretiq",
+    "license": "CC BY-SA 2.5",
+    "ratio": 1.33
+   },
+   "wikidata": "Q1619788",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Byblos_Castle"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1619788",
+     "revision": 2512689438,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1619788"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:ByblosCrusaderCastle1.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:ByblosCrusaderCastle1.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:byblos-festival-event",
+   "destinationId": "lb:byblos",
+   "kind": "event",
+   "parentId": null,
+   "concept": false,
+   "name": "Byblos International Festival",
+   "localName": null,
+   "categories": [
+    "events-festivals",
+    "nightlife"
+   ],
+   "summary": "An open-air summer concert series by the harbour and the old town.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 150,
+    "typical": 180,
+    "max": 240,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [
+    "lb:byblos-festival"
+   ],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q5003958",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Byblos_International_Festival"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q5003958",
+     "revision": 2570290891,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q5003958"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:royal-necropolis",
+   "destinationId": "lb:byblos",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Royal necropolis",
+   "localName": "مدافن جبيل الملكية",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "The shaft tombs of Byblos's kings, where King Ahiram's inscribed sarcophagus (now in the National Museum) was found.",
+   "lat": 34.11944,
+   "lon": 35.64528,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Byblos(js) 10.jpg",
+    "author": "Jerzy Strzelecki",
+    "license": "CC BY-SA 3.0",
+    "ratio": 0.65
+   },
+   "wikidata": "Q3346912",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Royal_necropolis_of_Byblos"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3346912",
+     "revision": 2574835280,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3346912"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Byblos(js) 10.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Byblos(js)_10.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:st-john-mark",
+   "destinationId": "lb:byblos",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "St John-Mark Church",
+   "localName": "كنيسة القديس يوحنا مرقس",
+   "categories": [
+    "religious",
+    "architecture"
+   ],
+   "summary": "A twelfth-century Crusader church with an open-air baptistery, near the souk.",
+   "lat": 34.12149,
+   "lon": 35.6452,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Byblos(js) 1.jpg",
+    "author": "Jerzy Strzelecki",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.58
+   },
+   "wikidata": "Q2319181",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/St._John's_Cathedral%2C_Byblos"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2319181",
+     "revision": 2563110146,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2319181"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Byblos(js) 1.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Byblos(js)_1.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:temple-of-the-obelisks",
+   "destinationId": "lb:byblos",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Temple of the Obelisks",
+   "localName": "معبد المسلات",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "A Bronze Age temple with a court of small standing obelisks, inside the archaeological site.",
+   "lat": 34.11889,
+   "lon": 35.64722,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "ByblosObeliskTemple.jpg",
+    "author": "Heretiq",
+    "license": "CC BY-SA 2.5",
+    "ratio": 1.33
+   },
+   "wikidata": "Q78355364",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Temple_of_the_Obelisks"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q78355364",
+     "revision": 2075310986,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q78355364"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:ByblosObeliskTemple.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:ByblosObeliskTemple.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos:wax-museum",
+   "destinationId": "lb:byblos",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Byblos Wax Museum",
+   "localName": "متحف الشمع في جبيل",
+   "categories": [
+    "museums-art",
+    "family"
+   ],
+   "summary": "Wax figures of Lebanese history and village life, from the Phoenicians to the twentieth century.",
+   "lat": 34.12144,
+   "lon": 35.64586,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://www.bybloswaxmuseum.com/",
+   "image": {
+    "file": "Byblos 6.jpg",
+    "author": "Freedom's Falcon",
+    "license": "CC BY-SA 3.0",
+    "ratio": 0.56
+   },
+   "wikidata": "Q5003959",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Byblos_Wax_Museum"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q5003959",
+     "revision": 2003922675,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q5003959"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Byblos 6.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Byblos_6.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:deir-el-qamar:beiteddine-festival-event",
+   "destinationId": "lb:deir-el-qamar",
+   "kind": "event",
+   "parentId": null,
+   "concept": false,
+   "name": "Beiteddine Festival",
+   "localName": "مهرجان بيت الدين",
+   "categories": [
+    "events-festivals"
+   ],
+   "summary": "A summer series of concerts and performances in the courtyards of Beiteddine Palace.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 150,
+    "typical": 180,
+    "max": 240,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [
+    "lb:beiteddine-festival"
+   ],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": "http://www.beiteddine.org/",
+   "image": null,
+   "wikidata": "Q3070111",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Beiteddine_Festival"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q3070111",
+     "revision": 2570104778,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3070111"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Betdyn1.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Betdyn1.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:deir-el-qamar:beiteddine-palace",
+   "destinationId": "lb:deir-el-qamar",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Beiteddine Palace",
+   "localName": "قصر بيت الدين",
+   "categories": [
+    "heritage",
+    "architecture",
+    "iconic"
+   ],
+   "summary": "The early-nineteenth-century palace of Emir Bashir II: courtyards, painted reception rooms, a hammam and a museum of Byzantine mosaics.",
+   "lat": 33.69622,
+   "lon": 35.57993,
+   "duration": {
+    "min": 60,
+    "typical": 90,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Courtyard at Beiteddine Palace - 2009.jpg",
+    "author": "Peripitus",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.49
+   },
+   "wikidata": "Q814899",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Beiteddine_Palace"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q814899",
+     "revision": 2564176021,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q814899"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Courtyard at Beiteddine Palace - 2009.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Courtyard_at_Beiteddine_Palace_-_2009.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:deir-el-qamar:fakhreddine-mosque",
+   "destinationId": "lb:deir-el-qamar",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Fakhreddine Mosque",
+   "localName": "مسجد الأمير فخر الدين",
+   "categories": [
+    "religious",
+    "heritage"
+   ],
+   "summary": "A small fifteenth-century mosque on the old village square.",
+   "lat": 33.69806,
+   "lon": 35.56444,
+   "duration": {
+    "min": 10,
+    "typical": 15,
+    "max": 20,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Fakhredine mosque - Deir al-Qamar - Lebanon.jpg",
+    "author": "Peripitus",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.11
+   },
+   "wikidata": "Q3906405",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Fakhreddine_Mosque"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3906405",
+     "revision": 2513545270,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3906405"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Fakhredine mosque - Deir al-Qamar - Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Fakhredine_mosque_-_Deir_al-Qamar_-_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:deir-el-qamar:moussa-castle",
+   "destinationId": "lb:deir-el-qamar",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Moussa Castle",
+   "localName": "قلعة موسى",
+   "categories": [
+    "museums-art",
+    "family",
+    "unique"
+   ],
+   "summary": "A castle built by one man, Moussa al-Maamari, over decades, filled with dioramas of village life and old weapons.",
+   "lat": 33.70052,
+   "lon": 35.58361,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Moussa castle from across the valley.jpg",
+    "author": "Peripitus",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.49
+   },
+   "wikidata": "Q6926158",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Moussa_Castle"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q6926158",
+     "revision": 2512694225,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q6926158"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Moussa castle from across the valley.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Moussa_castle_from_across_the_valley.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:deir-el-qamar:shouf-reserve",
+   "destinationId": "lb:deir-el-qamar",
+   "kind": "experience",
+   "parentId": null,
+   "concept": false,
+   "name": "Shouf Biosphere Reserve",
+   "localName": null,
+   "categories": [
+    "nature",
+    "hiking-adventure",
+    "wildlife"
+   ],
+   "summary": "Walking among the cedar forests of the Shouf Biosphere Reserve, Lebanon's largest nature reserve, from the entrances at Barouk, Maasser el Chouf or Ain Zhalta.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 120,
+    "typical": 180,
+    "max": 300,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q22678001",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q22678001",
+     "revision": 377649163,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q22678001"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh:casino-du-liban",
+   "destinationId": "lb:jounieh",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Casino du Liban",
+   "localName": "كازينو لبنان",
+   "categories": [
+    "nightlife"
+   ],
+   "summary": "The casino and show venue on the bay at Maameltein, opened in 1959.",
+   "lat": 34.01498,
+   "lon": 35.64051,
+   "duration": {
+    "min": 90,
+    "typical": 120,
+    "max": 240,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "The gaming rooms are for adults only."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "CasinoduLiban.jpg",
+    "author": "Yoniw",
+    "license": "Public domain",
+    "ratio": 1.35
+   },
+   "wikidata": "Q2941131",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Casino_du_Liban"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2941131",
+     "revision": 2517377672,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2941131"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:CasinoduLiban.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:CasinoduLiban.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh:jeita-grotto",
+   "destinationId": "lb:jounieh",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Jeita Grotto",
+   "localName": "مغارة جعيتا",
+   "categories": [
+    "nature",
+    "iconic",
+    "family"
+   ],
+   "summary": "Two linked limestone caves in the Nahr al-Kalb valley: an upper gallery visited on foot and a lower river cave seen by boat.",
+   "lat": 33.94392,
+   "lon": 35.64061,
+   "duration": {
+    "min": 90,
+    "typical": 120,
+    "max": 180,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Photography is not allowed inside the caves."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Upper Jeita Grotto.jpg",
+    "author": "kcakduman",
+    "license": "CC BY 2.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q1552568",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Jeita_Grotto"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1552568",
+     "revision": 2560044120,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1552568"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Upper Jeita Grotto.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Upper_Jeita_Grotto.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh:mzaar",
+   "destinationId": "lb:jounieh",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Mzaar Kfardebian",
+   "localName": "مزار كفرذبيان",
+   "categories": [
+    "hiking-adventure",
+    "nature"
+   ],
+   "summary": "Lebanon's largest ski area, on the slopes above Faraya and Kfardebian; skiing in a snow-dependent winter season, walks in summer.",
+   "lat": 34.01108,
+   "lon": 35.82483,
+   "duration": {
+    "min": 240,
+    "typical": 360,
+    "max": 480,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "OyounElSiman.jpg",
+    "author": "Sm106",
+    "license": "CC0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q787069",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Mzaar_Kfardebian"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q787069",
+     "revision": 2492756134,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q787069"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:OyounElSiman.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:OyounElSiman.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh:nahr-al-kalb",
+   "destinationId": "lb:jounieh",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Nahr al-Kalb stelae",
+   "localName": "نهر الكلب",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "Commemorative stelae carved into the cliffs at the Dog River's mouth by armies passing from Ramesses II to the twentieth century.",
+   "lat": 33.95774,
+   "lon": 35.5962,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "Three thousand years of conquerors' inscriptions on one rock face, on UNESCO's Memory of the World register, beside the motorway north of Beirut.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Nahr El-Kalb 1965.jpg",
+    "author": "Unknown photographer",
+    "license": "Public domain",
+    "ratio": 1.44
+   },
+   "wikidata": "Q1963736",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Nahr_al-Kalb"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1963736",
+     "revision": 2569284467,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1963736"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Nahr El-Kalb 1965.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Nahr_El-Kalb_1965.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh:our-lady-of-lebanon",
+   "destinationId": "lb:jounieh",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Our Lady of Lebanon",
+   "localName": "مزار سيدة لبنان",
+   "categories": [
+    "religious",
+    "photography",
+    "iconic"
+   ],
+   "summary": "A Marian shrine on the hill of Harissa above Jounieh Bay, with a bronze statue reached by a spiral stair; by road or by cable car from Jounieh.",
+   "lat": 33.98167,
+   "lon": 35.65139,
+   "duration": {
+    "min": 45,
+    "typical": 75,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Ladylebanon.JPG",
+    "author": "FunkMonk",
+    "license": "CC BY 3.0",
+    "ratio": 0.67
+   },
+   "wikidata": "Q2898390",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Our_Lady_of_Lebanon"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2898390",
+     "revision": 2388860527,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2898390"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Ladylebanon.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Ladylebanon.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:jounieh:qalaat-faqra",
+   "destinationId": "lb:jounieh",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Faqra Roman ruins",
+   "localName": "قلعة فقرا",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "Roman temple and tower ruins among rock outcrops high in the Kfardebian mountains.",
+   "lat": 34.0017,
+   "lon": 35.805,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "Mountain-top Roman ruins near the ski resorts, rarely on the coastal itineraries.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": {
+    "osm": "Mo-Su 09:00-18:00; Tu off",
+    "source": "osm"
+   },
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Ruins of the temple of Adonis at Faqra Lebanon.jpg",
+    "author": "Throwawayhack",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q16510512",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Qalaat_Faqra"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q16510512",
+     "revision": 2003948369,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q16510512"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Ruins of the temple of Adonis at Faqra Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Ruins_of_the_temple_of_Adonis_at_Faqra_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/313838085",
+     "url": "https://www.openstreetmap.org/way/313838085",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon:debbane-palace",
+   "destinationId": "lb:sidon",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Debbane Palace",
+   "localName": "قصر دبانة",
+   "categories": [
+    "architecture",
+    "museums-art"
+   ],
+   "summary": "An eighteenth-century merchant house with painted wooden ceilings and tiled rooms, inside the old souks.",
+   "lat": 33.56514,
+   "lon": 35.37161,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "A restored Ottoman-era house tucked into the souk, easy to walk past.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Debbane Palace.jpg",
+    "author": "O.Mustafin",
+    "license": "Public domain",
+    "ratio": 0.75
+   },
+   "wikidata": "Q97403226",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Debbane_Palace"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q97403226",
+     "revision": 2500349929,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q97403226"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Debbane Palace.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Debbane_Palace.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon:khan-al-franj",
+   "destinationId": "lb:sidon",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Khan al-Franj",
+   "localName": "خان الفرنج",
+   "categories": [
+    "heritage",
+    "architecture"
+   ],
+   "summary": "A seventeenth-century caravanserai built for French merchants around a large courtyard.",
+   "lat": 33.5642,
+   "lon": 35.3698,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q109974224",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Khan_al-Franj"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q109974224",
+     "revision": 2564185686,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q109974224"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon:saint-louis-castle",
+   "destinationId": "lb:sidon",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Castle of St Louis",
+   "localName": "قلعة صيدا البرية",
+   "categories": [
+    "heritage"
+   ],
+   "summary": "The remains of a land castle on a mound at the south of the old city.",
+   "lat": 33.56027,
+   "lon": 35.37066,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "St. Louis Castle, Sidon.jpg",
+    "author": "BlingBling10 at en.wikipedia",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q2967982",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Saint_Louis_Castle"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2967982",
+     "revision": 2564183944,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2967982"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:St. Louis Castle, Sidon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:St._Louis_Castle%2C_Sidon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon:sidon-sea-castle",
+   "destinationId": "lb:sidon",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Sidon Sea Castle",
+   "localName": "قلعة صيدا البحرية",
+   "categories": [
+    "heritage",
+    "photography",
+    "iconic"
+   ],
+   "summary": "A thirteenth-century Crusader fortress on a small island, joined to the shore by a stone causeway.",
+   "lat": 33.567,
+   "lon": 35.3711,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "SidonSeaCastle.jpg",
+    "author": "Heretiq",
+    "license": "CC BY-SA 2.5",
+    "ratio": 1.35
+   },
+   "wikidata": "Q2918974",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Sidon_Sea_Castle"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2918974",
+     "revision": 2564181891,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2918974"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:SidonSeaCastle.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:SidonSeaCastle.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon:soap-museum",
+   "destinationId": "lb:sidon",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Soap Museum",
+   "localName": "متحف الصابون في صيدا",
+   "categories": [
+    "museums-art",
+    "family",
+    "local-traditions"
+   ],
+   "summary": "The story of olive-oil soap making, shown in an old soap factory in the souks.",
+   "lat": 33.56264,
+   "lon": 35.37135,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "indoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Soap Museum.jpg",
+    "author": "BlingBling10 at English Wikipedia",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q7509465",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Audi_Soap_Museum"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q7509465",
+     "revision": 2003929247,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7509465"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Soap Museum.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Soap_Museum.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:sidon:temple-of-eshmun",
+   "destinationId": "lb:sidon",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Temple of Eshmun",
+   "localName": "معبد أشمون",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "The Phoenician sanctuary of the healing god Eshmun, just north of the city.",
+   "lat": 33.58556,
+   "lon": 35.39806,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "One of the best-preserved Phoenician sites in Lebanon, a short ride out of Sidon.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "On UNESCO's Tentative List"
+   ],
+   "website": "http://www.eshmoun.com",
+   "image": {
+    "file": "Throne of Ashtart.jpg",
+    "author": "Eli+",
+    "license": "Public domain",
+    "ratio": 0.75
+   },
+   "wikidata": "Q1367140",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Temple_of_Eshmun"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1367140",
+     "revision": 2520061200,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1367140"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Throne of Ashtart.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Throne_of_Ashtart.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:khan-al-askar",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Khan al-Askar",
+   "localName": "خان العسكر",
+   "categories": [
+    "heritage"
+   ],
+   "summary": "The soldiers' khan, a large caravanserai in the old city.",
+   "lat": null,
+   "lon": null,
+   "duration": {
+    "min": 15,
+    "typical": 20,
+    "max": 30,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Khan al-Askar 01.jpg",
+    "author": "Marsupium",
+    "license": "CC BY 4.0",
+    "ratio": 0.75
+   },
+   "wikidata": "Q115920616",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage"
+     ],
+     "ref": "Q115920616",
+     "revision": 1799047274,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q115920616"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Khan al-Askar 01.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Khan_al-Askar_01.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:khan-al-khayyatin",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Khan al-Khayyatin",
+   "localName": "خان الخياطين",
+   "categories": [
+    "shopping",
+    "heritage"
+   ],
+   "summary": "The tailors' khan: a long covered lane of workshops in the old souks.",
+   "lat": 34.436,
+   "lon": 35.8455,
+   "duration": {
+    "min": 15,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "خان الخياطين في طرابلس شمال لبنان.jpg",
+    "author": "AK95",
+    "license": "CC BY-SA 4.0",
+    "ratio": 0.84
+   },
+   "wikidata": "Q115921512",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q115921512",
+     "revision": 1864965704,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q115921512"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:خان الخياطين في طرابلس شمال لبنان.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:%D8%AE%D8%A7%D9%86_%D8%A7%D9%84%D8%AE%D9%8A%D8%A7%D8%B7%D9%8A%D9%86_%D9%81%D9%8A_%D8%B7%D8%B1%D8%A7%D8%A8%D9%84%D8%B3_%D8%B4%D9%85%D8%A7%D9%84_%D9%84%D8%A8%D9%86%D8%A7%D9%86.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:mansouri-great-mosque",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Mansouri Great Mosque",
+   "localName": "المسجد المنصوري الكبير",
+   "categories": [
+    "religious",
+    "heritage"
+   ],
+   "summary": "The late-thirteenth-century Mamluk congregational mosque of the old city, its minaret thought to be an older bell tower.",
+   "lat": 34.4345,
+   "lon": 35.8425,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "TripoliLebGreatMosqueMinaret.jpg",
+    "author": "Heretiq",
+    "license": "CC BY-SA 2.5",
+    "ratio": 1.33
+   },
+   "wikidata": "Q3906652",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Mansouri_Great_Mosque"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3906652",
+     "revision": 2542047470,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3906652"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:TripoliLebGreatMosqueMinaret.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:TripoliLebGreatMosqueMinaret.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:palm-islands",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Palm Islands Nature Reserve",
+   "localName": "محمية جزر النخيل",
+   "categories": [
+    "nature",
+    "wildlife",
+    "beaches"
+   ],
+   "summary": "Three small islands off Tripoli protected for sea turtles and nesting birds, reached by boat from El Mina.",
+   "lat": 34.4927,
+   "lon": 35.7746,
+   "duration": {
+    "min": 180,
+    "typical": 240,
+    "max": 360,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "Ramsar site",
+    "On UNESCO's Tentative List"
+   ],
+   "website": null,
+   "image": null,
+   "wikidata": "Q7128050",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Palm_Islands_Nature_Reserve"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q7128050",
+     "revision": 2522227343,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q7128050"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Palms Islands.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Palms_Islands.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:rashid-karami-fair",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Rashid Karami International Fair",
+   "localName": "معرض رشيد كرامي الدولي",
+   "categories": [
+    "architecture",
+    "heritage"
+   ],
+   "summary": "Oscar Niemeyer's unfinished modernist fairground of the 1960s, with its concrete dome, arches and open-air theatre.",
+   "lat": 34.4388,
+   "lon": 35.8247,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "A rare modernist ensemble by Niemeyer, a striking contrast with the medieval city; visits may need a guide or permission.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "On UNESCO's Tentative List"
+   ],
+   "website": "https://rkif.gov.lb/en/",
+   "image": null,
+   "wikidata": "Q66132776",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q66132776",
+     "revision": 2531610725,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q66132776"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:souk-haraj",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Souk Haraj",
+   "localName": null,
+   "categories": [
+    "shopping",
+    "heritage"
+   ],
+   "summary": "A historic covered market under a vaulted hall held up by old granite columns.",
+   "lat": 34.43742,
+   "lon": 35.84611,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": null,
+   "wikidata": "Q139761991",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Souk_Haraj_(Lebanon)"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q139761991",
+     "revision": 2528614860,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q139761991"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:taynal-mosque",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Taynal Mosque",
+   "localName": "مسجد طينال",
+   "categories": [
+    "religious",
+    "architecture"
+   ],
+   "summary": "A fourteenth-century Mamluk mosque with a richly carved black-and-white marble portal.",
+   "lat": 34.4309,
+   "lon": 35.8376,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "Some of the finest Mamluk stonework in Lebanon, at the edge of the old city.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Modest dress is expected inside places of worship."
+    ]
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Taynal Mosque2009a.JPG",
+    "author": "Ankara",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q3906401",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Taynal_Mosque"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3906401",
+     "revision": 2528572943,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3906401"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Taynal Mosque2009a.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Taynal_Mosque2009a.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tripoli:tripoli-citadel",
+   "destinationId": "lb:tripoli",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Citadel of Tripoli",
+   "localName": "قلعة طرابلس",
+   "categories": [
+    "heritage",
+    "photography",
+    "iconic"
+   ],
+   "summary": "A large hilltop fortress over the old city, begun by the Crusaders and rebuilt by the Mamluks and Ottomans.",
+   "lat": 34.4334,
+   "lon": 35.8445,
+   "duration": {
+    "min": 60,
+    "typical": 90,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Citadel of Raymond de Saint-Gilles 2009.jpg",
+    "author": "Peripitus",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.49
+   },
+   "wikidata": "Q49977",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Citadel_of_Tripoli"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q49977",
+     "revision": 2557861030,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q49977"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Citadel of Raymond de Saint-Gilles 2009.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Citadel_of_Raymond_de_Saint-Gilles_2009.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tyre:al-bass-necropolis",
+   "destinationId": "lb:tyre",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Al-Bass necropolis",
+   "localName": "مقبرة صُوْر",
+   "categories": [
+    "heritage",
+    "culture-history"
+   ],
+   "summary": "A Roman and Byzantine necropolis with hundreds of sarcophagi along a paved road and a monumental arch.",
+   "lat": 33.27222,
+   "lon": 35.20972,
+   "duration": {
+    "min": 60,
+    "typical": 75,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Al-Bass Arch Site P1010056.JPG",
+    "author": "Matze187",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q15060274",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Tyre_Necropolis"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q15060274",
+     "revision": 2562913998,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q15060274"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Al-Bass Arch Site P1010056.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Al-Bass_Arch_Site_P1010056.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tyre:al-mina-site",
+   "destinationId": "lb:tyre",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Al Mina archaeological site",
+   "localName": null,
+   "categories": [
+    "heritage",
+    "iconic",
+    "culture-history"
+   ],
+   "summary": "Roman colonnaded streets, baths and mosaic floors on the former island of Tyre, by the sea.",
+   "lat": 33.26917,
+   "lon": 35.19583,
+   "duration": {
+    "min": 60,
+    "typical": 90,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "iconic",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "UNESCO World Heritage Site",
+    "UNESCO World Heritage in Danger"
+   ],
+   "website": null,
+   "image": {
+    "file": "Columns at Al Mina site, Tyre, Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q3991738",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q3991738",
+     "revision": 2575896065,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q3991738"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Columns at Al Mina site, Tyre, Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Columns_at_Al_Mina_site%2C_Tyre%2C_Lebanon.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tyre:tyre-coast-reserve",
+   "destinationId": "lb:tyre",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Tyre Coast Nature Reserve",
+   "localName": "محمية ساحل صور الطبيعية",
+   "categories": [
+    "beaches",
+    "nature",
+    "wildlife"
+   ],
+   "summary": "Sandy beaches and wetlands south of the city, protected as a nesting ground for sea turtles.",
+   "lat": 33.25078,
+   "lon": 35.21275,
+   "duration": {
+    "min": 120,
+    "typical": 180,
+    "max": 300,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [
+    "Ramsar site"
+   ],
+   "website": null,
+   "image": null,
+   "wikidata": "Q22948894",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Tyre_Coast_Nature_Reserve"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q22948894",
+     "revision": 1822499018,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q22948894"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:tyre:tyre-hippodrome",
+   "destinationId": "lb:tyre",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Tyre Hippodrome",
+   "localName": "مضمار سباق الخيل الروماني في صور",
+   "categories": [
+    "heritage"
+   ],
+   "summary": "One of the largest Roman hippodromes known, inside the Al-Bass site.",
+   "lat": 33.26806,
+   "lon": 35.20972,
+   "duration": {
+    "min": 20,
+    "typical": 30,
+    "max": 45,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "الملعب الروماني.jpg",
+    "author": "Ibrahimamirnaeem",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.78
+   },
+   "wikidata": "Q28194835",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Tyre_Hippodrome"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q28194835",
+     "revision": 2002723323,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q28194835"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:الملعب الروماني.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:%D8%A7%D9%84%D9%85%D9%84%D8%B9%D8%A8_%D8%A7%D9%84%D8%B1%D9%88%D9%85%D8%A7%D9%86%D9%8A.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:zahle:anjar",
+   "destinationId": "lb:zahle",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Anjar Umayyad city",
+   "localName": null,
+   "categories": [
+    "heritage",
+    "culture-history",
+    "iconic"
+   ],
+   "summary": "The ruins of an eighth-century Umayyad town, with a grid of streets, palaces and arcades of shops, a World Heritage Site.",
+   "lat": 33.73237,
+   "lon": 35.93352,
+   "duration": {
+    "min": 60,
+    "typical": 75,
+    "max": 120,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Umayyad city of Anjar, March 2017 05.jpg",
+    "author": "Bdx",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.33
+   },
+   "wikidata": "Q123302044",
+   "links": [],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q123302044",
+     "revision": 2577328733,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q123302044"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Umayyad city of Anjar, March 2017 05.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Umayyad_city_of_Anjar%2C_March_2017_05.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:zahle:ksara",
+   "destinationId": "lb:zahle",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Château Ksara",
+   "localName": "شاتو كسارة",
+   "categories": [
+    "food-markets",
+    "culture-history"
+   ],
+   "summary": "Lebanon's oldest winery, founded by Jesuits in 1857, with Roman-era caves used as cellars.",
+   "lat": 33.8261,
+   "lon": 35.8919,
+   "duration": {
+    "min": 45,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "mixed",
+   "priority": "highlight",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": [
+     "Wine tasting is for adults."
+    ]
+   },
+   "heritage": [],
+   "website": "http://www.ksara.com.lb",
+   "image": {
+    "file": "Château Ksara in Beqaa- Zahlé.jpg",
+    "author": "Chateau Ksara",
+    "license": "CC BY-SA 4.0",
+    "ratio": 2.71
+   },
+   "wikidata": "Q1090490",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Ch%C3%A2teau_Ksara"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1090490",
+     "revision": 2421497655,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1090490"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Château Ksara in Beqaa- Zahlé.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_Ksara_in_Beqaa-_Zahl%C3%A9.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:zahle:lake-qaraoun",
+   "destinationId": "lb:zahle",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Lake Qaraoun",
+   "localName": "بحيرة قرعون",
+   "categories": [
+    "nature",
+    "photography"
+   ],
+   "summary": "Lebanon's largest reservoir, on the Litani river in the West Bekaa.",
+   "lat": 33.5725,
+   "lon": 35.6975,
+   "duration": {
+    "min": 30,
+    "typical": 60,
+    "max": 90,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "standard",
+   "hiddenGem": null,
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Qaraoun Lake.jpg",
+    "author": "fouad awada",
+    "license": "Public domain",
+    "ratio": 1.48
+   },
+   "wikidata": "Q2306372",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Lake_Qaraoun"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q2306372",
+     "revision": 2314147853,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q2306372"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Qaraoun Lake.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Qaraoun_Lake.jpg",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "lb:zahle:niha-temples",
+   "destinationId": "lb:zahle",
+   "kind": "site",
+   "parentId": null,
+   "concept": false,
+   "name": "Niha Roman temples",
+   "localName": "نيحا",
+   "categories": [
+    "heritage"
+   ],
+   "summary": "Two Roman temples in a hill village above the Bekaa, north of Zahle.",
+   "lat": 33.89472,
+   "lon": 35.96361,
+   "duration": {
+    "min": 30,
+    "typical": 45,
+    "max": 60,
+    "basis": "editorial"
+   },
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "hiddenGem": {
+    "reason": "Well-kept Roman temples close to Zahle that most Bekaa day trips skip for Baalbek.",
+    "basis": "editorial"
+   },
+   "booking": null,
+   "openingHours": null,
+   "price": null,
+   "seasons": [],
+   "events": [],
+   "suitability": {
+    "stroller": "unknown",
+    "wheelchair": "unknown",
+    "minAge": null,
+    "notes": []
+   },
+   "heritage": [],
+   "website": null,
+   "image": {
+    "file": "Niha Roman Temple.JPG",
+    "author": "Nmaluf",
+    "license": "Public domain",
+    "ratio": 1.33
+   },
+   "wikidata": "Q1989857",
+   "links": [
+    {
+     "label": "Wikipedia",
+     "url": "https://en.wikipedia.org/wiki/Niha%2C_Zahl%C3%A9"
+    }
+   ],
+   "sources": [
+    {
+     "id": "wikidata",
+     "fields": [
+      "name",
+      "localName",
+      "website",
+      "heritage",
+      "lat",
+      "lon"
+     ],
+     "ref": "Q1989857",
+     "revision": 2569524951,
+     "retrieved": "2026-12-07",
+     "url": "https://www.wikidata.org/wiki/Q1989857"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Niha Roman Temple.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Niha_Roman_Temple.JPG",
+     "retrieved": "2026-12-07"
+    },
+    {
+     "id": "wandergrid-editorial",
+     "fields": [
+      "summary",
+      "categories",
+      "duration",
+      "priority",
+      "hiddenGem",
+      "setting",
+      "booking",
+      "suitability.notes"
+     ]
+    }
+   ]
+  }
+ ],
+ "seasons": [
+  {
+   "id": "lb:baalbeck-festival",
+   "kind": "event",
+   "label": "Baalbeck International Festival",
+   "destinationIds": [
+    "lb:baalbek"
+   ],
+   "window": {
+    "type": "annual",
+    "ranges": [
+     {
+      "start": "07-01",
+      "end": "08-31"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "note": "Performances each July and August in the temple precinct; the programme and dates change every year, and some years it has not been held.",
+   "sources": [
+    {
+     "id": "wikipedia",
+     "ref": "Baalbeck International Festival (en.wikipedia, revision 1369940325)",
+     "url": "https://en.wikipedia.org/"
+    }
+   ]
+  },
+  {
+   "id": "lb:beiteddine-festival",
+   "kind": "event",
+   "label": "Beiteddine Festival",
+   "destinationIds": [
+    "lb:deir-el-qamar"
+   ],
+   "window": {
+    "type": "annual",
+    "ranges": [
+     {
+      "start": "06-21",
+      "end": "09-22"
+     }
+    ]
+   },
+   "confidence": "approximate",
+   "note": "The source says only that it is an annual summer festival, so this window is the whole summer; the real dates are a few weeks within it.",
+   "sources": [
+    {
+     "id": "wikipedia",
+     "ref": "Beiteddine Festival (en.wikipedia, revision 1289872742)",
+     "url": "https://en.wikipedia.org/"
+    }
+   ]
+  },
+  {
+   "id": "lb:byblos-festival",
+   "kind": "event",
+   "label": "Byblos International Festival",
+   "destinationIds": [
+    "lb:byblos"
+   ],
+   "window": {
+    "type": "annual",
+    "ranges": [
+     {
+      "start": "07-01",
+      "end": "07-31"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "note": "Held in July since 1998; check the year's programme.",
+   "sources": [
+    {
+     "id": "wikipedia",
+     "ref": "Byblos International Festival (en.wikipedia, revision 1385252526)",
+     "url": "https://en.wikipedia.org/"
+    }
+   ]
+  }
+ ],
+ "climate": [
+  {
+   "destinationId": "lb:baalbek",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.989452,
+    "lon": 36.179775,
+    "elevation": 1158
+   },
+   "months": [
+    {
+     "tmax": 8.1,
+     "tmin": 0.5,
+     "precip": 68,
+     "wetDays": 11.4,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 9.1,
+     "tmin": 0.9,
+     "precip": 63,
+     "wetDays": 10.1,
+     "daylightH": 11
+    },
+    {
+     "tmax": 13.5,
+     "tmin": 4,
+     "precip": 51,
+     "wetDays": 9.2,
+     "daylightH": 12
+    },
+    {
+     "tmax": 18.6,
+     "tmin": 8.2,
+     "precip": 29,
+     "wetDays": 7.1,
+     "daylightH": 13
+    },
+    {
+     "tmax": 23.9,
+     "tmin": 12.8,
+     "precip": 23,
+     "wetDays": 5.5,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 28.8,
+     "tmin": 16.5,
+     "precip": 3,
+     "wetDays": 0.8,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 31.8,
+     "tmin": 19.1,
+     "precip": 1,
+     "wetDays": 0.4,
+     "daylightH": 14.2
+    },
+    {
+     "tmax": 32,
+     "tmin": 19.4,
+     "precip": 2,
+     "wetDays": 0.6,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 28.8,
+     "tmin": 17.3,
+     "precip": 5,
+     "wetDays": 1.6,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 23.6,
+     "tmin": 13.9,
+     "precip": 18,
+     "wetDays": 4.9,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 16.2,
+     "tmin": 7.5,
+     "precip": 34,
+     "wetDays": 6,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 10.7,
+     "tmin": 2.9,
+     "precip": 50,
+     "wetDays": 8.7,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.989452, 36.179775",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:batroun",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 34.27065,
+    "lon": 35.683815,
+    "elevation": 13
+   },
+   "months": [
+    {
+     "tmax": 15.5,
+     "tmin": 10.2,
+     "precip": 133,
+     "wetDays": 14.4,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 16,
+     "tmin": 10.4,
+     "precip": 125,
+     "wetDays": 11.8,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18,
+     "tmin": 12.2,
+     "precip": 98,
+     "wetDays": 10.4,
+     "daylightH": 12
+    },
+    {
+     "tmax": 20.6,
+     "tmin": 14.6,
+     "precip": 43,
+     "wetDays": 6.6,
+     "daylightH": 13.1
+    },
+    {
+     "tmax": 23.8,
+     "tmin": 18,
+     "precip": 23,
+     "wetDays": 3.9,
+     "daylightH": 14
+    },
+    {
+     "tmax": 26.6,
+     "tmin": 21.5,
+     "precip": 3,
+     "wetDays": 1,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 28.7,
+     "tmin": 24,
+     "precip": 1,
+     "wetDays": 0.2,
+     "daylightH": 14.2
+    },
+    {
+     "tmax": 29.3,
+     "tmin": 24.4,
+     "precip": 1,
+     "wetDays": 0.4,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 28.2,
+     "tmin": 22.8,
+     "precip": 8,
+     "wetDays": 1.9,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 26,
+     "tmin": 20.1,
+     "precip": 40,
+     "wetDays": 6.5,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 21.5,
+     "tmin": 15.6,
+     "precip": 80,
+     "wetDays": 8.4,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 17.5,
+     "tmin": 12.1,
+     "precip": 124,
+     "wetDays": 12.1,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 34.27065, 35.683815",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:beirut",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.848858,
+    "lon": 35.529266,
+    "elevation": 73
+   },
+   "months": [
+    {
+     "tmax": 15.5,
+     "tmin": 7.7,
+     "precip": 129,
+     "wetDays": 12.8,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 16.2,
+     "tmin": 7.9,
+     "precip": 127,
+     "wetDays": 11.1,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18.6,
+     "tmin": 9.7,
+     "precip": 97,
+     "wetDays": 9.8,
+     "daylightH": 12
+    },
+    {
+     "tmax": 21.9,
+     "tmin": 12.3,
+     "precip": 46,
+     "wetDays": 6.5,
+     "daylightH": 13
+    },
+    {
+     "tmax": 25.7,
+     "tmin": 16.1,
+     "precip": 20,
+     "wetDays": 3.6,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 28.7,
+     "tmin": 19.5,
+     "precip": 3,
+     "wetDays": 1.1,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 30.7,
+     "tmin": 21.9,
+     "precip": 1,
+     "wetDays": 0.3,
+     "daylightH": 14.1
+    },
+    {
+     "tmax": 31.1,
+     "tmin": 22.5,
+     "precip": 1,
+     "wetDays": 0.3,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 29.8,
+     "tmin": 21,
+     "precip": 6,
+     "wetDays": 1.4,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 27.2,
+     "tmin": 18,
+     "precip": 28,
+     "wetDays": 4.8,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 22.1,
+     "tmin": 13.3,
+     "precip": 66,
+     "wetDays": 7.6,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 17.6,
+     "tmin": 9.6,
+     "precip": 107,
+     "wetDays": 10.5,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.848858, 35.529266",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:bsharri",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 34.27065,
+    "lon": 35.90966,
+    "elevation": 1453
+   },
+   "months": [
+    {
+     "tmax": 7.3,
+     "tmin": -0.2,
+     "precip": 100,
+     "wetDays": 13.3,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 8,
+     "tmin": -0.1,
+     "precip": 94,
+     "wetDays": 12,
+     "daylightH": 11
+    },
+    {
+     "tmax": 11,
+     "tmin": 2.5,
+     "precip": 76,
+     "wetDays": 11.2,
+     "daylightH": 12
+    },
+    {
+     "tmax": 15,
+     "tmin": 6,
+     "precip": 43,
+     "wetDays": 8.5,
+     "daylightH": 13.1
+    },
+    {
+     "tmax": 19.6,
+     "tmin": 10.6,
+     "precip": 27,
+     "wetDays": 5.9,
+     "daylightH": 14
+    },
+    {
+     "tmax": 23.7,
+     "tmin": 14.9,
+     "precip": 4,
+     "wetDays": 1.3,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 26.4,
+     "tmin": 17.7,
+     "precip": 1,
+     "wetDays": 0.2,
+     "daylightH": 14.2
+    },
+    {
+     "tmax": 26.7,
+     "tmin": 17.8,
+     "precip": 2,
+     "wetDays": 0.4,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 24.2,
+     "tmin": 15.5,
+     "precip": 9,
+     "wetDays": 2.4,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 19.8,
+     "tmin": 11.2,
+     "precip": 37,
+     "wetDays": 7.9,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 13.9,
+     "tmin": 5.7,
+     "precip": 63,
+     "wetDays": 8.6,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 9.5,
+     "tmin": 2,
+     "precip": 86,
+     "wetDays": 11.4,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 34.27065, 35.90966",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:byblos",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 34.059753,
+    "lon": 35.6625,
+    "elevation": 37
+   },
+   "months": [
+    {
+     "tmax": 15.2,
+     "tmin": 8,
+     "precip": 147,
+     "wetDays": 14.1,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 15.9,
+     "tmin": 8.5,
+     "precip": 140,
+     "wetDays": 12.4,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18.2,
+     "tmin": 10.3,
+     "precip": 111,
+     "wetDays": 11,
+     "daylightH": 12
+    },
+    {
+     "tmax": 21.5,
+     "tmin": 13.1,
+     "precip": 55,
+     "wetDays": 7.3,
+     "daylightH": 13
+    },
+    {
+     "tmax": 25.3,
+     "tmin": 16.8,
+     "precip": 27,
+     "wetDays": 4.5,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 28.3,
+     "tmin": 20,
+     "precip": 4,
+     "wetDays": 0.8,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 30.4,
+     "tmin": 22.3,
+     "precip": 1,
+     "wetDays": 0.2,
+     "daylightH": 14.2
+    },
+    {
+     "tmax": 30.7,
+     "tmin": 22.7,
+     "precip": 1,
+     "wetDays": 0.4,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 29.3,
+     "tmin": 21.4,
+     "precip": 7,
+     "wetDays": 1.8,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 26.7,
+     "tmin": 18.5,
+     "precip": 37,
+     "wetDays": 6,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 21.6,
+     "tmin": 13.7,
+     "precip": 78,
+     "wetDays": 8.1,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 17.2,
+     "tmin": 10,
+     "precip": 124,
+     "wetDays": 11.5,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 34.059753, 35.6625",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:deir-el-qamar",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.70826,
+    "lon": 35.552795,
+    "elevation": 888
+   },
+   "months": [
+    {
+     "tmax": 10.7,
+     "tmin": 2.2,
+     "precip": 125,
+     "wetDays": 12.9,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 11.5,
+     "tmin": 2.4,
+     "precip": 125,
+     "wetDays": 11.6,
+     "daylightH": 11
+    },
+    {
+     "tmax": 14.4,
+     "tmin": 4.6,
+     "precip": 97,
+     "wetDays": 10,
+     "daylightH": 12
+    },
+    {
+     "tmax": 18.2,
+     "tmin": 7.7,
+     "precip": 49,
+     "wetDays": 6.7,
+     "daylightH": 13
+    },
+    {
+     "tmax": 22.5,
+     "tmin": 11.8,
+     "precip": 21,
+     "wetDays": 3.6,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 26,
+     "tmin": 15.5,
+     "precip": 4,
+     "wetDays": 1.1,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 28.3,
+     "tmin": 18.1,
+     "precip": 1,
+     "wetDays": 0.3,
+     "daylightH": 14.1
+    },
+    {
+     "tmax": 28.6,
+     "tmin": 18.5,
+     "precip": 1,
+     "wetDays": 0.2,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 26.8,
+     "tmin": 16.6,
+     "precip": 6,
+     "wetDays": 1.5,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 23.3,
+     "tmin": 13.1,
+     "precip": 27,
+     "wetDays": 5,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 17.5,
+     "tmin": 7.9,
+     "precip": 66,
+     "wetDays": 7.9,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 12.9,
+     "tmin": 4.1,
+     "precip": 106,
+     "wetDays": 10.5,
+     "daylightH": 10
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.70826, 35.552795",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:jounieh",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.989452,
+    "lon": 35.617977,
+    "elevation": 74
+   },
+   "months": [
+    {
+     "tmax": 14.9,
+     "tmin": 7.9,
+     "precip": 160,
+     "wetDays": 14,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 15.6,
+     "tmin": 8.3,
+     "precip": 155,
+     "wetDays": 11.7,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18,
+     "tmin": 10.1,
+     "precip": 118,
+     "wetDays": 9.6,
+     "daylightH": 12
+    },
+    {
+     "tmax": 21.3,
+     "tmin": 12.9,
+     "precip": 54,
+     "wetDays": 6,
+     "daylightH": 13
+    },
+    {
+     "tmax": 25,
+     "tmin": 16.5,
+     "precip": 23,
+     "wetDays": 3.5,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 28.1,
+     "tmin": 19.8,
+     "precip": 4,
+     "wetDays": 1.1,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 30.1,
+     "tmin": 22,
+     "precip": 1,
+     "wetDays": 0.3,
+     "daylightH": 14.2
+    },
+    {
+     "tmax": 30.5,
+     "tmin": 22.6,
+     "precip": 1,
+     "wetDays": 0.3,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 29.1,
+     "tmin": 21.1,
+     "precip": 7,
+     "wetDays": 1.6,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 26.5,
+     "tmin": 18.3,
+     "precip": 36,
+     "wetDays": 5,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 21.4,
+     "tmin": 13.6,
+     "precip": 84,
+     "wetDays": 7.7,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 17,
+     "tmin": 9.8,
+     "precip": 140,
+     "wetDays": 11.6,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.989452, 35.617977",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:sidon",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.497364,
+    "lon": 35.42079,
+    "elevation": 15
+   },
+   "months": [
+    {
+     "tmax": 15.3,
+     "tmin": 8.6,
+     "precip": 131,
+     "wetDays": 12.7,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 16,
+     "tmin": 8.7,
+     "precip": 128,
+     "wetDays": 11.3,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18.3,
+     "tmin": 10.4,
+     "precip": 99,
+     "wetDays": 9.9,
+     "daylightH": 12
+    },
+    {
+     "tmax": 21.5,
+     "tmin": 13,
+     "precip": 52,
+     "wetDays": 6.4,
+     "daylightH": 13
+    },
+    {
+     "tmax": 25.1,
+     "tmin": 16.6,
+     "precip": 21,
+     "wetDays": 3.5,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 28,
+     "tmin": 19.9,
+     "precip": 4,
+     "wetDays": 1.2,
+     "daylightH": 14.3
+    },
+    {
+     "tmax": 30,
+     "tmin": 22.3,
+     "precip": 1,
+     "wetDays": 0.3,
+     "daylightH": 14.1
+    },
+    {
+     "tmax": 30.5,
+     "tmin": 22.9,
+     "precip": 1,
+     "wetDays": 0.5,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 29.2,
+     "tmin": 21.6,
+     "precip": 6,
+     "wetDays": 1.6,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 26.6,
+     "tmin": 18.7,
+     "precip": 27,
+     "wetDays": 4.7,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 21.7,
+     "tmin": 14.2,
+     "precip": 68,
+     "wetDays": 7.5,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 17.3,
+     "tmin": 10.5,
+     "precip": 108,
+     "wetDays": 9.9,
+     "daylightH": 10
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.497364, 35.42079",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:tripoli",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 34.411247,
+    "lon": 35.88679,
+    "elevation": 15
+   },
+   "months": [
+    {
+     "tmax": 15.4,
+     "tmin": 7.8,
+     "precip": 144,
+     "wetDays": 13.9,
+     "daylightH": 10.1
+    },
+    {
+     "tmax": 16.1,
+     "tmin": 8.1,
+     "precip": 128,
+     "wetDays": 11.5,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18.5,
+     "tmin": 10.1,
+     "precip": 94,
+     "wetDays": 9.3,
+     "daylightH": 12
+    },
+    {
+     "tmax": 21.6,
+     "tmin": 12.9,
+     "precip": 39,
+     "wetDays": 5.8,
+     "daylightH": 13.1
+    },
+    {
+     "tmax": 25.1,
+     "tmin": 17,
+     "precip": 17,
+     "wetDays": 3,
+     "daylightH": 14
+    },
+    {
+     "tmax": 28,
+     "tmin": 20.5,
+     "precip": 2,
+     "wetDays": 0.4,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 30.1,
+     "tmin": 22.5,
+     "precip": 0,
+     "wetDays": 0.1,
+     "daylightH": 14.2
+    },
+    {
+     "tmax": 30.5,
+     "tmin": 23,
+     "precip": 0,
+     "wetDays": 0,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 29.2,
+     "tmin": 21.6,
+     "precip": 7,
+     "wetDays": 1.5,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 26.7,
+     "tmin": 18.5,
+     "precip": 44,
+     "wetDays": 5.7,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 21.7,
+     "tmin": 13.3,
+     "precip": 88,
+     "wetDays": 8.4,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 17.3,
+     "tmin": 9.7,
+     "precip": 140,
+     "wetDays": 12.2,
+     "daylightH": 9.9
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 34.411247, 35.88679",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:tyre",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.216167,
+    "lon": 35.246304,
+    "elevation": 6
+   },
+   "months": [
+    {
+     "tmax": 15.7,
+     "tmin": 10.1,
+     "precip": 185,
+     "wetDays": 13.4,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 16.3,
+     "tmin": 10.2,
+     "precip": 163,
+     "wetDays": 11.3,
+     "daylightH": 11
+    },
+    {
+     "tmax": 18.4,
+     "tmin": 11.7,
+     "precip": 103,
+     "wetDays": 8.7,
+     "daylightH": 12
+    },
+    {
+     "tmax": 21.3,
+     "tmin": 14,
+     "precip": 55,
+     "wetDays": 5.8,
+     "daylightH": 13
+    },
+    {
+     "tmax": 24.5,
+     "tmin": 17.3,
+     "precip": 19,
+     "wetDays": 3.3,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 27.4,
+     "tmin": 20.4,
+     "precip": 5,
+     "wetDays": 1.4,
+     "daylightH": 14.3
+    },
+    {
+     "tmax": 29.6,
+     "tmin": 22.7,
+     "precip": 2,
+     "wetDays": 0.6,
+     "daylightH": 14.1
+    },
+    {
+     "tmax": 30.2,
+     "tmin": 23.4,
+     "precip": 2,
+     "wetDays": 0.4,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 28.9,
+     "tmin": 22.4,
+     "precip": 7,
+     "wetDays": 1.5,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 26.5,
+     "tmin": 19.9,
+     "precip": 37,
+     "wetDays": 4.5,
+     "daylightH": 11.4
+    },
+    {
+     "tmax": 22,
+     "tmin": 15.6,
+     "precip": 103,
+     "wetDays": 7.8,
+     "daylightH": 10.5
+    },
+    {
+     "tmax": 17.7,
+     "tmin": 12,
+     "precip": 167,
+     "wetDays": 11.5,
+     "daylightH": 10
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.216167, 35.246304",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  },
+  {
+   "destinationId": "lb:zahle",
+   "period": "1991-2020",
+   "kind": "reanalysis-normal",
+   "grid": {
+    "lat": 33.778557,
+    "lon": 35.93284,
+    "elevation": 951
+   },
+   "months": [
+    {
+     "tmax": 9.8,
+     "tmin": 0.2,
+     "precip": 87,
+     "wetDays": 11.9,
+     "daylightH": 10.2
+    },
+    {
+     "tmax": 10.9,
+     "tmin": 0.7,
+     "precip": 81,
+     "wetDays": 10.6,
+     "daylightH": 11
+    },
+    {
+     "tmax": 14.6,
+     "tmin": 3.5,
+     "precip": 63,
+     "wetDays": 9.9,
+     "daylightH": 12
+    },
+    {
+     "tmax": 19.2,
+     "tmin": 7.4,
+     "precip": 31,
+     "wetDays": 6.4,
+     "daylightH": 13
+    },
+    {
+     "tmax": 23.9,
+     "tmin": 12,
+     "precip": 19,
+     "wetDays": 4.3,
+     "daylightH": 13.9
+    },
+    {
+     "tmax": 28.1,
+     "tmin": 15.9,
+     "precip": 2,
+     "wetDays": 0.4,
+     "daylightH": 14.4
+    },
+    {
+     "tmax": 30.8,
+     "tmin": 18.4,
+     "precip": 0,
+     "wetDays": 0.1,
+     "daylightH": 14.1
+    },
+    {
+     "tmax": 31.2,
+     "tmin": 18.4,
+     "precip": 1,
+     "wetDays": 0.2,
+     "daylightH": 13.4
+    },
+    {
+     "tmax": 28.9,
+     "tmin": 16.2,
+     "precip": 3,
+     "wetDays": 1,
+     "daylightH": 12.4
+    },
+    {
+     "tmax": 24.5,
+     "tmin": 12.6,
+     "precip": 17,
+     "wetDays": 4,
+     "daylightH": 11.3
+    },
+    {
+     "tmax": 17.5,
+     "tmin": 6.5,
+     "precip": 40,
+     "wetDays": 6.2,
+     "daylightH": 10.4
+    },
+    {
+     "tmax": 12.3,
+     "tmin": 2.4,
+     "precip": 66,
+     "wetDays": 8.9,
+     "daylightH": 10
+    }
+   ],
+   "sources": [
+    {
+     "id": "open-meteo",
+     "ref": "ERA5 via Open-Meteo historical API, 1991-2020, grid 33.778557, 35.93284",
+     "retrieved": "2026-12-07"
+    }
+   ]
+  }
+ ]
+}

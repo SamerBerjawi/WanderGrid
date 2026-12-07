@@ -38,6 +38,8 @@ const sessionUser = (): User | null => {
 const isoOf = (y: number, m: number, d: number) => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
+const TRAVEL_LABEL = { rail: 'By train', road: 'By car' } as const;
+
 export const StudioPlanner: React.FC<{
     draft: StudioDraft;
     onChange: (draft: StudioDraft) => void;
@@ -46,7 +48,9 @@ export const StudioPlanner: React.FC<{
     /** Opens a trip's page (after making it from the plan). */
     onOpenTrip?: (tripId: string) => void;
     packTitle?: string;
-}> = ({ draft, onChange, onBack, onOpenPlace, onOpenTrip, packTitle }) => {
+    /** The pack's ways of travel between stays (a country without trains offers only the car). */
+    travelModes?: ('rail' | 'road')[];
+}> = ({ draft, onChange, onBack, onOpenPlace, onOpenTrip, packTitle, travelModes }) => {
     const brief = draft.brief || {};
     const rules = useLeaveRules();
     const [result, setResult] = useState<PlanResponse | null>(null);
@@ -141,6 +145,9 @@ export const StudioPlanner: React.FC<{
     }, [plan]);
 
     const childAges = (brief.travellers?.childAges || []).join(', ');
+    const modes: ('rail' | 'road')[] = travelModes?.length ? travelModes : ['rail', 'road'];
+    const wanted = brief.travel === 'road' ? 'road' : 'rail';
+    const travel = modes.includes(wanted) ? wanted : modes[0];
 
     return (
         <div className="flex flex-col gap-5">
@@ -183,8 +190,9 @@ export const StudioPlanner: React.FC<{
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="w-full text-xs text-rp-muted sm:w-auto">Between stays</span>
-                    <RpChip selected={brief.travel !== 'road'} onClick={() => setBrief({ ...brief, travel: 'rail' })} className="shrink-0 whitespace-nowrap">By train</RpChip>
-                    <RpChip selected={brief.travel === 'road'} onClick={() => setBrief({ ...brief, travel: 'road' })} className="shrink-0 whitespace-nowrap">By car</RpChip>
+                    {modes.length > 1 ? modes.map(m => (
+                        <RpChip key={m} selected={travel === m} onClick={() => setBrief({ ...brief, travel: m })} className="shrink-0 whitespace-nowrap">{TRAVEL_LABEL[m]}</RpChip>
+                    )) : <span className="text-sm text-rp-ink">{TRAVEL_LABEL[travel]}<span className="text-rp-muted"> (the only way this pack plans)</span></span>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <span className="w-full text-xs text-rp-muted sm:w-auto">Travelling with</span>

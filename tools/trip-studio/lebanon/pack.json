@@ -1,0 +1,18 @@
+{
+  "id": "lb",
+  "version": "2026.12.07",
+  "title": "Lebanon",
+  "description": "Eleven destinations across the small country (Beirut, Jounieh and Jeita, Byblos, Batroun, Tripoli, Bsharri and the Qadisha Valley, Baalbek, Zahle and the Bekaa, Deir el Qamar and the Chouf, Sidon, Tyre), with sourced sites, summer festivals and climate normals. Partial coverage. Travel advice for Lebanon changes often, especially for the south and the Bekaa: check your government's advice before you go.",
+  "countries": ["LB"],
+  "travel": ["road"],
+  "build": { "countryCode": "LB", "timezone": "Asia/Beirut", "localLabel": "ar" },
+  "coverage": "partial",
+  "sources": [
+    { "id": "wikidata", "name": "Wikidata", "url": "https://www.wikidata.org/", "license": "CC0-1.0", "attribution": null, "retrieved": "2026-12-07" },
+    { "id": "commons", "name": "Wikimedia Commons", "url": "https://commons.wikimedia.org/", "license": "facts-only", "attribution": "Each image is credited to its author under its own licence, shown with the image.", "retrieved": "2026-12-07" },
+    { "id": "wikipedia", "name": "English Wikipedia (dates of festivals)", "url": "https://en.wikipedia.org/", "license": "facts-only", "attribution": null, "retrieved": "2026-12-07" },
+    { "id": "osm", "name": "OpenStreetMap (opening_hours tags, via the QLever OSM endpoint)", "url": "https://www.openstreetmap.org/", "license": "ODbL-1.0", "attribution": "© OpenStreetMap contributors", "retrieved": "2026-12-07" },
+    { "id": "open-meteo", "name": "Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020", "url": "https://open-meteo.com/en/docs/historical-weather-api", "license": "CC-BY-4.0", "attribution": "Weather data by Open-Meteo.com", "retrieved": "2026-12-07" },
+    { "id": "wandergrid-editorial", "name": "WanderGrid editorial overlay", "url": "https://github.com/SamerBerjawi/WanderGrid/blob/main/tools/trip-studio/lebanon/curated.json", "license": "editorial", "attribution": "Descriptions, categories, durations and stay lengths are WanderGrid estimates.", "retrieved": "2026-12-07" }
+  ]
+}

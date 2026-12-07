@@ -150,5 +150,5 @@ export async function localPlan(body: { packId: string }): Promise<PlanResponse>
     if (!installed()[body.packId]) throw new Error('Pack not installed');
     const doc = await loadPack(body.packId);
     if (!doc) throw new Error('Pack not installed');
-    return { ...planResponse(body, { destinations: doc.destinations, places: doc.places, seasons: doc.seasons || [], climate: doc.climate || [] }, { year: thisYear() }), pack: { id: doc.pack.id, version: doc.pack.version } };
+    return { ...planResponse(body, { destinations: doc.destinations, places: doc.places, seasons: doc.seasons || [], climate: doc.climate || [] }, { year: thisYear(), travelModes: doc.pack.travel }), pack: { id: doc.pack.id, version: doc.pack.version } };
 }

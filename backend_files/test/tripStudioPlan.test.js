@@ -150,3 +150,10 @@ test('a leg is your time, else routed, else a straight line, and says which', ()
     const own = plan.legEstimate(a, b, { routes, travel: 'rail', own: new Map([[plan.pairKey('b', 'a'), { hours: 2.2 }]]) });
     assert.deepEqual([own.basis, own.hours], ['own', 2.25]);
 });
+
+test('a pack without trains plans by car whatever the brief asks', () => {
+    const body = { brief: { start: '2027-01-02', nights: 4, travel: 'rail' }, destinations: [{ id: 'tp:harbour', nights: 4 }], items: [] };
+    assert.equal(plan.planResponse(body, catalog(), { year: 2027 }).input.brief.travel, 'rail');
+    assert.equal(plan.planResponse(body, catalog(), { year: 2027, travelModes: ['road'] }).input.brief.travel, 'road');
+    assert.equal(plan.planResponse({ ...body, brief: { ...body.brief, travel: 'road' } }, catalog(), { year: 2027, travelModes: ['rail', 'road'] }).input.brief.travel, 'road');
+});
