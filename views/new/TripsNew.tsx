@@ -120,6 +120,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick }) => 
     const online = useOnline();
     const [packsOpen, setPacksOpen] = useState(false);
     const [packTripId, setPackTripId] = useState<string | null>(null);
+    const savedTrip = packTripId ? getPack(memberId, packTripId)?.trip : undefined;
     // A saved copy of a trip that is now different follows it, while there is a connection to read the change from.
     useEffect(() => { if (online && data.trips.length) syncPacks(memberId, data.trips); }, [memberId, online, data.trips]);
     const planner = useLeavePlanner(data.trips, data.users, data.entitlements);
@@ -495,8 +496,8 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick }) => 
                     })}
                     onRemove={id => { removePack(memberId, id); toast.info('Removed from this device'); }}
                 />
-                <TripDetailsModal
-                    trip={packTripId ? getPack(memberId, packTripId)?.trip ?? null : null}
+                {savedTrip && <TripDetailsModal
+                    trip={savedTrip}
                     origin={null}
                     users={data.users}
                     readOnly
@@ -504,7 +505,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick }) => 
                     onEdit={() => undefined}
                     onOpenTrip={() => undefined}
                     onMove={() => undefined}
-                />
+                />}
             </>
             <LeavePlanSheet
                 trip={leaveTrip}
