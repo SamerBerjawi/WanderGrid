@@ -1,23 +1,48 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { resolveCountryCode, countryId, mergeCountryRecords, excludedCountryCodes, ukNationsFromCities, isUKConstituent, normalizeCountryCode } from '../services/countryRegistry';
 import { affectsCollections } from './useWanderSync';
 import { dataService } from '../services/mockDb';
 import { runAfterFirstPaint, mapWithConcurrency } from '../services/utils';
-import { Trip, VisitedItem, CountryResidenceStatus, getResidenceStatuses } from '../types';
+import { Trip, TripClassification, User, VisitedItem, CountryResidenceStatus, getResidenceStatuses } from '../types';
 import type { MapAppearanceSettings } from '../types/mapAppearance';
 import { isPastTrip, todayISO } from '../utils/tripsModel';
-import { getCoordinates, getCoordinatesSync, airportRow, calculateDistance, farFromTrip, formatProperLocationName, refineUKCountry } from '../services/geocoding';
+import { getCoordinates, getCoordinatesSync, airportRow, farFromTrip, formatProperLocationName, refineUKCountry } from '../services/geocoding';
 import { getPhysicalRunways } from '../services/airportRunwayDataset';
-import { resolveLegEnd } from '../utils/mapPoints';
-import { countScratchCountries, isLayoverOnly, scratchToggles } from '../components/new/map/mapScratch';
+import { isFiniteCoordinate, resolveLegEnd, resolveNonFlightLegEnd } from '../utils/mapPoints';
+import { isLayoverOnly, scratchToggles } from '../components/new/map/mapScratch';
 import { isFlightLeg } from '../utils/legMode';
 import { useCountryIndex } from './useReplaySettings';
-import { collectTripCountries, filterTripsForMap } from '../utils/mapFilters';
+import {
+    collectFilterFacets,
+    collectTripCountries,
+    countActiveFilters,
+    countFilterStats,
+    filterTripsForMap,
+    yearOfIso,
+    type CabinFilterValue,
+    type FilterLegMode,
+    type MapFilterScope,
+    type ProvenanceFilterValue,
+    type TravelSeason,
+} from '../utils/mapFilters';
+import { computeMapMetrics } from '../utils/mapMetrics';
 
 export type ScratchAppearanceFilters = Pick<
     MapAppearanceSettings,
     'showLivedCountries' | 'showVisitedCountries' | 'showLayoverCountries' | 'showWishlistCountries'
 >;
+
+export interface ScratchCityPin {
+    id: string;
+    name: string;
+    lat: number;
+    lng: number;
+    countryCode?: string;
+    statuses: CountryResidenceStatus[];
+    tripIds: string[];
+    source: 'atlas' | 'trip' | 'both';
+    coLocated?: Array<{ id: string; name: string; source: 'atlas' | 'trip'; countryCode?: string }>;
+}
 
 const geoIsoOf = (raw?: string | null): string => {
     const key = (raw || '').trim().toUpperCase();
@@ -45,7 +70,7 @@ export interface ScratchCountryData {
     visitedCountryCodes: string[];
     countryStatusMap: Record<string, CountryResidenceStatus[] | CountryResidenceStatus>;
     countryStatusesByCode: Record<string, CountryResidenceStatus[]>;
-    visitedPlaces: { lat: number; lng: number; name: string }[];
+    visitedPlaces: ScratchCityPin[];
 }
 
 /**
@@ -61,7 +86,51 @@ export const deriveScratchCountryData = (
     const countrySet = new Set<string>();
     const statusMap: Record<string, CountryResidenceStatus[] | CountryResidenceStatus> = {};
     const statusByCode: Record<string, CountryResidenceStatus[]> = {};
-    const placeMap = new Map<string, { lat: number; lng: number; name: string }>();
+    const placeMap = new Map<string, ScratchCityPin>();
+
+    const addPin = (entry: {
+        id: string;
+        name: string;
+        lat: number;
+        lng: number;
+        countryCode?: string;
+        statuses?: CountryResidenceStatus[];
+        tripId?: string;
+        source: 'atlas' | 'trip';
+    }) => {
+        if (!isFiniteCoordinate(entry.lat, entry.lng)) return;
+        const bucket = `${entry.lat.toFixed(3)},${entry.lng.toFixed(3)}`;
+        const existing = placeMap.get(bucket);
+        if (!existing) {
+            placeMap.set(bucket, {
+                id: entry.id,
+                name: entry.name,
+                lat: entry.lat,
+                lng: entry.lng,
+                countryCode: entry.countryCode,
+                statuses: entry.statuses ? [...entry.statuses] : [],
+                tripIds: entry.tripId ? [entry.tripId] : [],
+                source: entry.source,
+            });
+            return;
+        }
+        if (existing.source !== entry.source) existing.source = 'both';
+        if (entry.countryCode && !existing.countryCode) existing.countryCode = entry.countryCode;
+        if (entry.statuses?.length) {
+            existing.statuses = Array.from(new Set([...existing.statuses, ...entry.statuses]));
+        }
+        if (entry.tripId && !existing.tripIds.includes(entry.tripId)) {
+            existing.tripIds.push(entry.tripId);
+        }
+        const sameName = existing.name.toLowerCase() === entry.name.toLowerCase();
+        if (!sameName) {
+            const co = existing.coLocated ?? [];
+            if (!co.some(c => c.id === entry.id || c.name.toLowerCase() === entry.name.toLowerCase())) {
+                co.push({ id: entry.id, name: entry.name, source: entry.source, countryCode: entry.countryCode });
+                existing.coLocated = co;
+            }
+        }
+    };
 
     const excludedCodes = excludedCountryCodes(visited);
     const ukNations = ukNationsFromCities(visited, n => refineUKCountry(n, 'United Kingdom', 'GB').countryCode);
@@ -87,21 +156,27 @@ export const deriveScratchCountryData = (
     cityRecords.forEach(item => {
         const statuses = getResidenceStatuses(item);
         const hasVisited = statuses.some(s => s === 'visited' || s === 'lived_current' || s === 'lived_past');
-        if (hasVisited && item.countryCode) {
+        let resolvedCountry: string | undefined;
+        if (item.countryCode) {
             let cityCountry = normalizeCountryCode(item.countryCode);
             if (cityCountry === 'GB') {
                 const refined = normalizeCountryCode(refineUKCountry(item.name || '', 'United Kingdom', 'GB').countryCode);
                 if (refined) cityCountry = refined;
             }
-            if (cityCountry && cityCountry !== 'XX' && !excludedCodes.has(cityCountry)) {
-                countrySet.add(cityCountry);
+            if (cityCountry && cityCountry !== 'XX') resolvedCountry = cityCountry;
+            if (hasVisited && resolvedCountry && !excludedCodes.has(resolvedCountry)) {
+                countrySet.add(resolvedCountry);
             }
         }
-        if (item.type === 'city' && item.lat && item.lng) {
-            placeMap.set(`${item.lat.toFixed(3)},${item.lng.toFixed(3)}`, {
-                lat: item.lat,
-                lng: item.lng,
+        if (item.type === 'city' && isFiniteCoordinate(item.lat, item.lng)) {
+            addPin({
+                id: `atlas:${item.id || `${item.name.toLowerCase()}@${item.lat!.toFixed(3)},${item.lng!.toFixed(3)}`}`,
                 name: formatProperLocationName(item.name),
+                lat: item.lat!,
+                lng: item.lng!,
+                countryCode: resolvedCountry,
+                statuses,
+                source: 'atlas',
             });
         }
     });
@@ -110,7 +185,6 @@ export const deriveScratchCountryData = (
     const layoverCandidateCountries = new Set<string>();
     const activeVisitedTrips = (trips || []).filter(trip => isTripVisitedByToday(trip, today));
 
-    // Track explicit layover flight landings so a connecting unassigned flight from that same airport isn't treated as a destination stay.
     const explicitLayoverArrivals = new Set<string>();
     activeVisitedTrips.forEach(trip => {
         (trip.transports || []).forEach(tr => {
@@ -180,18 +254,26 @@ export const deriveScratchCountryData = (
                 destinationCountries.add(destIso);
             }
 
-            if (tr.originLat && tr.originLng && tr.origin) {
-                placeMap.set(`${tr.originLat.toFixed(3)},${tr.originLng.toFixed(3)}`, {
-                    lat: tr.originLat,
-                    lng: tr.originLng,
+            if (isFiniteCoordinate(tr.originLat, tr.originLng) && tr.origin) {
+                addPin({
+                    id: `trip-place:${tr.origin.trim().toLowerCase()}@${tr.originLat!.toFixed(3)},${tr.originLng!.toFixed(3)}`,
                     name: formatProperLocationName(tr.origin),
+                    lat: tr.originLat!,
+                    lng: tr.originLng!,
+                    countryCode: originIso || undefined,
+                    tripId: trip.id,
+                    source: 'trip',
                 });
             }
-            if (tr.destLat && tr.destLng && tr.destination) {
-                placeMap.set(`${tr.destLat.toFixed(3)},${tr.destLng.toFixed(3)}`, {
-                    lat: tr.destLat,
-                    lng: tr.destLng,
+            if (isFiniteCoordinate(tr.destLat, tr.destLng) && tr.destination) {
+                addPin({
+                    id: `trip-place:${tr.destination.trim().toLowerCase()}@${tr.destLat!.toFixed(3)},${tr.destLng!.toFixed(3)}`,
                     name: formatProperLocationName(tr.destination),
+                    lat: tr.destLat!,
+                    lng: tr.destLng!,
+                    countryCode: destIso || undefined,
+                    tripId: trip.id,
+                    source: 'trip',
                 });
             }
         });
@@ -206,7 +288,6 @@ export const deriveScratchCountryData = (
         if (!excludedCodes.has(code)) countrySet.add(code);
     });
 
-    // Auto-detect layover-only countries: in layoverCandidateCountries, but NEVER stayed as a destination.
     layoverCandidateCountries.forEach(code => {
         if (!destinationCountries.has(code) && !excludedCodes.has(code) && !statusByCode[code]) {
             statusMap[code] = 'layover';
@@ -214,7 +295,6 @@ export const deriveScratchCountryData = (
         }
     });
 
-    // Run after layover auto-detection so a layover-only country (even with a tracked city in it) is never counted as visited.
     Object.entries(statusByCode).forEach(([key, value]) => {
         if (isLayoverOnly(value)) countrySet.delete(key);
     });
@@ -236,43 +316,79 @@ export const deriveScratchCountryData = (
     };
 };
 
-/**
- * Data loading for the Expedition Map (trips + flights + road trips with resolved coordinates, visited
- * countries, filters and per-mode metrics). Copied from views/ExpeditionMapView.tsx for the Golden Hour map.
- */
-
-const GEO_CONCURRENCY_LIMIT = 6;
-const COORD_CACHE_KEY = 'wandergrid_coord_cache_v2';
+const GEO_CONCURRENCY_LIMIT = 4;
+const COORD_CACHE_KEY_PREFIX = 'wandergrid_coord_cache_v2';
 const LEGACY_COORD_CACHE_KEY = 'wandergrid_coord_cache';
-let coordCache: Map<string, { lat: number, lng: number }> | null = null;
+let coordCache: Map<string, { lat: number; lng: number }> | null = null;
+let coordCacheOwner: string | null = null;
 
-const getCoordCache = () => {
-    if (coordCache) return coordCache;
+export const activeSessionUserId = (): string => {
     try {
-        localStorage.removeItem(LEGACY_COORD_CACHE_KEY);
-        const stored = localStorage.getItem(COORD_CACHE_KEY);
-        coordCache = stored ? new Map(JSON.parse(stored)) : new Map();
+        if (typeof localStorage === 'undefined') return 'anon';
+        const raw = localStorage.getItem('wandergrid_session_user');
+        if (!raw) return 'anon';
+        const parsed = JSON.parse(raw);
+        return typeof parsed?.id === 'string' && parsed.id ? parsed.id : 'anon';
+    } catch {
+        return 'anon';
+    }
+};
+
+export const getCoordCache = (userId = activeSessionUserId()) => {
+    if (coordCache && coordCacheOwner === userId) return coordCache;
+    coordCacheOwner = userId;
+    try {
+        if (typeof localStorage !== 'undefined') {
+            localStorage.removeItem(LEGACY_COORD_CACHE_KEY);
+            const stored = localStorage.getItem(`${COORD_CACHE_KEY_PREFIX}:${userId}`);
+            coordCache = stored ? new Map(JSON.parse(stored)) : new Map();
+        } else {
+            coordCache = new Map();
+        }
     } catch {
         coordCache = new Map();
     }
     return coordCache!;
 };
 
-const saveCoordCache = (cache: Map<string, { lat: number, lng: number }>) => {
+const saveCoordCache = (cache: Map<string, { lat: number; lng: number }>, userId = activeSessionUserId()) => {
     try {
-        localStorage.setItem(COORD_CACHE_KEY, JSON.stringify(Array.from(cache.entries())));
+        if (typeof localStorage !== 'undefined') {
+            localStorage.setItem(`${COORD_CACHE_KEY_PREFIX}:${userId}`, JSON.stringify(Array.from(cache.entries())));
+        }
     } catch (e) {
-        console.warn("Failed to save coord cache", e);
+        console.warn('Failed to save coord cache', e);
     }
+};
+
+export const __resetCoordCacheForTest = () => {
+    coordCache = null;
+    coordCacheOwner = null;
+};
+
+const sanitizeMapError = (err: unknown): string => {
+    if (err instanceof Error && /network|fetch|timeout|abort|offline/i.test(err.message)) {
+        return 'Could not reach the server. Check your connection and try again.';
+    }
+    return 'Could not load map data right now. Please try again.';
 };
 
 export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilters) => {
     const [trips, setTrips] = useState<Trip[]>([]);
-    const [, setLoading] = useState(true);
+    const [users, setUsers] = useState<User[]>([]);
+    const tripsRef = useRef<Trip[]>([]);
+    tripsRef.current = trips;
+
+    const [loading, setLoading] = useState(true);
+    const [enriching, setEnriching] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [isStale, setIsStale] = useState(false);
+
     const [visitedCountryCodes, setVisitedCountryCodes] = useState<string[]>([]);
     const [countryStatusMap, setCountryStatusMap] = useState<Record<string, CountryResidenceStatus[] | CountryResidenceStatus>>({});
     const [countryStatusesByCode, setCountryStatusesByCode] = useState<Record<string, CountryResidenceStatus[]>>({});
-    const [visitedPlaces, setVisitedPlaces] = useState<{ lat: number; lng: number; name: string }[]>([]);
+    const [visitedPlaces, setVisitedPlaces] = useState<ScratchCityPin[]>([]);
+    const [visitedItems, setVisitedItems] = useState<VisitedItem[]>([]);
     const [refreshTrigger, setRefreshTrigger] = useState(0);
 
     // Filters
@@ -283,7 +399,19 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
     const [arrFilter, setArrFilter] = useState<string[]>([]);
     const [dateFrom, setDateFrom] = useState<string>('');
     const [dateTo, setDateTo] = useState<string>('');
-    const handleClearFilters = () => {
+    const [filterScope, setFilterScope] = useState<MapFilterScope>('matching_legs');
+    const [modeFilter, setModeFilter] = useState<FilterLegMode[]>([]);
+    const [seasonFilter, setSeasonFilter] = useState<TravelSeason[]>([]);
+    const [providerFilter, setProviderFilter] = useState<string[]>([]);
+    const [cabinFilter, setCabinFilter] = useState<CabinFilterValue[]>([]);
+    const [classificationFilter, setClassificationFilter] = useState<TripClassification[]>([]);
+    const [memberFilter, setMemberFilter] = useState<string[]>([]);
+    const [memberMatch, setMemberMatch] = useState<'any' | 'all'>('any');
+    const [minDistanceKm, setMinDistanceKm] = useState<number | null>(null);
+    const [maxDistanceKm, setMaxDistanceKm] = useState<number | null>(null);
+    const [provenanceFilter, setProvenanceFilter] = useState<ProvenanceFilterValue[]>([]);
+
+    const handleClearFilters = useCallback(() => {
         setStatusFilter('all');
         setYearFilter('all');
         setCountryFilter([]);
@@ -291,21 +419,57 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
         setArrFilter([]);
         setDateFrom('');
         setDateTo('');
-    };
+        setFilterScope('matching_legs');
+        setModeFilter([]);
+        setSeasonFilter([]);
+        setProviderFilter([]);
+        setCabinFilter([]);
+        setClassificationFilter([]);
+        setMemberFilter([]);
+        setMemberMatch('any');
+        setMinDistanceKm(null);
+        setMaxDistanceKm(null);
+        setProvenanceFilter([]);
+    }, []);
 
-    const activeFilterCount =
-        (statusFilter !== 'all' ? 1 : 0) +
-        (yearFilter !== 'all' ? 1 : 0) +
-        (countryFilter.length > 0 ? 1 : 0) +
-        (depFilter.length > 0 ? 1 : 0) +
-        (arrFilter.length > 0 ? 1 : 0) +
-        (dateFrom || dateTo ? 1 : 0);
+    const activeFilterCount = useMemo(
+        () => countActiveFilters({
+            statusFilter,
+            yearFilter,
+            countryFilter,
+            depFilter,
+            arrFilter,
+            dateFrom,
+            dateTo,
+            filterScope,
+            modeFilter,
+            seasonFilter,
+            providerFilter,
+            cabinFilter,
+            classificationFilter,
+            memberFilter,
+            memberMatch,
+            minDistanceKm,
+            maxDistanceKm,
+            provenanceFilter,
+        }),
+        [
+            statusFilter, yearFilter, countryFilter, depFilter, arrFilter, dateFrom, dateTo, filterScope,
+            modeFilter, seasonFilter, providerFilter, cabinFilter, classificationFilter, memberFilter, memberMatch,
+            minDistanceKm, maxDistanceKm, provenanceFilter,
+        ]
+    );
 
     const countryIndex = useCountryIndex(trips.length > 0);
+    const loadSeqRef = useRef(0);
+    const selfWritingVisitedRef = useRef(false);
 
-    const handleRefresh = () => {
+    const handleRefresh = useCallback(() => {
         setLoading(true);
+        setError(null);
+        const userId = activeSessionUserId();
         try {
+            localStorage.removeItem(`${COORD_CACHE_KEY_PREFIX}:${userId}`);
             localStorage.removeItem('wandergrid_coord_cache_v2');
             localStorage.removeItem('wandergrid_coord_cache');
             localStorage.removeItem('wandergrid_geo_cache_v5');
@@ -314,24 +478,32 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
             localStorage.removeItem('wandergrid_geo_cache_v2');
             localStorage.removeItem('wandergrid_geo_cache_v1');
             localStorage.removeItem('wandergrid_place_registry_v2');
-            if (coordCache) {
-                coordCache.clear();
-            }
+            if (coordCache) coordCache.clear();
         } catch (e) {
             console.warn(e);
         }
         setRefreshTrigger(prev => prev + 1);
-    };
-    // Load Data
+    }, []);
+
+    // Load and enrich trips/flights/roadTrips with stale-request protection and bounded concurrency (MAP-07, MAP-12)
     useEffect(() => {
+        const seq = ++loadSeqRef.current;
+        let alive = true;
+        const userId = activeSessionUserId();
+
         setLoading(true);
+        setError(null);
+
         Promise.all([
             dataService.getTrips(),
             dataService.getFlights(),
-            dataService.getRoadTrips()
-        ]).then(([loadedTrips, loadedFlights, loadedRoadTrips]) => {
-            const coordCache = getCoordCache();
+            dataService.getRoadTrips(),
+            dataService.getUsers().catch(() => [] as User[]),
+        ]).then(([loadedTrips, loadedFlights, loadedRoadTrips, loadedUsers]) => {
+            if (!alive || seq !== loadSeqRef.current) return;
+            setUsers(Array.isArray(loadedUsers) ? loadedUsers : []);
 
+            const cache = getCoordCache(userId);
             const flightIds = new Set((loadedFlights || []).map(f => f.id));
             const combinedFlights = [...(loadedFlights || [])];
             (loadedRoadTrips || []).forEach(rt => {
@@ -349,27 +521,22 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                 if (/^[A-Z]{3}$/.test(clean)) {
                     const syncRes = getCoordinatesSync(clean);
                     if (syncRes) {
-                        coordCache.set(clean, { lat: syncRes.lat, lng: syncRes.lng });
+                        cache.set(clean, { lat: syncRes.lat, lng: syncRes.lng });
                         return { lat: syncRes.lat, lng: syncRes.lng };
                     }
                 }
-                const cached = coordCache.get(clean) || coordCache.get(uppercaseLoc);
+                const cached = cache.get(clean) || cache.get(uppercaseLoc);
                 if (cached) return { lat: cached.lat, lng: cached.lng };
 
                 const syncRes = getCoordinatesSync(clean);
                 if (syncRes) {
-                    coordCache.set(clean, { lat: syncRes.lat, lng: syncRes.lng });
+                    cache.set(clean, { lat: syncRes.lat, lng: syncRes.lng });
                     return { lat: syncRes.lat, lng: syncRes.lng };
                 }
                 return null;
             };
 
             type Near = { lat: number; lng: number } | undefined;
-            /**
-             * A ground or sea leg is looked up near its trip (`near`, the trip's own location): a stored end far from
-             * it may be a namesake found before ("Airport hotel" in the Algarve for a Basque trip), and gives way to a
-             * match near the trip when there is one.
-             */
             const nearTrip = (tr: any, near: Near) => {
                 if (!near || isFlightLeg(tr)) return { leg: tr, lookup: getCoordinatesSync };
                 const bias = { lat: near.lat, lon: near.lng };
@@ -388,8 +555,11 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                     };
                     if (enriched.origin) {
                         const key = isFlight && /^[A-Za-z]{3}$/.test(enriched.origin.trim()) ? enriched.origin.trim().toUpperCase() : enriched.origin;
-                        const c = enriched.originLat && enriched.originLng
-                            ? resolveLegEnd(key, enriched.originLat, enriched.originLng, lookup)
+                        const hasOrigin = isFiniteCoordinate(enriched.originLat, enriched.originLng);
+                        const c = hasOrigin
+                            ? (isFlight
+                                ? resolveLegEnd(key, enriched.originLat, enriched.originLng, lookup)
+                                : resolveNonFlightLegEnd(key, enriched.originLat, enriched.originLng, lookup))
                             : (() => { const hit = findSync(key); return hit ? [hit.lng, hit.lat] as [number, number] : null; })();
                         if (c) {
                             enriched.originLng = c[0];
@@ -398,8 +568,11 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                     }
                     if (enriched.destination) {
                         const key = isFlight && /^[A-Za-z]{3}$/.test(enriched.destination.trim()) ? enriched.destination.trim().toUpperCase() : enriched.destination;
-                        const c = enriched.destLat && enriched.destLng
-                            ? resolveLegEnd(key, enriched.destLat, enriched.destLng, lookup)
+                        const hasDest = isFiniteCoordinate(enriched.destLat, enriched.destLng);
+                        const c = hasDest
+                            ? (isFlight
+                                ? resolveLegEnd(key, enriched.destLat, enriched.destLng, lookup)
+                                : resolveNonFlightLegEnd(key, enriched.destLat, enriched.destLng, lookup))
                             : (() => { const hit = findSync(key); return hit ? [hit.lng, hit.lat] as [number, number] : null; })();
                         if (c) {
                             enriched.destLng = c[0];
@@ -410,46 +583,43 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                 });
             };
 
-            const flightsByTripIdMap = new Map<string, any[]>();
-            (loadedFlightsCombined || []).forEach(f => {
-                const tId = f.tripId;
-                if (tId && tId !== 'unassigned') {
-                    if (!flightsByTripIdMap.has(tId)) {
-                        flightsByTripIdMap.set(tId, []);
-                    }
-                    flightsByTripIdMap.get(tId)!.push(f);
-                }
-            });
-
-            const initialTrips = (loadedTrips || []).map(t => {
-                const assignedFlights = flightsByTripIdMap.get(t.id) || [];
-                const existingTransports = t.transports || [];
-                const mergedTransports = [...existingTransports];
-
-                assignedFlights.forEach(af => {
-                    const isDup = existingTransports.some(et =>
-                        (et.id && et.id === af.id) ||
-                        (et.identifier === af.identifier && et.departureDate === af.departureDate && et.origin === af.origin)
-                    );
-                    if (!isDup) {
-                        mergedTransports.push(af);
+            const mergeAssignedFlights = (baseTrips: Trip[], flightsList: any[], syncOnly: boolean) => {
+                const flightsByTripIdMap = new Map<string, any[]>();
+                (flightsList || []).forEach(f => {
+                    const tId = f.tripId;
+                    if (tId && tId !== 'unassigned') {
+                        const list = flightsByTripIdMap.get(tId);
+                        if (list) list.push(f);
+                        else flightsByTripIdMap.set(tId, [f]);
                     }
                 });
 
-                return {
-                    ...t,
-                    transports: processTransportsSync(mergedTransports, t.coordinates)
-                };
-            });
+                return (baseTrips || []).map(t => {
+                    const assignedFlights = flightsByTripIdMap.get(t.id) || [];
+                    const existingTransports = t.transports || [];
+                    const mergedTransports = [...existingTransports];
 
-            const initialFlights = processTransportsSync(loadedFlightsCombined || []);
+                    assignedFlights.forEach(af => {
+                        const isDup = existingTransports.some(et =>
+                            (Boolean(et.id) && et.id === af.id) ||
+                            (Boolean(et.identifier) && et.identifier === af.identifier && et.departureDate === af.departureDate && et.origin === af.origin)
+                        );
+                        if (!isDup) mergedTransports.push(af);
+                    });
+
+                    return {
+                        ...t,
+                        transports: syncOnly ? processTransportsSync(mergedTransports, t.coordinates) : mergedTransports,
+                    };
+                });
+            };
 
             const makeSyntheticTrips = (flightsList: any[]) => {
                 const unassignedFlights = (flightsList || []).filter(f => !f.tripId || f.tripId === 'unassigned');
                 return unassignedFlights.map((flight) => {
                     const date = flight.departureDate || '';
-                    const todayStr = new Date().toISOString().split('T')[0];
-                    const isPast = date < todayStr;
+                    const todayStr = todayISO();
+                    const isPast = Boolean(date && date < todayStr);
                     const isFlightMode = isFlightLeg(flight);
 
                     return {
@@ -464,157 +634,215 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                         participants: [],
                         transports: [{
                             ...flight,
-                            mode: flight.mode || 'Flight'
+                            mode: flight.mode || 'Flight',
                         }],
                         privacy: 'Public' as const,
                     };
                 });
             };
 
+            const initialTrips = mergeAssignedFlights(loadedTrips || [], loadedFlightsCombined, true);
+            const initialFlights = processTransportsSync(loadedFlightsCombined || []);
+
             setTrips([...initialTrips, ...makeSyntheticTrips(initialFlights)]);
             setLoading(false);
+            setIsStale(false);
+            setEnriching(true);
 
             runAfterFirstPaint(async () => {
-                const allLegs = [
-                    ...(loadedFlightsCombined || []),
-                    ...(loadedTrips || []).flatMap(t => t.transports || []),
-                ];
-                const needsRunways = allLegs.some(tr => {
-                    if (!isFlightLeg(tr)) return false;
-                    return [tr.origin, tr.destination].some(end => {
-                        const code = (end || '').trim().toUpperCase();
-                        return /^[A-Z]{3}$/.test(code) && !airportRow(code);
+                if (!alive || seq !== loadSeqRef.current) return;
+                try {
+                    const allLegs = [
+                        ...(loadedFlightsCombined || []),
+                        ...(loadedTrips || []).flatMap(t => t.transports || []),
+                    ];
+                    const needsRunways = allLegs.some(tr => {
+                        if (!isFlightLeg(tr)) return false;
+                        return [tr.origin, tr.destination].some(end => {
+                            const code = (end || '').trim().toUpperCase();
+                            return /^[A-Z]{3}$/.test(code) && !airportRow(code);
+                        });
                     });
-                });
-                if (needsRunways) {
-                    await getPhysicalRunways().catch(() => null);
-                }
+                    if (needsRunways) {
+                        await getPhysicalRunways().catch(() => null);
+                    }
+                    if (!alive || seq !== loadSeqRef.current) return;
 
-                let coordsDirty = false;
+                    let coordsDirty = false;
+                    const inFlightCoords = new Map<string, Promise<{ lat: number; lng: number } | null>>();
 
-                const resolveCoordsAsync = async (locName: string) => {
-                    if (!locName) return null;
-                    let c = /^[A-Z]{3}$/.test(locName) ? undefined : coordCache.get(locName);
-                    if (!c) {
-                        const res = await getCoordinates(locName);
-                        if (res) {
-                            c = { lat: res.lat, lng: res.lng };
-                            coordCache.set(locName, c);
-                            coordsDirty = true;
+                    const resolveCoordsAsync = (locName: string, bias?: { lat: number; lon: number }) => {
+                        if (!locName) return Promise.resolve(null);
+                        const biasKey = bias ? `${bias.lat.toFixed(1)},${bias.lon.toFixed(1)}` : 'global';
+                        const dedupeKey = `${locName.trim().toUpperCase()}|${biasKey}`;
+
+                        if (!bias && !/^[A-Z]{3}$/.test(locName)) {
+                            const cached = cache.get(locName);
+                            if (cached) return Promise.resolve(cached);
                         }
-                    }
-                    return c;
-                };
 
-                const resolveEndpoint = async (rawName: string | undefined, storedLat: unknown, storedLng: unknown, isFlight: boolean, near: ReturnType<typeof nearTrip>) => {
-                    if (!rawName) return null;
-                    const trimmed = rawName.trim();
-                    const lookupKey = isFlight && /^[A-Za-z]{3}$/.test(trimmed) ? trimmed.toUpperCase() : trimmed;
-                    if (near.bias && farFromTrip(storedLat, storedLng, near.near)) {
-                        const c = await getCoordinates(lookupKey, near.bias);
-                        if (c && !farFromTrip(c.lat, c.lng, near.near)) return { lat: c.lat, lng: c.lng };
-                    }
-                    const repaired = resolveLegEnd(lookupKey, storedLat, storedLng, near.lookup);
-                    if (repaired) return { lat: repaired[1], lng: repaired[0] };
-                    if (near.bias) {
-                        const c = await getCoordinates(lookupKey, near.bias);
-                        return c ? { lat: c.lat, lng: c.lng } : null;
-                    }
-                    return resolveCoordsAsync(lookupKey);
-                };
+                        const existing = inFlightCoords.get(dedupeKey);
+                        if (existing) return existing;
 
-                const enrichTransportAsync = async (tr: any, near?: Near) => {
-                    const scope = nearTrip(tr, near);
-                    const enriched = { ...scope.leg };
-                    const isFlight = isFlightLeg(enriched);
-                    const o = await resolveEndpoint(enriched.origin, enriched.originLat, enriched.originLng, isFlight, scope);
-                    if (o) {
-                        enriched.originLat = o.lat;
-                        enriched.originLng = o.lng;
-                    }
-                    const d = await resolveEndpoint(enriched.destination, enriched.destLat, enriched.destLng, isFlight, scope);
-                    if (d) {
-                        enriched.destLat = d.lat;
-                        enriched.destLng = d.lng;
-                    }
-                    return enriched;
-                };
-
-                const asyncEnrichedFlights = await mapWithConcurrency(loadedFlightsCombined || [], tr => enrichTransportAsync(tr), GEO_CONCURRENCY_LIMIT);
-
-                const asyncEnrichedTrips = await mapWithConcurrency(loadedTrips || [], async (t) => {
-                    if (!t.transports) return t;
-                    const enrichedTransports = await mapWithConcurrency(t.transports, tr => enrichTransportAsync(tr, t.coordinates), GEO_CONCURRENCY_LIMIT);
-                    return { ...t, transports: enrichedTransports };
-                }, GEO_CONCURRENCY_LIMIT);
-
-                if (coordsDirty) {
-                    saveCoordCache(coordCache);
-                }
-
-                const enrichedFlightsByTripId = new Map<string, any[]>();
-                (asyncEnrichedFlights || []).forEach(f => {
-                    const tId = f.tripId;
-                    if (tId && tId !== 'unassigned') {
-                        if (!enrichedFlightsByTripId.has(tId)) {
-                            enrichedFlightsByTripId.set(tId, []);
-                        }
-                        enrichedFlightsByTripId.get(tId)!.push(f);
-                    }
-                });
-
-                const asyncEnrichedTripsMerged = asyncEnrichedTrips.map(trip => {
-                    const assignedFlights = enrichedFlightsByTripId.get(trip.id) || [];
-                    const existingTransports = trip.transports || [];
-                    const mergedTransports = [...existingTransports];
-
-                    assignedFlights.forEach(af => {
-                        const isDup = existingTransports.some(et =>
-                            (et.id && et.id === af.id) ||
-                            (et.identifier === af.identifier && et.departureDate === af.departureDate && et.origin === af.origin)
-                        );
-                        if (!isDup) {
-                            mergedTransports.push(af);
-                        }
-                    });
-
-                    return {
-                        ...trip,
-                        transports: mergedTransports
+                        const p = getCoordinates(locName, bias)
+                            .then(res => {
+                                if (!res) return null;
+                                const pt = { lat: res.lat, lng: res.lng };
+                                if (!bias) {
+                                    cache.set(locName, pt);
+                                    coordsDirty = true;
+                                }
+                                return pt;
+                            })
+                            .catch(() => null);
+                        inFlightCoords.set(dedupeKey, p);
+                        return p;
                     };
-                });
 
-                setTrips([...asyncEnrichedTripsMerged, ...makeSyntheticTrips(asyncEnrichedFlights)]);
+                    const resolveEndpoint = async (
+                        rawName: string | undefined,
+                        storedLat: unknown,
+                        storedLng: unknown,
+                        isFlight: boolean,
+                        near: ReturnType<typeof nearTrip>,
+                    ) => {
+                        if (!rawName) return null;
+                        const trimmed = rawName.trim();
+                        const lookupKey = isFlight && /^[A-Za-z]{3}$/.test(trimmed) ? trimmed.toUpperCase() : trimmed;
+                        if (near.bias && farFromTrip(storedLat, storedLng, near.near)) {
+                            const c = await resolveCoordsAsync(lookupKey, near.bias);
+                            if (c && !farFromTrip(c.lat, c.lng, near.near)) return c;
+                        }
+                        const repaired = isFlight
+                            ? resolveLegEnd(lookupKey, storedLat, storedLng, near.lookup)
+                            : resolveNonFlightLegEnd(lookupKey, storedLat, storedLng, near.lookup);
+                        if (repaired) return { lat: repaired[1], lng: repaired[0] };
+                        if (near.bias) {
+                            return resolveCoordsAsync(lookupKey, near.bias);
+                        }
+                        return resolveCoordsAsync(lookupKey);
+                    };
+
+                    // Single flat bounded queue across all transports (no nested concurrency multiplication).
+                    const flatTasks: Array<{ target: any; near?: Near; apply: (enriched: any) => void }> = [];
+                    const enrichedFlights = (loadedFlightsCombined || []).map(f => ({ ...f }));
+                    enrichedFlights.forEach((f, idx) => {
+                        flatTasks.push({
+                            target: f,
+                            apply: val => { enrichedFlights[idx] = val; },
+                        });
+                    });
+
+                    const enrichedTrips = (loadedTrips || []).map(t => {
+                        const copy = { ...t, transports: (t.transports || []).map(tr => ({ ...tr })) };
+                        copy.transports.forEach((tr, idx) => {
+                            flatTasks.push({
+                                target: tr,
+                                near: copy.coordinates,
+                                apply: val => { copy.transports[idx] = val; },
+                            });
+                        });
+                        return copy;
+                    });
+
+                    await mapWithConcurrency(flatTasks, async task => {
+                        if (!alive || seq !== loadSeqRef.current) return;
+                        const scope = nearTrip(task.target, task.near);
+                        const enriched = { ...scope.leg };
+                        const isFlight = isFlightLeg(enriched);
+                        const o = await resolveEndpoint(enriched.origin, enriched.originLat, enriched.originLng, isFlight, scope);
+                        if (o) {
+                            enriched.originLat = o.lat;
+                            enriched.originLng = o.lng;
+                        }
+                        const d = await resolveEndpoint(enriched.destination, enriched.destLat, enriched.destLng, isFlight, scope);
+                        if (d) {
+                            enriched.destLat = d.lat;
+                            enriched.destLng = d.lng;
+                        }
+                        task.apply(enriched);
+                    }, GEO_CONCURRENCY_LIMIT);
+
+                    if (!alive || seq !== loadSeqRef.current) return;
+                    if (coordsDirty) saveCoordCache(cache, userId);
+
+                    const merged = mergeAssignedFlights(enrichedTrips, enrichedFlights, false);
+                    setTrips([...merged, ...makeSyntheticTrips(enrichedFlights)]);
+                } finally {
+                    if (alive && seq === loadSeqRef.current) setEnriching(false);
+                }
             });
-
         }).catch(err => {
-            console.error("Failed to load map data", err);
+            if (!alive || seq !== loadSeqRef.current) return;
+            console.error('Failed to load map data', err);
+            setError(sanitizeMapError(err));
+            setIsStale(tripsRef.current.length > 0);
             setLoading(false);
+            setEnriching(false);
         });
+
+        return () => { alive = false; };
     }, [refreshTrigger]);
+
+    // Subscribe to collection changes (debounced) so edits/imports/deletes synchronize live (MAP-12)
+    useEffect(() => {
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const onDbUpdated = (e: Event) => {
+            if (!affectsCollections(e, ['trips', 'flights'])) return;
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(() => {
+                timer = null;
+                setRefreshTrigger(prev => prev + 1);
+            }, 250);
+        };
+        window.addEventListener('wandergrid_db_updated', onDbUpdated);
+        return () => {
+            if (timer) clearTimeout(timer);
+            window.removeEventListener('wandergrid_db_updated', onDbUpdated);
+        };
+    }, []);
 
     // Visited countries calculation
     useEffect(() => {
+        let alive = true;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+
         const processGeoData = async () => {
             try {
                 const visited = await dataService.getVisited();
+                if (!alive) return;
+                setVisitedItems(visited || []);
                 const derived = deriveScratchCountryData(visited || [], trips);
                 setVisitedCountryCodes(derived.visitedCountryCodes);
                 setCountryStatusMap(derived.countryStatusMap);
                 setCountryStatusesByCode(derived.countryStatusesByCode);
                 setVisitedPlaces(derived.visitedPlaces);
             } catch (err) {
-                console.warn("Could not query Visited collection:", err);
+                console.warn('Could not query Visited collection:', err);
             }
         };
 
-        processGeoData();
+        void processGeoData();
 
         const handleDbUpdate = (e: Event) => {
-            if (affectsCollections(e, ['visited', 'trips', 'flights'])) processGeoData();
+            if (selfWritingVisitedRef.current) {
+                selfWritingVisitedRef.current = false;
+                return;
+            }
+            if (affectsCollections(e, ['visited', 'trips', 'flights'])) {
+                if (timer) clearTimeout(timer);
+                timer = setTimeout(() => {
+                    timer = null;
+                    void processGeoData();
+                }, 150);
+            }
         };
         window.addEventListener('wandergrid_db_updated', handleDbUpdate);
-        return () => window.removeEventListener('wandergrid_db_updated', handleDbUpdate);
+        return () => {
+            alive = false;
+            if (timer) clearTimeout(timer);
+            window.removeEventListener('wandergrid_db_updated', handleDbUpdate);
+        };
     }, [trips]);
 
     const handleUpdateCountryStatus = async (countryCode: string, countryName: string, status: CountryResidenceStatus | CountryResidenceStatus[] | 'none') => {
@@ -623,22 +851,19 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
             const upperCode = (countryCode || '').toUpperCase();
             const upperName = (countryName || '').toUpperCase();
 
-            // Every stored record for this country, whatever id or spelling it was saved with.
             const matches = (visitedList || []).filter((v: any) => v.type === 'country' && resolveCountryCode(v) === resolveCountryCode({ code: countryCode, name: countryName }));
             const existing = matches[0];
 
             const isNone = status === 'none' || (Array.isArray(status) && status.length === 0);
 
             if (isNone) {
-                // Keep a marker instead of deleting: otherwise trips (or a stored UK parent record) would
-                // immediately mark the country as visited again.
                 if (existing) {
                     await dataService.updateVisited({
                         ...existing,
                         excluded: true,
                         residenceStatus: undefined,
                         residenceStatuses: [],
-                        isTransit: false
+                        isTransit: false,
                     });
                     for (const dup of matches.slice(1)) {
                         await dataService.deleteVisited(dup.id);
@@ -651,7 +876,7 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                         name: countryName,
                         excluded: true,
                         residenceStatuses: [],
-                        isManual: true
+                        isManual: true,
                     });
                 }
             } else {
@@ -666,9 +891,8 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                         residenceStatuses: statuses,
                         isTransit,
                         excluded: false,
-                        name: countryName || existing.name
+                        name: countryName || existing.name,
                     });
-                    // Fold any stale copies into the surviving record.
                     for (const dup of matches.slice(1)) {
                         await dataService.deleteVisited(dup.id);
                     }
@@ -683,7 +907,7 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                         isTransit,
                         excluded: false,
                         isManual: true,
-                        visitDate: new Date().toISOString().split('T')[0]
+                        visitDate: todayISO(),
                     });
                 }
             }
@@ -691,7 +915,6 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
             setCountryStatusMap(prev => {
                 const next = { ...prev };
                 if (isNone) {
-                    // An empty list is an explicit "cleared", distinct from "no entry" (which falls back to trips).
                     if (upperCode) next[upperCode] = [];
                     if (upperName) next[upperName] = [];
                 } else {
@@ -720,9 +943,10 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
                 setVisitedCountryCodes(prev => prev.filter(c => c !== upperCode));
             }
 
-            window.dispatchEvent(new CustomEvent('wandergrid_db_updated'));
+            selfWritingVisitedRef.current = true;
+            window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['visited'] } }));
         } catch (e) {
-            console.error("Failed to update country status:", e);
+            console.error('Failed to update country status:', e);
         }
     };
 
@@ -740,7 +964,7 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
 
         return {
             origins: Array.from(origins).sort().map(a => ({ label: formatProperLocationName(a), value: a })),
-            destinations: Array.from(destinations).sort().map(a => ({ label: formatProperLocationName(a), value: a }))
+            destinations: Array.from(destinations).sort().map(a => ({ label: formatProperLocationName(a), value: a })),
         };
     }, [trips]);
 
@@ -752,88 +976,69 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
     const years = useMemo(() => {
         const yearSet = new Set<string>();
         trips.forEach(t => {
-            if (t.startDate) {
-                const y = new Date(t.startDate).getFullYear().toString();
-                if (!isNaN(Number(y))) yearSet.add(y);
-            }
+            const ys = yearOfIso(t.startDate);
+            const ye = yearOfIso(t.endDate);
+            if (ys) yearSet.add(ys);
+            if (ye) yearSet.add(ye);
+            (t.transports || []).forEach(tr => {
+                const yd = yearOfIso(tr.departureDate);
+                const ya = yearOfIso(tr.arrivalDate);
+                if (yd) yearSet.add(yd);
+                if (ya) yearSet.add(ya);
+            });
         });
         return Array.from(yearSet).sort((a, b) => b.localeCompare(a));
     }, [trips]);
 
-    // Filter Trips
+    const filterFacets = useMemo(
+        () => collectFilterFacets(trips, users),
+        [trips, users]
+    );
+
     const filteredTrips = useMemo(
         () => filterTripsForMap(
             trips,
-            { statusFilter, yearFilter, countryFilter, depFilter, arrFilter, dateFrom, dateTo },
+            {
+                statusFilter,
+                yearFilter,
+                countryFilter,
+                depFilter,
+                arrFilter,
+                dateFrom,
+                dateTo,
+                filterScope,
+                modeFilter,
+                seasonFilter,
+                providerFilter,
+                cabinFilter,
+                classificationFilter,
+                memberFilter,
+                memberMatch,
+                minDistanceKm,
+                maxDistanceKm,
+                provenanceFilter,
+            },
             countryIndex,
             getCoordinatesSync
         ),
-        [trips, statusFilter, yearFilter, countryFilter, depFilter, arrFilter, dateFrom, dateTo, countryIndex]
+        [
+            trips, statusFilter, yearFilter, countryFilter, depFilter, arrFilter, dateFrom, dateTo, filterScope,
+            modeFilter, seasonFilter, providerFilter, cabinFilter, classificationFilter, memberFilter, memberMatch,
+            minDistanceKm, maxDistanceKm, provenanceFilter, countryIndex,
+        ]
     );
 
-    // Summary Metrics & Accurate Expedition Type Tallies (Counts & Distance)
+    const filterStats = useMemo(
+        () => countFilterStats(trips, filteredTrips),
+        [trips, filteredTrips]
+    );
+
     const expeditionTypeMetrics = useMemo(() => {
-        let flightsCount = 0;
-        let flightsDist = 0;
-
-        let landSeaCount = 0;
-        let landSeaDist = 0;
-
-        filteredTrips.forEach(t => {
-            (t.transports || []).forEach(tr => {
-                const mode = (tr.mode || 'Flight').trim().toLowerCase();
-                const isFlight = mode === 'flight' || mode === 'air' || mode === 'plane';
-                const isLandSea = ['train', 'rail', 'bus', 'car', 'road', 'drive', 'driving', 'taxi', 'ferry', 'cruise', 'boat', 'ship'].some(m => mode.includes(m));
-
-                let dist = tr.distance || 0;
-                if (!dist && tr.originLat && tr.originLng && tr.destLat && tr.destLng) {
-                    dist = calculateDistance(tr.originLat, tr.originLng, tr.destLat, tr.destLng);
-                }
-
-                if (isFlight) {
-                    flightsCount++;
-                    flightsDist += dist;
-                } else if (isLandSea) {
-                    landSeaCount++;
-                    landSeaDist += dist;
-                }
-            });
-
-            // Handle trips with extrapolated flight journeys or flight indicators where transports array is empty
-            if (!t.transports?.length && (t as any).isExtrapolated) {
-                flightsCount++;
-            }
-        });
-
-        const allCount = flightsCount + landSeaCount;
-        const allDist = flightsDist + landSeaDist;
         const toggles = scratchToggles(scratchAppearance || {});
-        const scratchCount = countScratchCountries(visitedCountryCodes, countryStatusesByCode, toggles);
-
-        return {
-            flights: {
-                count: flightsCount,
-                distanceStr: `${Math.round(flightsDist).toLocaleString()} km`
-            },
-            land_sea: {
-                count: landSeaCount,
-                distanceStr: `${Math.round(landSeaDist).toLocaleString()} km`
-            },
-            scratch: {
-                count: scratchCount,
-                distanceStr: `${scratchCount} countries`
-            },
-            all: {
-                count: allCount,
-                distanceStr: `${Math.round(allDist).toLocaleString()} km`
-            },
-            none: {
-                count: 0,
-                distanceStr: '0 km'
-            },
-            activeSectorsCount: allCount,
-            totalDistanceKm: Math.round(allDist)
-        };
+        return computeMapMetrics(
+            filteredTrips,
+            { visitedCountryCodes, countryStatusesByCode, toggles },
+        );
     }, [
         filteredTrips,
         visitedCountryCodes,
@@ -845,10 +1050,64 @@ export const useExpeditionMapData = (scratchAppearance?: ScratchAppearanceFilter
     ]);
 
     return {
-        trips, filteredTrips, expeditionTypeMetrics, years, uniqueAirports, uniqueCountries,
-        visitedCountryCodes, countryStatusMap, countryStatusesByCode, visitedPlaces,
-        statusFilter, setStatusFilter, yearFilter, setYearFilter, countryFilter, setCountryFilter, depFilter, setDepFilter, arrFilter, setArrFilter,
-        dateFrom, setDateFrom, dateTo, setDateTo, activeFilterCount,
-        handleClearFilters, handleRefresh, handleUpdateCountryStatus,
+        trips,
+        users,
+        filteredTrips,
+        filterFacets,
+        filterStats,
+        expeditionTypeMetrics,
+        years,
+        uniqueAirports,
+        uniqueCountries,
+        visitedCountryCodes,
+        countryStatusMap,
+        countryStatusesByCode,
+        visitedPlaces,
+        visitedItems,
+        loading,
+        enriching,
+        error,
+        isStale,
+        retry: handleRefresh,
+        statusFilter,
+        setStatusFilter,
+        yearFilter,
+        setYearFilter,
+        countryFilter,
+        setCountryFilter,
+        depFilter,
+        setDepFilter,
+        arrFilter,
+        setArrFilter,
+        dateFrom,
+        setDateFrom,
+        dateTo,
+        setDateTo,
+        filterScope,
+        setFilterScope,
+        modeFilter,
+        setModeFilter,
+        seasonFilter,
+        setSeasonFilter,
+        providerFilter,
+        setProviderFilter,
+        cabinFilter,
+        setCabinFilter,
+        classificationFilter,
+        setClassificationFilter,
+        memberFilter,
+        setMemberFilter,
+        memberMatch,
+        setMemberMatch,
+        minDistanceKm,
+        setMinDistanceKm,
+        maxDistanceKm,
+        setMaxDistanceKm,
+        provenanceFilter,
+        setProvenanceFilter,
+        activeFilterCount,
+        handleClearFilters,
+        handleRefresh,
+        handleUpdateCountryStatus,
     };
 };

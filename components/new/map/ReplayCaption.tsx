@@ -44,7 +44,11 @@ export const ReplayCaption: React.FC<{ news: StepNews | null; className?: string
                                 return (
                                     <li key={r.id} className="flex items-center gap-2 text-sm">
                                         <Icon size={16} className="shrink-0 text-rp-rust" aria-hidden />
-                                        <span className="min-w-0 flex-1 truncate"><span className="rp-tabular font-semibold">{r.from} → {r.to}</span>{r.airlines.length ? <span className="text-rp-muted"> · {r.airlines.slice(0, 2).join(', ')}</span> : null}</span>
+                                        <span className="min-w-0 flex-1 truncate">
+                                            <span className="rp-tabular font-semibold">{r.from} → {r.to}</span>
+                                            {r.isRepeat && r.totalLegs ? <span className="text-rp-muted"> · #{r.totalLegs}</span> : null}
+                                            {r.airlines.length ? <span className="text-rp-muted"> · {r.airlines.slice(0, 2).join(', ')}</span> : null}
+                                        </span>
                                         <span className="rp-tabular shrink-0 text-xs text-rp-muted">{km(r.km)}</span>
                                     </li>
                                 );

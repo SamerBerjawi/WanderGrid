@@ -18,6 +18,16 @@ export const isValidLngLat = (lng: unknown, lat: unknown): boolean =>
     Math.abs(lng) <= 180 && Math.abs(lat) <= 90 &&
     !(lng === 0 && lat === 0);
 
+/** Accepts numeric or numeric-string lat/lng pairs, including 0° on the equator/prime meridian, rejecting (0, 0). */
+export const isFiniteCoordinate = (lat: unknown, lng: unknown): boolean => {
+    const la = num(lat);
+    const lo = num(lng);
+    return isValidLngLat(lo, la);
+};
+
+export const isLikelyIataCode = (name?: string | null): boolean =>
+    typeof name === 'string' && /^[A-Za-z]{3}$/.test(name.trim());
+
 const num = (v: unknown): number => {
     if (typeof v === 'number') return v;
     if (typeof v === 'string' && v.trim() !== '') return Number(v);
@@ -71,6 +81,51 @@ export const resolveLegEnd = (
     return stored;
 };
 
+/**
+ * For non-flight legs (road, rail, sea), explicit stored coordinates are preserved if valid so unscoped
+ * offline lookups cannot override trip-biased or user-verified points.
+ */
+export const resolveNonFlightLegEnd = (
+    name: string | undefined,
+    lat: unknown,
+    lng: unknown,
+    lookup?: (name: string) => { lat: number; lng: number } | undefined,
+): LngLat | null => {
+    const stored = toLngLat({ lat, lng });
+    if (stored) return stored;
+    return name && lookup ? toLngLat(lookup(name)) : null;
+};
+
+/**
+ * Canonical place key: IATA codes normalize to 3-letter uppercase; other places disambiguate
+ * distant same-name cities (>25 km apart) so e.g. Paris FR and Paris TX never merge.
+ */
+export const canonicalPlaceKey = (
+    name: string,
+    coords: LngLat,
+    isFlight: boolean,
+    registry: Map<string, Array<{ id: string; coords: LngLat }>>,
+    samePlaceKm = 25,
+): string => {
+    const trimmed = (name || '').trim();
+    const upper = trimmed.toUpperCase();
+    if (isFlight && isLikelyIataCode(trimmed)) {
+        return upper;
+    }
+    const existing = registry.get(upper);
+    if (!existing) {
+        registry.set(upper, [{ id: upper, coords }]);
+        return upper;
+    }
+    const match = existing.find(e => kmBetween(e.coords, coords) <= samePlaceKm);
+    if (match) return match.id;
+    const disambiguated = `${upper}@${coords[1].toFixed(2)},${coords[0].toFixed(2)}`;
+    existing.push({ id: disambiguated, coords });
+    return disambiguated;
+};
+
+/** Strip any coordinate disambiguation suffix from a canonical place key to get its display name. */
+export const placeNameFromKey = (key: string): string => key.replace(/@-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/, '');
 /** A stop is plausible for a trip when it lies within `maxKm` of one of the trip's own leg ends. */
 export const MAX_ANCHOR_KM = 2000;
 

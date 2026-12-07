@@ -253,8 +253,12 @@ export default function App() {
     };
   }, []);
 
-  // A trip opens on its page; a flight that belongs to no trip goes to Flights.
-  const openTripNew = (id: string) => navigateTo(id.startsWith('independent-flight-') ? PATHS.flights : PATHS.trip(id));
+  // A trip opens on its page; standalone flights/road trips go to their own pages.
+  const openTripNew = (id: string) => navigateTo(
+      id.startsWith('independent-flight-') ? PATHS.flights
+          : id.startsWith('independent-road-trip-') ? PATHS.roadtrips
+              : PATHS.trip(id)
+  );
   const openMemberNew = (id: string) => navigateTo(PATHS.member(id));
 
   if (!isAuthReady) {
@@ -317,7 +321,7 @@ export default function App() {
           >
             <AppErrorBoundary routeKey={`new-${page}-${route.id ?? ''}`} onResetToDashboard={() => navigateTo(PATHS.home)}>
               <Suspense fallback={<ViewLoader view={page} />}>
-                {page === 'map' ? <MapNew onTripClick={openTripNew} onThemeChange={t => handleThemeChange(t)} /> : null}
+                {page === 'map' ? <MapNew onTripClick={openTripNew} onOpenAtlas={() => navigateTo(PATHS.atlas)} onOpenActivities={() => navigateTo(PATHS.activities)} onOpenStudio={draftId => navigateTo(draftId ? PATHS.studioDraft(draftId) : PATHS.studio)} onThemeChange={t => handleThemeChange(t)} /> : null}
                 {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
                 {page === 'activities' ? <ActivitiesNew /> : null}
                 {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={() => navigateTo(PATHS.studio)} /> : null}
