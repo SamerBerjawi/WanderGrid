@@ -1,3 +1,4 @@
+import { dataService } from './mockDb';
 import type { Trip } from '../types';
 import { boxOf, packChanged, packTrip, tilesFor, tileUrl, type PackMeta, type PackSnapshot } from '../utils/offlinePack';
 
@@ -14,8 +15,16 @@ import { boxOf, packChanged, packTrip, tilesFor, tileUrl, type PackMeta, type Pa
  *   behind it is a bonus that works when the tiles were kept.
  */
 
-const INDEX_KEY = 'wandergrid_offline_packs_v1';
-const snapshotKey = (id: string) => `wandergrid_offline_pack_${id}`;
+// localStorage already isolates origins. Local demo data and the server are separate workspaces.
+const packPrefix = (memberId: string) =>
+    `wandergrid_offline_v2:${dataService.isDatabaseMode() ? 'server' : 'local'}:${encodeURIComponent(memberId)}:`;
+
+function isPackMember(memberId: string): boolean {
+    try {
+        return Boolean(memberId) && JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.id === memberId;
+    } catch { return false; }
+}
+
 export const PACKS_CHANGED = 'wandergrid_offline_packs_changed';
 
 const TILEJSON = 'https://tiles.openfreemap.org/planet';
@@ -23,41 +32,44 @@ const STYLES = ['liberty', 'dark', 'positron'].map(n => `https://tiles.openfreem
 const TILE_CAP = 300;
 const CONCURRENCY = 6;
 
-const readIndex = (): PackMeta[] => {
+export const getPack = (memberId: string, tripId: string): PackSnapshot | null => {
+    if (!isPackMember(memberId)) return null;
     try {
-        const v = JSON.parse(localStorage.getItem(INDEX_KEY) || '[]');
-        return Array.isArray(v) ? v : [];
-    } catch { return []; }
-};
-const writeIndex = (list: PackMeta[]) => {
-    localStorage.setItem(INDEX_KEY, JSON.stringify(list));
-    window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
-};
-
-/** The saved packs, newest first. */
-export const listPacks = (): PackMeta[] => readIndex().sort((a, b) => b.savedAt - a.savedAt);
-
-export const getPack = (tripId: string): PackSnapshot | null => {
-    try {
-        const v = JSON.parse(localStorage.getItem(snapshotKey(tripId)) || 'null');
-        return v && v.trip ? (v as PackSnapshot) : null;
+        const value = JSON.parse(localStorage.getItem(packPrefix(memberId) + tripId) || 'null');
+        return value?.tripId === tripId && value.trip?.id === tripId ? value : null;
     } catch { return null; }
 };
 
-export const hasPack = (tripId: string): boolean => readIndex().some(p => p.tripId === tripId);
+/** Each saved trip is one atomic record. Ownerless v1 copies stay untouched. */
+export const listPacks = (memberId: string): PackMeta[] => {
+    if (!isPackMember(memberId)) return [];
+    const prefix = packPrefix(memberId);
+    const packs: PackMeta[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith(prefix)) continue;
+        const pack = getPack(memberId, key.slice(prefix.length));
+        if (pack) {
+            const { trip, ...meta } = pack;
+            packs.push(meta);
+        }
+    }
+    return packs.sort((a, b) => b.savedAt - a.savedAt);
+};
 
 const metaOf = (trip: Trip, tiles: number, savedAt = Date.now()): PackMeta => ({
     tripId: trip.id, name: trip.name, startDate: trip.startDate, endDate: trip.endDate || trip.startDate, savedAt, tiles,
 });
 
-const store = (trip: Trip, tiles: number, savedAt?: number): PackMeta => {
+const store = (memberId: string, trip: Trip, tiles: number, savedAt?: number): PackMeta => {
+    if (!isPackMember(memberId)) throw new Error('Sign in again to save this trip.');
     const meta = metaOf(trip, tiles, savedAt);
     try {
-        localStorage.setItem(snapshotKey(trip.id), JSON.stringify({ ...meta, trip: packTrip(trip) } satisfies PackSnapshot));
+        localStorage.setItem(packPrefix(memberId) + trip.id, JSON.stringify({ ...meta, trip: packTrip(trip) } satisfies PackSnapshot));
     } catch {
         throw new Error("There isn't room on this device to keep a copy. Remove another saved trip and try again.");
     }
-    writeIndex([...readIndex().filter(p => p.tripId !== trip.id), meta]);
+    window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
     return meta;
 };
 
@@ -90,34 +102,36 @@ export const warmTiles = async (trip: Trip, onProgress?: (done: number, total: n
 };
 
 /** Keeps the trip offline: the snapshot first (so it exists even if the tiles fail), then the map tiles. */
-export const savePack = async (trip: Trip, options: { warm?: boolean; onProgress?: (done: number, total: number) => void } = {}): Promise<PackMeta> => {
+export const savePack = async (memberId: string, trip: Trip, options: { warm?: boolean; onProgress?: (done: number, total: number) => void } = {}): Promise<PackMeta> => {
     const { warm = true, onProgress } = options;
-    let meta = store(trip, 0);
+    let meta = store(memberId, trip, 0);
     if (warm) {
         const tiles = await warmTiles(trip, onProgress);
-        if (tiles > 0) meta = store(trip, tiles, meta.savedAt);
+        const current = getPack(memberId, trip.id);
+        if (tiles > 0 && current?.savedAt === meta.savedAt) meta = store(memberId, current.trip, tiles, meta.savedAt);
     }
     return meta;
 };
 
 /** Updates a saved copy to the trip as it is now, keeping the tiles it already has. */
-export const refreshPack = (trip: Trip): void => {
-    const current = readIndex().find(p => p.tripId === trip.id);
-    if (current) store(trip, current.tiles);
+export const refreshPack = (memberId: string, trip: Trip): void => {
+    const current = getPack(memberId, trip.id);
+    if (current) store(memberId, trip, current.tiles);
 };
 
 /** Refreshes every saved copy whose live trip has changed. Returns how many it updated. */
-export const syncPacks = (trips: Trip[]): number => {
+export const syncPacks = (memberId: string, trips: Trip[]): number => {
     let updated = 0;
     for (const trip of trips) {
-        const saved = getPack(trip.id);
+        const saved = getPack(memberId, trip.id);
         if (!saved || !packChanged(saved.trip, trip)) continue;
-        try { refreshPack(trip); updated += 1; } catch { /* no room: the older copy stays */ }
+        try { refreshPack(memberId, trip); updated += 1; } catch { /* no room: the older copy stays */ }
     }
     return updated;
 };
 
-export const removePack = (tripId: string): void => {
-    try { localStorage.removeItem(snapshotKey(tripId)); } catch { /* nothing to remove */ }
-    writeIndex(readIndex().filter(p => p.tripId !== tripId));
+export const removePack = (memberId: string, tripId: string): void => {
+    if (!isPackMember(memberId)) return;
+    localStorage.removeItem(packPrefix(memberId) + tripId);
+    window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
 };

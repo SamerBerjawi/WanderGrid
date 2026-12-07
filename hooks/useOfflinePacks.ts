@@ -3,14 +3,15 @@ import { PACKS_CHANGED, listPacks } from '../services/offlinePack';
 import type { PackMeta } from '../utils/offlinePack';
 
 /** The trips saved for offline, kept up to date as they are saved and removed (also from another tab). */
-export const useOfflinePacks = (): { packs: PackMeta[]; has: (tripId: string) => boolean } => {
-    const [packs, setPacks] = useState<PackMeta[]>(() => listPacks());
+export const useOfflinePacks = (memberId: string): { packs: PackMeta[]; has: (tripId: string) => boolean } => {
+    const [packs, setPacks] = useState<PackMeta[]>(() => listPacks(memberId));
     useEffect(() => {
-        const sync = () => setPacks(listPacks());
+        const sync = () => setPacks(listPacks(memberId));
+        sync();
         window.addEventListener(PACKS_CHANGED, sync);
         window.addEventListener('storage', sync);
         return () => { window.removeEventListener(PACKS_CHANGED, sync); window.removeEventListener('storage', sync); };
-    }, []);
+    }, [memberId]);
     return { packs, has: id => packs.some(p => p.tripId === id) };
 };
 

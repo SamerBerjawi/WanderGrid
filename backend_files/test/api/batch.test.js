@@ -49,3 +49,26 @@ test('malformed batches are rejected before touching data', async () => {
     const r = await srv.api('POST', '/api/batch', { token: admin.token, body: { deleteFlights: [{}] } });
     assert.equal(r.status, 400);
 });
+
+test('flight adoption creates or edits the target and rejects a second destination', async () => {
+    const post = (url, body) => srv.api('POST', '/api/' + url, { token: admin.token, body });
+    for (const id of ['one', 'two']) await post('flights', { id, origin: 'A', destination: 'B', confirmationCode: id });
+    const adopt = (mode, trip, flightId) => post('batch', {
+        flightAdoption: mode, upsertTrips: [trip], deleteFlights: [flightId],
+    });
+    const target = { id: 'target', name: 'Target', flightAdoptionId: 'first', transports: [{ id: 'one', confirmationCode: 'one' }] };
+    const made = await adopt('create', target, 'one');
+    assert.equal(made.status, 200);
+    assert.equal(made.json.savedTrip.version, 1);
+    const duplicate = await adopt('create', { ...target, id: 'other' }, 'one');
+    assert.equal(duplicate.status, 409);
+    const edit = { ...made.json.savedTrip, flightAdoptionId: 'second', transports: [...target.transports, { id: 'two', confirmationCode: 'two' }] };
+    const stale = await adopt('edit', { ...edit, version: 0 }, 'two');
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await ids('flights'), ['two']);
+    const saved = await adopt('edit', edit, 'two');
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.json.savedTrip.transports.map(t => t.confirmationCode), ['one', 'two']);
+    assert.deepEqual(await ids('trips'), ['target']);
+    assert.deepEqual(await ids('flights'), []);
+});
