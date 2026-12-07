@@ -167,4 +167,37 @@ describe('deriveScratchCountryData', () => {
         expect(data.visitedCountryCodes).toEqual(['GB-ENG']);
         expect(countScratchCountries(data.visitedCountryCodes, data.countryStatusesByCode, { showVisited: true, showLived: true, showLayover: true, showWishlist: true })).toBe(1);
     });
+
+    it('assigns stable IDs to Atlas and trip pins, preserves co-located metadata, and supports zero coordinates', () => {
+        const visited: VisitedItem[] = [
+            { id: 'city-kyoto', type: 'city', code: 'KYOTO', name: 'Kyoto', countryCode: 'JP', lat: 35.0116, lng: 135.7681, residenceStatuses: ['visited'] },
+            { id: 'city-quito', type: 'city', code: 'UIO', name: 'Mitad del Mundo', countryCode: 'EC', lat: 0, lng: -78.4558, residenceStatuses: ['visited'] },
+        ];
+        const trips: Trip[] = [
+            trip({
+                id: 'trip-jp',
+                transports: [
+                    {
+                        ...flight('f-jp', 'KIX', 'Kyoto Station', '2025-05-01', '10:00', '2025-05-01', '11:30'),
+                        mode: 'Train',
+                        originLat: 34.4347,
+                        originLng: 135.244,
+                        destLat: 35.0116,
+                        destLng: 135.7681,
+                    },
+                ],
+            }),
+        ];
+
+        const data = deriveScratchCountryData(visited, trips, '2026-01-01');
+        const kyoto = data.visitedPlaces.find(p => p.id === 'atlas:city-kyoto');
+        expect(kyoto).toBeDefined();
+        expect(kyoto!.source).toBe('both');
+        expect(kyoto!.tripIds).toEqual(['trip-jp']);
+        expect(kyoto!.coLocated?.map(c => c.name)).toContain('Kyoto Station');
+
+        const quito = data.visitedPlaces.find(p => p.id === 'atlas:city-quito');
+        expect(quito).toBeDefined();
+        expect(quito!.lat).toBe(0);
+    });
 });

@@ -32,14 +32,15 @@ const toChartNode = (n: FlowNode, i: number): SankeyFlowNode => {
 
 export interface PlaceFlowChartProps {
     placeId: string;
+    memberIds?: string[];
     routes: MapRoute[];
     onOpenRoute: (route: MapRoute) => void;
     /** The grouped "+N others" node was chosen. */
     onShowOthers: () => void;
 }
 
-const PlaceFlowChart: React.FC<PlaceFlowChartProps> = ({ placeId, routes, onOpenRoute, onShowOthers }) => {
-    const flows = useMemo(() => buildPlaceFlows(placeId, routes), [placeId, routes]);
+const PlaceFlowChart: React.FC<PlaceFlowChartProps> = ({ placeId, memberIds, routes, onOpenRoute, onShowOthers }) => {
+    const flows = useMemo(() => buildPlaceFlows(placeId, routes, undefined, memberIds), [placeId, memberIds, routes]);
     const nodes = useMemo(() => new Map([...flows.incoming, ...flows.outgoing].map(n => [n.key, n])), [flows]);
     const top = useMemo(() => flows.incoming.map((n, i) => toChartNode(n, i)), [flows]);
     const bottom = useMemo(() => flows.outgoing.map((n, i) => toChartNode(n, i)), [flows]);

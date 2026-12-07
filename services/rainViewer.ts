@@ -1,4 +1,4 @@
-// RainViewer API Service for Live Global Rain/Precipitation Radar Layer
+// RainViewer API Service for Live Global Rain/Precipitation Radar Layer (MAP-08)
 
 export interface RainRadarMetadata {
     tileUrl: string;
@@ -6,6 +6,12 @@ export interface RainRadarMetadata {
     formattedTime: string;
     relativeTime: string;
     colorScheme: number;
+}
+
+export interface RainRadarFetchResult {
+    metadata: RainRadarMetadata | null;
+    stale: boolean;
+    unavailable: boolean;
 }
 
 interface RainViewerRadarFrame {
@@ -32,10 +38,13 @@ interface RainViewerFrameCache {
 let cachedFrame: RainViewerFrameCache | null = null;
 let lastFetchTime = 0;
 const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes cache
+export const RAIN_RADAR_REFRESH_MS = 10 * 60 * 1000; // 10 minutes permitted refresh cadence
 
-/**
- * Builds the exact RainViewer tile URL pattern from frame data and options.
- */
+export function __resetRainViewerCacheForTest() {
+    cachedFrame = null;
+    lastFetchTime = 0;
+}
+
 function buildTilePattern(host: string, basePath: string, colorScheme: number, smooth: number, snow: number): string {
     if (basePath.includes('{z}')) {
         return `${host}${basePath}`;
@@ -44,45 +53,50 @@ function buildTilePattern(host: string, basePath: string, colorScheme: number, s
     return `${host}${basePath}/256/{z}/{x}/{y}/${colorScheme}/${smooth}_${snow}.png`;
 }
 
-/**
- * Builds the full RainRadarMetadata object from cached frame and requested colorScheme.
- */
 function formatMetadata(frame: RainViewerFrameCache, colorScheme: number, smooth: number, snow: number): RainRadarMetadata {
     const now = Date.now();
     const frameDate = new Date(frame.time * 1000);
     const minutesAgo = Math.max(0, Math.round((now - frameDate.getTime()) / 60000));
+    const hh = String(frameDate.getHours()).padStart(2, '0');
+    const mm = String(frameDate.getMinutes()).padStart(2, '0');
 
     return {
         tileUrl: buildTilePattern(frame.host, frame.basePath, colorScheme, smooth, snow),
         timestamp: frame.time,
-        formattedTime: frameDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        formattedTime: `${hh}:${mm}`,
         relativeTime: minutesAgo === 0 ? 'Just now' : `${minutesAgo}m ago`,
-        colorScheme
+        colorScheme,
     };
 }
 
-/**
- * Fetches the latest precipitation radar metadata & tile URL from RainViewer API,
- * dynamically generating tile URLs according to the requested color scheme.
- */
-export async function getLatestRainRadarMetadata(
-    colorScheme: number = 2, // 2 = Universal (rainbow), 1 = Original/Classic, 6 = NEXRAD, 4 = Weather Channel
-    smooth: number = 1,
-    snow: number = 1
-): Promise<RainRadarMetadata | null> {
+export async function fetchRainRadarStatus(
+    colorScheme: number = 2,
+    options?: { signal?: AbortSignal; force?: boolean; smooth?: number; snow?: number }
+): Promise<RainRadarFetchResult> {
+    const smooth = options?.smooth ?? 1;
+    const snow = options?.snow ?? 1;
     const now = Date.now();
 
-    // If we have cached frame coordinates and it's fresh, compute the new tileUrl immediately
-    if (cachedFrame && (now - lastFetchTime) < CACHE_TTL_MS) {
-        return formatMetadata(cachedFrame, colorScheme, smooth, snow);
+    if (!options?.force && cachedFrame && (now - lastFetchTime) < CACHE_TTL_MS) {
+        return { metadata: formatMetadata(cachedFrame, colorScheme, smooth, snow), stale: false, unavailable: false };
+    }
+
+    if (options?.signal?.aborted) {
+        return {
+            metadata: cachedFrame ? formatMetadata(cachedFrame, colorScheme, smooth, snow) : null,
+            stale: Boolean(cachedFrame),
+            unavailable: !cachedFrame,
+        };
     }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 3500);
+    const onExternalAbort = () => controller.abort();
+    options?.signal?.addEventListener('abort', onExternalAbort, { once: true });
 
     try {
         const res = await fetch('https://api.rainviewer.com/public/weather-maps.json', {
-            signal: controller.signal
+            signal: controller.signal,
         });
         clearTimeout(timeoutId);
 
@@ -91,28 +105,41 @@ export async function getLatestRainRadarMetadata(
         const data: RainViewerResponse = await res.json();
         const host = data.host || 'https://tilecache.rainviewer.com';
         const pastFrames = data.radar?.past || [];
-        
+
         if (pastFrames.length > 0) {
             const latest = pastFrames[pastFrames.length - 1];
             cachedFrame = {
                 host,
                 basePath: latest.path,
-                time: latest.time
+                time: latest.time,
             };
             lastFetchTime = now;
-            return formatMetadata(cachedFrame, colorScheme, smooth, snow);
+            return { metadata: formatMetadata(cachedFrame, colorScheme, smooth, snow), stale: false, unavailable: false };
         }
     } catch (err) {
-        console.warn('RainViewer fetch error or timeout:', err);
+        if (!options?.signal?.aborted) {
+            console.warn('RainViewer fetch error or timeout:', err);
+        }
     } finally {
         clearTimeout(timeoutId);
+        options?.signal?.removeEventListener('abort', onExternalAbort);
     }
 
     if (cachedFrame) {
-        return formatMetadata(cachedFrame, colorScheme, smooth, snow);
+        return { metadata: formatMetadata(cachedFrame, colorScheme, smooth, snow), stale: true, unavailable: false };
     }
 
-    return null;
+    return { metadata: null, stale: false, unavailable: true };
+}
+
+export async function getLatestRainRadarMetadata(
+    colorScheme: number = 2,
+    smooth: number = 1,
+    snow: number = 1,
+    options?: { signal?: AbortSignal; force?: boolean }
+): Promise<RainRadarMetadata | null> {
+    const res = await fetchRainRadarStatus(colorScheme, { ...options, smooth, snow });
+    return res.metadata;
 }
 
 export async function getLatestRainRadarTileUrl(colorScheme: number = 2): Promise<string | null> {
