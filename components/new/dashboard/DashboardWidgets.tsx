@@ -543,8 +543,9 @@ const WHERE_NEXT_VIEW_KEY = 'wandergrid_wherenext_view';
  * Where next? Your coming days off, each with a wishlist place that fits it (Where next ideas, behind its flag),
  * and the Throw Deck of the Atlas wishlist: flick one away to keep it, or mark it visited.
  */
-export const WhereNextWidget: React.FC<{ data: DashboardData }> = ({ data }) => {
+export const WhereNextWidget: React.FC<{ data: DashboardData; onSharedDates: () => void }> = ({ data, onSharedDates }) => {
     const ideas = useWhereNextIdeas(data);
+    const shared = <RpChip selected={false} onClick={onSharedDates}>Shared dates</RpChip>;
     const [view, setView] = useState<'ideas' | 'deck'>(() => { try { return localStorage.getItem(WHERE_NEXT_VIEW_KEY) === 'deck' ? 'deck' : 'ideas'; } catch { return 'ideas'; } });
     const chooseView = (next: 'ideas' | 'deck') => { setView(next); try { localStorage.setItem(WHERE_NEXT_VIEW_KEY, next); } catch { /* storage unavailable */ } };
     const items = data.wishlist;
@@ -558,9 +559,14 @@ export const WhereNextWidget: React.FC<{ data: DashboardData }> = ({ data }) => 
     const byId = useMemo(() => new Map<string, VisitedItem>(items.map(i => [i.id, i])), [items]);
     if (!items.length) {
         return (
-            <RpEmpty title="Your wishlist is empty" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink focus-visible:ring-offset-rp-surface')} onClick={() => openPage('/atlas')}>Open Atlas</button>}>
-                Countries you want to see turn up here.
-            </RpEmpty>
+            <div className="flex h-full flex-col items-start gap-2">
+                {shared}
+                <div className="min-h-0 flex-1 self-stretch">
+                    <RpEmpty title="Your wishlist is empty" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink focus-visible:ring-offset-rp-surface')} onClick={() => openPage('/atlas')}>Open Atlas</button>}>
+                        Countries you want to see turn up here.
+                    </RpEmpty>
+                </div>
+            </div>
         );
     }
     const deck = (
@@ -578,12 +584,18 @@ export const WhereNextWidget: React.FC<{ data: DashboardData }> = ({ data }) => 
             />
         </div>
     );
-    if (ideas.length === 0) return deck;
+    if (ideas.length === 0) return (
+        <div className="flex h-full min-h-0 flex-col items-start gap-2">
+            {shared}
+            <div className="min-h-0 flex-1 self-stretch">{deck}</div>
+        </div>
+    );
     return (
         <div className="flex h-full min-h-0 flex-col gap-2">
             <div role="group" aria-label="Where next" className="flex shrink-0 flex-wrap gap-2">
                 <RpChip selected={view === 'ideas'} onClick={() => chooseView('ideas')}>For your days off</RpChip>
                 <RpChip selected={view === 'deck'} onClick={() => chooseView('deck')}>Wishlist</RpChip>
+                {shared}
             </div>
             {view === 'ideas' && <p className="shrink-0 text-xs text-rp-muted">Budget and season are unchecked.</p>}
             {view === 'deck' ? <div className="min-h-0 flex-1">{deck}</div> : (

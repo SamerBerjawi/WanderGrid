@@ -59,27 +59,46 @@ export const weekendBreaks = (
     return out;
 };
 
-/** Use a single eligible leave type and check each requested day in its own leave year. */
-export function canUseTravelLeave(input: BalanceInput, dates: string[]): boolean {
-    if (!dates.length) return true;
-    const days = [...dates].sort();
-    return input.entitlements.some(entitlement => {
-        if (entitlement.category === 'Sick' || entitlement.category === 'Unpaid') return false;
-        const startMonth = yearStartOf(entitlement);
-        const counts = new Map<number, number>();
-        return days.every(day => {
-            const year = leaveYearOf(day, startMonth);
-            const needed = (counts.get(year) ?? 0) + 1;
-            counts.set(year, needed);
-            const [balance] = balancesFor({ ...input, entitlements: [entitlement], today: day }, year);
-            if (!balance) return false;
-            if (balance.unlimited) return true;
-            if (balance.remaining === null || balance.total === null || balance.accrued === null) return false;
-            return balance.remaining - (balance.total - balance.accrued) >= needed;
-        });
-    });
+type LeaveNeed = { date: string; days: number };
+
+/** How many additional leave days are missing for the best eligible type, or null when the allowance is unknown. */
+export function travelLeaveAssessment(input: BalanceInput) {
+    const cache = new Map<string, ReturnType<typeof balancesFor>>();
+    return (days: LeaveNeed[]): number | null => {
+        if (!days.length) return 0;
+        const eligible = input.entitlements.filter(type => type.category !== 'Sick' && type.category !== 'Unpaid');
+        let best: number | null = null;
+        for (const type of eligible) {
+            const shortByYear = new Map<number, number>();
+            let known = true;
+            const used = new Map<number, number>();
+            for (const { date, days: cost } of days) {
+                const year = leaveYearOf(date, yearStartOf(type));
+                const needed = (used.get(year) ?? 0) + cost;
+                used.set(year, needed);
+                const key = `${date}:${year}`;
+                const balances = cache.get(key) ?? balancesFor({ ...input, today: date }, year);
+                cache.set(key, balances);
+                const balance = balances.find(row => row.entitlement.id === type.id);
+                if (balance?.unlimited) continue;
+                if (balance?.remaining == null || balance.total == null || balance.accrued == null) {
+                    known = false;
+                    break;
+                }
+                const available = balance.remaining - (balance.total - balance.accrued);
+                shortByYear.set(year, Math.max(shortByYear.get(year) ?? 0, needed - available));
+            }
+            const shortfall = [...shortByYear.values()].reduce((sum, days) => sum + days, 0);
+            if (known) best = best === null ? shortfall : Math.min(best, shortfall);
+            if (best === 0) return 0;
+        }
+        return best;
+    };
 }
 
+export function canUseTravelLeave(input: BalanceInput, dates: string[]): boolean {
+    return travelLeaveAssessment(input)([...dates].sort().map(date => ({ date, days: 1 }))) === 0;
+}
 
 export interface IdeasInput {
     today: string;
