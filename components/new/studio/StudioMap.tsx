@@ -57,7 +57,8 @@ export const StudioMap: React.FC<Props> = ({ points, links = [], onSelect, label
             mustard: token(el, '--rp-mustard', [226, 180, 60]),
             rust: token(el, '--rp-rust', [199, 68, 30]),
             muted: token(el, '--rp-muted', [120, 120, 120]),
-            paper: token(el, '--rp-paper', [255, 255, 255]),
+            // The page surface: light in light mode, dark in dark mode, so label halos and dot rings separate from the map in both.
+            surface: token(el, '--rp-surface', [246, 244, 239]),
             canvas: token(el, '--rp-canvas', [235, 232, 225]),
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,14 +141,14 @@ export const StudioMap: React.FC<Props> = ({ points, links = [], onSelect, label
         map.addLayer({ id: 'studio-dots', type: 'circle', source: 'studio-dots', paint: {
             'circle-radius': ['interpolate', ['linear'], ['get', 'weight'], 1, 6, 30, 12],
             'circle-color': ['match', ['get', 'tone'], 'draft', rgb(palette.green), 'must', rgb(palette.mustard), 'saved', rgb(palette.ink), 'skip', rgb(palette.rust), rgb(palette.muted)],
-            'circle-stroke-color': rgb(palette.paper),
+            'circle-stroke-color': rgb(palette.surface),
             'circle-stroke-width': 2,
         } });
         // Names need the style's glyphs; a raster fallback without them simply shows dots.
         if ((map.getStyle() as any)?.glyphs) {
             map.addLayer({ id: 'studio-names', type: 'symbol', source: 'studio-dots', layout: {
                 'text-field': ['get', 'name'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-font': ['Noto Sans Regular'], 'text-optional': true,
-            }, paint: { 'text-color': rgb(palette.ink), 'text-halo-color': rgb(palette.paper), 'text-halo-width': 1.5 } });
+            }, paint: { 'text-color': rgb(palette.ink), 'text-halo-color': rgb(palette.surface), 'text-halo-width': 1.5, 'text-halo-blur': 0.5 } });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [styleVersion, data]);

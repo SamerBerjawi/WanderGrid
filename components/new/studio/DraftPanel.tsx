@@ -1,7 +1,7 @@
 import React from 'react';
 import type { StudioDraft } from '../../../types/tripStudio';
 import { countStates, groupItems, totalNights } from '../../../utils/studioDraft';
-import { BookmarkSimple, Minus, Path, Plus, Prohibit, Star, X } from '../../ui/hugeicons';
+import { BookmarkSimple, Copy, Minus, Path, Plus, Prohibit, Star, X } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 
 /**
@@ -27,7 +27,9 @@ export const DraftPanel: React.FC<{
     onOpenDestination: (destinationId: string) => void;
     /** Opens the planner (phase 2); absent while it is open. */
     onPlan?: () => void;
-}> = ({ draft, destinationNames, saveState, onRename, onNights, onRemoveDestination, onRemoveItem, onOpenPlace, onOpenDestination, onPlan }) => {
+    /** Saves a copy to try another itinerary; absent until the draft is saved. */
+    onDuplicate?: () => void;
+}> = ({ draft, destinationNames, saveState, onRename, onNights, onRemoveDestination, onRemoveItem, onOpenPlace, onOpenDestination, onPlan, onDuplicate }) => {
     if (!draft) {
         return (
             <div className="flex flex-col gap-2 p-1">
@@ -43,8 +45,14 @@ export const DraftPanel: React.FC<{
         <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
                 <label className="sr-only" htmlFor="studio-draft-name">Draft name</label>
-                <input id="studio-draft-name" value={draft.name} maxLength={200} onChange={e => onRename(e.target.value)}
-                    className="min-h-11 w-full rounded-rp-inset bg-rp-inset/60 px-3 text-base font-medium text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted" />
+                <div className="flex items-center gap-1">
+                    <input id="studio-draft-name" value={draft.name} maxLength={200} onChange={e => onRename(e.target.value)}
+                        className="min-h-11 w-full min-w-0 flex-1 rounded-rp-inset bg-rp-inset/60 px-3 text-base font-medium text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted" />
+                    {onDuplicate ? (
+                        <button type="button" onClick={onDuplicate} aria-label={`Duplicate ${draft.name} to try another itinerary`} title="Duplicate to try another itinerary"
+                            className="flex size-11 shrink-0 items-center justify-center rounded-full text-rp-muted outline-none hover:bg-rp-inset hover:text-rp-ink focus-visible:ring-2 focus-visible:ring-rp-muted"><Copy size={16} aria-hidden /></button>
+                    ) : null}
+                </div>
                 <p className="rp-tabular flex flex-wrap gap-x-2 px-1 text-xs text-rp-muted" aria-live="polite">
                     <span>{draft.destinations.length} {draft.destinations.length === 1 ? 'destination' : 'destinations'} · {totalNights(draft)} nights</span>
                     <span>{counts.must} must · {counts.saved} saved · {counts.skip} skipped</span>

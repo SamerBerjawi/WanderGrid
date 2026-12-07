@@ -389,3 +389,10 @@ country code or a date; never a member, a draft or a trip. Code: `backend_files/
   Blogs: Nomadic Matt, Earth Trekkers, Wanderlust. No request is made until a member opens a link.
 - **Editor's picks**: the pack's `picks` (section 3), shown above Read more.
 - Local mode shows Read more and Editor's picks only; the fetched sources need the server.
+
+### Several versions of one trip
+
+A saved draft can be duplicated (`duplicateDraft` in `utils/studioDraft.ts`) to compare itineraries: the copy is a new
+owner-only draft with the same pack, brief, destinations, choices, pins and own times, a new id and a "(copy)" name, and
+no `tripId`, so **Make a trip** from it makes a new trip. Trips keep their own **Duplicate**; a copy drops
+`plan.source.externalId`, so the original stays the one a re-import or a draft's re-commit updates.

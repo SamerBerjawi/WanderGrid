@@ -10,6 +10,8 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Fixed
 
+- **Trip Studio map labels were hard to read in dark mode**: light names had a light outline. Names and dots now
+  use the page's surface colour as their outline, dark in dark mode and light in light mode.
 - **Deleting one source deleted the whole workout** when Strava and Apple Health had both recorded it. Removing a source
   now keeps the activity with its other source (with that source's figures); the activity card asks whether to remove
   one source or delete it completely, and Delete activities says how many will stay.
@@ -88,6 +90,10 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   the days they fall and shows the public transport journey between stays from published timetables (Transitous).
   Live details add OpenStreetMap facts (hours, entry fee, wheelchair access) and nearby Wikimedia Commons photos with
   their authors. None of these sources needs a key, and each is shown with its credit and a link.
+- **Trip Studio: duplicate a draft.** Copy a draft (from its name in the draft panel, or from Your drafts) to try another
+  itinerary while the original stays as it is: same dates, stops, nights, choices, pinned days and own travel times.
+  Your drafts now shows each draft's stops and nights. Duplicating a trip made from a draft (or imported from a file)
+  gives a copy that is no longer linked to it, so making the draft or importing the file again still updates the original only.
 - **Trip Studio: Read more and Editor's picks.** Destinations and places link to searches on Lonely Planet, Atlas
   Obscura, Time Out, Culture Trip (and Rick Steves in Europe) and the Nomadic Matt, Earth Trekkers and Wanderlust
   blogs, plus a few hand-picked articles from the pack (Tokyo, Kyoto, Osaka, the Three Star Road towns, Beirut,
