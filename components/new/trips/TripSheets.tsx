@@ -4,6 +4,7 @@ import type { TripDraft } from '../../../hooks/useTripsData';
 import { useFlightLegAssist } from '../../../hooks/useFlightLegAssist';
 import { extractIata } from '../../../hooks/useFlightLog';
 import { BUCKET_STATUS, tripDays, type TripBucket } from '../../../utils/tripsModel';
+import { datedItems, daysBetween } from '../../../utils/tripShift';
 import { durationBetween, type JourneyRecord } from '../../../utils/journeysModel';
 import { isFlightLeg } from '../../../utils/legMode';
 import { TRIP_CLASSIFICATIONS, isCostExcluded, personName, tripAllPeople, tripTravellers, type TripPerson } from '../../../utils/tripPeople';
@@ -77,7 +78,35 @@ const draftOf = (trip: Trip, leave?: LeaveEntry): TripDraft => ({
     transports: (trip.transports || []).map(t => ({ ...t })),
     stays: (trip.accommodations || []).map(a => ({ ...a })),
     activities: (trip.activities || []).map(a => ({ ...a })),
+    shiftPlan: true,
 });
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Shown under the dates when an existing trip's start moves: the choice to move everything dated on it by the same
+ * days (on by default), with what that covers.
+ */
+const ShiftPlanChoice: React.FC<{ original: Trip; draft: TripDraft; set: SetDraft }> = ({ original, draft, set }) => {
+    const days = daysBetween(original.startDate, draft.startDate);
+    const n = datedItems(original);
+    const parts = [
+        n.legs && plural(n.legs, 'leg'), n.stays && plural(n.stays, 'stay'), n.activities && plural(n.activities, 'activity', 'activities'),
+        n.days && plural(n.days, 'planned day'), n.stops > 1 && plural(n.stops, 'stop'),
+    ].filter(Boolean) as string[];
+    if (!days || !parts.length) return null;
+    const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+    return (
+        <RpToggle
+            label={`Move the plan ${plural(Math.abs(days), 'day')} ${days > 0 ? 'later' : 'earlier'} too`}
+            hint={draft.shiftPlan !== false
+                ? `${what} move with the trip, and so does any leave for it. Anything you add or re-date in this edit keeps the date you give it.`
+                : `${what} keep their dates.`}
+            checked={draft.shiftPlan !== false}
+            onChange={v => set('shiftPlan', v)}
+        />
+    );
+};
 
 const num = (v: string): number | undefined => {
     const n = parseFloat(v);
@@ -208,7 +237,9 @@ const Basics: React.FC<{
     showErrors: boolean;
     autoFocus: boolean;
     brandfetchApiKey?: string;
-}> = ({ draft, set, users, trips, savedCompanions = [], entitlements, showErrors, autoFocus, brandfetchApiKey }) => {
+    /** The trip as saved, when editing: its dated plan can move with new dates. */
+    original?: Trip;
+}> = ({ draft, set, users, trips, savedCompanions = [], entitlements, showErrors, autoFocus, brandfetchApiKey, original }) => {
     const [pickingIcon, setPickingIcon] = useState(false);
     const nameError = showErrors && !draft.name.trim() ? 'Give the trip a name.' : undefined;
     const startError = showErrors && !draft.startDate ? 'Pick a start date.' : undefined;
@@ -264,6 +295,7 @@ const Basics: React.FC<{
                 <RpField label="Start and end" error={startError || endError}>
                     {id => <RpDateRangePicker label="Trip dates" id={id} value={{ start: draft.startDate, end: draft.endDate }} onChange={r => { set('startDate', r.start); set('endDate', r.end); }} />}
                 </RpField>
+                {original ? <ShiftPlanChoice original={original} draft={draft} set={set} /> : null}
             </RpSection>
             <LoggedFlights draft={draft} set={set} brandfetchApiKey={brandfetchApiKey} />
 
@@ -854,6 +886,7 @@ export const TripSheet: React.FC<{
                     showErrors={touched}
                     autoFocus={!editing}
                     brandfetchApiKey={brandfetchApiKey}
+                    original={editing}
                 />
             ) : null}
             {step === 1 ? <TransportStep draft={draft} set={set} users={users} people={people} travellers={travellers} brandfetchApiKey={brandfetchApiKey} history={flightHistory} commitRef={commitStepRef} /> : null}
