@@ -10,6 +10,7 @@
  *  - EXACT: every suggestion that is shown is remembered in a label -> place registry, so resolving the label the
  *    user picked returns the very same coordinates instead of re-geocoding free text.
  */
+import { dataService } from './mockDb';
 import { STATIC_GEO_DATA, cleanCityName } from './geocoding';
 import { allAirports, airportIndexGeneration, getAirport, hasPosition } from './airportIndex';
 import { getPhysicalRunways, getAirportRunwayCentroid, runwayCentroid } from './airportRunwayDataset';
@@ -748,11 +749,11 @@ type ProviderName = 'open-meteo' | 'photon';
 
 async function viaBackend(provider: ProviderName, q: string, bias?: QueryProfile['bias'], tag?: string): Promise<RawPlace[] | null> {
     if (Date.now() < backendDownUntil) return null;
-    let url = `/api/geocode/search?provider=${provider}&q=${encodeURIComponent(q)}`;
+    let url = `/api/proxy/geocoding?provider=${provider}&q=${encodeURIComponent(q)}`;
     if (bias) url += `&lat=${bias.lat}&lon=${bias.lon}`;
     if (tag) url += `&tag=${encodeURIComponent(tag)}`;
     try {
-        const data = await fetchJson(url, PROVIDER_TIMEOUT_MS + 500, true);
+        const data = await fetchJson(url, PROVIDER_TIMEOUT_MS, true);
         if (data && Array.isArray(data.results)) return data.results as RawPlace[];
         backendDownUntil = Date.now() + 60_000;
         return null;
@@ -941,8 +942,7 @@ async function searchAirportDb(q: string, bias?: QueryProfile['bias']): Promise<
 }
 
 async function runProvider(provider: ProviderName, q: string, bias?: QueryProfile['bias'], tag?: string): Promise<RawPlace[]> {
-    const proxied = await viaBackend(provider, q, bias, tag);
-    if (proxied) return proxied;
+    if (dataService.isDatabaseMode()) return (await viaBackend(provider, q, bias, tag)) ?? [];
     try {
         if (provider === 'open-meteo') return await directOpenMeteo(q);
         return await directPhoton(q, bias, tag);
@@ -1030,9 +1030,16 @@ export async function searchPlaces(query: string, opts: SearchOptions = {}): Pro
     await new Promise<void>(resolve => {
         const started = Date.now();
         let resolved = false;
-        const finish = () => { if (!resolved) { resolved = true; resolve(); } };
-
         let graceTimer: ReturnType<typeof setTimeout> | null = null;
+        const deadline = setTimeout(finish, PROVIDER_TIMEOUT_MS);
+        function finish() {
+            if (resolved) return;
+            resolved = true;
+            clearTimeout(deadline);
+            if (graceTimer) clearTimeout(graceTimer);
+            resolve();
+        }
+
         const maybeFinish = () => {
             if (settled.size === tasks.length) return finish();
             const criticalDone = tasks.filter(t => t.critical).every(t => settled.has(t.name));
@@ -1056,7 +1063,6 @@ export async function searchPlaces(query: string, opts: SearchOptions = {}): Pro
                 maybeFinish();
             });
         }
-        setTimeout(finish, PROVIDER_TIMEOUT_MS + 600);
     });
 
     // Stragglers (typically the slower Photon call) keep merging after we resolved, so the cache and the label registry
