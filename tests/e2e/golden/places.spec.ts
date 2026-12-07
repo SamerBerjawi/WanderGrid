@@ -63,3 +63,20 @@ test('a trip activity links to the saved place the picker finds', async ({ page,
     return trips.find((t: any) => t.id === TRIP.id)?.activities.find((a: any) => a.id === 'act-free')?.placeId;
   }, { timeout: 15_000 }).toBe(PLACE.id);
 });
+
+test('Find in my trips proposes links and new places, and writes nothing until Save', async ({ page, request }) => {
+  await page.addInitScript(() => sessionStorage.setItem('wandergrid_atlas_new_autoscan', '1'));
+  await page.goto('/atlas');
+  await page.getByRole('tab', { name: /Places/ }).click();
+  await page.getByRole('button', { name: 'Find in my trips' }).first().click();
+  const sheet = page.locator('[role="dialog"]').filter({ hasText: 'Find places in your trips' }).last();
+  await expect(sheet.getByText(/Already saved: link them \(1\)/)).toBeVisible({ timeout: 20_000 });
+  expect((await (await request.get('/api/places', { headers })).json())).toHaveLength(1);
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByText(/linked 1 trip item/)).toBeVisible();
+  const trips = await (await request.get('/api/trips', { headers })).json();
+  expect(trips.find((t: any) => t.id === TRIP.id).activities.find((a: any) => a.id === 'act-free').placeId).toBe(PLACE.id);
+  // Running it again proposes nothing that is already linked.
+  await page.getByRole('button', { name: 'Find in my trips' }).first().click();
+  await expect(page.getByText('Nothing to add')).toBeVisible({ timeout: 20_000 });
+});

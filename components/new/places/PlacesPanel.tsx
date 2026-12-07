@@ -4,14 +4,14 @@ import { foldName } from '../../../backend_files/places/placeCore.mjs';
 import type { PlaceRecord } from '../../../services/places';
 import type { PlacesData } from '../../../hooks/usePlaces';
 import { RpChip, RpEmpty } from '../ui';
-import { BookmarkSimple, Plus, Star } from '../../ui/hugeicons';
+import { BookmarkSimple, Plus, Sparkle, Star } from '../../ui/hugeicons';
 import { CATEGORY_ICON, CATEGORY_LABEL, whereOf } from './placeUi';
 import { cn } from '../../../utils/cn';
 
 const PILL = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted';
 
 /** The Places tab of the Atlas (WG-03): the household's places, the member's own marked, filtered and searchable. */
-export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (place: PlaceRecord) => void; onAdd: () => void }> = ({ data, query, onOpen, onAdd }) => {
+export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (place: PlaceRecord) => void; onAdd: () => void; onFind: () => void }> = ({ data, query, onOpen, onAdd, onFind }) => {
     const [mineOnly, setMineOnly] = useState(false);
     const [category, setCategory] = useState<PlaceCategory | null>(null);
 
@@ -42,7 +42,15 @@ export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (p
     if (data.places.length === 0) {
         return (
             <div className="rounded-rp-card bg-rp-surface rp-shadow-rest">
-                <RpEmpty title="No places yet" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={onAdd}><Plus size={16} aria-hidden /> Save a place</button>}>
+                <RpEmpty
+                    title="No places yet"
+                    action={
+                        <div className="flex flex-wrap justify-center gap-2">
+                            <button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={onFind}><Sparkle size={16} aria-hidden /> Find in my trips</button>
+                            <button type="button" className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={onAdd}><Plus size={16} aria-hidden /> Save a place</button>
+                        </div>
+                    }
+                >
                     Save museums, cafés and stays once, then link them from any trip.
                 </RpEmpty>
             </div>
@@ -54,6 +62,7 @@ export const PlacesPanel: React.FC<{ data: PlacesData; query: string; onOpen: (p
             <div role="group" aria-label="Filter places" className="-m-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none]">
                 <RpChip selected={mineOnly} onClick={() => setMineOnly(v => !v)}><BookmarkSimple size={16} aria-hidden /> My places</RpChip>
                 {categories.map(c => <RpChip key={c} selected={category === c} onClick={() => setCategory(category === c ? null : c)}>{CATEGORY_LABEL[c]}</RpChip>)}
+                <button type="button" className={cn(PILL, 'ml-auto shrink-0 bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={onFind}><Sparkle size={16} aria-hidden /> Find in my trips</button>
             </div>
             {visible.length === 0 ? (
                 <div className="rounded-rp-card bg-rp-surface rp-shadow-rest"><RpEmpty title="No places match">Try another name or filter.</RpEmpty></div>
