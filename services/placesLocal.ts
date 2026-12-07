@@ -5,6 +5,10 @@ import {
 } from '../backend_files/places/placeCore.mjs';
 import type { PlaceLike, PlaceRecord, SavedPlaceRecord } from '../backend_files/places/placeCore.mjs';
 import { haversineM } from '../backend_files/geo/geoCore.mjs';
+import { tripItemKey, visitProblem } from '../backend_files/places/visitCore.mjs';
+import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
+import { collectionPlaces, collectionProblem, ruleContext } from '../backend_files/places/collectionCore.mjs';
+import type { CollectionRecord } from '../backend_files/places/collectionCore.mjs';
 
 const PLACES_KEY = 'wandergrid_places';
 const SAVED_KEY = 'wandergrid_saved_places';
@@ -124,4 +128,45 @@ export async function localSaveSaved(saved: SavedPlaceRecord, create: boolean): 
 
 export async function localDeleteSaved(id: string) {
     write(SAVED_KEY, read<SavedPlaceRecord>(SAVED_KEY).filter(s => s.id !== id));
+}
+
+/* ------------------------------------------------------------- visits and collections (WG-04), dev local mode */
+
+const VISITS_KEY = 'wandergrid_visits';
+const COLLECTIONS_KEY = 'wandergrid_collections';
+type OwnedRecord = { id: string; version?: number; ownerId?: string };
+
+const saveOwned = <T extends OwnedRecord>(key: string, rec: T, create: boolean, problem: string | null, label: string, extra?: (list: T[]) => void): T => {
+    if (problem) throw fail(`Invalid ${label}: ${problem}`, 400);
+    const list = read<T>(key);
+    const existing = list.find(x => x.id === rec.id);
+    if (create && existing) throw fail(`A ${label} with this id exists`, 409);
+    if (!create && !existing) throw fail(`${label[0].toUpperCase()}${label.slice(1)} not found`, 404);
+    if (!create && existing && rec.version !== undefined && existing.version !== rec.version) throw fail(`This ${label} changed in another tab`, 409);
+    extra?.(list);
+    const next = stamp({ ...rec, ownerId: LOCAL_USER }, existing);
+    write(key, existing ? list.map(x => (x.id === next.id ? next : x)) : [...list, next]);
+    return next;
+};
+
+export async function localVisits(): Promise<VisitRecord[]> { return read<VisitRecord>(VISITS_KEY); }
+export async function localSaveVisit(visit: VisitRecord, create: boolean): Promise<VisitRecord> {
+    return saveOwned(VISITS_KEY, visit, create, visitProblem(visit), 'visit', (list) => {
+        const key = tripItemKey(visit);
+        const same = key && list.find(v => v.id !== visit.id && tripItemKey(v) === key);
+        if (same) throw Object.assign(fail('This trip item already has a visit', 409), { visitId: same.id });
+    });
+}
+export async function localDeleteVisit(id: string) { write(VISITS_KEY, read<VisitRecord>(VISITS_KEY).filter(v => v.id !== id)); }
+
+export async function localCollections(): Promise<CollectionRecord[]> { return read<CollectionRecord>(COLLECTIONS_KEY); }
+export async function localSaveCollection(collection: CollectionRecord, create: boolean): Promise<CollectionRecord> {
+    return saveOwned(COLLECTIONS_KEY, collection, create, collectionProblem(collection), 'collection');
+}
+export async function localDeleteCollection(id: string) { write(COLLECTIONS_KEY, read<CollectionRecord>(COLLECTIONS_KEY).filter(c => c.id !== id)); }
+export async function localCollectionPlaces(id: string): Promise<PlaceRecord[]> {
+    const collection = read<CollectionRecord>(COLLECTIONS_KEY).find(c => c.id === id);
+    if (!collection) throw fail('Collection not found', 404);
+    const ctx = ruleContext({ places: read<PlaceRecord>(PLACES_KEY), saved: read<SavedPlaceRecord>(SAVED_KEY), visits: read<VisitRecord>(VISITS_KEY) });
+    return collectionPlaces(collection, ctx);
 }

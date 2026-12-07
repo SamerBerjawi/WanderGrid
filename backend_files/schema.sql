@@ -58,6 +58,16 @@ CREATE TABLE IF NOT EXISTS saved_places (
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+CREATE TABLE IF NOT EXISTS visits (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY CHECK (key <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
@@ -165,6 +175,8 @@ CREATE INDEX IF NOT EXISTS idx_studio_drafts_owner ON studio_drafts ((data->>'ow
 CREATE INDEX IF NOT EXISTS idx_places_lat_lon ON places (lat, lon);
 CREATE INDEX IF NOT EXISTS idx_place_refs_place ON place_refs (place_id);
 CREATE INDEX IF NOT EXISTS idx_saved_places_owner ON saved_places ((data->>'ownerId'));
+CREATE INDEX IF NOT EXISTS idx_visits_owner_place ON visits ((data->>'ownerId'), (data->>'placeId'));
+CREATE INDEX IF NOT EXISTS idx_collections_owner ON collections ((data->>'ownerId'));
 CREATE INDEX IF NOT EXISTS idx_catalog_entities_pack_kind ON catalog_entities (pack_id, kind);
 CREATE INDEX IF NOT EXISTS idx_catalog_entities_destination ON catalog_entities (destination_id);
 CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'));

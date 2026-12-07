@@ -12,6 +12,22 @@ _Nothing open._
 
 ## Decided
 
+### D-18 Visits and collections: store what happened, work out the rest
+- **Context:** roadmap WG-04. Trips say what was planned; nothing said what a member actually did at a place, and
+  lists of places existed only as Studio draft trays and the country/city wishlist.
+- **Options:** A) owner-only visit records only for what happened (visited, skipped, canceled), with "planned" and
+  "Did you go?" worked out from trip items linked to a place; B) also store unconfirmed visits created when a trip
+  date passes; C) mark trip items done in the trip itself.
+- **Recommendation:** A. A date passing is not evidence, so nothing is written without the member's answer (R-D05);
+  B fills the store with guesses that need cleaning, C puts personal facts into a shared trip.
+- **Decision (2026-12-07):** A, approved by the owner with the WG-04 plan ("approve for visits and collections").
+  Implementation (slice 4a): `visits` owner-only collection (`backend_files/places/visitCore.mjs`: outcome, date with
+  day/month/year precision, optional time and IANA timezone, optional trip item link, per-visit rating, source); at
+  most one visit per member per trip item (409 names the existing one). `collections` owner-only
+  (`collectionCore.mjs`): manual ordered lists, or smart collections holding a versioned rule (`v: 1`, fields
+  category, tag, country, state, month, rating, near) worked out when read over the member's own places, so they
+  never hold a place twice and follow merges. Collections are personal for now (sharing is a later package).
+
 ### D-17 Places: one shared identity, personal saved places
 - **Context:** roadmap WG-03. Trip items, Studio places, Atlas entries and map pins each kept their own name and
   coordinates, so one real place appeared many times with nothing joining them.

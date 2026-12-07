@@ -32,6 +32,7 @@ const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerPlaceRoutes = require('./places/routes');
+const registerCollectionRoutes = require('./places/collections');
 const { registerProviderRoutes: registerStudioProviderRoutes } = require('./tripStudio/providers');
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
@@ -1006,6 +1007,14 @@ app.get('/api/saved-places', store.getResources('saved_places'));
 app.post('/api/saved-places', store.createResource('saved_places'));
 app.put('/api/saved-places/:id', store.updateResource('saved_places'));
 app.delete('/api/saved-places/:id', store.deleteResource('saved_places'));
+// Visits and collections (WG-04): owner-only records, plus a collection's resolved places.
+for (const [path, table] of [['visits', 'visits'], ['collections', 'collections']]) {
+    app.get(`/api/${path}`, store.getResources(table));
+    app.post(`/api/${path}`, store.createResource(table));
+    app.put(`/api/${path}/:id`, store.updateResource(table));
+    app.delete(`/api/${path}/:id`, store.deleteResource(table));
+}
+registerCollectionRoutes(app, { pool, sendError });
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.
