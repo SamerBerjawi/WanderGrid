@@ -6,6 +6,26 @@ export const newDraft = (id: string, packId: string, packVersion: string | undef
     id, name, packId, ...(packVersion ? { packVersion } : {}), brief, destinations: [], items: [],
 });
 
+/** A name for a copy that no other draft has: "Japan idea (copy)", then "(copy 2)", "(copy 3)"… */
+export const copyName = (name: string, taken: Iterable<string>): string => {
+    const base = name.replace(/ \(copy(?: \d+)?\)$/, '').slice(0, 185);
+    const names = new Set(taken);
+    for (let n = 1; ; n++) {
+        const candidate = `${base} (copy${n > 1 ? ` ${n}` : ''})`;
+        if (!names.has(candidate)) return candidate;
+    }
+};
+
+/**
+ * A copy of a draft to try another itinerary: the same brief, route, choices, pins and own times under a new id and
+ * name. It is a new record (no version, owner or dates) and is not linked to the trip made from the original.
+ */
+export const duplicateDraft = (draft: StudioDraft, id: string, takenNames: Iterable<string> = []): StudioDraft => {
+    const { version: _v, ownerId: _o, createdAt: _c, updatedAt: _u, tripId: _t, ...rest } = draft;
+    // Drafts are plain JSON, so a JSON copy shares nothing with the original.
+    return { ...(JSON.parse(JSON.stringify(rest)) as typeof rest), id, name: copyName(draft.name, takenNames) };
+};
+
 /** The state a place has in a draft, or null when it has none. */
 export const itemState = (draft: StudioDraft | null, placeId: string): StudioItemState | null =>
     draft?.items.find(i => i.placeId === placeId)?.state ?? null;

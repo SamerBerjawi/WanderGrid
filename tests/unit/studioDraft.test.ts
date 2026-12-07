@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    briefLabel, briefQuery, countStates, groupItems, itemState, newDraft, removeItem, setItemState, setNights, toggleDestination, totalNights,
+    briefLabel, briefQuery, copyName, countStates, duplicateDraft, groupItems, itemState, newDraft, removeItem, setItemState, setNights, toggleDestination, totalNights,
 } from '../../utils/studioDraft';
 
 // Trip Studio drafts: made-up ids, no real places.
@@ -9,6 +9,32 @@ const market = { id: 'tp:harbour:market', name: 'Night Market', destinationId: '
 const walk = { id: 'tp:valley:walk', name: 'Valley Walk', destinationId: 'tp:valley' };
 
 describe('Trip Studio drafts', () => {
+    it('duplicates a draft as a new, unlinked record that shares nothing with the original', () => {
+        const original = {
+            ...setItemState(toggleDestination(newDraft('d1', 'tp', '2026.01.01', { start: '2027-04-01', nights: 5, travellers: { childAges: [6] } }, 'Harbour idea'), { id: 'tp:harbour', name: 'Harbour', stay: { typical: 3 } }), museum, 'must'),
+            pins: [{ placeId: museum.id, date: '2027-04-02' }], transferTimes: [{ from: 'tp:harbour', to: 'tp:valley', hours: 2 }],
+            tripId: 'trip-1', version: 4, ownerId: 'u1', createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-02T00:00:00Z',
+        };
+        const copy = duplicateDraft(original, 'd2', ['Harbour idea']);
+        expect(copy.id).toBe('d2');
+        expect(copy.name).toBe('Harbour idea (copy)');
+        for (const k of ['version', 'ownerId', 'createdAt', 'updatedAt', 'tripId'] as const) expect(copy[k]).toBeUndefined();
+        expect(copy.destinations).toEqual(original.destinations);
+        expect(copy.items).toEqual(original.items);
+        expect(copy.pins).toEqual(original.pins);
+        expect(copy.transferTimes).toEqual(original.transferTimes);
+        copy.brief.travellers!.childAges!.push(9); copy.items[0].state = 'skip'; copy.destinations[0].nights = 1;
+        expect(original.brief.travellers!.childAges).toEqual([6]);
+        expect(original.items[0].state).toBe('must');
+        expect(original.destinations[0].nights).toBe(3);
+    });
+
+    it('names copies so no two drafts share a name', () => {
+        expect(copyName('Japan idea', [])).toBe('Japan idea (copy)');
+        expect(copyName('Japan idea', ['Japan idea (copy)'])).toBe('Japan idea (copy 2)');
+        expect(copyName('Japan idea (copy)', ['Japan idea (copy)', 'Japan idea (copy 2)'])).toBe('Japan idea (copy 3)');
+    });
+
     it('starts empty for a pack and month', () => {
         const d = newDraft('d1', 'tp', '2026.01.01', { month: 4, year: 2027 });
         expect(d).toEqual({ id: 'd1', name: 'New trip idea', packId: 'tp', packVersion: '2026.01.01', brief: { month: 4, year: 2027 }, destinations: [], items: [] });

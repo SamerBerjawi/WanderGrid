@@ -324,7 +324,7 @@ export const useTripsData = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load]);
 
-    /** A copy of a trip as a new Planned trip, with new ids throughout. */
+    /** A copy of a trip as a new Planned trip, with new ids throughout, linked to no import or Trip Studio draft. */
     const duplicate = useCallback(async (trip: Trip): Promise<Trip> => {
         const itineraries = new Map<string, string>();
         const copy: Trip = {
@@ -345,6 +345,9 @@ export const useTripsData = () => {
             accommodations: (trip.accommodations || []).map(a => ({ ...a, id: uid() })),
             activities: (trip.activities || []).map(a => ({ ...a, id: uid() })),
             packingList: (trip.packingList || []).map(p => ({ ...p, id: uid() })),
+            // The copy is its own trip: it drops the import's external id, so re-importing that file (or making the
+            // Trip Studio draft again) still updates the original only, and the copy shows no "Open in Trip Studio".
+            ...(trip.plan?.source?.externalId ? { plan: { ...trip.plan, source: { ...trip.plan.source, externalId: undefined } } } : {}),
         };
         const saved = await dataService.addTrip(copy);
         setTrips(prev => [...prev, saved]);

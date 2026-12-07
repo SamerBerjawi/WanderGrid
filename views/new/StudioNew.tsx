@@ -8,7 +8,7 @@ import { RpPageToolbar } from '../../components/new/PageToolbar';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
 import {
-    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Database, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
+    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Copy, Database, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
 } from '../../components/ui/hugeicons';
 import {
     CommonsImage, MonthPicker, PlaceTile, SeasonChip, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
@@ -16,7 +16,7 @@ import {
 import { DraftPanel, type SaveState } from '../../components/new/studio/DraftPanel';
 import { DestinationGuide } from '../../components/new/studio/DestinationGuide';
 import {
-    MONTH_NAMES, briefLabel, itemState, nearbyDestinations, newDraft, removeItem, setItemState, setNights, toggleDestination, visitsByDestination, type StudioVisit,
+    MONTH_NAMES, briefLabel, duplicateDraft, itemState, nearbyDestinations, newDraft, removeItem, setItemState, setNights, toggleDestination, totalNights, visitsByDestination, type StudioVisit,
 } from '../../utils/studioDraft';
 import { dataService } from '../../services/dataService';
 import { formatDate } from '../../utils/formatters';
@@ -201,6 +201,17 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
         if (otherCountry) { setPackChoice(d.packId); setOpenDest(null); setPlaceId(null); }
         writeUrl(d.id, otherCountry ? { d: null, place: null } : {});
     };
+    /** Saves a copy of a draft and opens it, to try another itinerary while the original stays as it is. */
+    const copyDraft = async (d: StudioDraft) => {
+        // A copy of the open draft takes its latest changes, even those not sent yet.
+        const source = draft?.id === d.id ? (pending.current ? { ...pending.current } : draft) : d;
+        try {
+            const saved = await studio.createDraft(duplicateDraft(source, newId(), drafts.map(x => x.name)));
+            setDrafts(list => [saved, ...list.filter(x => x.id !== saved.id)]);
+            pickDraft(saved);
+            toast.success(`Now editing ${saved.name}. ${d.name} is unchanged.`);
+        } catch (e) { toast.error(errorMessage(e, 'Could not duplicate the draft.')); }
+    };
     const deleteDraft = async (d: StudioDraft) => {
         try {
             await studio.deleteDraft(d.id);
@@ -230,6 +241,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
             onOpenPlace={id => { setTrayOpen(false); openPlace(id); }}
             onOpenDestination={id => { setTrayOpen(false); openDestination(id); }}
             onPlan={planning ? undefined : () => openPlanner(true)}
+            onDuplicate={draft?.version ? () => draft && void copyDraft(draft) : undefined}
         />
     );
 
@@ -341,8 +353,9 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                             <li key={d.id} className={cn('flex items-center gap-2 rounded-rp-inset px-2', d.id === draft?.id ? 'bg-rp-inset' : 'hover:bg-rp-inset/60')}>
                                 <button type="button" onClick={() => pickDraft(d)} className="flex min-h-11 min-w-0 flex-1 flex-col py-2 text-left">
                                     <span className="truncate text-sm font-medium text-rp-ink">{d.name}</span>
-                                    <span className="text-xs text-rp-muted">{briefLabel(d.brief)} · {d.items.length} places · {d.updatedAt ? `edited ${formatDate(d.updatedAt)}` : 'not saved yet'}</span>
+                                    <span className="text-xs text-rp-muted">{briefLabel(d.brief)} · {d.destinations.length} {d.destinations.length === 1 ? 'stop' : 'stops'}, {totalNights(d)} nights · {d.items.length} {d.items.length === 1 ? 'place' : 'places'} · {d.updatedAt ? `edited ${formatDate(d.updatedAt)}` : 'not saved yet'}</span>
                                 </button>
+                                <button type="button" aria-label={`Duplicate ${d.name}`} title="Duplicate" onClick={() => void copyDraft(d)} className="flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-line hover:text-rp-ink"><Copy size={16} /></button>
                                 <button type="button" aria-label={`Delete ${d.name}`} onClick={() => void deleteDraft(d)} className="flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-line hover:text-rp-rust"><Trash size={16} /></button>
                             </li>
                         ))}
