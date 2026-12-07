@@ -74,6 +74,8 @@ export interface AtlasMapProps {
     onCountryClick: (code: string, name: string) => void;
     /** Cities to mark on the map (empty to hide them). */
     cities?: { id: string; lat: number; lng: number; name: string }[];
+    /** The legend's name for the pins (Cities by default; the Places tab shows places). */
+    pinsLabel?: string;
     onCityClick?: (id: string) => void;
     className?: string;
 }
@@ -111,7 +113,7 @@ const ZoomControls: React.FC = () => {
     );
 };
 
-export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClick, cities, onCityClick, className }) => {
+export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClick, cities, onCityClick, className, pinsLabel = 'Cities' }) => {
     const rootRef = useRef<HTMLDivElement>(null);
     const palette = usePalette(rootRef);
     const coarse = useCoarsePointer();
@@ -199,7 +201,7 @@ export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClic
                 {cities && cities.length > 0 ? (
                     <li className="flex items-center gap-1.5 text-xs text-rp-muted">
                         <span aria-hidden className="size-2.5 rounded-full bg-rp-rust" />
-                        <span className="text-rp-ink">Cities</span>
+                        <span className="text-rp-ink">{pinsLabel}</span>
                         <span className="rp-tabular">{cities.length}</span>
                     </li>
                 ) : null}

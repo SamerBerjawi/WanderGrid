@@ -21,10 +21,14 @@ import { WishlistPanel } from '../../components/new/atlas/WishlistPanel';
 import { AchievementsSheet } from '../../components/new/atlas/AchievementsSheet';
 import { useAchievements } from '../../hooks/useAchievements';
 import { MergeDrawer } from '../../components/new/atlas/MergeDrawer';
+import { usePlaces } from '../../hooks/usePlaces';
+import { PlacesPanel } from '../../components/new/places/PlacesPanel';
+import { PlaceSheet } from '../../components/new/places/PlaceSheet';
+import { PlacePickerSheet } from '../../components/new/places/PlacePickerSheet';
 import { TONE_LABEL, toneOf, type AtlasTone } from '../../components/new/atlas/atlasStatus';
 import { openPage } from '../../utils/appNavigation';
 import {
-    Airplane, ArrowUpRight, Buildings, Carousel, Globe, Heart, MagnifyingGlass, Plus, Sparkle, SquaresFour, Stack, Trophy,
+    Airplane, ArrowUpRight, Buildings, Carousel, Globe, Heart, MagnifyingGlass, MapPin, Plus, Sparkle, SquaresFour, Stack, Trophy,
 } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 
@@ -40,7 +44,7 @@ interface AtlasNewProps {
     onTripClick?: (tripId: string) => void;
 }
 
-type Tab = 'countries' | 'cities' | 'layovers' | 'wishlist';
+type Tab = 'countries' | 'cities' | 'places' | 'layovers' | 'wishlist';
 const TAB_KEY = 'wandergrid_atlas_new_tab';
 const VIEW_KEY = 'wandergrid_atlas_new_view';
 const MAP_CITIES_KEY = 'wandergrid_atlas_new_map_cities';
@@ -53,7 +57,7 @@ const SCANNED_KEY = 'wandergrid_atlas_new_autoscan';
 const readTab = (): Tab => {
     try {
         const v = localStorage.getItem(TAB_KEY);
-        return v === 'cities' || v === 'layovers' || v === 'wishlist' ? v : 'countries';
+        return v === 'cities' || v === 'places' || v === 'layovers' || v === 'wishlist' ? v : 'countries';
     } catch { return 'countries'; }
 };
 
@@ -61,6 +65,7 @@ const readTab = (): Tab => {
 const TAB_PILL: Record<Tab, { bg: string; text: string }> = {
     countries: { bg: 'bg-rp-green', text: 'text-rp-paper' },
     cities: { bg: 'bg-rp-ink', text: 'text-rp-on-ink' },
+    places: { bg: 'bg-rp-ink', text: 'text-rp-on-ink' },
     layovers: { bg: 'bg-rp-rust', text: 'text-rp-paper' },
     wishlist: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard' },
 };
@@ -102,9 +107,15 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const [searchOpen, setSearchOpen] = useState(false);
     const [addingCity, setAddingCity] = useState(false);
     const [findingNames, setFindingNames] = useState(false);
+    // Places (WG-03): loaded when the tab is first opened.
+    const [placesWanted, setPlacesWanted] = useState(() => readTab() === 'places');
+    const places = usePlaces(placesWanted);
+    const [placeId, setPlaceId] = useState<string | null>(null);
+    const [savingPlace, setSavingPlace] = useState(false);
 
     const changeTab = (next: Tab) => {
         setTab(next);
+        if (next === 'places') setPlacesWanted(true);
         try { localStorage.setItem(TAB_KEY, next); } catch { /* storage unavailable */ }
     };
 
@@ -135,6 +146,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             .map(c => ({ id: c.id, lat: c.lat as number, lng: c.lng as number, name: c.name })),
         [data.cities]
     );
+    const placePins = useMemo(() => places.places.map(p => ({ id: p.id, lat: p.lat, lng: p.lon, name: p.name })), [places.places]);
     const known = useMemo(() => new Set(data.countries.map(c => normalizeCountryCode(c.code))), [data.countries]);
 
     const recent = useMemo(
@@ -164,6 +176,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const tabItems = [
         { id: 'countries', title: 'Countries', icon: Globe, iconClassName: 'text-rp-green', badge: <TabCount n={data.visitedCountries.length} /> },
         { id: 'cities', title: 'Cities', icon: Buildings, badge: <TabCount n={data.cities.length} /> },
+        { id: 'places', title: 'Places', icon: MapPin, iconClassName: 'text-rp-ochre', badge: placesWanted && !places.loading ? <TabCount n={places.places.length} /> : undefined },
         { id: 'layovers', title: 'Layovers', icon: Airplane, iconClassName: 'text-rp-rust', badge: <TabCount n={data.layovers.length} /> },
         { id: 'wishlist', title: 'Wishlist', icon: Heart, iconClassName: 'text-rp-ochre', badge: <TabCount n={data.wishlist.length} /> },
     ];
@@ -185,9 +198,9 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
         },
         {
             id: 'add',
-            label: tab === 'cities' ? 'Add city' : tab === 'wishlist' ? 'Add to wishlist' : 'Add country',
+            label: tab === 'cities' ? 'Add city' : tab === 'places' ? 'Save a place' : tab === 'wishlist' ? 'Add to wishlist' : 'Add country',
             icon: Plus as any,
-            action: () => { if (tab === 'cities') setAddingCity(true); else setAdding(tab === 'wishlist' ? 'wishlist' : 'visited'); },
+            action: () => { if (tab === 'cities') setAddingCity(true); else if (tab === 'places') setSavingPlace(true); else setAdding(tab === 'wishlist' ? 'wishlist' : 'visited'); },
         },
     ];
 
@@ -285,8 +298,9 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                 tones={tones}
                                 counts={toneCounts}
                                 onCountryClick={(code, name) => openCountry(code, name)}
-                                cities={showCities ? mapCities : undefined}
-                                onCityClick={id => { const c = data.cities.find(x => x.id === id); if (c) setCity(c); }}
+                                cities={tab === 'places' ? placePins : showCities ? mapCities : undefined}
+                                pinsLabel={tab === 'places' ? 'Places' : 'Cities'}
+                                onCityClick={id => { if (tab === 'places') { setPlaceId(id); return; } const c = data.cities.find(x => x.id === id); if (c) setCity(c); }}
                             />
                         </section>
                         <div className="order-first grid grid-cols-2 gap-3 md:grid-cols-4 lg:order-none lg:grid-cols-2 lg:gap-6">
@@ -360,6 +374,8 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                     ? <RpEmpty title="No countries match">Try another name.</RpEmpty>
                                     : <RpEmpty title="No countries yet" action={<EmptyActions hasHistory={data.hasHistory} onScan={() => setScanOpen(true)} onAdd={() => setAdding('visited')} />}>Add the countries you've been to, or find them in your trips.</RpEmpty>}
                             />
+                        ) : tab === 'places' ? (
+                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} />
                         ) : tab === 'layovers' ? (
                             <CountryGroups
                                 view="grid"
@@ -421,6 +437,8 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             <FindNamesSheet open={findingNames} onClose={() => setFindingNames(false)} data={data} />
             <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} data={data} />
             <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} />
+            <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places} />
+            <PlacePickerSheet open={savingPlace} onClose={() => setSavingPlace(false)} data={places} seed={savingPlace ? { name: '' } : null} mode="save" onPicked={p => setPlaceId(p.id)} />
             <MergeDrawer open={mergeOpen} onOpenChange={setMergeOpen} review={data.cleanup.review} merge={data.merge} />
         </div>
     );

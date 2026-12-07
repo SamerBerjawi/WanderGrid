@@ -204,7 +204,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
-| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_PROGRESS | 2026-12-07 | Approved 2026-12-07 21:13 UTC ("approve WG-03. yes to all"); slice 3a pushed (`feat/wg-03a-places`), refinements approved 21:39 UTC; 3b next |
+| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_PROGRESS | 2026-12-07 | Approved 2026-12-07 21:13 UTC ("approve WG-03. yes to all"); 3a PR #169; 3b built locally on `feat/wg-03b-places-ui` |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
@@ -396,7 +396,7 @@ These are conceptual names, not mandatory table/class names. Reuse existing stru
 
 - [x] Define canonical identity, provider IDs, aliases, coordinates, category, provenance, ownership, visibility and safe snapshot rules. Avoid identity collisions between same-name places and near-duplicate branches. *(3a: D-17; `placeCore.mjs`, `places/routes.js`; tests `placeCore.test.js`, `api/places.test.js`)*
 - [x] Define match confidence using exact provider IDs, name/alias, geography, category and locality. Flag ambiguous candidates for review rather than merging silently. *(3a: `comparePlaces`/`findMatches`, `POST /api/places/match` is preview-only; merge is explicit and undoable)*
-- [ ] Create/add/link saved POIs from existing trip activities, stops and Studio results; provide list/map/search/filter/detail and merge/unmerge or safe merge recovery.
+- [x] Create/add/link saved POIs from existing trip activities, stops and Studio results; provide list/map/search/filter/detail and merge/unmerge or safe merge recovery. *(3b: stays and activities link in the trip editor; route stops get the link with 3c; Studio and Map Discover save; Atlas Places tab; merge with Undo, Unmerge)*
 - [ ] Migrate existing records additively and idempotently; keep IDs, historical dates and readable snapshots; account for unresolved references and catalogs that are updated/uninstalled.
 - [ ] Update existing place picker and Atlas integration; retain current city/country workflows, duplicate handling, and user-cleared flags.
 - [ ] Validate access control, reference deletion behavior, backups, import/export compatibility and performance for realistic POI counts.
@@ -431,6 +431,9 @@ These are conceptual names, not mandatory table/class names. Reuse existing stru
 *Slice 3a progress (2026-12-07, branch `feat/wg-03a-places`, local, not pushed).* Built: `backend_files/geo/geoCore.mjs` (+ `.d.mts`), `backend_files/places/placeCore.mjs` (+ `.d.mts`), `backend_files/places/routes.js`; tables `places` (real `lat`/`lon`/`merged_into` columns, B-tree `(lat, lon)`, record in `data`), `place_refs` (primary key `(provider, external_id)`), `saved_places` collection (owner-only, admins not exempt); `placeId` on trip accommodations/activities/locations in `RECORD_RULES`; routes `GET /api/places[?ids=]`, `GET /api/places/:id`, `GET /api/places/near`, `POST /api/places/match`, `POST/PUT /api/places`, `POST /api/places/merge`, `POST /api/places/unmerge`, `GET/POST/PUT/DELETE /api/saved-places`; backup/restore/wipe (restore rebuilds the provider-id index, bad places rejected before the job starts); app client `services/places.ts` and dev local mode `services/placesLocal.ts` on the same core; D-17 logged.
 Refinements against the plan (approved by the user 2026-12-07 21:39 UTC, "yes for all decisions"): (a) merge and unmerge are their own transactional endpoints with version checks instead of `/api/batch`; undo is unmerge; (b) `places` keeps name, aliases, category, country and locality in `data` (only position and `merged_into` are columns), `place_refs` has no `retrieved` column (nothing fetches yet), `saved_places` is a standard `(id, data)` collection; (c) only the creator or an admin may edit or merge a place. Not done in 3a: the dev local-mode backup file does not include places (it does not include Studio drafts either); no UI yet (3b); no backfill (3c).
 Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 221 files clean; `npm test` 115 files / 916 tests passed; `cd backend_files && npm test` 421 tests, 420 pass, 1 skipped (real-Postgres only), 0 fail on pg-mem, and 421/421 on a local `postgres:15-alpine` (`TEST_DATABASE_URL`); `npx vite build` OK. e2e not run (no UI change in 3a).
+
+*Slice 3b progress (2026-12-07, local branch `feat/wg-03b-places-ui`, stacked on 3a, not pushed).* Built: Atlas **Places** tab (`components/new/places/PlacesPanel.tsx`, map pins via `AtlasMap` `pinsLabel`), place sheet (`PlaceSheet.tsx`: my rating/note/tags, trips that use it, shared details edit, duplicates with Merge + Undo toast, Unmerge), place picker (`PlacePickerSheet.tsx`: saved places by name and position with match badges, place search for new ones, duplicate check before saving, "Add to my places"), `PlaceLinkField.tsx` in the trip editor's Stays and Activities steps, `SaveStudioPlace.tsx` on the Studio place sheet and Map Discover (keeps the pack id and Wikidata id), `hooks/usePlaces.ts`; `placeId` on `Accommodation`, `Activity`, `LocationEntry` types; UI decision 359. Route stops (`LocationEntry`) are not linkable from the UI yet (their editor is the route planner): left for 3c with the backfill.
+Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 227 files clean; `npm test` 916 passed; backend 420 pass, 1 skipped; `npx vite build` OK; e2e `npx playwright test` 74 passed (new `golden/places.spec.ts`, desktop + phone); axe (wcag2a/aa) on the Places tab with the place sheet open: phone light/dark no violations, desktop only the existing top-nav link contrast findings (not from this slice). Screenshots checked on desktop and phone.
 
 #### WG-04 — Visits & smart collections (P02, P03)
 
@@ -939,6 +942,14 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Approval evidence: user, 2026-12-07 21:39 UTC: "yes for all decisions" (refinements (a)–(c), push + PR for 3a, then 3b)
 - Review/PR/commit references: `feat/wg-03a-places` pushed; PR opened (stacked on #168, base `main`); not merged
 - Next action: slice 3b (Places tab, save/link flows); merging #165/#167/#168 only on the user's explicit go
+
+### 2026-12-07 — WG-03 — slice 3b built (check-in)
+- State: IN_PROGRESS (3a PR #169 open; 3b local on `feat/wg-03b-places-ui`, stacked, not pushed)
+- Merges: #165, #167, #168 squash-merged on the user's card choice (2026-12-07 21:41 UTC, "Merge 165, 167, 168 now")
+- Completed checklist items: WG-03 item 3
+- Tests: see §7 WG-03 "Slice 3b progress"
+- Next action: user reviews 3b and allows push + PR, then 3c (reviewed backfill suggestions + stop linking)
+- 2026-12-07 22:11 UTC: user "yes and continue with 3c": 3b pushed and PR opened; 3c started
 
 ### Entry template (copy for each transition or material checkpoint)
 

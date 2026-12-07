@@ -28,6 +28,7 @@ import { modeLook } from './transportModes';
 import { LegForm } from './LegForm';
 import { LoggedFlights } from './LoggedFlights';
 import { ItemSharingFields } from './ItemSharingFields';
+import { PlaceLinkField } from '../places/PlaceLinkField';
 import { TripCompanionsSection } from './TripCompanionsSection';
 import { calculateDistance, calculateDurationMinutes } from '../../../services/geocoding';
 import { cn } from '../../../utils/cn';
@@ -648,6 +649,7 @@ const StaysStep: React.FC<{
                     {STAY_TYPES.map(t => <RpChip key={t} selected={stay.type === t} onClick={() => patch({ type: t })}>{t}</RpChip>)}
                 </div>
                 <RpField label="Address">{id => <input id={id} value={stay.address} onChange={e => patch({ address: e.target.value })} className={RP_FIELD} autoComplete="off" />}</RpField>
+                <PlaceLinkField placeId={stay.placeId} seed={{ name: stay.name || '', category: 'stay' }} onChange={placeId => patch({ placeId })} />
                 <div className="grid gap-x-3 sm:grid-cols-2">
                     <div className="sm:col-span-2"><RpField label="Check-in and check-out">{id => <RpDateRangePicker label="Check-in and check-out" id={id} value={{ start: stay.checkInDate, end: stay.checkOutDate }} onChange={r => patch({ checkInDate: r.start, checkOutDate: r.end })} clearable />}</RpField></div>
                     <RpField label="Check-in time">{id => <input id={id} type="time" value={stay.checkInTime} onChange={e => patch({ checkInTime: e.target.value })} className={DATE} />}</RpField>
@@ -747,6 +749,11 @@ const ActivitiesStep: React.FC<{
                     <RpField label="Where">{id => <input id={id} value={item.location} onChange={e => patch({ location: e.target.value })} className={RP_FIELD} autoComplete="off" />}</RpField>
                     <RpField label="Cost">{id => <input id={id} inputMode="decimal" value={cost} onChange={e => setCost(e.target.value)} className={cn(RP_FIELD, 'rp-tabular')} placeholder="0" autoComplete="off" />}</RpField>
                 </div>
+                <PlaceLinkField
+                    placeId={item.placeId}
+                    seed={{ name: item.title || item.location || '', lat: item.coordinates?.lat, lon: item.coordinates?.lng, countryCode: item.coordinates?.countryCode || undefined }}
+                    onChange={placeId => patch({ placeId })}
+                />
                 <ItemSharingFields
                     travellers={travellers}
                     people={people}
