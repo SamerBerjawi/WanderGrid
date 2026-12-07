@@ -65,6 +65,12 @@ describe('the days off to plan around', () => {
         expect(noHolidays.every(b => b.leaveDates.length === 1)).toBe(true);
     });
 
+    it('offers free weekends when the member has no leave left', () => {
+        const ideas = upcomingBreaks({ ...base, holidays: [], canUseLeave: dates => dates.length === 0 });
+        expect(ideas).toHaveLength(4);
+        expect(ideas.every(idea => idea.daysOff >= 2 && idea.leaveDates.length === 0)).toBe(true);
+    });
+
     it('overlap means any shared day', () => {
         expect(overlapsTrip({ start: '2026-12-25', end: '2026-12-27' }, [trip('2026-12-27', '2026-12-30')])).toBe(true);
         expect(overlapsTrip({ start: '2026-12-25', end: '2026-12-27' }, [trip('2026-12-28', '2026-12-30')])).toBe(false);

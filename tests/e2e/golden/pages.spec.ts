@@ -53,3 +53,27 @@ test('a trip deleted over the API is gone after reload', async ({ page, request 
   await page.reload();
   await expect(page.getByText(TRIP.name)).toHaveCount(0, { timeout: 20_000 });
 });
+
+test('keyboard canvas drag moves an activity to the next day', async ({ page, request }) => {
+  const token = await page.evaluate(() => localStorage.getItem('wandergrid_session_token')).catch(() => null);
+  await page.goto(`/trip/${TRIP.id}`);
+  const sessionToken = token || await page.evaluate(() => localStorage.getItem('wandergrid_session_token'));
+  const headers = { Authorization: `Bearer ${sessionToken}` };
+  const update = await request.put(`/api/trips/${TRIP.id}`, {
+    headers,
+    data: { ...TRIP, activities: [{ id: 'walk', title: 'Riverside walk', date: TRIP.startDate }] },
+  });
+  expect(update.ok()).toBeTruthy();
+  await page.reload();
+  await page.getByRole('tab', { name: 'Canvas' }).click();
+  const activity = page.getByLabel('Move Riverside walk', { exact: true });
+  await expect(activity).toBeVisible();
+  await activity.focus();
+  await page.keyboard.press('Space');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => {
+    const trips = await (await request.get('/api/trips', { headers })).json();
+    return trips.find((trip: { id: string }) => trip.id === TRIP.id)?.activities?.[0]?.date;
+  }).toBe(`${year}-03-06`);
+});

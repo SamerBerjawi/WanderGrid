@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { dataService } from '../../services/mockDb';
 
+/** Promise.withResolvers for Node 20, which CI runs (it arrived in Node 22). */
+const withResolvers = <T,>() => { let resolve!: (v: T) => void, reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+
 // Reads of one collection that overlap share a single request (audit F-08).
 const api = dataService as any;
 
@@ -38,5 +41,44 @@ describe('dataService reads', () => {
     const second = api.fetch('/visited');
     await Promise.all([first, write, second]);
     expect(calls.filter(c => c === 'GET /api/visited')).toHaveLength(2);
+  });
+});
+
+describe('shared trip collection reads', () => {
+  afterEach(() => {
+    localStorage.removeItem('wandergrid_session_token');
+    api.tripRead = null;
+    api.inflightReads.clear();
+  });
+
+  it('shares recent reads across pages and isolates a different session', async () => {
+    api._useApi = true;
+    localStorage.setItem('wandergrid_session_token', 'alice-token');
+    const read = vi.spyOn(api, 'fetchOnce').mockResolvedValue([{ id: 'alice-trip' }]);
+    expect(await api.fetch('/trips')).toEqual([{ id: 'alice-trip' }]);
+    expect(await api.fetch('/trips')).toEqual([{ id: 'alice-trip' }]);
+    expect(read).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem('wandergrid_session_token', 'bob-token');
+    read.mockResolvedValue([{ id: 'bob-trip' }]);
+    expect(await api.fetch('/trips')).toEqual([{ id: 'bob-trip' }]);
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not repopulate the cache with a response that started before a write', async () => {
+    api._useApi = true;
+    localStorage.setItem('wandergrid_session_token', 'member-token');
+    const late = withResolvers<unknown>();
+    const read = vi.spyOn(api, 'fetchOnce')
+        .mockReturnValueOnce(late.promise)
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce([{ id: 'updated' }]);
+    const old = api.fetch('/trips');
+    await api.fetch('/trips/updated', { method: 'PUT' });
+    expect(await api.fetch('/trips')).toEqual([{ id: 'updated' }]);
+    late.resolve([{ id: 'outdated' }]);
+    await old;
+    expect(await api.fetch('/trips')).toEqual([{ id: 'updated' }]);
+    expect(read).toHaveBeenCalledTimes(3);
   });
 });

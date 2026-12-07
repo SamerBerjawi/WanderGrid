@@ -1,6 +1,6 @@
 import type { Trip } from '../types';
 import { calculateDistance } from '../services/geocoding';
-import { addDaysISO, daysBetween, isWeekend, type HolidayDay } from './calendarModel';
+import { addDaysISO, balancesFor, daysBetween, isWeekend, leaveYearOf, yearStartOf, type BalanceInput, type HolidayDay } from './calendarModel';
 import { daysOffRuns, suggestBreaks, type BreakSuggestion } from './leaveOptimizer';
 
 /**
@@ -37,19 +37,68 @@ export const overlapsTrip = (b: { start: string; end: string }, trips: Trip[]): 
  * Weekends joined to the working day before them (one leave day) for the workspaces without holidays: each is a
  * three-day break for one day of leave. Ones too close together are thinned out so the list varies.
  */
-export const weekendBreaks = (from: string, to: string, workingDays: number[], booked: Set<string>, limit: number): BreakSuggestion[] => {
+export const weekendBreaks = (
+    from: string, to: string, workingDays: number[], booked: Set<string>, limit: number,
+    canUseLeave: (dates: string[]) => boolean = () => true,
+): BreakSuggestion[] => {
     const out: BreakSuggestion[] = [];
     let last = '';
     for (const run of daysOffRuns(from, to, workingDays, [])) {
         const before = addDaysISO(run.start, -1);
-        if (before < from || isWeekend(before, workingDays) || booked.has(before)) continue;
+        const eligible = canUseLeave([before]);
+        const paid = before >= from && !isWeekend(before, workingDays) && !booked.has(before) && eligible;
+        if (!paid && (run.len < 2 || eligible)) continue;
         if (last && daysBetween(last, run.start) < 14) continue;
         last = run.start;
-        out.push({ id: `weekend-${run.start}`, start: before, end: run.end, leaveDates: [before], daysOff: run.len + 1, holidays: [], ratio: run.len + 1, kind: 'value' });
+        const start = paid ? before : run.start;
+        const daysOff = run.len + Number(paid);
+        out.push({ id: `weekend-${run.start}`, start, end: run.end, leaveDates: paid ? [before] : [],
+            daysOff, holidays: [], ratio: paid ? daysOff : Infinity, kind: paid ? 'value' : 'free' });
         if (out.length >= limit) break;
     }
     return out;
 };
+
+type LeaveNeed = { date: string; days: number };
+
+/** How many additional leave days are missing for the best eligible type, or null when the allowance is unknown. */
+export function travelLeaveAssessment(input: BalanceInput) {
+    const cache = new Map<string, ReturnType<typeof balancesFor>>();
+    return (days: LeaveNeed[]): number | null => {
+        if (!days.length) return 0;
+        const eligible = input.entitlements.filter(type => type.category !== 'Sick' && type.category !== 'Unpaid');
+        let best: number | null = null;
+        for (const type of eligible) {
+            const shortByYear = new Map<number, number>();
+            let known = true;
+            const used = new Map<number, number>();
+            for (const { date, days: cost } of days) {
+                const year = leaveYearOf(date, yearStartOf(type));
+                const needed = (used.get(year) ?? 0) + cost;
+                used.set(year, needed);
+                const key = `${date}:${year}`;
+                const balances = cache.get(key) ?? balancesFor({ ...input, today: date }, year);
+                cache.set(key, balances);
+                const balance = balances.find(row => row.entitlement.id === type.id);
+                if (balance?.unlimited) continue;
+                if (balance?.remaining == null || balance.total == null || balance.accrued == null) {
+                    known = false;
+                    break;
+                }
+                const available = balance.remaining - (balance.total - balance.accrued);
+                shortByYear.set(year, Math.max(shortByYear.get(year) ?? 0, needed - available));
+            }
+            const shortfall = [...shortByYear.values()].reduce((sum, days) => sum + days, 0);
+            if (known) best = best === null ? shortfall : Math.min(best, shortfall);
+            if (best === 0) return 0;
+        }
+        return best;
+    };
+}
+
+export function canUseTravelLeave(input: BalanceInput, dates: string[]): boolean {
+    return travelLeaveAssessment(input)([...dates].sort().map(date => ({ date, days: 1 }))) === 0;
+}
 
 export interface IdeasInput {
     today: string;
@@ -63,17 +112,18 @@ export interface IdeasInput {
     places: Candidate[];
     home?: { lat: number; lng: number };
     maxLeave?: number;
+    canUseLeave?: (dates: string[]) => boolean;
     max?: number;
 }
 
 /** The days off to plan around, soonest first. */
-export const upcomingBreaks = ({ today, horizon = 150, workingDays, holidays, booked = new Set(), trips, maxLeave = 3, max = 4 }: Omit<IdeasInput, 'places' | 'home'>): BreakSuggestion[] => {
+export const upcomingBreaks = ({ today, horizon = 150, workingDays, holidays, booked = new Set(), trips, maxLeave = 3, max = 4, canUseLeave }: Omit<IdeasInput, 'places' | 'home'>): BreakSuggestion[] => {
     const from = addDaysISO(today, 3);
     const to = addDaysISO(today, horizon);
-    const fromHolidays = suggestBreaks({ from, to, workingDays, holidays, maxLeave, booked })
+    const fromHolidays = suggestBreaks({ from, to, workingDays, holidays, maxLeave, booked, canUseLeave })
         .filter(b => b.start >= from && !overlapsTrip(b, trips));
     const all = [...fromHolidays];
-    if (all.length < max) all.push(...weekendBreaks(addDaysISO(today, 10), to, workingDays, booked, max - all.length).filter(b => !overlapsTrip(b, trips) && !all.some(x => x.start <= b.end && x.end >= b.start)));
+    if (all.length < max) all.push(...weekendBreaks(addDaysISO(today, 10), to, workingDays, booked, max - all.length, canUseLeave).filter(b => !overlapsTrip(b, trips) && !all.some(x => x.start <= b.end && x.end >= b.start)));
     return all.sort((a, b) => a.start.localeCompare(b.start)).slice(0, max);
 };
 

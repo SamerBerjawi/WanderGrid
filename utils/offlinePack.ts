@@ -43,10 +43,25 @@ export const pointsOf = (trip: Trip): { lat: number; lng: number }[] => {
 export const boxOf = (trip: Trip, padDegrees = 0.5): Box | null => {
     const pts = pointsOf(trip);
     if (!pts.length) return null;
-    const lats = pts.map(p => p.lat), lngs = pts.map(p => p.lng);
+    const lats = pts.map(p => p.lat);
+    const lngs = pts.map(p => p.lng).sort((a, b) => a - b);
+    // Exclude the largest empty arc. A west bound greater than east crosses the date line.
+    let gap = lngs[0] + 360 - lngs[lngs.length - 1];
+    let west = lngs[0], east = lngs[lngs.length - 1];
+    for (let i = 1; i < lngs.length; i++) {
+        const distance = lngs[i] - lngs[i - 1];
+        if (distance > gap) {
+            gap = distance;
+            west = lngs[i];
+            east = lngs[i - 1];
+        }
+    }
+    const pad = Math.max(0, padDegrees);
+    const latitude = (value: number) => Math.max(-85, Math.min(85, value));
     return {
-        west: Math.max(-180, Math.min(...lngs) - padDegrees), east: Math.min(180, Math.max(...lngs) + padDegrees),
-        south: Math.max(-85, Math.min(...lats) - padDegrees), north: Math.min(85, Math.max(...lats) + padDegrees),
+        west: pad * 2 >= gap ? -180 : west - pad < -180 ? west - pad + 360 : west - pad,
+        east: pad * 2 >= gap ? 180 : east + pad > 180 ? east + pad - 360 : east + pad,
+        south: latitude(Math.min(...lats) - pad), north: latitude(Math.max(...lats) + pad),
     };
 };
 
@@ -59,10 +74,19 @@ export const tileOf = (lat: number, lng: number, z: number): { x: number; y: num
     return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
 };
 
+function tileRanges(box: Box, z: number) {
+    const a = tileOf(box.north, box.west, z), b = tileOf(box.south, box.east, z);
+    const last = 2 ** z - 1;
+    const columns = box.west <= box.east ? [[a.x, b.x]]
+        : a.x <= b.x + 1 ? [[0, last]]
+        : [[a.x, last], [0, b.x]];
+    return { columns, top: a.y, bottom: b.y };
+}
+
 /** How many tiles a box covers at a zoom. */
 export const tileCountAt = (box: Box, z: number): number => {
-    const a = tileOf(box.north, box.west, z), b = tileOf(box.south, box.east, z);
-    return (Math.abs(b.x - a.x) + 1) * (Math.abs(b.y - a.y) + 1);
+    const { columns, top, bottom } = tileRanges(box, z);
+    return columns.reduce((total, [start, end]) => total + end - start + 1, 0) * (bottom - top + 1);
 };
 
 /**
@@ -75,9 +99,11 @@ export const tilesFor = (box: Box, minZoom = 3, maxZoom = 12, cap = 300): Tile[]
     for (let z = minZoom; z <= maxZoom; z++) {
         const count = tileCountAt(box, z);
         if (z > minZoom && out.length + count > cap) break;
-        const a = tileOf(box.north, box.west, z), b = tileOf(box.south, box.east, z);
-        for (let x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) {
-            for (let y = Math.min(a.y, b.y); y <= Math.max(a.y, b.y); y++) out.push({ z, x, y });
+        const { columns, top, bottom } = tileRanges(box, z);
+        for (const [start, end] of columns) {
+            for (let x = start; x <= end; x++) {
+                for (let y = top; y <= bottom; y++) out.push({ z, x, y });
+            }
         }
     }
     return out;

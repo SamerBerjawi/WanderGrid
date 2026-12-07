@@ -9,7 +9,7 @@
 /** The prefix the removed original interface lived under (the git tag `classic-final` has it). */
 const REMOVED_CLASSIC_PREFIX = '/classic';
 
-export type NewPage = 'dashboard' | 'trips' | 'trip' | 'flights' | 'roadtrips' | 'map' | 'atlas' | 'activities' | 'studio' | 'calendar' | 'member' | 'settings' | 'notfound';
+export type NewPage = 'dashboard' | 'trips' | 'trip' | 'travel' | 'flights' | 'roadtrips' | 'map' | 'atlas' | 'activities' | 'studio' | 'calendar' | 'member' | 'settings' | 'notfound';
 
 export type Route = { page: NewPage; id?: string; redirectTo: string | null };
 
@@ -27,6 +27,7 @@ export const PATHS = {
     map: '/map',
     settings: '/settings',
     trip: (id: string) => `/trip/${encodeURIComponent(id)}`,
+    travel: (id: string) => `/trip/${encodeURIComponent(id)}/today`,
     member: (id: string) => `/user/${encodeURIComponent(id)}`,
     studioDraft: (id: string) => `/studio/${encodeURIComponent(id)}`,
 } as const;
@@ -117,6 +118,9 @@ export const resolveRoute = (pathname: string, search = ''): Route => {
         return { page: known.page, redirectTo: known.to && known.to !== path ? withSearch(known.to, search) : null };
     }
 
+    const travel = path.match(/^\/trip\/([^/]+)\/today$/);
+    if (travel) return { page: 'travel', id: safeDecode(travel[1]), redirectTo: null };
+
     const trip = path.match(TRIP_PATH);
     if (trip) return { page: 'trip', id: safeDecode(trip[2]), redirectTo: trip[1] === '-new' ? withSearch(`/trip/${trip[2]}`, search) : null };
 
@@ -133,7 +137,7 @@ export const resolveRoute = (pathname: string, search = ''): Route => {
 export const navPathFor = (page: NewPage): string => {
     switch (page) {
         case 'dashboard': return PATHS.dashboard;
-        case 'trips': case 'trip': case 'studio': return PATHS.trips;
+        case 'trips': case 'trip': case 'travel': case 'studio': return PATHS.trips;
         case 'flights': case 'roadtrips': return PATHS.flights;
         case 'calendar': return PATHS.calendar;
         case 'atlas': return PATHS.atlas;

@@ -31,8 +31,8 @@ function classifyOsmType(osmKey, osmValue) {
   return ['place', osmValue || osmKey || 'location'];
 }
 
-async function lookupTimezoneForCoord(lat, lon) {
-  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return undefined;
+async function lookupTimezoneForCoord(lat, lon, timeoutMs = GEOCODE_TIMEOUT_MS) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || timeoutMs <= 0) return undefined;
   const key = `tz:${lat.toFixed(2)},${lon.toFixed(2)}`;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&timezone=auto`;
   
@@ -42,7 +42,7 @@ async function lookupTimezoneForCoord(lat, lon) {
       url,
       ttlMs: 30 * 24 * 3600 * 1000, // 30 days
       staleMs: 60 * 24 * 3600 * 1000,
-      timeoutMs: 4000,
+      timeoutMs,
       maxBytes: 64 * 1024,
       hostGate: { minIntervalMs: 50 },
     });
@@ -251,15 +251,28 @@ async function searchGeocodingChain(query, { lat, lon } = {}) {
   const trimmed = query.trim();
   const normalizedQuery = normalizeToponym(trimmed);
 
+  const deadline = Date.now() + GEOCODE_TIMEOUT_MS;
+  const remaining = () => deadline - Date.now();
+  let providerFailed = false;
+  const search = async options => {
+    const timeoutMs = remaining();
+    if (timeoutMs <= 0) {
+      providerFailed = true;
+      return { ok: false };
+    }
+    const result = await fetchUpstream({ ...options, timeoutMs });
+    if (!result.ok) providerFailed = true;
+    return result;
+  };
+
   // 1. Open-Meteo Search
   try {
     const meteoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=5&language=en&format=json`;
-    const meteoRes = await fetchUpstream({
+    const meteoRes = await search({
       key: `geocode:meteo:${normalizedQuery}`,
       url: meteoUrl,
       ttlMs: 7 * 24 * 3600 * 1000, // 7 days
       staleMs: 30 * 24 * 3600 * 1000,
-      timeoutMs: 5000,
       maxBytes: 512 * 1024,
       hostGate: { minIntervalMs: 100 },
     });
@@ -285,6 +298,7 @@ async function searchGeocodingChain(query, { lat, lon } = {}) {
       };
     }
   } catch (err) {
+    providerFailed = true;
     console.warn('[Geocoding] Open-Meteo search error:', err.message);
   }
 
@@ -295,12 +309,11 @@ async function searchGeocodingChain(query, { lat, lon } = {}) {
       photonUrl += `&lat=${lat}&lon=${lon}`;
     }
 
-    const photonRes = await fetchUpstream({
+    const photonRes = await search({
       key: `geocode:photon:${normalizedQuery}:${Number.isFinite(lat) ? `${lat.toFixed(2)},${lon.toFixed(2)}` : 'global'}`,
       url: photonUrl,
       ttlMs: 7 * 24 * 3600 * 1000,
       staleMs: 30 * 24 * 3600 * 1000,
-      timeoutMs: 6000,
       maxBytes: 512 * 1024,
       hostGate: { minIntervalMs: 100 },
     });
@@ -310,7 +323,7 @@ async function searchGeocodingChain(query, { lat, lon } = {}) {
       const coords = firstFeature?.geometry?.coordinates;
       let sharedTz = undefined;
       if (Array.isArray(coords) && coords.length >= 2) {
-        sharedTz = await lookupTimezoneForCoord(coords[1], coords[0]);
+        sharedTz = await lookupTimezoneForCoord(coords[1], coords[0], remaining());
       }
 
       const results = photonRes.data.features.map(f => {
@@ -364,25 +377,25 @@ async function searchGeocodingChain(query, { lat, lon } = {}) {
       };
     }
   } catch (err) {
+    providerFailed = true;
     console.warn('[Geocoding] Photon search error:', err.message);
   }
 
   // 3. OpenStreetMap Nominatim Fallback (Gated <= 1 req/s)
   try {
     const nominatimUrl = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(trimmed)}&addressdetails=1&limit=5`;
-    const nomRes = await fetchUpstream({
+    const nomRes = await search({
       key: `geocode:nominatim:${normalizedQuery}`,
       url: nominatimUrl,
       ttlMs: 7 * 24 * 3600 * 1000,
       staleMs: 30 * 24 * 3600 * 1000,
-      timeoutMs: 6000,
       maxBytes: 512 * 1024,
       hostGate: { minIntervalMs: 1000 }, // Strict 1 req/s rate-limit
     });
 
     if (nomRes.ok && Array.isArray(nomRes.data) && nomRes.data.length > 0) {
       const first = nomRes.data[0];
-      const sharedTz = await lookupTimezoneForCoord(parseFloat(first.lat), parseFloat(first.lon));
+      const sharedTz = await lookupTimezoneForCoord(parseFloat(first.lat), parseFloat(first.lon), remaining());
 
       const results = nomRes.data.map(item => {
         const addr = item.address || {};
@@ -422,10 +435,15 @@ async function searchGeocodingChain(query, { lat, lon } = {}) {
       };
     }
   } catch (err) {
+    providerFailed = true;
     console.warn('[Geocoding] Nominatim search error:', err.message);
   }
 
-  // If chain completed with 0 results but services responded cleanly:
+  if (providerFailed) {
+    return { ok: false, answered: false, results: [], error: 'Geocoding services did not answer' };
+  }
+
+  // Every provider answered with no match.
   return {
     ok: true,
     answered: true,

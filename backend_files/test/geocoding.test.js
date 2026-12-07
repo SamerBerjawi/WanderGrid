@@ -33,3 +33,26 @@ describe('P-03 Multi-Provider Geocoding Chain', () => {
     assert.ok(viewport[1] <= viewport[3]); // south <= north
   });
 });
+
+test('the legacy chain shares its deadline and distinguishes an outage from no matches', async t => {
+  const { searchGeocodingChain } = require('../geocodingChain.js');
+  const { clearUpstreamCache } = require('../upstream.js');
+  clearUpstreamCache();
+  let time = Date.now();
+  t.mock.method(Date, 'now', () => time);
+  const slow = t.mock.method(global, 'fetch', async () => {
+    time += 3001;
+    return Response.json({}, { status: 503 });
+  });
+  const result = await searchGeocodingChain('unmatched slow fixture');
+  assert.equal(slow.mock.callCount(), 1);
+  assert.deepEqual(result.results, []);
+  assert.equal(result.answered, false);
+
+  slow.mock.mockImplementation(async url => Response.json(
+    url.includes('nominatim') ? [] : url.includes('photon') ? { features: [] } : { results: [] },
+  ));
+  const empty = await searchGeocodingChain('unmatched healthy fixture');
+  assert.equal(empty.answered, true);
+  assert.deepEqual(empty.results, []);
+});
