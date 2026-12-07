@@ -1,6 +1,6 @@
 # Spatial evaluation (roadmap WG-02)
 
-> Status: measured 2026-12-07 in the agent sandbox; the NAS repeat is pending. The owner chose the recommendation
+> Status: measured 2026-12-07 in the agent sandbox; the owner waived a NAS repeat. The owner chose the recommendation
 > (decision D-16 in [DECISIONS.md](DECISIONS.md), 2026-12-07). Tool and method: [tools/spatial-bench](../tools/spatial-bench/README.md).
 
 ## Question
@@ -22,7 +22,7 @@ JSONB. Should WanderGrid keep plain PostgreSQL, add an index scheme on it, or mo
   Belgium, France, Japan and the United States at full resolution: 119 regions, 4.3 million vertices.
 - Every answer was compared with a brute-force reference in Node. Latencies are per query from the runner,
   including the round trip; "cold" is the first 20 queries after restarting both databases.
-- Not measured: the NAS (pending), a phone, concurrent users, real roads (routes are great-circle polylines; a
+- Not measured: the NAS (repeat waived by the owner; `compose.yml` can still run it), a phone, concurrent users, real roads (routes are great-circle polylines; a
   road is longer and bends more, which favours none of the approaches in particular), spheroid distances (all
   distances are spherical; PostGIS's default spheroid would differ by up to ~0.5%).
 

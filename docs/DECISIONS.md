@@ -25,8 +25,7 @@ _Nothing open._
   earthdistance were never the best choice. D would change the database image of every install and stop the API
   tests from running on pg-mem.
 - **Decision (2026-12-07):** A, chosen by the owner. Places use plain columns and a B-tree; PostGIS gets its own
-  migration sub-plan only when a trigger above is met. NAS repeat of the benchmark pending (it can only confirm or
-  move the triggers).
+  migration sub-plan only when a trigger above is met. The owner waived a NAS repeat of the benchmark.
 
 
 ### D-02 What is a member allowed to see?

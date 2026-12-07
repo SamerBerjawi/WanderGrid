@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 IN_REVIEW (D-16 decided 2026-12-07; NAS repeat and push pending)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 IN_REVIEW (D-16 decided, NAS repeat waived 2026-12-07; awaiting sign-off)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -191,7 +191,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
-| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | IN_REVIEW | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 (open); branch `feat/wg-02-spatial-bench`; NAS repeat pending |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | IN_REVIEW | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench`; NAS repeat waived; awaiting sign-off |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
@@ -334,7 +334,7 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 - [x] Define expected datasets and representative workloads, including 10k, 100k and 1m synthetic or appropriately licensed POIs where practical. _(2026-12-07: Q1–Q6 at 10k/100k/1M, `tools/spatial-bench/generate.mjs`)_
 - [x] Compare existing PostgreSQL/indexes and H3/bounding-box approaches against PostGIS geography/geometry indexes, using radius search, viewport search, polyline corridor, nearest-neighbor and administrative containment queries. _(A, A2, B, C vs D, D2, D3)_
-- [ ] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements. _(Done in the agent sandbox, labelled; correctness exact everywhere. CPU per query not captured; NAS repeat pending, so this stays open until the user's run or their waiver)_
+- [x] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements. _(Done in the agent sandbox, labelled; correctness exact everywhere. CPU per query not captured; NAS repeat waived by the user 2026-12-07: "I'm ok to skip it")_
 - [x] Evaluate antimeridian, poles, coordinate ordering, geometry validity, distance units and large polygon handling. _(180° and polar queries exact in every approach; 0 invalid boundary polygons; spherical metres throughout; spheroid difference noted; PostGIS `&&` imprecision found and documented)_
 - [x] Record an architectural decision: retain existing approach, introduce a bounded spatial extension, or defer migration until a measurable trigger. Preserve current pack design unless a justified change is approved. _(D-16 decided 2026-12-07: plain PostgreSQL, PostGIS deferred to triggers; user's choice on the decision card)_
 - [x] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production. _(Not applicable: adoption not chosen; triggers for a later sub-plan are in D-16)_
@@ -857,6 +857,10 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Approval evidence: user chose "Plain Postgres, PostGIS later" on the card "Decide how WanderGrid answers location queries (D-16)?" (2026-12-07 21:02 UTC)
 - Spatial contract for later packages: `lat`/`lon` columns + B-tree `(lat, lon)`, one shared spherical module (server, app, local mode); PostGIS only via its own sub-plan when a D-16 trigger is met
 - Remaining for DONE: NAS repeat (or the user's waiver), the user's go to push `feat/wg-02-spatial-bench` as a PR, and sign-off
+
+### 2026-12-07 — WG-02 — NAS repeat waived
+- Approval evidence: user, 2026-12-07 21:05 UTC: "I'm ok to skip it"
+- All WG-02 checklist items now checked; acceptance met on sandbox evidence (labelled). Awaiting the user's sign-off for DONE and a go to push `feat/wg-02-spatial-bench` as a PR
 
 ### Entry template (copy for each transition or material checkpoint)
 
