@@ -7,6 +7,7 @@ import { ArrowSquareOut, Info } from '../../ui/hugeicons';
 import { BOOKING_LABEL, CommonsImage, PRIORITY_LABEL, SETTING_LABEL, SeasonChip, StateButtons, Tag, categoryLabel, formatDuration, seasonWord } from './StudioParts';
 import { seasonStatusInMonth } from '../../../backend_files/tripStudio/packCore.mjs';
 import { briefLabel, MONTH_NAMES } from '../../../utils/studioDraft';
+import { SaveStudioPlace } from '../places/SaveStudioPlace';
 import { LiveDetails } from './LiveDetails';
 import { ReadMore } from './DestinationGuide';
 
@@ -56,6 +57,7 @@ export const PlaceSheet: React.FC<{
             {p ? (
                 <div className="flex flex-col gap-5">
                     <CommonsImage image={p.image ?? null} width={900} alt={p.name} credit className="aspect-[3/2] w-full rounded-rp-inset" />
+                    <SaveStudioPlace detail={detail!} />
                     <div className="flex flex-wrap items-center gap-1.5">
                         {p.priority !== 'standard' ? <Tag tone={p.priority === 'iconic' ? 'ink' : p.priority === 'hidden-gem' ? 'green' : 'inset'}>{PRIORITY_LABEL[p.priority]}</Tag> : null}
                         {p.categories.map(c => <Tag key={c}>{categoryLabel(c)}</Tag>)}

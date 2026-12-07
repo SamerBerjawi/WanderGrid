@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { SaveStudioPlace } from '../places/SaveStudioPlace';
 import { RpChip, RpSection, RpSheet, RpToggle } from '../ui';
 import {
     ArrowSquareOut, BookmarkSimple, Calendar, Check, Compass, Globe, MapPin, Path, Plus, Sparkle, WarningCircle, X,
@@ -370,6 +371,7 @@ export const MapDiscoverySheet: React.FC<MapDiscoverySheetProps> = ({
                                     </div>
                                     <p className="text-sm text-rp-ink">{detail?.place.summary || selectedPlace.summary}</p>
                                 </div>
+                                {detail ? <SaveStudioPlace detail={detail} /> : null}
 
                                 {detailLoading ? (
                                     <p className="text-xs text-rp-muted">Checking seasonal fit &amp; sources…</p>
