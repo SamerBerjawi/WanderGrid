@@ -128,6 +128,18 @@ const checkSources = (list, path, sourceIds, errors) => {
     });
 };
 
+/** Editor's picks: a few articles elsewhere worth reading about a destination or place (links only, nothing copied). */
+const checkPicks = (picks, path, errors) => {
+    if (picks === undefined) return;
+    if (!Array.isArray(picks) || picks.length > 5) { errors.push(`${path}: up to 5 { site, title, url }`); return; }
+    picks.forEach((k, i) => {
+        if (!isObj(k)) { errors.push(`${path}[${i}]: object required`); return; }
+        text(k.site, `${path}[${i}].site`, errors, { required: true, max: 60 });
+        text(k.title, `${path}[${i}].title`, errors, { required: true, max: 160 });
+        if (!isSafePublicUrl(k.url) || !String(k.url).startsWith('https://')) errors.push(`${path}[${i}].url: public https URL`);
+    });
+};
+
 const checkImage = (img, path, errors) => {
     if (img === undefined || img === null) return;
     if (!isObj(img)) { errors.push(`${path}: must be an object`); return; }
@@ -259,6 +271,7 @@ export const validatePack = (doc, { byteLength } = {}) => {
         if (d.wikidata !== undefined && d.wikidata !== null && !QID.test(d.wikidata)) errors.push(`${p}.wikidata: Q-id`);
         checkImage(d.image, `${p}.image`, errors);
         if (d.links !== undefined && (!Array.isArray(d.links) || d.links.some(l => !isObj(l) || !isStr(l.label, 80) || !isSafePublicUrl(l.url)))) errors.push(`${p}.links: { label, url } with public URLs`);
+        checkPicks(d.picks, `${p}.picks`, errors);
         checkSources(d.sources, `${p}.sources`, sourceIds, errors);
     });
 
@@ -320,6 +333,7 @@ export const validatePack = (doc, { byteLength } = {}) => {
         if (r.heritage !== undefined && (!Array.isArray(r.heritage) || r.heritage.length > 12)) errors.push(`${p}.heritage: list`);
         else (r.heritage || []).forEach((h, k) => text(h, `${p}.heritage[${k}]`, errors, { max: 120 }));
         if (r.website !== undefined && r.website !== null && !isSafePublicUrl(r.website)) errors.push(`${p}.website: must be a public http(s) URL`);
+        checkPicks(r.picks, `${p}.picks`, errors);
         if (r.wikidata !== undefined && r.wikidata !== null && !QID.test(r.wikidata)) errors.push(`${p}.wikidata: Q-id`);
         checkImage(r.image, `${p}.image`, errors);
         checkSources(r.sources, `${p}.sources`, sourceIds, errors);

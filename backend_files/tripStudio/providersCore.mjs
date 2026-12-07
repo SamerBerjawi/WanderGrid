@@ -11,7 +11,7 @@
 //   combined, averaged or used to sort the catalog (Tripadvisor's terms forbid it, and it would mix basis).
 // - Nothing personal is sent: the place's name, coordinates and a language only.
 
-/** @typedef {'tripadvisor' | 'google' | 'wikipedia'} ProviderId */
+/** @typedef {'tripadvisor' | 'google' | 'wikipedia' | 'osm' | 'commons'} ProviderId */
 
 export const PROVIDERS = [
     {
@@ -49,6 +49,30 @@ export const PROVIDERS = [
         terms: 'https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use',
         signup: null,
         notes: 'No key. Used for places whose pack record links a Wikipedia article.',
+    },
+    {
+        id: 'osm',
+        name: 'OpenStreetMap',
+        kind: 'open',
+        key: null,
+        offers: ['hours', 'fee', 'wheelchair', 'website', 'link'],
+        storage: 'Today\'s tags are kept in the server\'s memory for a day.',
+        credit: '© OpenStreetMap contributors, ODbL.',
+        terms: 'https://www.openstreetmap.org/copyright',
+        signup: null,
+        notes: 'No key. Read live through Overpass for places with a Wikidata id, so a change mapped since the pack was built shows.',
+    },
+    {
+        id: 'commons',
+        name: 'Wikimedia Commons',
+        kind: 'open',
+        key: null,
+        offers: ['photos'],
+        storage: 'The list of photos is kept in the server\'s memory for 7 days; the photos load from Wikimedia.',
+        credit: 'Photos from Wikimedia Commons, each credited to its author under its own licence.',
+        terms: 'https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia',
+        signup: null,
+        notes: 'No key. Geotagged photos taken within about 150 m of the place, free licences only.',
     },
 ];
 
@@ -202,7 +226,7 @@ const GOOGLE_STATUS = { OPERATIONAL: null, CLOSED_TEMPORARILY: 'Temporarily clos
  * zero or false. `asOf` is when we fetched it: Tripadvisor rankings must say their month.
  */
 export const readDetails = (providerId, body, { asOf } = {}) => {
-    const base = { provider: providerId, name: null, url: null, rating: null, reviewCount: null, ratingImage: null, ranking: null, priceLevel: null, hours: null, openNow: null, status: null, website: null, summary: null, asOf: asOf || null };
+    const base = { provider: providerId, name: null, url: null, rating: null, reviewCount: null, ratingImage: null, ranking: null, priceLevel: null, hours: null, openNow: null, status: null, website: null, summary: null, facts: null, photos: null, checked: null, asOf: asOf || null };
     if (!body || typeof body !== 'object') return base;
     if (providerId === 'tripadvisor') {
         return {

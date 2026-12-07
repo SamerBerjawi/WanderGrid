@@ -143,11 +143,11 @@ test('pack credits name each source licence and every image author', async () =>
 
 test('live details: sources listed without keys, nothing paid called until a key is set, keys stay masked', async () => {
     const providers = (await srv.api('GET', '/api/studio/providers', { token: member.token })).json.providers;
-    assert.deepEqual(providers.map(p => [p.id, p.configured, p.needsKey]), [['tripadvisor', false, true], ['google', false, true], ['wikipedia', true, false]]);
+    assert.deepEqual(providers.map(p => [p.id, p.configured, p.needsKey]), [['tripadvisor', false, true], ['google', false, true], ['wikipedia', true, false], ['osm', true, false], ['commons', true, false]]);
     assert.ok(providers.every(p => p.storage && p.credit), 'each source says what is kept and how it is credited');
     assert.equal((await srv.api('GET', '/api/studio/places/tp:nope/live', { token: member.token })).status, 404);
     assert.equal((await installUpload(studioPack())).status, 'Completed');
-    const live = await srv.api('GET', '/api/studio/places/tp:harbour:museum/live', { token: member.token });
+    const live = await srv.api('GET', '/api/studio/places/tp:harbour:museum/live?providers=tripadvisor,google,wikipedia', { token: member.token });
     assert.equal(live.status, 200);
     assert.equal(live.headers.get('x-robots-tag'), 'noindex');
     assert.deepEqual(live.json.results.map(r => [r.provider, r.status]), [['tripadvisor', 'not-configured'], ['google', 'not-configured'], ['wikipedia', 'no-match']]);
@@ -162,6 +162,20 @@ test('live details: sources listed without keys, nothing paid called until a key
     const noGoogle = (await srv.api('POST', '/api/integrations/test-key/google', { token: admin.token })).json;
     assert.equal(noGoogle.success, false);
     assert.match(noGoogle.message, /No key/);
+});
+
+test('open sources: inputs are checked before anything is fetched', async () => {
+    assert.equal((await srv.api('GET', '/api/studio/advice/JP')).status, 401);
+    assert.equal((await srv.api('GET', '/api/studio/advice/japan', { token: member.token })).status, 400);
+    assert.equal((await srv.api('GET', '/api/studio/destinations/tp:nowhere/guide', { token: member.token })).status, 404);
+    assert.equal((await srv.api('GET', '/api/studio/destinations/tp:nowhere/forecast', { token: member.token })).status, 404);
+    const bad = await srv.api('POST', '/api/studio/transit', { token: member.token, body: { legs: [
+        { id: 'a', from: { lat: 95, lon: 0 }, to: { lat: 1, lon: 1 }, date: '2027-04-01' },
+        { id: 'b', from: { lat: 1, lon: 1 }, to: { lat: 2, lon: 2 }, date: 'soon' },
+    ] } });
+    assert.equal(bad.status, 200);
+    assert.deepEqual(bad.json.legs.map(l => [l.id, l.status]), [['a', 'invalid'], ['b', 'invalid']]);
+    assert.equal(bad.json.source.name, 'Transitous');
 });
 
 test('removing a pack removes its catalog rows and nothing else', async () => {

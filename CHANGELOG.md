@@ -83,6 +83,15 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
   tab and routed legs work at once. Admins can download an installed pack (it installs again elsewhere) and its credits
   (every source and image with its licence). Lebanon's legs show a car, screen readers hear which leg or dates a button
   changes, and long plans render about three times faster on phones.
+- **Trip Studio: open travel sources.** A destination now shows the UK and US official travel advice for its country,
+  the next 16 days' forecast (your trip's days outlined) and its Wikivoyage guide. The plan marks public holidays on
+  the days they fall and shows the public transport journey between stays from published timetables (Transitous).
+  Live details add OpenStreetMap facts (hours, entry fee, wheelchair access) and nearby Wikimedia Commons photos with
+  their authors. None of these sources needs a key, and each is shown with its credit and a link.
+- **Trip Studio: Read more and Editor's picks.** Destinations and places link to searches on Lonely Planet, Atlas
+  Obscura, Time Out, Culture Trip (and Rick Steves in Europe) and the Nomadic Matt, Earth Trekkers and Wanderlust
+  blogs, plus a few hand-picked articles from the pack (Tokyo, Kyoto, Osaka, the Three Star Road towns, Beirut,
+  Byblos, Baalbek). Nothing from those sites is copied.
 
 - **Import from Apple Health.** Hike, Bike, Run's Import sheet (and Settings > Data) reads the Health app's
   "Export All Health Data" archive, even one of several gigabytes, in the browser. Every workout comes in: walks,

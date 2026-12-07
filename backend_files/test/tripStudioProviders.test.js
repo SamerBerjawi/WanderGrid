@@ -108,11 +108,11 @@ describe('provider service', () => {
         const f = fakeFetch([[/wikipedia\.org/, json(200, WIKI)]]);
         const { svc } = service({}, f);
         const out = await svc.live(place);
-        assert.deepEqual(out.map(r => [r.provider, r.status]), [['tripadvisor', 'not-configured'], ['google', 'not-configured'], ['wikipedia', 'ok']]);
+        assert.deepEqual(out.map(r => [r.provider, r.status]), [['tripadvisor', 'not-configured'], ['google', 'not-configured'], ['wikipedia', 'ok'], ['osm', 'not-configured'], ['commons', 'not-configured']]);
         assert.equal(f.calls.length, 1);
         assert.equal(out[2].details.summary, 'A made-up museum of ships.');
         const status = await svc.status();
-        assert.deepEqual(status.map(s => [s.id, s.configured]), [['tripadvisor', false], ['google', false], ['wikipedia', true]]);
+        assert.deepEqual(status.map(s => [s.id, s.configured]), [['tripadvisor', false], ['google', false], ['wikipedia', true], ['osm', true], ['commons', true]]);
     });
 
     test('matches once, keeps only the id, then asks for details alone', async () => {
@@ -124,14 +124,15 @@ describe('provider service', () => {
             [/wikipedia\.org/, json(200, WIKI)],
         ]);
         const { svc, pool } = service({ tripadvisorApiKey: 'ta-key', googlePlacesApiKey: 'g-key' }, f);
-        const first = await svc.live(place);
+        const paid = { providers: ['tripadvisor', 'google', 'wikipedia'] };
+        const first = await svc.live(place, paid);
         assert.deepEqual(first.map(r => r.status), ['ok', 'ok', 'ok']);
         assert.equal(first[0].details.rating, 4.5);
         assert.equal(first[1].details.reviewCount, 980);
         assert.deepEqual([...pool.rows.entries()].map(([k, v]) => [k, v.external_id]), [['tp:harbour:museum|tripadvisor', '111'], ['tp:harbour:museum|google', 'gid-1']]);
         for (const row of pool.rows.values()) assert.deepEqual(Object.keys(row).sort(), ['checked_at', 'external_id'], 'nothing but the id is stored');
         const before = f.calls.length;
-        await svc.live(place);
+        await svc.live(place, paid);
         const again = f.calls.slice(before).map(c => c.url);
         assert.equal(again.length, 2, 'details only; Wikipedia comes from memory');
         assert.ok(again.every(u => !/search/.test(u)));
@@ -161,5 +162,22 @@ describe('provider service', () => {
         const down = service({ googlePlacesApiKey: 'g' }, async () => { throw new Error('offline'); });
         const [d] = await down.svc.live(place, { providers: ['google'] });
         assert.match(d.message, /could not be reached/);
+    });
+});
+
+describe('open sources through the live details', () => {
+    test('OpenStreetMap and Commons answer through the open-source service, never with a guess', async () => {
+        const open = {
+            osm: async (q) => (q === 'Q1' ? { url: 'https://www.openstreetmap.org/way/1', website: null, checked: '2026-05-01', facts: [{ label: 'Opening hours', value: 'Mo-Su 09:00-17:00' }] } : null),
+            photos: async () => [{ file: 'Harbour.jpg', thumb: 'https://upload.wikimedia.org/x.jpg', url: 'https://commons.wikimedia.org/wiki/File:Harbour.jpg', author: 'A. Tester', license: 'CC BY-SA 4.0', ratio: 1.5 }],
+        };
+        const svc = createProviderService({ pool: fakePool(), open, workspaceSecret: async () => '', fetchImpl: async () => { throw new Error('no network'); } });
+        const [osm, commons] = await svc.live({ ...place, wikidata: 'Q1' }, { providers: ['osm', 'commons'] });
+        assert.equal(osm.status, 'ok');
+        assert.equal(osm.details.facts[0].value, 'Mo-Su 09:00-17:00');
+        assert.equal(osm.details.checked, '2026-05-01');
+        assert.equal(commons.details.photos[0].author, 'A. Tester');
+        const [none] = await svc.live({ ...place, wikidata: null }, { providers: ['osm'] });
+        assert.equal(none.status, 'no-match');
     });
 });

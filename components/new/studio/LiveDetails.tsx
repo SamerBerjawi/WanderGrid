@@ -12,7 +12,7 @@ import { cn } from '../../../utils/cn';
  * registry's order. Ratings are never combined, compared or used to rank anything.
  */
 
-const LINK_LABEL: Record<string, string> = { tripadvisor: 'Read reviews on Tripadvisor', google: 'Open in Google Maps', wikipedia: 'Read on Wikipedia' };
+const LINK_LABEL: Record<string, string> = { tripadvisor: 'Read reviews on Tripadvisor', google: 'Open in Google Maps', wikipedia: 'Read on Wikipedia', osm: 'View on OpenStreetMap', commons: 'More photos nearby on Commons' };
 const PILL = 'inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
 
 const monthYear = (iso: string | null) => (iso ? formatDate(iso, 'month-year') : '');
@@ -54,6 +54,29 @@ const Block: React.FC<{ r: StudioLiveResult }> = ({ r }) => {
             {d.openNow != null ? <p className="text-sm text-rp-ink">{d.openNow ? 'Open now' : 'Closed now'}</p> : null}
             {d.priceLevel ? <p className="text-sm text-rp-ink">Price level {d.priceLevel}</p> : null}
             {d.summary ? <p className="text-sm leading-relaxed text-rp-ink">{d.summary}</p> : null}
+            {d.facts?.length ? (
+                <dl className="flex flex-col">
+                    {d.facts.map(f => (
+                        <div key={f.label} className="flex items-start justify-between gap-4 border-b border-rp-line/60 py-1.5 last:border-b-0">
+                            <dt className="text-xs text-rp-muted">{f.label}</dt>
+                            <dd className="text-right text-sm text-rp-ink">{f.value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            ) : null}
+            {d.checked ? <p className="text-xs text-rp-muted">Last checked by a mapper: {d.checked}</p> : null}
+            {d.photos?.length ? (
+                <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                    {d.photos.map(ph => (
+                        <li key={ph.file} className="w-48 shrink-0 snap-start">
+                            <a href={ph.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-rp-inset bg-rp-inset">
+                                <img src={ph.thumb} alt={ph.file.replace(/\.[a-z]+$/i, '').replace(/_/g, ' ')} loading="lazy" referrerPolicy="no-referrer" className="aspect-[4/3] w-full object-cover" />
+                            </a>
+                            <p className="mt-1 truncate text-2xs text-rp-muted" title={`${ph.author}, ${ph.license}`}>{ph.author}, {ph.license}</p>
+                        </li>
+                    ))}
+                </ul>
+            ) : null}
             {d.hours?.length ? (
                 <details className="text-sm text-rp-ink">
                     <summary className="flex min-h-11 cursor-pointer items-center">Opening hours</summary>
@@ -88,7 +111,7 @@ export const LiveDetails: React.FC<{ placeId: string }> = ({ placeId }) => {
                 <ul className="flex flex-col gap-2" aria-live="polite">{results.map(r => <Block key={r.provider} r={r} />)}</ul>
             ) : (
                 <div className="flex flex-col items-start gap-2 rounded-rp-inset bg-rp-inset/60 p-3">
-                    <p className="text-xs text-rp-muted">Ratings, hours and a summary from Tripadvisor, Google Maps and Wikipedia, fetched now and shown each on its own. Not part of the pack, and not stored.</p>
+                    <p className="text-xs text-rp-muted">Ratings, hours, access details, photos and a summary from Tripadvisor, Google Maps, Wikipedia, OpenStreetMap and Wikimedia Commons, fetched now and shown each on its own. Not part of the pack.</p>
                     <button type="button" disabled={busy || local} onClick={() => void load()} className={cn(PILL, 'bg-rp-ink text-rp-on-ink disabled:opacity-50')}>
                         <Pulse size={16} aria-hidden /> {busy ? 'Checking…' : local ? 'Needs the server' : 'Check live details'}
                     </button>

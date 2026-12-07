@@ -348,9 +348,10 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
     app.get('/api/studio/places/:id', async (req, res) => {
         try {
             const core = await coreModule;
-            const { rows } = await pool.query("SELECT data FROM catalog_entities WHERE kind = 'place' AND id = $1", [req.params.id]);
+            const { rows } = await pool.query("SELECT data, country_code FROM catalog_entities WHERE kind = 'place' AND id = $1", [req.params.id]);
             if (!rows.length) return res.status(404).json({ error: 'Place not found' });
             const p = rows[0].data;
+            const countryCode = rows[0].country_code || null;
             const seasons = await seasonsByIds([...(p.seasons || []), ...(p.events || [])]);
             const when = core.whenOf(req.query, new Date().getUTCFullYear());
             const packRow = await readPackRow(pool, p.id.split(':')[0]);
@@ -360,6 +361,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
                 seasons: [...seasons.values()],
                 sources: core.sourcesUsedBy(p, [...seasons.values()], packRow?.manifest?.sources),
                 pack: packRow ? { id: packRow.id, version: packRow.installed?.version ?? null } : null,
+                countryCode,
             });
         } catch (err) {
             sendError(res, err, 500, 'Failed to read the place');

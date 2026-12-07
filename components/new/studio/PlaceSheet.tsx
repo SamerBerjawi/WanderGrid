@@ -8,6 +8,7 @@ import { BOOKING_LABEL, CommonsImage, PRIORITY_LABEL, SETTING_LABEL, SeasonChip,
 import { seasonStatusInMonth } from '../../../backend_files/tripStudio/packCore.mjs';
 import { briefLabel, MONTH_NAMES } from '../../../utils/studioDraft';
 import { LiveDetails } from './LiveDetails';
+import { ReadMore } from './DestinationGuide';
 
 /**
  * One place in full (docs/TRIP_STUDIO.md): what the pack knows, what it does not ("Unknown", never a guess), its
@@ -125,6 +126,8 @@ export const PlaceSheet: React.FC<{
                             </ul>
                         </section>
                     ) : null}
+
+                    {detail!.countryCode ? <section className="flex flex-col gap-2"><ReadMore name={p.name} countryCode={detail!.countryCode} picks={p.picks} /></section> : null}
 
                     <section className="flex flex-col gap-2">
                         <h3 className="text-xs font-medium text-rp-muted">Sources</h3>
