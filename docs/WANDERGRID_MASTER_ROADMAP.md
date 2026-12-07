@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged 2026-12-07 as #169–#171, awaiting sign-off); WG-04 READY (plan awaiting approval)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged 2026-12-07 as #169–#171, awaiting sign-off); WG-04 IN_PROGRESS (approved 2026-12-07)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -205,7 +205,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
-| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | READY | 2026-12-07 | Plan in §7 WG-04; awaiting approval and decisions (1)–(4) |
+| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_PROGRESS | 2026-12-07 | Approved 2026-12-07 23:07 UTC with decisions (1)–(4) as recommended; slices 4a → 4b → 4c built continuously |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
@@ -451,7 +451,7 @@ Remaining for WG-03 item 6: no load test of the screens with thousands of places
 
 **Acceptance:** A user can save one place, put it into manual/dynamic collections, visit twice on different trips, rate each visit, and retain correct results after edits or catalog updates.
 
-**Investigation and plan (2026-12-07, GitHub `main` `8037f7a`; READY, awaiting approval):**
+**Investigation and plan (2026-12-07, GitHub `main` `8037f7a`; approved 2026-12-07 23:07 UTC with decisions (1)–(4) as recommended, slices built one after another without a check-in between them, each with its own tests):**
 
 *What exists today.* No record says "I was at this place". Evidence of travel is spread over: Atlas `visited` rows (country/city level, one `visitDate`, inferred from trips or entered by hand, `excluded` flag for cleared countries); trip activities, stays and stops (planned items with a date and `plan.bookingStatus`, now optionally linked by `placeId` after WG-03, but no done/skipped state); `saved_places` (one personal note, tags and a single rating per place, WG-03); Studio drafts (a per-draft "collection tray" of pack places with states, and "Been here" by visited cities within 20 km); the Atlas wishlist, which is a country/city residence status, not a list of places. The Places tab filters only by category, "mine" and name.
 
@@ -999,6 +999,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Findings and plan: §7 WG-04 "Investigation and plan"; decisions (1)–(4) asked
 - Files changed: roadmap only
 - Next action: user approves WG-04 (and decisions 1–4) before any code
+
+### 2026-12-07 — WG-04 — approved
+- State: READY → APPROVED → IN_PROGRESS
+- Approval evidence: user in the project thread, 2026-12-07 23:07 UTC: "approve for visits and collections, for the build proceed with all automatically while maintaining their own tests" (decisions (1)–(4) as recommended; the user waived the check-in between slices)
+- Scope: the §7 WG-04 plan; slices 4a, 4b, 4c, each on its own branch with its own tests; pushing and merging still need the user's go
+- Next action: implement 4a
 
 ### Entry template (copy for each transition or material checkpoint)
 
