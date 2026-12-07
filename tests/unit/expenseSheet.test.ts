@@ -5,6 +5,9 @@ import { ExpenseSheet } from '../../components/new/trip/ExpenseSheet';
 import * as fxRates from '../../services/fxRates';
 import type { Expense, User } from '../../types';
 
+/** Promise.withResolvers for Node 20, which CI runs (it arrived in Node 22). */
+const withResolvers = <T,>() => { let resolve!: (v: T) => void, reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+
 vi.mock('../../components/kokonutui/particle-button', () => ({
     default: ({ children, disabled, onClick }: React.ComponentProps<'button'>) =>
         React.createElement('button', { disabled, onClick }, children),
@@ -53,7 +56,7 @@ describe('ExpenseSheet exchange rates', () => {
     });
 
     it('blocks saving during lookup and after failure instead of using the old rate', async () => {
-        const pending = Promise.withResolvers<fxRates.FxRate>();
+        const pending = withResolvers<fxRates.FxRate>();
         const lookup = vi.spyOn(fxRates, 'getRate').mockReturnValue(pending.promise);
         await render();
         expect(button().disabled).toBe(false);
@@ -92,7 +95,7 @@ describe('ExpenseSheet exchange rates', () => {
     });
 
     it('keeps a manual rate when a late lookup resolves and can switch back to a lookup', async () => {
-        const pending = Promise.withResolvers<fxRates.FxRate>();
+        const pending = withResolvers<fxRates.FxRate>();
         const lookup = vi.spyOn(fxRates, 'getRate').mockReturnValueOnce(pending.promise).mockResolvedValue(rate(0.94));
         await render(null);
         await setInput('[placeholder="0.00"]', '10');

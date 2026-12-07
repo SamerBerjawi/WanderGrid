@@ -3,9 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { getWanderSyncCachedData, useWanderSync } from '../../hooks/useWanderSync';
 
+/** Promise.withResolvers for Node 20, which CI runs (it arrived in Node 22). */
+const withResolvers = <T,>() => { let resolve!: (v: T) => void, reject!: (e: unknown) => void; const promise = new Promise<T>((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; };
+
 it('ignores a calendar read that returns after a holiday mutation and newer read', async () => {
     const key = 'shared-calendar-race-test';
-    const old = Promise.withResolvers<string>();
+    const old = withResolvers<string>();
     const fetch = vi.fn<() => Promise<string>>().mockReturnValueOnce(old.promise).mockResolvedValueOnce('new dates');
     const Probe = () => {
         const { data } = useWanderSync(key, fetch, [], { collections: ['configs', 'settings'] });
