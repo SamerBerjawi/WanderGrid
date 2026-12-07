@@ -4,7 +4,7 @@ import { dataService } from '../../../services/mockDb';
 import { errorMessage } from '../../../services/toast';
 import { MAX_INTERCHANGE_BYTES, readInterchange, type InterchangeIssue } from '../../../utils/tripInterchangeSchema';
 import {
-    adaptInterchange, addedTotal, newId, planImport, previousImport,
+    adaptInterchange, newId, planImport, previousImport,
     type AdaptedImport, type ConflictChoice, type ImportSummary,
 } from '../../../utils/tripInterchange';
 import { planBadges } from '../../../utils/tripPlan';
@@ -45,6 +45,22 @@ const readText = (file: File) => new Promise<string>((resolve, reject) => {
 });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const describeAdditions = ({ added }: ImportSummary, saved = false): string => {
+    const labels = [
+        added.stops && plural(added.stops, 'stop'),
+        added.activities && plural(added.activities, 'activity', 'activities'),
+        added.transports && plural(added.transports, 'proposed leg'),
+        added.stays && plural(added.stays, 'stay plan'),
+        added.candidates && plural(added.candidates, 'hotel candidate'),
+        added.bookedStays && plural(added.bookedStays, 'booked stay'),
+        added.hiddenGems && plural(added.hiddenGems, 'hidden gem'),
+        added.days && plural(added.days, 'day heading'),
+        added.dayTrips && plural(added.dayTrips, 'day trip'),
+    ].filter(Boolean);
+    if (!labels.length) return saved ? 'No new records added.' : 'Adds nothing new.';
+    return saved ? `Added ${labels.join(', ')}.` : `Adds ${labels.join(', ')}.`;
+};
 
 const IssueList: React.FC<{ issues: InterchangeIssue[]; tone: 'error' | 'warning'; label: string }> = ({ issues, tone, label }) => (
     <ul aria-label={label} className={cn('flex flex-col gap-1.5 rounded-rp-inset px-3 py-2', tone === 'error' ? 'bg-rp-rust/10' : 'bg-rp-inset/60')}>
@@ -91,7 +107,11 @@ export const TripImportSheet: React.FC<{
     const [excluded, setExcluded] = useState<Set<string>>(new Set());
     const [choices, setChoices] = useState<Record<string, ConflictChoice>>({});
     const [tab, setTab] = useState<Tab>('days');
-    const [done, setDone] = useState<TripImportResult | null>(null);
+    const [done, setDone] = useState<(TripImportResult & {
+        keptFields: number;
+        usedFileFields: number;
+        warnings: InterchangeIssue[];
+    }) | null>(null);
 
     const reset = () => {
         setStep('source'); setText(''); setFileName(''); setFileText(''); setError(''); setIssues([]); setAdapted(null);
@@ -148,7 +168,11 @@ export const TripImportSheet: React.FC<{
             else await dataService.applyBatch({ newTrips: [plan.trip] });
             const result: TripImportResult = { trip: plan.trip, previous: chosenTrip ?? null, summary: plan.summary };
             onImported(result);
-            setDone(result);
+            const usedFileFields = plan.conflicts.filter(conflict => choices[conflict.key] === 'incoming').length;
+            setDone({
+                ...result, usedFileFields, keptFields: plan.conflicts.length - usedFileFields,
+                warnings: adapted.warnings,
+            });
             setStep('done');
         } catch (e) {
             setError(errorMessage(e, "The trip didn't save, so nothing was changed. Try again."));
@@ -165,7 +189,6 @@ export const TripImportSheet: React.FC<{
     const head = adapted?.head;
     const warnings = adapted ? [...adapted.errors, ...adapted.warnings] : [];
     const s = plan?.summary;
-    const added = s ? addedTotal(s) : 0;
 
     const footer = step === 'source' ? (
         <>
@@ -410,15 +433,7 @@ export const TripImportSheet: React.FC<{
                     <>
                         <RpSection title={chosenTrip ? `Changes to ${chosenTrip.name}` : 'The new trip'} icon={Suitcase}>
                             <ul className="flex flex-col gap-1 text-sm text-rp-ink" aria-label="What the import does">
-                                <li>{added || s.added.days || s.added.candidates || s.added.hiddenGems ? `Adds ${[
-                                    s.added.stops && plural(s.added.stops, 'stop'),
-                                    s.added.activities && plural(s.added.activities, 'activity', 'activities'),
-                                    s.added.transports && plural(s.added.transports, 'proposed leg'),
-                                    s.added.stays && `${plural(s.added.stays, 'stay plan')} with ${plural(s.added.candidates, 'hotel candidate')}`,
-                                    s.added.bookedStays && plural(s.added.bookedStays, 'booked stay'),
-                                    s.added.hiddenGems && plural(s.added.hiddenGems, 'hidden gem'),
-                                    s.added.days && plural(s.added.days, 'day heading'),
-                                ].filter(Boolean).join(', ')}.` : 'Adds nothing new.'}</li>
+                                <li>{describeAdditions(s)}</li>
                                 {s.updated ? <li>Updates {plural(s.updated, 'item')} nobody had changed.</li> : null}
                                 {s.unchanged ? <li className="text-rp-muted">{plural(s.unchanged, 'item')} already as in the file.</li> : null}
                                 {s.duplicates ? <li className="text-rp-muted">{plural(s.duplicates, 'item')} already in the trip, entered by hand: linked to the file, not copied.</li> : null}
@@ -458,16 +473,25 @@ export const TripImportSheet: React.FC<{
                 ) : null}
 
                 {step === 'done' && done ? (
-                    <div className="flex flex-col gap-2 text-sm text-rp-ink" role="status">
-                        <p>{done.previous ? `Imported into ${done.trip.name}.` : `Created ${done.trip.name}.`}</p>
-                        <p className="text-rp-muted">{[
-                            plural(done.summary.added.activities, 'activity', 'activities'),
-                            plural(done.summary.added.transports, 'proposed leg'),
-                            `${plural(done.summary.added.stays, 'stay plan')} (${plural(done.summary.added.candidates, 'hotel candidate')}, not booked)`,
-                            plural(done.summary.added.hiddenGems, 'hidden gem'),
-                        ].join(' · ')} added{done.summary.updated ? `, ${done.summary.updated} updated` : ''}.</p>
-                        <p className="text-rp-muted">Nothing is booked or paid: look for the "Not booked" labels on the trip.</p>
-                    </div>
+                    <>
+                        <RpSection title="Import summary" icon={Receipt}>
+                            <p role="status" className="text-sm text-rp-ink">{done.previous ? `Imported into ${done.trip.name}.` : `Created ${done.trip.name}.`}</p>
+                            <ul aria-label="Changes saved" className="flex flex-col gap-1 text-sm text-rp-muted">
+                                <li>{describeAdditions(done.summary, true)}</li>
+                                {done.summary.updated > 0 && <li>{plural(done.summary.updated, 'record')} updated.</li>}
+                                {done.summary.duplicates > 0 && <li>{plural(done.summary.duplicates, 'existing record')} matched and linked to the file.</li>}
+                                {done.summary.unchanged > 0 && <li>{plural(done.summary.unchanged, 'matched record')} kept without changing its details.</li>}
+                                {done.keptFields > 0 && <li>{plural(done.keptFields, 'conflicting field')} kept from your trip.</li>}
+                                {done.usedFileFields > 0 && <li>{plural(done.usedFileFields, 'conflicting field')} updated from the file.</li>}
+                                {done.summary.skipped > 0 && <li>{plural(done.summary.skipped, 'item')} left out.</li>}
+                            </ul>
+                        </RpSection>
+                        {done.warnings.length > 0 && (
+                            <RpSection title="Needs review" icon={Warning}>
+                                <IssueList issues={done.warnings} tone="warning" label="Warnings from the imported file" />
+                            </RpSection>
+                        )}
+                    </>
                 ) : null}
             </div>
         </RpSheet>

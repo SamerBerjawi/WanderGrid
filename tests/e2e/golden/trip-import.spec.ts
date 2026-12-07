@@ -40,10 +40,13 @@ test('upload, preview and import an itinerary as a new trip', async ({ page, req
   await page.getByRole('button', { name: /Leave out the 16 optional and alternative items/ }).click();
 
   await page.getByRole('button', { name: 'Review changes' }).click();
-  await expect(page.getByText(/Adds 6 stops, 47 activities, 9 proposed legs, 6 stay plans with 18 hotel candidates/)).toBeVisible();
+  await expect(page.getByText(/Adds 6 stops, 47 activities, 9 proposed legs, 6 stay plans, 18 hotel candidates/)).toBeVisible();
   await expect(page.getByText(/16 items left out/)).toBeVisible();
   await page.getByRole('button', { name: 'Create trip' }).click();
   await expect(page.getByText(/Created Japan & South Korea/).first()).toBeVisible({ timeout: 20_000 });
+  const summary = page.getByRole('list', { name: 'Changes saved' });
+  await expect(summary).toContainText('47 activities');
+  await expect(summary).toContainText('16 items left out');
 
   const trip = await importedTrip(request);
   expect(trip.startDate).toBe('2027-10-16');
@@ -88,6 +91,7 @@ test('importing a changed plan into the trip shows the conflict and applies the 
   await page.getByRole('radio', { name: /Use the file: 09:00/ }).check();
   await page.getByRole('button', { name: /Import into/ }).click();
   await expect(page.getByText('Itinerary imported')).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('list', { name: 'Changes saved' })).toContainText('1 conflicting field updated from the file.');
 
   const after = await importedTrip(request);
   expect(after.activities).toHaveLength(63);
@@ -108,4 +112,47 @@ test('a malformed file is refused with the problems listed and nothing saved', a
   await expect(page.getByRole('list', { name: 'Problems in the file' })).toContainText('is before the start date');
   await expect(page.getByRole('list', { name: 'Problems in the file' })).toContainText('used more than once');
   expect(await (await request.get('/api/trips', { headers })).json()).toHaveLength(0);
+});
+
+test('booking import reconciles new, matched and excluded bookings', async ({ page, request }) => {
+  const trip = {
+    id: 'existing-lisbon', name: 'Lisbon trip', location: 'Lisbon', startDate: '2027-03-03', endDate: '2027-03-07',
+    status: 'Upcoming', accommodations: [{ id: 'hotel', name: 'Existing Hotel', checkInDate: '2027-03-03', checkOutDate: '2027-03-04' }],
+  };
+  expect((await request.post('/api/trips', { headers, data: trip })).ok()).toBeTruthy();
+  await page.goto(`/trip/${trip.id}`);
+  await page.getByRole('button', { name: /actions$/ }).first().click();
+  await page.getByText('Import a booking', { exact: true }).click();
+
+  const bookings = ['Existing Hotel', 'New Hotel', 'Excluded Hotel'].map((name, i) => ({
+    '@type': 'LodgingReservation',
+    reservationNumber: `HOTEL-${i}`,
+    checkinTime: '2027-03-03T15:00:00+00:00',
+    checkoutTime: '2027-03-04T11:00:00+00:00',
+    reservationFor: { '@type': 'LodgingBusiness', name },
+  }));
+  const html = `<html><script type="application/ld+json">${JSON.stringify(bookings)}</script></html>`;
+  await page.getByRole('textbox', { name: 'Or paste the email' }).fill(html);
+  await page.getByRole('button', { name: 'Find bookings' }).click();
+  await page.getByRole('checkbox', { name: 'Include Excluded Hotel' }).uncheck();
+  await page.getByRole('button', { name: 'Add 1 to Lisbon trip' }).click();
+
+  const receipt = page.getByRole('list', { name: 'Booking import result' });
+  await expect(receipt).toContainText('1 new booking added.');
+  await expect(receipt).toContainText('1 already in the trip.');
+  await expect(receipt).toContainText('1 left out.');
+  const trips = await (await request.get('/api/trips', { headers })).json();
+  expect(trips.find((t: { id: string }) => t.id === trip.id).accommodations.map((stay: { name: string }) => stay.name))
+    .toEqual(['Existing Hotel', 'New Hotel']);
+
+  await page.getByRole('button', { name: 'Close', exact: true }).last().click();
+  await page.getByRole('button', { name: /actions$/ }).first().click();
+  await page.getByText('Import a booking', { exact: true }).click();
+  const alreadySaved = `<html><script type="application/ld+json">${JSON.stringify(bookings.slice(0, 2))}</script></html>`;
+  await page.getByRole('textbox', { name: 'Or paste the email' }).fill(alreadySaved);
+  await page.getByRole('button', { name: 'Find bookings' }).click();
+  await page.getByRole('button', { name: 'View summary' }).click();
+  await expect(page.getByText('No changes saved.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Booking import result' })).toContainText('2 already in the trip.');
+
 });
