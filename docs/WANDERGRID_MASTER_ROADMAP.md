@@ -397,8 +397,8 @@ These are conceptual names, not mandatory table/class names. Reuse existing stru
 - [x] Define canonical identity, provider IDs, aliases, coordinates, category, provenance, ownership, visibility and safe snapshot rules. Avoid identity collisions between same-name places and near-duplicate branches. *(3a: D-17; `placeCore.mjs`, `places/routes.js`; tests `placeCore.test.js`, `api/places.test.js`)*
 - [x] Define match confidence using exact provider IDs, name/alias, geography, category and locality. Flag ambiguous candidates for review rather than merging silently. *(3a: `comparePlaces`/`findMatches`, `POST /api/places/match` is preview-only; merge is explicit and undoable)*
 - [x] Create/add/link saved POIs from existing trip activities, stops and Studio results; provide list/map/search/filter/detail and merge/unmerge or safe merge recovery. *(3b: stays and activities link in the trip editor; route stops get the link with 3c; Studio and Map Discover save; Atlas Places tab; merge with Undo, Unmerge)*
-- [ ] Migrate existing records additively and idempotently; keep IDs, historical dates and readable snapshots; account for unresolved references and catalogs that are updated/uninstalled.
-- [ ] Update existing place picker and Atlas integration; retain current city/country workflows, duplicate handling, and user-cleared flags.
+- [x] Migrate existing records additively and idempotently; keep IDs, historical dates and readable snapshots; account for unresolved references and catalogs that are updated/uninstalled. *(3c: reviewed backfill only adds `placeId`, writes nothing before Save, never proposes linked items or saved Studio places again; snapshots untouched; pack removal leaves places (API test); a link to a missing or merged place shows "Linked place (merged or not found)")*
+- [x] Update existing place picker and Atlas integration; retain current city/country workflows, duplicate handling, and user-cleared flags. *(Places tab added beside Countries/Cities/Layovers/Wishlist, which are unchanged (e2e 76 pass); the geocoder place field is reused inside the new picker; Atlas city records stay `visited` rows as planned)*
 - [ ] Validate access control, reference deletion behavior, backups, import/export compatibility and performance for realistic POI counts.
 
 **Acceptance:** One location can be referenced by multiple trips without duplication; same-name distinct POIs are not merged; updating/removing a pack or provider cannot erase user data; previous trips remain readable.
@@ -434,6 +434,10 @@ Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 221 files c
 
 *Slice 3b progress (2026-12-07, local branch `feat/wg-03b-places-ui`, stacked on 3a, not pushed).* Built: Atlas **Places** tab (`components/new/places/PlacesPanel.tsx`, map pins via `AtlasMap` `pinsLabel`), place sheet (`PlaceSheet.tsx`: my rating/note/tags, trips that use it, shared details edit, duplicates with Merge + Undo toast, Unmerge), place picker (`PlacePickerSheet.tsx`: saved places by name and position with match badges, place search for new ones, duplicate check before saving, "Add to my places"), `PlaceLinkField.tsx` in the trip editor's Stays and Activities steps, `SaveStudioPlace.tsx` on the Studio place sheet and Map Discover (keeps the pack id and Wikidata id), `hooks/usePlaces.ts`; `placeId` on `Accommodation`, `Activity`, `LocationEntry` types; UI decision 359. Route stops (`LocationEntry`) are not linkable from the UI yet (their editor is the route planner): left for 3c with the backfill.
 Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 227 files clean; `npm test` 916 passed; backend 420 pass, 1 skipped; `npx vite build` OK; e2e `npx playwright test` 74 passed (new `golden/places.spec.ts`, desktop + phone); axe (wcag2a/aa) on the Places tab with the place sheet open: phone light/dark no violations, desktop only the existing top-nav link contrast findings (not from this slice). Screenshots checked on desktop and phone.
+
+*Slice 3c progress (2026-12-07, local branch `feat/wg-03c-places-backfill`, stacked on 3b, not pushed).* Built: `utils/placeBackfill.ts` (pure: `backfillItems` collects the member's own trip activities and route stops with a position and their Studio draft places, skipping anything linked or already saved; `backfillProposals` groups the same place across trips/drafts and matches each group against saved places as link / review / new; `applyLinks` sets `placeId` only on chosen items); `components/new/places/BackfillSheet.tsx` (review sheet, UI decision 360); route stops keep their `placeId` when the route is edited (`compileRoute`); entry points on the Places tab. Stops are linked through the review (the route planner has no per-stop editor). Export to the trip interchange leaves `placeId` out (explicit field lists, checked in `exportTrip`); a re-import changes only `IMPORT_FIELDS`, so links survive it.
+Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 228 files clean; `npm test` 116 files / 921 tests passed (new `placeBackfill.test.ts`, route-stop link test); backend 420 pass, 1 skipped; `npx vite build` OK; e2e 76 passed (new backfill test, desktop + phone); axe on the open review sheet: phone none, desktop only the existing top-nav link contrast.
+Remaining for WG-03 item 6: no load test of the screens with thousands of places (server queries use the D-16 B-tree; the Places tab renders the whole list without paging, fine at household scale, revisit past ~2,000 places).
 
 #### WG-04 — Visits & smart collections (P02, P03)
 
@@ -950,6 +954,14 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests: see §7 WG-03 "Slice 3b progress"
 - Next action: user reviews 3b and allows push + PR, then 3c (reviewed backfill suggestions + stop linking)
 - 2026-12-07 22:11 UTC: user "yes and continue with 3c": 3b pushed and PR opened; 3c started
+
+### 2026-12-07 — WG-03 — slice 3c built (check-in)
+- State: IN_PROGRESS (3a PR #169, 3b PR #170 open; 3c local on `feat/wg-03c-places-backfill`, not pushed)
+- Approval evidence: user, 2026-12-07 22:11 UTC: "yes and continue with 3c"
+- Completed checklist items: WG-03 items 4 and 5 (items 1-5 done; item 6 partly: access, backups, import/export verified, no UI load test)
+- Tests: see §7 WG-03 "Slice 3c progress"
+- Next action: user allows push + PR for 3c; then WG-03 can move to IN_REVIEW for sign-off
+- 2026-12-07 22:47 UTC: user "yes": 3c pushed and PR opened
 
 ### Entry template (copy for each transition or material checkpoint)
 

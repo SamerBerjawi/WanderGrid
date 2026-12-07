@@ -25,6 +25,7 @@ import { usePlaces } from '../../hooks/usePlaces';
 import { PlacesPanel } from '../../components/new/places/PlacesPanel';
 import { PlaceSheet } from '../../components/new/places/PlaceSheet';
 import { PlacePickerSheet } from '../../components/new/places/PlacePickerSheet';
+import { BackfillSheet } from '../../components/new/places/BackfillSheet';
 import { TONE_LABEL, toneOf, type AtlasTone } from '../../components/new/atlas/atlasStatus';
 import { openPage } from '../../utils/appNavigation';
 import {
@@ -112,6 +113,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const places = usePlaces(placesWanted);
     const [placeId, setPlaceId] = useState<string | null>(null);
     const [savingPlace, setSavingPlace] = useState(false);
+    const [backfillOpen, setBackfillOpen] = useState(false);
 
     const changeTab = (next: Tab) => {
         setTab(next);
@@ -194,7 +196,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             id: 'scan',
             label: 'Find in trips',
             icon: Sparkle as any,
-            action: () => { if (data.hasHistory) setScanOpen(true); else toast.info('Log a trip or flight first.'); },
+            action: () => { if (tab === 'places') setBackfillOpen(true); else if (data.hasHistory) setScanOpen(true); else toast.info('Log a trip or flight first.'); },
         },
         {
             id: 'add',
@@ -279,7 +281,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                     <p className="text-xs text-rp-muted">Tap a country to open it or add it.</p>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-2">
-                                    {mapCities.length > 0 ? (
+                                    {mapCities.length > 0 && tab !== 'places' ? (
                                         <button
                                             type="button"
                                             aria-pressed={showCities}
@@ -375,7 +377,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                     : <RpEmpty title="No countries yet" action={<EmptyActions hasHistory={data.hasHistory} onScan={() => setScanOpen(true)} onAdd={() => setAdding('visited')} />}>Add the countries you've been to, or find them in your trips.</RpEmpty>}
                             />
                         ) : tab === 'places' ? (
-                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} />
+                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} onFind={() => setBackfillOpen(true)} />
                         ) : tab === 'layovers' ? (
                             <CountryGroups
                                 view="grid"
@@ -439,6 +441,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} />
             <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places} />
             <PlacePickerSheet open={savingPlace} onClose={() => setSavingPlace(false)} data={places} seed={savingPlace ? { name: '' } : null} mode="save" onPicked={p => setPlaceId(p.id)} />
+            <BackfillSheet open={backfillOpen} onClose={() => setBackfillOpen(false)} data={places} />
             <MergeDrawer open={mergeOpen} onOpenChange={setMergeOpen} review={data.cleanup.review} merge={data.merge} />
         </div>
     );

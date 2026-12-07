@@ -277,7 +277,16 @@ export const compileRoute = (trip: Trip, sectors: RouteSector[]): { transports: 
         locations.push({ id: `${ROUTE_LOCATION_PREFIX}${out.id}-end`, name: out.destination.trim(), startDate: out.date, endDate: out.date, description: 'Day trip', coordinates: out.destLat != null && out.destLng != null ? { lat: out.destLat, lng: out.destLng } : undefined });
     }));
 
-    return { transports: [...kept, ...route], locations };
+    // A stop keeps its link to a saved place (WG-03) when the route is edited: same stop id and name, or else the same
+    // name, as the stop before the edit.
+    const before = trip.locations || [];
+    const fold = (s: string) => s.trim().toLowerCase();
+    const linked = locations.map(l => {
+        const prev = before.find(b => b.placeId && b.id === l.id && fold(b.name) === fold(l.name)) || before.find(b => b.placeId && fold(b.name) === fold(l.name));
+        return prev ? { ...l, placeId: prev.placeId } : l;
+    });
+
+    return { transports: [...kept, ...route], locations: linked };
 };
 
 /** 1-based day of the trip a date falls on, or 0 outside it. */
