@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 READY (plan presented, awaiting approval)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_PROGRESS (approved 2026-12-07; slice 3a)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -204,7 +204,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
-| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | READY | 2026-12-07 | Plan in §7 WG-03 "Investigation and plan"; proposed as 3 slices (3a–3c) |
+| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_PROGRESS | 2026-12-07 | Approved 2026-12-07 21:13 UTC ("approve WG-03. yes to all"); slice 3a on `feat/wg-03a-places` |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
@@ -403,7 +403,7 @@ These are conceptual names, not mandatory table/class names. Reuse existing stru
 
 **Acceptance:** One location can be referenced by multiple trips without duplication; same-name distinct POIs are not merged; updating/removing a pack or provider cannot erase user data; previous trips remain readable.
 
-**Investigation and plan (2026-12-07, status READY, awaiting approval):**
+**Investigation and plan (2026-12-07; approved 2026-12-07 with decisions (1)–(4) as recommended: shared identity + personal saved layer, Places tab in Atlas, reviewed backfill in 3c, three slices with a check-in after each):**
 
 *Where places live today (GitHub `main` `af6dd02`).* No place has an identity beyond one record. Trip route stops (`LocationEntry`: `id` per trip, name, `coordinates`), activities (`Activity`: `location` text + optional `coordinates`), stays (`Accommodation`: `name`, `address`, no coordinates) and legs (`Transport`: `origin`/`destination` text, optional coordinates) each hold their own name and coordinate snapshot. Atlas cities are `visited` rows keyed by `cityKey(name)` (`services/cityRegistry.ts`), with `utils/atlasSources.ts` tracing a city back to the trip fields it came from. Studio places are pack-scoped `catalog_entities` ids with provider ids in `catalog_links` (Tripadvisor, Google); drafts hold catalog ids plus name copies. Geocoder results carry a synthetic `lat:lng:label` id (`services/placeSearch.ts`). Map 2.0 uses `name@lat,lng` keys and localStorage notes. So the same museum saved from Studio into two trips is two unrelated activities.
 
@@ -912,6 +912,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Plan: §7 WG-03 "Investigation and plan"; decisions (1)–(4) asked
 - Files changed: roadmap only
 - Next action: user approves WG-03 (and decisions 1–4) before any code
+
+### 2026-12-07 — WG-03 — approved
+- State: READY → APPROVED → IN_PROGRESS
+- Approval evidence: user in the project thread, 2026-12-07 21:13 UTC: "approve WG-03. yes to all"
+- Scope: the §7 WG-03 plan, slice by slice; slice 3a (schema, cores, API, backup, local mode, tests) first on `feat/wg-03a-places`; check-in with the user before 3b
+- Next action: implement slice 3a
 
 ### Entry template (copy for each transition or material checkpoint)
 
