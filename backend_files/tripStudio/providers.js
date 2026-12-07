@@ -11,7 +11,7 @@ const TIMEOUT_MS = 6000;
 class PlainMap extends Map { constructor() { super(); } }
 const LIVE_PER_HOUR = 60;
 
-const createProviderService = ({ pool, workspaceSecret, readWorkspaceSettings, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), BoundedMap = PlainMap }) => {
+const createProviderService = ({ pool, workspaceSecret, readWorkspaceSettings, open = null, fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), BoundedMap = PlainMap }) => {
     const wikiCache = new BoundedMap(2000);
 
     const keyFor = async (p) => (p.key ? String(await workspaceSecret(p.key.setting) || '').trim() : '');
@@ -74,6 +74,21 @@ const createProviderService = ({ pool, workspaceSecret, readWorkspaceSettings, f
                 wikiCache.set(key, { details, expiresAt: now() + c.WIKIPEDIA_TTL_MS });
                 return { ...head, status: 'ok', details };
             }
+            if (p.id === 'osm' || p.id === 'commons') {
+                if (!open) return { ...head, status: 'not-configured', message: `${p.name} is not available here` };
+                const asOf = new Date(now()).toISOString();
+                const base = c.readDetails(p.id, {}, { asOf });
+                if (p.id === 'osm') {
+                    if (!/^Q\d+$/.test(String(place.wikidata || ''))) return { ...head, status: 'no-match', message: 'This place has no Wikidata id to find it on OpenStreetMap' };
+                    const o = await open.osm(place.wikidata);
+                    if (!o || !o.facts.length) return { ...head, status: 'no-match', message: 'OpenStreetMap has no opening hours, fee or access details for this place' };
+                    return { ...head, status: 'ok', details: { ...base, url: o.url, website: o.website, facts: o.facts, checked: o.checked } };
+                }
+                if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return { ...head, status: 'no-match', message: 'This place has no coordinates' };
+                const photos = await open.photos(place.lat, place.lon);
+                if (!photos.length) return { ...head, status: 'no-match', message: 'No freely licensed photos taken here on Commons' };
+                return { ...head, status: 'ok', details: { ...base, url: `https://commons.wikimedia.org/wiki/Special:Nearby#/coord/${place.lat},${place.lon}`, photos } };
+            }
             const key = await keyFor(p);
             if (!key) return { ...head, status: 'not-configured', message: `No ${p.name} key yet (Settings > Integrations)` };
             const withKey = { ...opts, key };
@@ -100,8 +115,8 @@ const createProviderService = ({ pool, workspaceSecret, readWorkspaceSettings, f
     return { status, live };
 };
 
-const registerProviderRoutes = (app, { pool, sendError, workspaceSecret, readWorkspaceSettings, BoundedMap, readPlace }) => {
-    const service = createProviderService({ pool, workspaceSecret, readWorkspaceSettings, BoundedMap });
+const registerProviderRoutes = (app, { pool, sendError, workspaceSecret, readWorkspaceSettings, BoundedMap, readPlace, open }) => {
+    const service = createProviderService({ pool, workspaceSecret, readWorkspaceSettings, BoundedMap, open });
     const perUser = new (BoundedMap || PlainMap)(5000);
 
     app.get('/api/studio/providers', async (req, res) => {

@@ -14,6 +14,7 @@ import {
     CommonsImage, MonthPicker, PlaceTile, SeasonChip, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
 } from '../../components/new/studio/StudioParts';
 import { DraftPanel, type SaveState } from '../../components/new/studio/DraftPanel';
+import { DestinationGuide } from '../../components/new/studio/DestinationGuide';
 import {
     MONTH_NAMES, briefLabel, itemState, nearbyDestinations, newDraft, removeItem, setItemState, setNights, toggleDestination, visitsByDestination, type StudioVisit,
 } from '../../utils/studioDraft';
@@ -560,6 +561,8 @@ const DestinationView: React.FC<{
                                 <p className="text-2xs text-rp-muted">Green: on its usual dates. Yellow: may be on (natural seasons move year to year, or dates vary).</p>
                             </div>
                         ) : null}
+
+                        <DestinationGuide destination={d} brief={brief} />
                     </div>
                 </section>
             ) : !error ? <p className="text-sm text-rp-muted">Loading…</p> : null}

@@ -3,7 +3,7 @@
  "schema_version": "1.0.0",
  "pack": {
   "id": "jp",
-  "version": "2026.12.07",
+  "version": "2026.12.07.1",
   "title": "Japan",
   "description": "Thirteen destinations on the classic first-trip routes (Tokyo, Kyoto, Osaka, Nara, Hiroshima and Miyajima, Kanazawa, Takayama and Shirakawa-go, Nikko, the Fuji lakes, Hakone, Kamakura), with sourced sites, seasons and climate normals. Partial coverage: other regions are not in this pack.",
   "countries": [
@@ -429,6 +429,13 @@
       "suitability.notes"
      ]
     }
+   ],
+   "picks": [
+    {
+     "site": "Rough Guides",
+     "title": "Japan's Three Star Road: what not to miss",
+     "url": "https://www.roughguides.com/articles/three-star-road-japan/"
+    }
    ]
   },
   {
@@ -594,6 +601,13 @@
       "booking",
       "suitability.notes"
      ]
+    }
+   ],
+   "picks": [
+    {
+     "site": "Lonely Planet",
+     "title": "4-day Osaka and Kyoto itinerary: sightseeing, food, and fun",
+     "url": "https://www.lonelyplanet.com/articles/osaka-and-kyoto-japan-itinerary"
     }
    ]
   },
@@ -937,6 +951,13 @@
       "suitability.notes"
      ]
     }
+   ],
+   "picks": [
+    {
+     "site": "Lonely Planet",
+     "title": "4-day Osaka and Kyoto itinerary: sightseeing, food, and fun",
+     "url": "https://www.lonelyplanet.com/articles/osaka-and-kyoto-japan-itinerary"
+    }
    ]
   },
   {
@@ -1018,6 +1039,13 @@
       "booking",
       "suitability.notes"
      ]
+    }
+   ],
+   "picks": [
+    {
+     "site": "Rough Guides",
+     "title": "Japan's Three Star Road: what not to miss",
+     "url": "https://www.roughguides.com/articles/three-star-road-japan/"
     }
    ]
   },
@@ -1101,6 +1129,13 @@
       "booking",
       "suitability.notes"
      ]
+    }
+   ],
+   "picks": [
+    {
+     "site": "Rough Guides",
+     "title": "Japan's Three Star Road: what not to miss",
+     "url": "https://www.roughguides.com/articles/three-star-road-japan/"
     }
    ]
   },
@@ -1187,6 +1222,13 @@
       "booking",
       "suitability.notes"
      ]
+    }
+   ],
+   "picks": [
+    {
+     "site": "Nomadic Matt",
+     "title": "How to Spend Your Time in Tokyo: A Suggested Itinerary",
+     "url": "https://www.nomadicmatt.com/travel-blogs/tokyo-itinerary/"
     }
    ]
   }

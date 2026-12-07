@@ -1,0 +1,25 @@
+{
+  "$comment": "Editor's picks: hand-picked articles shown as links on a destination (`destinations`) or place (`places`, by curated id). Each link was opened and its title checked on the date below; nothing from the article is copied into the pack.",
+  "checked": "2026-12-07",
+  "destinations": {
+    "tokyo": [
+      { "site": "Nomadic Matt", "title": "How to Spend Your Time in Tokyo: A Suggested Itinerary", "url": "https://www.nomadicmatt.com/travel-blogs/tokyo-itinerary/" }
+    ],
+    "kyoto": [
+      { "site": "Lonely Planet", "title": "4-day Osaka and Kyoto itinerary: sightseeing, food, and fun", "url": "https://www.lonelyplanet.com/articles/osaka-and-kyoto-japan-itinerary" }
+    ],
+    "osaka": [
+      { "site": "Lonely Planet", "title": "4-day Osaka and Kyoto itinerary: sightseeing, food, and fun", "url": "https://www.lonelyplanet.com/articles/osaka-and-kyoto-japan-itinerary" }
+    ],
+    "kanazawa": [
+      { "site": "Rough Guides", "title": "Japan's Three Star Road: what not to miss", "url": "https://www.roughguides.com/articles/three-star-road-japan/" }
+    ],
+    "takayama": [
+      { "site": "Rough Guides", "title": "Japan's Three Star Road: what not to miss", "url": "https://www.roughguides.com/articles/three-star-road-japan/" }
+    ],
+    "shirakawago": [
+      { "site": "Rough Guides", "title": "Japan's Three Star Road: what not to miss", "url": "https://www.roughguides.com/articles/three-star-road-japan/" }
+    ]
+  },
+  "places": {}
+}

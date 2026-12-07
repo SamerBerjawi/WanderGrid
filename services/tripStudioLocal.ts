@@ -130,6 +130,7 @@ export async function localPlace(id: string, brief?: StudioBrief): Promise<Studi
         seasons,
         sources: core.sourcesUsedBy(place, seasons, p.pack.sources),
         pack: { id: p.pack.id, version: p.pack.version },
+        countryCode: p.destinations.find(d => d.id === place.destinationId)?.countryCode ?? null,
     };
 }
 

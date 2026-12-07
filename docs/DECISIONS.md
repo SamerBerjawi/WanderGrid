@@ -248,4 +248,15 @@ _Nothing open._
   content (against the terms and billed per call), combining ratings into one score, Foursquare (paid after 500
   calls). See [TRIP_STUDIO.md](TRIP_STUDIO.md) section 11.
 
+### D-15 Trip Studio: open sources, Read more and Editor's picks
+- **Context:** the owner asked for sources that need no key (Wikivoyage, Open-Meteo forecast, FCDO and US State
+  advice, Nager.Date holidays, OSM live, Commons photos, Transitous), links to popular travel sites and blogs
+  (General and Blogs only), and hand-picked articles in the packs.
+- **Decision (2026-12-07):** a second registry, `backend_files/tripStudio/openSourcesCore.mjs`, read by the server
+  when a page shows it and kept in memory only (3 hours to 7 days by source), each shown with its credit and link.
+  Holidays and public transport are shown beside the plan and never change it (D-13 stays). Travel sites are linked
+  as site searches, not fetched or quoted. Editor's picks are optional `picks` links in the pack, checked by hand
+  when added. Options not taken: scraping or quoting travel sites and blogs, storing any of these answers in the
+  database, letting holidays or timetables move plan days. See [TRIP_STUDIO.md](TRIP_STUDIO.md) section 12.
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

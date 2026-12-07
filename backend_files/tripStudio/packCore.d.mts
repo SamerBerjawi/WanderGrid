@@ -21,12 +21,14 @@ export interface SourceRef { id: string; fields?: string[]; ref?: string | null;
 export interface PackImage { file: string; author?: string | null; credit?: string | null; license: string; ratio?: number | null }
 export interface Range { min: number; typical: number; max: number; basis?: 'editorial' | 'sourced'; unit?: string }
 export interface Link { label: string; url: string }
+/** An editor's pick: an article elsewhere worth reading (link only). */
+export interface Pick { site: string; title: string; url: string }
 
 export interface Destination {
     id: string; name: string; localName?: string | null; region?: string | null; countryCode: string; timezone: string;
     lat?: number | null; lon?: number | null; kind: DestinationKind; stay?: Range | null; dayTripFrom?: string[];
     tags: CategoryId[]; summary: string; image?: PackImage | null; wikidata?: string | null; website?: string | null;
-    links?: Link[]; sources: SourceRef[];
+    links?: Link[]; picks?: Pick[]; sources: SourceRef[];
 }
 
 export type SeasonWindow =
@@ -50,7 +52,7 @@ export interface Place {
     price?: { amount: number; currency: string; asOf: string; source: string; note?: string | null } | null;
     seasons?: string[]; events?: string[];
     suitability?: { stroller?: Tri; wheelchair?: Tri; minAge?: number | null; notes?: string[] } | null;
-    heritage?: string[]; website?: string | null; image?: PackImage | null; wikidata?: string | null; links?: Link[];
+    heritage?: string[]; website?: string | null; image?: PackImage | null; wikidata?: string | null; links?: Link[]; picks?: Pick[];
     sources: SourceRef[];
 }
 

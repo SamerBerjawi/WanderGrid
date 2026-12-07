@@ -113,6 +113,11 @@ address or `localhost`, records without a source, images without a licence or wi
 (CC0, public domain, CC BY, CC BY-SA, by version), and season windows whose dates do not exist.
 Warnings (install still possible): places without coordinates, destinations without a climate row, unknown categories.
 
+Optional field `picks` on a destination or place (Editor's picks): up to 5 `{ "site", "title", "url" }` links to
+articles elsewhere, `https:` only, no markup. Links only: nothing from the article is copied. The builder reads them
+from `tools/trip-studio/<country>/picks.json` (by curated id); each link was opened and its title checked on the
+file's `checked` date.
+
 Optional manifest field `pack.travel` (added with the Lebanon pack): the ways of travel between stays the planner
 offers, some of `["rail", "road"]`; absent means both. A pack with `["road"]` hides the train choice and plans every leg
 by car whatever the draft's brief says (`planResponse` option `travelModes`).
@@ -141,6 +146,10 @@ by car whatever the draft's brief says (`planResponse` option `travelModes`).
 | `GET /api/studio/packs/:id/export` | admin | The installed pack as a pack file (attachment `<id>-<version>.json`), rebuilt from its rows and validated; re-installable by upload |
 | `GET /api/studio/providers` | member | Phase 4: the outside sources, whether each is set up (never the key), what it offers, what is kept and its credit |
 | `GET /api/studio/places/:id/live` | member | Phase 4: each source's live details for one place, side by side (`ok`, `no-match`, `not-configured`, `error`); 60 a member an hour; `no-store`, `noindex` |
+| `GET /api/studio/destinations/:id/guide` | member | The destination's Wikivoyage lead and section headings (D-15); `guide: null` when there is none |
+| `GET /api/studio/destinations/:id/forecast` | member | 16 days' forecast at the destination (Open-Meteo); `forecast: null` when unreachable |
+| `GET /api/studio/advice/:country` | member | The UK (FCDO) and US (State Department) travel advice for an ISO country code |
+| `POST /api/studio/transit` | member | Public transport for up to 12 legs `{ id, from, to, date }` (Transitous), each `ok`, `none`, `invalid`, `limit` or `error` |
 | `DELETE /api/studio/packs/:id` | admin | Removes a pack's catalog rows. Trips and drafts keep working (they hold names and ids, not catalog rows) |
 | `GET /api/studio/destinations?pack=&q=&tags=&kind=&month=` | member | Destination summaries with season fit for the month |
 | `GET /api/studio/places?destination=&q=&cats=&setting=&maxMinutes=&priority=&month=&date=&inSeason=&limit=&offset=` | member | A page (≤ 60) of places with season status; full catalog never sent |
@@ -354,3 +363,29 @@ the paid sources is stored. Packs stay the planner's only facts: live details ne
 - Left out: Viator (for now), Foursquare (500 free calls, then billed per call, and no caching), review texts and
   photos (extra billed calls and per-author credit rules). Local mode says "Needs the server".
 
+## 12. Open sources, Read more and Editor's picks (D-15)
+
+Sources that need no key, fetched by the server when a page shows them, kept in server memory only for the time in the
+table, and shown each with its credit and a link. Sent to them: a destination's or place's name, coordinates, a
+country code or a date; never a member, a draft or a trip. Code: `backend_files/tripStudio/openSourcesCore.mjs`
+(pure: registry, requests, readers, Read more), `openSources.js` (fetching, memory cache, routes),
+`components/new/studio/DestinationGuide.tsx`.
+
+| Source | Where | Kept | Terms |
+| --- | --- | --- | --- |
+| Wikivoyage (TextExtracts) | Destination: lead and section headings, link to the full guide | 7 days | CC BY-SA 4.0, credited |
+| Open-Meteo forecast | Destination: next 16 days, trip days outlined | 3 hours | CC BY 4.0, non-commercial free tier |
+| UK FCDO (GOV.UK content API) and US State Department advisories | Destination: official advice for its country, with date and link | 6 hours | Open Government Licence v3.0; US public domain |
+| Nager.Date | Planner: public holidays on plan days (the existing `/api/proxy/holidays`) | 1 day | MIT |
+| OpenStreetMap (Overpass) | Live details: the place's OSM object by its Wikidata id (hours, fee, wheelchair access) | 1 day | ODbL, credited |
+| Wikimedia Commons | Live details: up to 8 photos within 150 m, each with author and licence | 7 days | per file |
+| Transitous | Planner: public transport between stays (duration, changes, modes) | 1 day | open source routing; identifying User-Agent, under 720 plans a day (we cap at 300), link to transitous.org/sources |
+
+- Holidays and transit are hints next to the plan: they never change the planner's days or legs (D-13). A move more
+  than 60 days away is asked for a weekday two weeks from now ("on a weekday soon"), since timetables are not
+  published that far ahead.
+- **Read more** (destination and place sheet): links to a site search (DuckDuckGo `site:`) for the name and country,
+  in two groups. General: Lonely Planet, Rick Steves (European countries only), Atlas Obscura, Time Out, Culture Trip.
+  Blogs: Nomadic Matt, Earth Trekkers, Wanderlust. No request is made until a member opens a link.
+- **Editor's picks**: the pack's `picks` (section 3), shown above Read more.
+- Local mode shows Read more and Editor's picks only; the fetched sources need the server.
