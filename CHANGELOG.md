@@ -10,6 +10,8 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Fixed
 
+- **Trip Studio map labels were hard to read in dark mode**: light names had a light outline. Names and dots now
+  use the page's surface colour as their outline, dark in dark mode and light in light mode.
 - **Deleting one source deleted the whole workout** when Strava and Apple Health had both recorded it. Removing a source
   now keeps the activity with its other source (with that source's figures); the activity card asks whether to remove
   one source or delete it completely, and Delete activities says how many will stay.
