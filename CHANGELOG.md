@@ -53,6 +53,10 @@ Fixes and upgrades from using 1.2.1: Plan leave, Import a booking and Route repl
 
 ### Added
 
+- **Move a whole trip to other dates.** When you change a planned trip's start date, the trip form offers to move
+  everything on it by the same number of days: flights and other legs, stays, activities, stops, the planned days
+  and any leave taken for it. Times stay as they were; what was recorded on a flight's old day (actual times, gates,
+  aircraft) is cleared, and spending you already logged keeps its dates. Turn it off to keep the plan's dates.
 - **Trip Studio (first part).** A new page, **Trips > Explore in Trip Studio** (`/studio`), to plan from sourced
   information: pick a month and browse destinations (with that month's average weather and what is in season) and
   their places (sights, seasonal variants such as cherry blossom at a temple, festivals and experiences), filter them,
