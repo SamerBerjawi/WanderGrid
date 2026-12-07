@@ -122,6 +122,18 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Trip Studio phase 4: which record at an outside source (Tripadvisor, Google) is a pack place. Only the
+          // source's id is kept (their terms allow ids, not content); external_id NULL = checked, no match.
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS catalog_links (
+                place_id TEXT NOT NULL,
+                provider TEXT NOT NULL,
+                external_id TEXT,
+                checked_at TEXT NOT NULL,
+                PRIMARY KEY (place_id, provider)
+              );
+          `);
+
           // Whole-document GIN indexes were never used by any query but were rewritten on every save, and the
           // dataset tables had duplicate iata indexes; drop them on existing databases (PERF-012).
           console.log('Creating database indexes on core tables...');

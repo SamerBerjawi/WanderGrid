@@ -33,7 +33,7 @@ describe('keyInfo', () => {
 describe('countKeys', () => {
     it('counts every key that is set, and those from the host', () => {
         const s = { ...base, brandfetchApiKey: 'abc', keySources: { aviationStackApiKey: 'workspace', aeroDataBoxApiKey: 'none', openAipApiKey: 'env' } } as WorkspaceSettings;
-        expect(countKeys(s)).toEqual({ set: 3, fromHost: 1, total: 5 });
+        expect(countKeys(s)).toEqual({ set: 3, fromHost: 1, total: 7 });
     });
 });
 

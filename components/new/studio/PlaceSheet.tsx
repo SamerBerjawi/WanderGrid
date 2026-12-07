@@ -7,6 +7,7 @@ import { ArrowSquareOut, Info } from '../../ui/hugeicons';
 import { BOOKING_LABEL, CommonsImage, PRIORITY_LABEL, SETTING_LABEL, SeasonChip, StateButtons, Tag, categoryLabel, formatDuration, seasonWord } from './StudioParts';
 import { seasonStatusInMonth } from '../../../backend_files/tripStudio/packCore.mjs';
 import { briefLabel, MONTH_NAMES } from '../../../utils/studioDraft';
+import { LiveDetails } from './LiveDetails';
 
 /**
  * One place in full (docs/TRIP_STUDIO.md): what the pack knows, what it does not ("Unknown", never a guess), its
@@ -111,6 +112,8 @@ export const PlaceSheet: React.FC<{
                         </dl>
                         <p className="flex items-start gap-1.5 text-xs text-rp-muted"><Info size={14} className="mt-px shrink-0" aria-hidden />Unknown means the sources do not say. WanderGrid never fills in hours, prices or crowds.</p>
                     </section>
+
+                    <LiveDetails placeId={p.id} />
 
                     {(p.website || p.links?.length || p.wikidata) ? (
                         <section className="flex flex-col gap-2">

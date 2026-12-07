@@ -236,4 +236,16 @@ _Nothing open._
   admins install, upload (≤ 8 MB) or remove packs. Options not taken: live queries (rate limits and terms make them
   unreliable for a self-hosted app, and they leak what members plan), and C (no provenance).
 
+### D-14 Trip Studio: live place details from outside sources
+- **Context:** phase 4 of Trip Studio. The owner asked for Tripadvisor (key to follow) and other sources, not Viator
+  for now. The paid sources' terms allow storing their ids, not their content, and Tripadvisor's forbid mixing its
+  ratings with others or ranking by them.
+- **Decision (2026-12-07):** a registry of sources in `backend_files/tripStudio/providersCore.mjs` (Tripadvisor,
+  Google Maps, Wikipedia), fetched by the server only when a member asks on a place, each shown on its own with its
+  credit and link back. Only each source's id for a pack place is stored (`catalog_links`); Wikipedia's openly
+  licensed summary is kept in memory for a week. Keys are server-held settings (or `INTEGRATIONS_*`). Live details
+  never feed the planner, which still plans from packs only (D-13). Options not taken: prefetching or caching
+  content (against the terms and billed per call), combining ratings into one score, Foursquare (paid after 500
+  calls). See [TRIP_STUDIO.md](TRIP_STUDIO.md) section 11.
+
 _See `UI_UX_DESIGN_REFERENCE.md` §7 and `audit/plan.md` §2 for earlier decisions._

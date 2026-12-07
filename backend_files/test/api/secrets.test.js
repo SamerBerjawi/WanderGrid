@@ -65,7 +65,7 @@ test('settings say where each key comes from, without the key', async () => {
     const s = (await srv.api('GET', '/api/settings', { token: admin.token })).json;
     assert.equal(s.keySources.aviationStackApiKey, 'workspace');
     assert.equal(s.keySources.aeroDataBoxApiKey, 'none');
-    assert.deepEqual(Object.keys(s.keySources).sort(), ['aeroDataBoxApiKey', 'aviationStackApiKey', 'openAipApiKey', 'stravaClientSecret']);
+    assert.deepEqual(Object.keys(s.keySources).sort(), ['aeroDataBoxApiKey', 'aviationStackApiKey', 'googlePlacesApiKey', 'openAipApiKey', 'stravaClientSecret', 'tripadvisorApiKey']);
     assert.ok(!JSON.stringify(s).includes('av-real'));
 });
 

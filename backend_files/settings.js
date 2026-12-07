@@ -9,13 +9,16 @@ module.exports = function registerSettingsRoutes(app, {
   // Paid API keys are write-only for clients: GET returns a mask when a key is set, PUT keeps the
   // stored key when it receives the mask, and the /api/proxy/* routes inject keys server-side.
   // (The Brandfetch key is a public client identifier used in image URLs and stays readable.)
-  const SECRET_SETTING_KEYS = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'openAipApiKey', 'stravaClientSecret'];
+  const SECRET_SETTING_KEYS = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'openAipApiKey', 'stravaClientSecret', 'tripadvisorApiKey', 'googlePlacesApiKey'];
   const SECRET_MASK = '••••••••';
   const SECRET_ENV_FALLBACKS = {
       aviationStackApiKey: 'INTEGRATIONS_AVIATION_STACK_KEY',
       aeroDataBoxApiKey: 'INTEGRATIONS_AERO_DATA_BOX_KEY',
       openAipApiKey: 'INTEGRATIONS_OPEN_AIP_KEY',
       stravaClientSecret: 'INTEGRATIONS_STRAVA_CLIENT_SECRET',
+      // Trip Studio live place details (phase 4, tripStudio/providers.js).
+      tripadvisorApiKey: 'INTEGRATIONS_TRIPADVISOR_KEY',
+      googlePlacesApiKey: 'INTEGRATIONS_GOOGLE_PLACES_KEY',
   };
   // Keys of integrations that were removed. Workspaces and backups made before may still carry them: they are
   // ignored, never sent to a client, and dropped the next time the settings are saved.

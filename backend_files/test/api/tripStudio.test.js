@@ -141,6 +141,29 @@ test('pack credits name each source licence and every image author', async () =>
     assert.equal(validatePack(packFromCatalog(manifest, doc)).ok, true);
 });
 
+test('live details: sources listed without keys, nothing paid called until a key is set, keys stay masked', async () => {
+    const providers = (await srv.api('GET', '/api/studio/providers', { token: member.token })).json.providers;
+    assert.deepEqual(providers.map(p => [p.id, p.configured, p.needsKey]), [['tripadvisor', false, true], ['google', false, true], ['wikipedia', true, false]]);
+    assert.ok(providers.every(p => p.storage && p.credit), 'each source says what is kept and how it is credited');
+    assert.equal((await srv.api('GET', '/api/studio/places/tp:nope/live', { token: member.token })).status, 404);
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    const live = await srv.api('GET', '/api/studio/places/tp:harbour:museum/live', { token: member.token });
+    assert.equal(live.status, 200);
+    assert.equal(live.headers.get('x-robots-tag'), 'noindex');
+    assert.deepEqual(live.json.results.map(r => [r.provider, r.status]), [['tripadvisor', 'not-configured'], ['google', 'not-configured'], ['wikipedia', 'no-match']]);
+    // The placeholder key: saved by an admin, held by the server, shown to nobody.
+    await srv.api('PATCH', '/api/settings', { token: admin.token, body: { tripadvisorApiKey: 'ta-made-up-key' } });
+    const s = (await srv.api('GET', '/api/settings', { token: admin.token })).json;
+    assert.equal(s.tripadvisorApiKey, '••••••••');
+    assert.equal(s.configuredKeys.tripadvisorApiKey, true);
+    assert.equal(s.configuredKeys.googlePlacesApiKey, false);
+    assert.equal((await srv.api('GET', '/api/studio/providers', { token: member.token })).json.providers[0].configured, true);
+    assert.equal((await srv.api('POST', '/api/integrations/test-key/tripadvisor', { token: member.token })).status, 403);
+    const noGoogle = (await srv.api('POST', '/api/integrations/test-key/google', { token: admin.token })).json;
+    assert.equal(noGoogle.success, false);
+    assert.match(noGoogle.message, /No key/);
+});
+
 test('removing a pack removes its catalog rows and nothing else', async () => {
     assert.equal((await installUpload(studioPack())).status, 'Completed');
     const draft = await srv.api('POST', '/api/studio/drafts', { token: member.token, body: { id: 'd1', name: 'Harbour weekend', packId: 'tp', items: [{ placeId: 'tp:harbour:museum', state: 'must' }] } });

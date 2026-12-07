@@ -139,6 +139,8 @@ by car whatever the draft's brief says (`planResponse` option `travelModes`).
 | `POST /api/studio/packs/:id/install` | admin | Installs the bundled pack as a background job (202 + `jobId`) |
 | `POST /api/studio/packs/upload` | admin | Installs an uploaded pack file (JSON, ≤ 8 MB) as a job |
 | `GET /api/studio/packs/:id/export` | admin | The installed pack as a pack file (attachment `<id>-<version>.json`), rebuilt from its rows and validated; re-installable by upload |
+| `GET /api/studio/providers` | member | Phase 4: the outside sources, whether each is set up (never the key), what it offers, what is kept and its credit |
+| `GET /api/studio/places/:id/live` | member | Phase 4: each source's live details for one place, side by side (`ok`, `no-match`, `not-configured`, `error`); 60 a member an hour; `no-store`, `noindex` |
 | `DELETE /api/studio/packs/:id` | admin | Removes a pack's catalog rows. Trips and drafts keep working (they hold names and ids, not catalog rows) |
 | `GET /api/studio/destinations?pack=&q=&tags=&kind=&month=` | member | Destination summaries with season fit for the month |
 | `GET /api/studio/places?destination=&q=&cats=&setting=&maxMinutes=&priority=&month=&date=&inSeason=&limit=&offset=` | member | A page (≤ 60) of places with season status; full catalog never sent |
@@ -157,7 +159,7 @@ local mode), through the same `packCore.mjs` functions.
 | 1 Foundation | This document, tables, pack schema and validator, Japan pack builder and snapshot, install job, catalog API, Studio page (destination and activity explorer, filters, detail sheet, collection tray), drafts with autosave, Settings section, local mode, tests | Install Japan pack, explore sourced destinations and places, save choices in a draft, no AI | **Done** (PR 154, 2026-12-07) |
 | 2 Planner | Travel brief, month heatmap and date windows (climate normals + seasons + own holidays/leave), traveller suitability, stay-length allocation, base/day-trip choice, transfer estimates (sourced or labelled), deterministic day scheduler with locks, alternatives (relaxed/balanced/intensive), explanations, map and timeline | Plan Japan offline from brief to validated itinerary; unknowns labelled; no destination-specific code in the engine | **Done** (section 9): planner (PR 155), routed transfers and Atlas visits |
 | 3 Trip integration | Preview/diff, commit through the interchange merge (`/api/batch`, idempotent on draft id), re-open in Studio, backup/restore of drafts, catalog admin refresh/export with legal manifest, optional image cache, accessibility and performance pass | Committed trip shows correctly in Trip, Itinerary, Route, Bookings, Costs and Calendar; upgrade keeps data | **Done** (section 10): commit and re-open, made trips carry the pack's coordinates, pack export with credits, accessibility and speed pass. The optional image cache is deferred (images stay lazy links to Wikimedia) |
-| 4 Commercial enrichment | Provider capability/policy registry, Settings > Integrations, Viator then Tripadvisor only with real credentials; isolated storage, TTLs, attribution | Works with authorised test access or is clearly unavailable; mocked contract tests | Not started. No partner access exists today |
+| 4 Live details from outside sources | Source registry (what each offers, its key, what its terms let us keep, its credit), Settings > Integrations keys, Tripadvisor and Google Maps with real keys, Wikipedia without one; ids-only storage, attribution, no mixing of ratings | Works with real keys or says clearly that a key is missing; contract tests on made-up answers | **Built** (section 11, D-14). Viator left out for now (Samer, 2026-12-07); the Tripadvisor key is a placeholder until it is issued |
 | 5 Optional AI | OpenAI/Gemini/Anthropic adapters behind explicit opt-in, structured output validated against the catalog, deterministic validator after every AI edit | Core flows unchanged with no key | Not started |
 
 ### Phase 1 exit checklist
@@ -322,4 +324,33 @@ and saves in one atomic write (with undo on the trip pages). Nothing new stores 
   page, every control named (leg buttons say which leg, date windows say their dates), season strips read as one image
   with their months. A 90-place, 18-night plan renders on a phone in under 2 s with no task over 200 ms, after
   `formatDate` stopped building a new date formatter on every call (it had taken most of the render time).
+
+## 11. Live details from outside sources (phase 4, D-14)
+
+A place sheet has **Live details**: one button, **Check live details**, asks the server for what outside sources say
+about that place now. Nothing is fetched until a member presses it (the paid sources bill per call), and nothing from
+the paid sources is stored. Packs stay the planner's only facts: live details never change a plan, a season or a sort.
+
+| Source | Key | What it shows | What is kept |
+| --- | --- | --- | --- |
+| Tripadvisor (Content API) | `tripadvisorApiKey` / `INTEGRATIONS_TRIPADVISOR_KEY` | Bubble rating (their image), review count, ranking with its month ("as of Dec 2026"), price level, hours, link to the listing | The Tripadvisor location id (their caching policy allows only that) |
+| Google Maps (Places API New) | `googlePlacesApiKey` / `INTEGRATIONS_GOOGLE_PLACES_KEY` | Rating, review count, open now, temporarily or permanently closed, price level, weekly hours, website, link to Google Maps | The place id (Google allows storing it) |
+| Wikipedia | none | The article's summary, for places whose pack record links an article | The summary, in server memory for 7 days (CC BY-SA 4.0, credited) |
+
+- Code: `backend_files/tripStudio/providersCore.mjs` (pure: registry, requests, matching, reading answers),
+  `providers.js` (fetching, `catalog_links`, routes), `components/new/studio/LiveDetails.tsx`.
+- Matching: the source is searched once by the place's name near its coordinates; a candidate is taken only when the
+  names share most words and it is close (same name within 5 km, most words within 1.5 km, some within 300 m).
+  Otherwise "no match", never a guess. The id (or "no match") goes to `catalog_links (place_id, provider,
+  external_id, checked_at)`; a match is reused for 90 days, a "no match" for 30.
+- Display: each source in its own block, in the registry's order, with its name, credit line and link back.
+  Ratings are never averaged, compared, merged or used to rank (Tripadvisor's terms forbid it, and they are on
+  different bases). Tripadvisor's bubbles are their own image from the answer, on white. Google results are not put
+  on the MapLibre map (Google allows its places only on a Google map).
+- Keys are server-held like the flight keys: saved in Settings > Integrations (shown as a mask) or set in the
+  environment; **Test** checks them (Tripadvisor: one search; Google: the free ids-only details call). Tripadvisor
+  keys can be restricted by domain or IP: calls come from the server, which sends `PUBLIC_URL` as the referer when set.
+- Sent to the sources: the place's name, coordinates and a language. Never a member, a draft or a trip.
+- Left out: Viator (for now), Foursquare (500 free calls, then billed per call, and no caching), review texts and
+  photos (extra billed calls and per-author credit rules). Local mode says "Needs the server".
 

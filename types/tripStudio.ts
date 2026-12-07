@@ -97,3 +97,24 @@ export interface StudioPlaceQuery {
     offset?: number;
     brief?: StudioBrief;
 }
+
+/** Trip Studio phase 4: an outside source of live place details (backend_files/tripStudio/providersCore.mjs). */
+export type StudioProviderId = 'tripadvisor' | 'google' | 'wikipedia';
+
+export interface StudioProvider {
+    id: StudioProviderId; name: string; kind: 'commercial' | 'open'; configured: boolean; needsKey: boolean;
+    offers: string[]; storage: string; credit: string; terms: string; signup: string | null; notes: string;
+}
+
+/** One source's live details for one place. Absent facts are null (unknown); sources are never merged. */
+export interface StudioLiveDetails {
+    provider: StudioProviderId; name: string | null; url: string | null; rating: number | null; reviewCount: number | null;
+    ratingImage: string | null; ranking: string | null; priceLevel: string | null; hours: string[] | null; openNow: boolean | null;
+    status: string | null; website: string | null; summary: string | null; asOf: string | null;
+}
+
+export interface StudioLiveResult {
+    provider: StudioProviderId; name: string; credit: string;
+    status: 'ok' | 'no-match' | 'not-configured' | 'error';
+    message?: string; details?: StudioLiveDetails;
+}
