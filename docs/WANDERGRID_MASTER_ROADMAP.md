@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 READY (plan presented, awaiting approval); no package is approved for implementation yet  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 IN_PROGRESS (approved 2026-12-07)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -191,7 +191,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
-| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | READY | 2026-12-07 | Plan in §7 WG-02 "Investigation and plan"; chosen as next package by the user 2026-12-07 |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | IN_PROGRESS | 2026-12-07 | Plan in §7 WG-02; approved by the user 2026-12-07 20:15 UTC ("approve WG-02. yes to all") |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
@@ -341,7 +341,7 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Acceptance:** Reproducible benchmark or documented blocker, clear recommendation and user-approved spatial contract for subsequent packages.
 
-**Investigation and plan (2026-12-07, status READY, awaiting approval):**
+**Investigation and plan (2026-12-07; approved 2026-12-07 with decisions (1)–(3) all yes):**
 
 *Current state.* Postgres 15 (`postgres:15-alpine` in `docker-compose.yml` and the CI `backend-postgres` job); API tests and the e2e suite run on pg-mem, which has no PostGIS. There is no server-side spatial query today: `catalog_entities` has plain `lat`/`lon` columns with no spatial index (indexes are `pack_id, kind` and `destination_id`), and Studio filters a pack's few hundred places in memory (`packs/jp.json` 349 KB, `lb.json` 186 KB). Trip stops, activities and Atlas rows keep coordinates inside JSONB. Activities store an encoded track, a `bbox` and up to 40,000 H3 res-10 cells (`records.js`), computed in the browser (`h3-js` is a frontend dependency only). Distance is computed by at least five separate haversine helpers (`services/placeSearch.ts` `distanceKm`, `utils/activityTrack.ts` `haversineM`, `backend_files/routeProxy.js` `haversineKm`, `services/maritimeRouting.ts`, `utils/journeysModel.ts`).
 
@@ -787,7 +787,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
 | R-D15 | Map 2.0 workstream overlap | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
 | R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
-| R-D17 | Where roadmap tracking lives | The roadmap is on `main`. Proposed: tracking-only edits go in small docs PRs (this WG-00 update on branch `docs/wg-00-baseline`), package tracking travels on the package's own branch | OPEN | All |
+| R-D17 | Where roadmap tracking lives | Tracking-only edits go in small docs PRs (first: branch `docs/wg-00-baseline`); package tracking travels on the package's own branch | DECIDED 2026-12-07 (user: "yes to all") | All |
 
 ### Blocker register
 
@@ -836,6 +836,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Files/components changed: roadmap only
 - Tests: none new (read-only); baseline from the WG-00 entry stands
 - Next action and decision required: user approves the WG-02 plan (and decisions 1–3) before any file outside the roadmap is added
+
+### 2026-12-07 — WG-02 — approved
+- State: READY → APPROVED → IN_PROGRESS
+- Approval evidence: user in the project thread, 2026-12-07 20:15 UTC: "approve WG-02. yes to all" (answers the plan's decisions: (1) bench tool committed under `tools/spatial-bench/`, (2) the user will repeat the run on the NAS, (3) synthetic data plus geoBoundaries; and R-D17: push the roadmap branch as a docs PR)
+- Scope: exactly the §7 WG-02 plan; no app, schema, dependency, CI or deployment change
+- Next action: build the bench on branch `feat/wg-02-spatial-bench`, run the matrix, record results
 
 ### Entry template (copy for each transition or material checkpoint)
 
