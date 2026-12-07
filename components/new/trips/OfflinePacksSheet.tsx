@@ -1,6 +1,8 @@
 import React from 'react';
 import type { PackMeta } from '../../../utils/offlinePack';
 import { describeAge, describePack } from '../../../utils/offlinePack';
+import { openPage } from '../../../utils/appNavigation';
+import { PATHS } from '../../../utils/routes';
 import { getPack } from '../../../services/offlinePack';
 import { formatDateRange } from '../../../utils/formatters';
 import { ArrowUpRight, ArrowsClockwise, DownloadSimple, Trash } from '../../ui/hugeicons';
@@ -43,6 +45,8 @@ export const OfflinePacksSheet: React.FC<{
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
                                 <button type="button" onClick={() => onOpen(p.tripId)} disabled={!snap} className={cn(pill, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90 disabled:opacity-40')}>Open <ArrowUpRight size={14} aria-hidden /></button>
+                                {snap && <button type="button" onClick={() => openPage(PATHS.travel(p.tripId))}
+                                    className={cn(pill, 'bg-rp-surface text-rp-ink hover:bg-rp-line')}>Travel mode</button>}
                                 {online && canUpdate(p.tripId) ? <button type="button" onClick={() => onUpdate(p.tripId)} className={cn(pill, 'bg-rp-surface text-rp-ink hover:bg-rp-line')}><ArrowsClockwise size={14} aria-hidden /> Update</button> : null}
                                 <button type="button" onClick={() => onRemove(p.tripId)} aria-label={`Remove ${p.name} from this device`} className={cn(pill, 'ml-auto text-rp-rust hover:bg-rp-rust/10')}><Trash size={14} aria-hidden /> Remove</button>
                             </div>

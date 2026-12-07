@@ -11,6 +11,7 @@ import { errorMessage, toast } from '../../services/toast';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import { RpEmpty } from '../../components/new/ui';
 import NumberFlow from '@number-flow/react';
+import { PATHS } from '../../utils/routes';
 import { openPage } from '../../utils/appNavigation';
 import { LeavePlanSheet } from '../../components/new/trips/LeavePlanSheet';
 import { addStarterLeaveType, takeLeave, useLeavePlanner } from '../../hooks/useLeavePlanner';
@@ -318,6 +319,13 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                                 </p>
                             ) : null}
                         </div>
+
+                        {trip.startDate && trip.status !== 'Cancelled' && (
+                            <button type="button" onClick={() => openPage(PATHS.travel(trip.id))}
+                                className={cn(pill, 'mt-3 border', travelling ? skin.primary : skin.outline)}>
+                                <Path size={18} aria-hidden /> Travel mode
+                            </button>
+                        )}
 
                         {stopsWithWeather.length > 0 ? (
                             <ul className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Weather at the stops">

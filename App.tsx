@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { LiveTravel } from './views/new/LiveTravel';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { User } from './types';
 import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
@@ -125,6 +126,11 @@ export default function App() {
     if (storedUserStr) {
         try {
             const parsedUser = JSON.parse(storedUserStr);
+            if (route.page === 'travel' && !navigator.onLine && parsedUser?.id &&
+                (!dataService.isDatabaseMode() || localStorage.getItem('wandergrid_session_token'))) {
+                setCurrentUser(parsedUser);
+                setIsAuthReady(true);
+            }
             dataService.getSessionUser(parsedUser).then(matched => {
                 if (sessionId(localStorage.getItem('wandergrid_session_user')) !== parsedUser.id) return;
                 if (matched) {
@@ -277,6 +283,16 @@ export default function App() {
           <Toaster />
           <ConfirmHost />
         </Suspense>
+      );
+  }
+
+  if (route.page === 'travel' && route.id) {
+      const id = route.id;
+      return (
+          <AppErrorBoundary routeKey={PATHS.travel(id)} onResetToDashboard={() => navigateTo(PATHS.trips)}>
+              <LiveTravel key={`${currentUser.id}:${id}`} tripId={id} memberId={currentUser.id}
+                  onBack={() => navigateTo(navigator.onLine ? PATHS.trip(id) : PATHS.trips)} />
+          </AppErrorBoundary>
       );
   }
 
