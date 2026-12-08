@@ -210,8 +210,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); merged 2026-12-08 as #177 (roadmap) `c843bb1`, #178 (5a) `3ee91d9`, #179 (5b) `2daf11a`, #180 (5c) `a5b2747`; checks in §7 WG-05; awaiting sign-off |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; merged as PR #183 (`f8a6392`); checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; merged as PR #184 (`8bcc62f`); checks in §7 WG-07; awaiting sign-off |
-| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; branch `feat/wg-08-plan-map`, one PR; checks in §7 WG-08; awaiting sign-off |
-| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | BACKLOG | — | — |
+| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; merged as PR #185 (`d84d8ca`); checks in §7 WG-08; awaiting sign-off |
+| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; branch `feat/wg-09-bookings`, one PR; corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
@@ -630,14 +630,32 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** Existing deterministic booking parser, `.eml`/HTML/text/PDF import, review, trip matching and undo. Do not replace working extraction by default.
 
-- [ ] Build an anonymized test corpus of flights, hotels, trains, ferries, car rentals, events and mixed confirmations, including ambiguous/canceled bookings and multiple languages as relevant.
-- [ ] Measure the current parser against known expected results; evaluate [KDE KItinerary](https://github.com/KDE/kitinerary) extraction coverage, accuracy, CLI/sidecar/container cost, licensing and security. Decide whether an optional adapter is justified.
-- [ ] Extend supported inputs to wallet passes and additional ticket formats/barcodes where technically feasible. Preserve existing `.eml`/PDF workflows; identify scanned PDFs or unsupported inputs honestly. No mailbox auto-access or AI requirement.
-- [ ] Normalize extracted reservations to existing trip entities; preserve unknown fields, review competing results and trip matches, deduplicate re-imports, and keep booked vs candidate distinction.
+- [x] Build an anonymized test corpus of flights, hotels, trains, ferries, car rentals, events and mixed confirmations, including ambiguous/canceled bookings and multiple languages as relevant.
+- [~] Measure the current parser against known expected results; evaluate [KDE KItinerary](https://github.com/KDE/kitinerary) extraction coverage, accuracy, CLI/sidecar/container cost, licensing and security. Decide whether an optional adapter is justified.
+- [~] Extend supported inputs to wallet passes and additional ticket formats/barcodes where technically feasible. Preserve existing `.eml`/PDF workflows; identify scanned PDFs or unsupported inputs honestly. No mailbox auto-access or AI requirement.
+- [~] Normalize extracted reservations to existing trip entities; preserve unknown fields, review competing results and trip matches, deduplicate re-imports, and keep booked vs candidate distinction.
 - [ ] Implement optional original attachment retention using the shared contract; private storage, size/type checks, safe parsing, scoped download, deletion and redacted logs.
-- [ ] Test false positives, malformed PDFs/archives, ambiguous dates, timezone, cancellation, duplicate imports and partial extraction.
+- [~] Test false positives, malformed PDFs/archives, ambiguous dates, timezone, cancellation, duplicate imports and partial extraction.
 
 **Acceptance:** An uploaded supported booking becomes a reviewed, correct trip item without duplicate entry; existing tests do not regress. KItinerary is adopted only if the comparison justifies it or an alternative is approved.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* `utils/bookingParser.ts` (schema.org JSON-LD and microdata first, then text readers for flights, trains and stays), `utils/bookingImport.ts` (trip matching, "already in this trip", adopting flights from the log), `BookingImportSheet.tsx` (paste, `.eml`/`.html`/`.txt`/`.mht`/`.pdf` via pdf.js, review, undo). Scanned PDFs already said "has no text to read". No corpus or accuracy figure; schema cancellations dropped silently; cancellation emails read as bookings; English month names only.
+
+*Design (D-24).* A made-up corpus with expected results measured by `tests/unit/bookingCorpus.test.ts` (prints the table), then parser changes driven by its misses; IATA BCBP barcodes; Apple Wallet passes; cancellations counted and shown. KItinerary assessed on paper (licence, runtime, packaging) and left as an optional adapter.
+
+*Choices made under the standing authorization:* (1) no KItinerary sidecar now (Qt runtime, a new container in the owner's deployment, not runnable here to measure); (2) passenger names in barcodes and passes are never kept; (3) a cancellation email never changes the trip by itself: it is reported and the member removes the item (an automatic delete is a destructive step); (4) no original-file retention until the shared attachment contract exists (R-D06); (5) no image barcode decoding (would need a decoder library; the text of a barcode, as scanner apps and Wallet give it, is read).
+
+**Measurement (2026-12-08, `npx vitest run tests/unit/bookingCorpus.test.ts`):** before: 9/16 cases exact, 10/16 bookings found, 4 wrong extras (misses: schema cancellation not counted; German date read as 20 April from "April 2026"; Spanish hotel; train written as station/time lines; cancellation email imported; mixed email took the heading "Hotel" as the name and the previous flight's time; BCBP). After: 16/16 cases, 16/16 bookings, 0 extras; existing parser tests unchanged and passing.
+
+**Build (2026-12-08):** `utils/bookingParser.ts` (months, dates, stay labels, station-line trains, `readBcbp`, `isCancellation`, `cancelled`, Wallet entry, `bookingKey` exported), `utils/walletPass.ts`, `components/new/trips/BookingImportSheet.tsx` (`.pkpass`, per-file parsing with de-duplication, cancellation messages), `tests/fixtures/bookings/corpus.ts`.
+
+**Checks:** see the execution log entry "WG-09 — planned, built, IN_REVIEW".
+
+**Acceptance status:** supported bookings (email, PDF text, Wallet pass, barcode text) become reviewed trip items; re-imports are still recognised as "already in this trip" (unchanged `planItems`); existing tests pass; KItinerary not adopted, with the reason recorded. Not done: original attachment retention (waits for R-D06), image barcode decoding, a measured KItinerary run, real anonymised samples from the owner's mailbox (the corpus is made up in the shapes real ones take), time zones beyond the local times the sources write.
 
 #### WG-10 — Intelligent date shifting & proposal framework (T03)
 
@@ -969,7 +987,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
 | R-D07 | Offline storage and replay | Durable account-isolated IndexedDB, idempotency and conflicts | PROPOSED | WG-15/16/18 |
 | R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo | PROPOSED | WG-10/17/27 |
-| R-D09 | KItinerary | Compare with existing parser; optional adoption only if useful | OPEN | WG-09 |
+| R-D09 | KItinerary | Decided 2026-12-08 as D-24: not adopted now; the TypeScript parser is measured on a corpus (16/16) and extended; KItinerary stays an optional sidecar adapter, to be measured on the same corpus before any adoption | DECIDED | WG-09 |
 | R-D10 | Integrations | Immich/Dawarich optional, opt-in and member-scoped | PROPOSED | WG-19/20/22 |
 | R-D11 | External API | Decided 2026-12-08 as D-20: personal scoped hashed tokens on an explicit route list, plus the existing permission checks; `/api/v1`; OpenAPI generated from the same list | DECIDED | WG-01/19/20/27 |
 | R-D12 | Archive/export | Extend existing interchange; privacy-aware media and PDF templates | PROPOSED | WG-25/26 |
@@ -1192,8 +1210,17 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Decisions: D-23; UI decision 367; five choices listed in §7 WG-08
 - Completed checklist items: WG-08 item 1; items 2 to 5 partly (see §7)
 - Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest new `tests/unit/tripPlanMap.test.ts` 4 (days incl. ideas, day order and pin numbers, leg estimates, booked items locked, pin as idea, saved places near the trip); e2e new `golden/plan-map.spec.ts` (desktop + mobile: select, booked stays, move by select, pin at map middle, saved place linked, shows in Itinerary). Full-suite figures are in the PR description
-- Review/PR/commit references: branch `feat/wg-08-plan-map`
+- Review/PR/commit references: branch `feat/wg-08-plan-map`, PR #185, merged as `d84d8ca`
 - Next action: merge once CI is green; then WG-09 (reservation extraction)
+
+### 2026-12-08 — WG-08 merged; WG-09 — planned, built, IN_REVIEW
+- WG-08: CI green on PR #185; squash-merged under the standing authorization (commit in the row)
+- WG-09 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-24 (R-D09 decided); UI decision 368; five choices listed in §7 WG-09
+- Completed checklist items: WG-09 item 1; items 2, 3, 4 and 6 partly; item 5 not started (R-D06)
+- Tests and actual results: corpus 9/16 → 16/16 (see §7 WG-09); vitest new `tests/unit/bookingCorpus.test.ts` (17), `tests/unit/walletPass.test.ts` (9: BCBP two legs, year roll-over, no passenger name, Wallet flight by barcode, train by fields, event, voided, store card, cancellation vs policy, broken pass); existing `bookingParser`, `bookingText`, `bookingImport` tests pass unchanged; e2e new `golden/wallet-pass.spec.ts` (desktop + mobile: .pkpass upload adds the flight; cancellation email adds nothing). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-09-bookings`
+- Next action: merge once CI is green; then WG-10 (date shifting and proposals)
 
 ### Entry template (copy for each transition or material checkpoint)
 

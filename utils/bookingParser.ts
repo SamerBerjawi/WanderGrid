@@ -1,5 +1,6 @@
 import type { Accommodation, Activity, Transport, TransportMode } from '../types';
 import { AIRPORT_CODES } from './flightData';
+import { looksLikePass, readWalletPass } from './walletPass';
 
 /**
  * Reads booking confirmations (airline, rail, bus, ferry, car hire, hotel, restaurant and event emails)
@@ -13,7 +14,7 @@ import { AIRPORT_CODES } from './flightData';
  */
 
 export type BookingKind = 'transport' | 'stay' | 'activity';
-export type BookingSource = 'schema' | 'text';
+export type BookingSource = 'schema' | 'text' | 'barcode' | 'wallet';
 
 /** A transport leg before it is given ids and a trip. */
 export type ParsedTransport = Omit<Transport, 'id' | 'itineraryId' | 'type'>;
@@ -28,6 +29,8 @@ export type ParsedBooking =
 export interface ParseResult {
     bookings: ParsedBooking[];
     subject?: string;
+    /** Bookings the input cancels (schema.org ReservationCancelled, or a cancellation email): never imported (WG-09). */
+    cancelled?: number;
 }
 
 /* ------------------------------------------------------------------ email (MIME) */
@@ -385,12 +388,19 @@ export const stayTypeOf = (text: string): Accommodation['type'] => {
 const MONTHS: Record<string, number> = {
     jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12,
     january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12,
+    // WG-09: French, German, Spanish, Dutch and Italian month names (as confirmations in those languages write them).
+    janvier: 1, février: 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6, juillet: 7, août: 8, aout: 8, septembre: 9, octobre: 10, novembre: 11, décembre: 12, decembre: 12,
+    januar: 1, februar: 2, märz: 3, maerz: 3, juni: 6, juli: 7, oktober: 10, dezember: 12,
+    enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+    januari: 1, februari: 2, maart: 3, mei: 5, augustus: 8,
+    gennaio: 1, febbraio: 2, aprile: 4, maggio: 5, giugno: 6, luglio: 7, settembre: 9, ottobre: 10, dicembre: 12,
 };
-const MONTH_RE = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const MONTH_RE = `(${Object.keys(MONTHS).sort((a, b) => b.length - a.length).join('|')})\\.?(?![a-zà-ÿ])`;
 const DATE_RES: { re: RegExp; read: (m: RegExpMatchArray) => [number | null, number, number] }[] = [
     { re: /\b(\d{4})-(\d{2})-(\d{2})\b/g, read: m => [+m[1], +m[2], +m[3]] },
-    { re: new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH_RE}(?:\\s+|,\\s*)?(\\d{4})?`, 'gi'), read: m => [m[3] ? +m[3] : null, MONTHS[m[2].toLowerCase().replace('.', '')], +m[1]] },
-    { re: new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?`, 'gi'), read: m => [m[3] ? +m[3] : null, MONTHS[m[1].toLowerCase().replace('.', '')], +m[2]] },
+    // "3 March 2026", "14. April 2026" (German), "15 de mayo de 2026" (Spanish).
+    { re: new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s+(?:de\\s+)?${MONTH_RE}(?:\\s+de)?(?:\\s+|,\\s*)?(\\d{4})?`, 'gi'), read: m => [m[3] ? +m[3] : null, MONTHS[m[2].toLowerCase().replace('.', '')], +m[1]] },
+    { re: new RegExp(`\\b${MONTH_RE}\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\d)(?:,?\\s+(\\d{4}))?`, 'gi'), read: m => [m[3] ? +m[3] : null, MONTHS[m[1].toLowerCase().replace('.', '')], +m[2]] },
     { re: /\b(\d{1,2})(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(\d{2})?\b/gi, read: m => [m[3] ? 2000 + +m[3] : null, MONTHS[m[2].toLowerCase()], +m[1]] },
     { re: /\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/g, read: m => (+m[2] > 12 ? [+m[3], +m[1], +m[2]] : [+m[3], +m[2], +m[1]]) },
 ];
@@ -539,7 +549,77 @@ export const textTrains = (text: string, ref: string): ParsedTransport[] => {
             origin: from, destination: to, departureDate: depDate, departureTime: times[0] || '', arrivalDate: arrDate, arrivalTime: times[1] || '',
         });
     });
+    if (out.length) return out;
+    // A ticket PDF often writes each station on its own line with its time ("Made-up Central 08:52"), with the
+    // train number and the date above (WG-09).
+    const STOP = new RegExp(`^(${PLACE})\\s+([01]?\\d|2[0-3])[:h.]([0-5]\\d)$`, 'u');
+    for (let i = 0; i + 1 < lines.length; i++) {
+        const a = STOP.exec(lines[i]), b = STOP.exec(lines[i + 1]);
+        if (!a || !b) continue;
+        const from = a[1].trim(), to = b[1].trim();
+        if (/\b(?:depart|arriv|check|coach|seat|platform)\b/i.test(from + ' ' + to)) continue;
+        const above = lines.slice(Math.max(0, i - 6), i + 2).join('\n');
+        const dates = findDates(above, ref);
+        if (!dates.length) continue;
+        const depDate = dates[dates.length - 1].date;
+        const depTime = `${a[2].padStart(2, '0')}:${a[3]}`, arrTime = `${b[2].padStart(2, '0')}:${b[3]}`;
+        let arrDate = depDate;
+        if (arrTime < depTime) { const d = new Date(`${depDate}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + 1); arrDate = toIsoDay(d); }
+        out.push({
+            mode: 'Train', provider: operator || lines.slice(0, 4).find(l => TRAIN_WORDS.test(l) && l.split(' ').length <= 4 && !/\d/.test(l)) || 'Train',
+            identifier: above.match(/\btrain\s*(?:no\.?|number|#)?\s*:?\s*([A-Z]{0,3}\s?\d{2,5})\b/i)?.[1]?.trim() || '', confirmationCode: reference || '',
+            origin: from, destination: to, departureDate: depDate, departureTime: depTime, arrivalDate: arrDate, arrivalTime: arrTime,
+        });
+        i++;
+    }
     return out;
+};
+
+/* ------------------------------------------------------------------ boarding-pass barcodes (IATA BCBP) */
+
+/**
+ * A boarding pass barcode's text (IATA Resolution 792, "BCBP"), as a QR/Aztec/PDF417 reader or a Wallet pass gives
+ * it: one leg per flight with the booking code, airports, carrier, flight number and day of the year. The passenger
+ * name is in the barcode too; it is not kept (WG-09). A day of the year takes the next one on or after `ref`.
+ */
+export const readBcbp = (raw: string, ref: string): ParsedTransport[] => {
+    const m = /M([1-4])(.{20})([E ])/.exec(raw);
+    if (!m) return [];
+    const legs = +m[1];
+    let at = m.index + m[0].length;
+    const out: ParsedTransport[] = [];
+    for (let n = 0; n < legs; n++) {
+        const leg = raw.slice(at, at + 37);
+        const f = /^(.{7})([A-Z]{3})([A-Z]{3})(.{3})(\d{4}[A-Z ])(\d{3})(.)(.{4})(.{5})(.)([0-9A-F]{2})$/.exec(leg);
+        if (!f) break;
+        const pnr = f[1].trim().toUpperCase(), carrier = f[4].trim().toUpperCase(), flight = String(+f[5].slice(0, 4)) + f[5].slice(4).trim();
+        const julian = +f[6];
+        if (julian < 1 || julian > 366) break;
+        let year = +ref.slice(0, 4);
+        const dateOf = (y: number) => { const d = new Date(Date.UTC(y, 0, 1)); d.setUTCDate(julian); return toIsoDay(d); };
+        let date = dateOf(year);
+        if (date < ref.slice(0, 10)) { year += 1; date = dateOf(year); }
+        const seat = f[8].replace(/^0+/, '').trim();
+        out.push({
+            mode: 'Flight', provider: carrier, providerCode: carrier, identifier: `${carrier} ${flight}`, confirmationCode: pnr,
+            origin: f[2], destination: f[3], departureDate: date, departureTime: '', arrivalDate: date, arrivalTime: '',
+            seatNumber: /^\d{1,2}[A-K]$/.test(seat) ? seat : undefined, travelClass: undefined,
+        });
+        at += 37 + parseInt(f[11], 16);
+        if (n === 0) { /* the first leg's variable part also holds the unique conditional fields; its size is already in f[11] */ }
+    }
+    return out;
+};
+
+/* ------------------------------------------------------------------ cancellations */
+
+/** A cancellation email ("your flight has been cancelled", "a été annulée", "wurde storniert", ...), not a policy line. */
+const CANCELLED = /\b(?:has been|have been|was|were|is now)\s+cancell?ed\b|\bcancell?ation confirm(?:ed|ation)\b|\b(?:a été|ont été)\s+annulée?s?\b|\bwurde\s+storniert\b|\bha sido cancelad[oa]\b|\bis geannuleerd\b|\bè stat[oa] cancellat[oa]\b/i;
+export const isCancellation = (text: string, subject?: string): boolean => {
+    if (subject && /^\s*(?:re:\s*|fwd?:\s*)*(?:cancel|annul|storn|cancelaci)/i.test(subject)) return true;
+    const head = text.slice(0, 600);
+    const m = CANCELLED.exec(head);
+    return Boolean(m && !/\bif\b[^.\n]{0,40}$/i.test(head.slice(Math.max(0, m.index - 45), m.index)));
 };
 
 const FLIGHT_WORDS = /\b(flight|airlines?|airways|e-?ticket|boarding|itinerary|departure|arrival)\b/i;
@@ -596,7 +676,7 @@ export const textFlights = (text: string, ref: string): ParsedTransport[] => {
         let fEnd = Math.min(lines.length, h.line + 5);
         for (let j = h.line + 1; j < fEnd; j++) if (startsSegment(lines[j])) { fEnd = j; break; }
         const windows = [
-            { from: prev === h.line - 1 ? h.line : Math.max(0, h.line - 1), to: fEnd },
+            { from: prev === h.line - 1 || (h.line > 0 && findTimes(lines[h.line - 1]).length > 0) ? h.line : Math.max(0, h.line - 1), to: fEnd },
             { from: Math.max(prev + 1, h.line - 6), to: Math.min(lines.length, h.line + 2) },
             { from: Math.max(prev + 1, h.line - 6), to: Math.min(next, h.line + 7) },
         ];
@@ -672,7 +752,7 @@ const STAY_LABELS = /\b(?:check[\s-]?(?:in|out)|arriv(?:al|e|ing)|depart(?:ure|i
 const stayName = (text: string, lines: string[], subject?: string): string => {
     const labelled = text.match(/\b(?:hotel|property|accommodation|stay at|apartment|listing)\s*(?:name)?\s*:\s*([^\n]{2,80})/i)?.[1]?.trim();
     if (labelled) return labelled;
-    const hotelish = lines.find(l => l.length <= 80 && /\b(hotel|resort|hostel|inn|suites|apartments?|aparthotel|lodge|guest ?house|b&b|motel|villa|residence|flat|house|cabin|studio|room)\b/i.test(l) && !STAY_LABELS.test(l) && !/\b(confirm|booking|reservation|thank|your|receipt|reference|number)\b/i.test(l));
+    const hotelish = lines.find(l => l.length <= 80 && l.split(/\s+/).length >= 2 && /\b(hotel|resort|hostel|inn|suites|apartments?|aparthotel|lodge|guest ?house|b&b|motel|villa|residence|flat|house|cabin|studio|room)\b/i.test(l) && !STAY_LABELS.test(l) && !/\b(confirm|booking|reservation|thank|your|receipt|reference|number|confirmación|reserva|número|bestätigung|buchung)/i.test(l));
     if (hotelish) return hotelish;
     const heads = [subject, ...lines.slice(0, 8)].filter(Boolean).map(String);
     const dash = heads.map(l => { const m = l.match(/^(.*?\b(?:confirmed|booking|reservation)\b[^-–:|]*)[-–:|]\s*(.{3,70})$/i); return m && !/\b(?:at|in|for)\s/i.test(m[1]) ? m[2] : undefined; }).find(Boolean);
@@ -684,13 +764,23 @@ const stayName = (text: string, lines: string[], subject?: string): string => {
 };
 
 /** A stay found in plain text: check-in and check-out (or arrival and departure) dates, and a name. */
+/** Check-in / check-out label pairs in other languages (WG-09), tried after English. */
+const STAY_PAIRS: Array<[RegExp, RegExp]> = [
+    [/\b(?:entrada|llegada)\s*:/i, /\bsalida\s*:/i],
+    [/\barrivée\s*:/i, /\bdépart\s*:/i],
+    [/\banreise\s*:/i, /\babreise\s*:/i],
+    [/\baankomst\s*:/i, /\bvertrek\s*:/i],
+    [/\barrivo\s*:/i, /\bpartenza\s*:/i],
+];
+
 export const textStay = (text: string, ref: string, subject?: string): ParsedStay | null => {
     const hasCheck = /check[\s-]?in/i.test(text) && /check[\s-]?out/i.test(text);
+    const pair = hasCheck ? null : STAY_PAIRS.find(([a, b]) => a.test(text) && b.test(text)) || null;
     const lodging = /\b(hotel|resort|hostel|apartment|accommodation|room|nights?|guests?|reservation|stay|host)\b/i.test(text);
-    if (!hasCheck && !lodging) return null;
-    const inLabel = hasCheck ? /check[\s-]?in(?:\s*date)?\s*:?/i : /\barriv(?:al|e|ing)(?:\s*date)?\s*:?/i;
-    const outLabel = hasCheck ? /check[\s-]?out(?:\s*date)?\s*:?/i : /\bdepart(?:ure|ing)?(?:\s*date)?\s*:?/i;
-    const stop = hasCheck ? /check[\s-]?(?:in|out)/i : /\b(?:arriv|depart)/i;
+    if (!hasCheck && !pair && !lodging) return null;
+    const inLabel = hasCheck ? /check[\s-]?in(?:\s*date)?\s*:?/i : pair ? pair[0] : /\barriv(?:al|e|ing)(?:\s*date)?\s*:?/i;
+    const outLabel = hasCheck ? /check[\s-]?out(?:\s*date)?\s*:?/i : pair ? pair[1] : /\bdepart(?:ure|ing)?(?:\s*date)?\s*:?/i;
+    const stop = hasCheck ? /check[\s-]?(?:in|out)/i : pair ? new RegExp(`${pair[0].source}|${pair[1].source}`, 'i') : /\b(?:arriv|depart)/i;
     const inV = afterLabel(text, inLabel, stop);
     const outV = afterLabel(text, outLabel, stop);
     if (!inV || !outV) return null;
@@ -718,7 +808,7 @@ export const htmlToText = (html: string): string => {
         .split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).filter(Boolean).join('\n');
 };
 
-const bookingKey = (b: ParsedBooking): string => {
+export const bookingKey = (b: ParsedBooking): string => {
     if (b.kind === 'transport') return `t|${b.transport.mode}|${b.transport.origin}|${b.transport.destination}|${b.transport.departureDate}|${b.transport.identifier.replace(/\s/g, '')}`;
     if (b.kind === 'stay') return `s|${b.stay.name.toLowerCase()}|${b.stay.checkInDate}`;
     return `a|${b.activity.title.toLowerCase()}|${b.activity.date}|${b.activity.time}`;
@@ -732,23 +822,32 @@ const sortDate = (b: ParsedBooking): string =>
  * `today` (yyyy-mm-dd) places dates written without a year when the email has no Date header.
  */
 export const parseBookings = (input: string, today = toIsoDay(new Date())): ParseResult => {
+    // An Apple Wallet pass (pass.json from a .pkpass, WG-09).
+    if (looksLikePass(input)) {
+        const { bookings, cancelled } = readWalletPass(input, today, readBcbp);
+        return { bookings, ...(cancelled ? { cancelled } : {}) };
+    }
     const email = readEmail(input);
     const html = email.html;
     const ref = email.sentDate || today;
     const things = html ? [...jsonLdThings(html), ...microdataThings(html)] : [];
-    let bookings = things.filter(t => /Reservation$/.test(typeOf(t))).map(fromSchema).filter((b): b is ParsedBooking => Boolean(b));
+    const reservations = things.filter(t => /Reservation$/.test(typeOf(t)));
+    let cancelled = reservations.filter(t => /Cancel/i.test(str(t.reservationStatus).split('/').pop() || '')).length;
+    let bookings = reservations.map(fromSchema).filter((b): b is ParsedBooking => Boolean(b));
 
-    if (bookings.length === 0) {
+    if (bookings.length === 0 && cancelled === 0) {
         const text = [email.text, html ? htmlToText(html) : ''].filter(Boolean).join('\n');
-        bookings = textFlights(text, ref).map(transport => ({ kind: 'transport' as const, source: 'text' as const, transport, incomplete: !transport.origin || !transport.destination || undefined }));
+        bookings = readBcbp(text, ref).map(transport => ({ kind: 'transport' as const, source: 'barcode' as const, transport }));
+        if (bookings.length === 0) bookings = textFlights(text, ref).map(transport => ({ kind: 'transport' as const, source: 'text' as const, transport, incomplete: !transport.origin || !transport.destination || undefined }));
         if (bookings.length === 0) bookings = textTrains(text, ref).map(transport => ({ kind: 'transport' as const, source: 'text' as const, transport }));
         const stay = textStay(text, ref, email.subject);
         // Arrival and departure dates alone would also match a flight: they count as a stay only when no flight was found.
         if (stay && (bookings.length === 0 || /check[\s-]?in/i.test(text))) bookings.push({ kind: 'stay', source: 'text', stay });
+        if (bookings.length && isCancellation(text, email.subject)) { cancelled = bookings.length; bookings = []; }
     }
 
     const seen = new Set<string>();
     const unique = bookings.filter(b => { const k = bookingKey(b); if (seen.has(k)) return false; seen.add(k); return true; });
     unique.sort((a, b) => sortDate(a).localeCompare(sortDate(b)));
-    return { bookings: unique, subject: email.subject };
+    return { bookings: unique, subject: email.subject, ...(cancelled ? { cancelled } : {}) };
 };
