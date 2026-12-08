@@ -216,8 +216,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; merged #189 as c806115; awaiting sign-off |
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; merged #190 as 46de681; awaiting sign-off |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-28, UI decision 372; branch `feat/wg-14-live-trip`, one PR; awaiting sign-off |
-| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
+| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-28, UI decision 372; merged #191 as f6f0665; awaiting sign-off |
+| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-29, UI decision 373; branch `feat/wg-15-offline-bundles`, one PR; awaiting sign-off |
 | WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | BACKLOG | — | — |
@@ -791,14 +791,30 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** current localStorage snapshots, `services/offlinePack.ts`, map prefetch and service worker. Distinguish existing local/demo mode from actual offline use of a server-backed account.
 
-- [ ] Design a versioned offline bundle with IndexedDB or justified equivalent, migration from existing snapshots, account isolation, storage quota/eviction and integrity checks.
-- [ ] Include selected trip itinerary, bookings, approved ticket files, accommodations, saved POIs, cached routes, permitted map tiles and essential info. Separate optional sensitive attachments and allow selected download/remove.
-- [ ] Respect tile/provider storage licenses; show region/zoom limits, estimated size, progress, completeness, failures, last sync and stale status. Don't promise maps/navigation beyond downloaded coverage.
-- [ ] Support robust refresh and atomic replacement of a good snapshot; partial downloads cannot destroy the prior offline copy. Handle low space and interrupted downloads.
-- [ ] Provide offline readiness/test mode and clear login/logout/device storage policy; isolate accounts, purge sensitive data on logout where technically possible, document browser limitations.
-- [ ] Test installed PWA in airplane mode, server unavailable, refresh, browser storage pressure, account switching and interrupted downloads.
+- [x] Design a versioned offline bundle with IndexedDB or justified equivalent, migration from existing snapshots, account isolation, storage quota/eviction and integrity checks.
+- [~] Include selected trip itinerary, bookings, approved ticket files, accommodations, saved POIs, cached routes, permitted map tiles and essential info. Separate optional sensitive attachments and allow selected download/remove.
+- [x] Respect tile/provider storage licenses; show region/zoom limits, estimated size, progress, completeness, failures, last sync and stale status. Don't promise maps/navigation beyond downloaded coverage.
+- [x] Support robust refresh and atomic replacement of a good snapshot; partial downloads cannot destroy the prior offline copy. Handle low space and interrupted downloads.
+- [~] Provide offline readiness/test mode and clear login/logout/device storage policy; isolate accounts, purge sensitive data on logout where technically possible, document browser limitations.
+- [~] Test installed PWA in airplane mode, server unavailable, refresh, browser storage pressure, account switching and interrupted downloads.
 
 **Acceptance:** A downloaded trip and opted-in documents remain usable during loss of connectivity, with visible coverage/completeness and no unauthorized leakage between accounts.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* `services/offlinePack.ts` + `utils/offlinePack.ts`: one localStorage snapshot per trip, keyed by workspace (server or local demo) and account (format "v2"), written in one `setItem`; readable only by the signed-in owner; refreshed when the live trip changes; map tiles of the trip's box (zoom 3 up to 300 tiles) requested so the service worker's `openfreemap-tiles` cache keeps them; the "Saved for offline" sheet; Travel mode reads the copy offline (WG-14). Gaps: no format version or migration, no integrity check, no places or answers, tile results reduced to a count, no completeness/failure/coverage display, no resume, nothing removed on sign-out.
+
+*Design (D-29).* Format 3 bundles in the same atomic per-trip records: trip, places (linked from the trip plus the member's saved places in its area), the member's answers for the trip, map coverage (box, zooms, wanted/kept, tile template), failures and an FNV-1a checksum. v2 copies migrate on first read. A damaged copy is listed, never opened. "Check offline" reads the copy back and looks the tiles up in the service worker cache. "Finish map" resumes an interrupted tile download. Signing out purges the account's bundles and Travel mode answers.
+
+*Choices made under the standing authorization:* (1) localStorage instead of IndexedDB: bundles are small JSON, one `setItem` is atomic, reads are synchronous for the offline first paint; IndexedDB comes with ticket files (attachment contract C-06); (2) ticket files and "sensitive attachments" are not applicable yet, since no files are stored; (3) cached routes are not bundled (routes are drawn from the trip's own coordinates; routed geometry needs the server); (4) explicit sign-out removes this account's copies; an expired session keeps them, still readable only by the same account; map tiles are public and stay in the shared cache; (5) the app asks the browser for persistent storage on the first save and shows the answer; (6) "stale" = saved more than a week ago for a trip that is not over.
+
+**Build (2026-12-08):** `utils/offlinePack.ts` (format 3, checksum, migration, health, bytes, linked places, box test), `services/offlinePack.ts` (bundle store, extras, coverage, resume, purge, readiness, storage summary), `components/new/trips/OfflinePacksSheet.tsx`, `views/new/TripsNew.tsx` (Update refreshes the whole bundle), `views/new/LiveTravel.tsx` (answers and places from the bundle), `App.tsx` (purge on sign-out).
+
+**Checks:** see the execution log entry "WG-15 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a saved trip reads offline with its bookings, stays, places and answers; the sheet shows size, map zoom range and area, tiles kept of wanted, what was not fetched, age and staleness, persistence and quota, and a readiness check; a refresh replaces the whole copy or leaves the old one; an interrupted map download can be finished; another account never reads a copy and signing out removes them. Not done: ticket files and opt-in documents (C-06), cached routes, an automated installed-PWA airplane-mode run on a real phone (the existing e2e covers offline reading through the service worker in Chromium), and browser storage-pressure eviction tests (cannot be simulated in Playwright).
 
 #### WG-16 — Offline editing & synchronization (L03)
 
@@ -1327,6 +1343,16 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Limitations: no ticket files (C-06); answering needs a connection
 - Review/PR/commit references: branch `feat/wg-14-live-trip`
 - Next action: merge once CI is green; then WG-15 (offline packs)
+
+### 2026-12-08 — WG-14 merged; WG-15 — planned, built, IN_REVIEW
+- WG-14: CI green on PR #191 (test, backend-postgres, e2e, build-and-push); squash-merged as `f6f0665` under the standing authorization
+- WG-15 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-29; UI decision 373; six choices listed in §7 WG-15
+- Completed checklist items: WG-15 items 1, 3 and 4; items 2, 5 and 6 partly (see §7)
+- Migration: device-side only (v2 localStorage copies become v3 on first read); no server change
+- Tests and actual results: vitest new `tests/unit/offlineBundle.test.ts` (10: checksum and tamper detection, v2 migration, map completeness and staleness, sizes, date-line box, places and answers kept, failures recorded, damaged copy listed and never opened, a refresh that does not fit leaves the good copy, sign-out purge per account, readiness); existing `offlinePack.test.ts` (account isolation, workspaces, delayed tile download) unchanged and passing; e2e new `golden/offline-bundle.spec.ts` (desktop + mobile: save writes v3 with place and answer, v2 copy migrated, readiness check, policy text; desktop: sign-out removes every copy); `live-travel.spec.ts` (service worker offline) passing. Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, e2e 124/124 (backend unchanged)
+- Review/PR/commit references: branch `feat/wg-15-offline-bundles`
+- Next action: merge once CI is green; then WG-18 (travel journal)
 
 ### Entry template (copy for each transition or material checkpoint)
 
