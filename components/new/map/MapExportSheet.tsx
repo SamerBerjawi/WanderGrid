@@ -101,8 +101,8 @@ export const MapExportSheet: React.FC<MapExportSheetProps> = ({
 
     const basemapStatus = useMemo(() => checkBasemapExportable(effectiveBasemap), [effectiveBasemap]);
     const preview = useMemo(
-        () => summarizeExportPreview(model, annotations, exportOpts),
-        [model, annotations, exportOpts],
+        () => open && tab === 'data' ? summarizeExportPreview(model, annotations, exportOpts) : null,
+        [open, tab, model, annotations, exportOpts],
     );
 
     const handleCapture = async () => {
@@ -261,7 +261,7 @@ export const MapExportSheet: React.FC<MapExportSheetProps> = ({
         </div>
     );
 
-    const dataTab = (
+    const dataTab = preview && (
         <div className="flex flex-col gap-4 py-2">
             <div className="space-y-2">
                 <span className="block text-xs font-medium text-rp-muted">Export format</span>

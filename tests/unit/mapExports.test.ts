@@ -78,7 +78,8 @@ describe('mapExports (STORY-03)', () => {
         expect(kml).toContain('Key &amp; &quot;pin&quot; info');
 
         const gpx = exportMapToGPX(model, annotations, DEFAULT_MAP_EXPORT_OPTIONS);
-        expect(gpx).toContain('<time>2026-04-01T00:00:00Z</time>');
+        expect(gpx).toContain('<desc>Departure date: 2026-04-01</desc>');
+        expect(gpx).not.toContain('<time>');
         expect(escapeXml(`<script>"'`)).toBe('&lt;script&gt;&quot;&apos;');
     });
 
@@ -101,6 +102,22 @@ describe('mapExports (STORY-03)', () => {
         expect(routeFeat.properties.trips).toBeUndefined();
         expect(routeFeat.geometry.coordinates).toEqual([[8.5, 47.4], [8.9, 46]]);
         expect(geo.features.some((f: any) => f.properties.featureType === 'annotation')).toBe(false);
+    });
+
+    it('cuts Pacific routes at the date line and labels endpoint-only redactions honestly', () => {
+        const pacific = {
+            ...model,
+            routes: [{ ...model.routes[0], from: [179, 10] as [number, number], to: [-179, 12] as [number, number] }],
+        };
+        const options = { ...DEFAULT_MAP_EXPORT_OPTIONS, redactPreciseLocations: true };
+        const [feature] = JSON.parse(exportMapToGeoJSON(pacific, [], options)).features;
+        expect(feature.geometry).toEqual({
+            type: 'MultiLineString',
+            coordinates: [[[179, 10], [180, 11]], [[-180, 11], [-179, 12]]],
+        });
+        expect(feature.properties.provenance).toBe('geodesic');
+        expect(exportMapToKML(pacific, [], options)).toContain('<MultiGeometry>');
+        expect(exportMapToGPX(pacific, [], options).match(/<trkseg>/g)).toHaveLength(2);
     });
 
     it('classifies open vector basemaps as exportable and raster third-party styles with fallback', () => {

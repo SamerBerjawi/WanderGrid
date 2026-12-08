@@ -21,8 +21,7 @@ const newToken = () => crypto.randomBytes(24).toString('base64url'); // 32 chars
 
 const roundCoord = (pt, redactPrecise) => {
     if (!Array.isArray(pt) || pt.length !== 2) return null;
-    const lng = Number(pt[0]);
-    const lat = Number(pt[1]);
+    const [lng, lat] = pt;
     if (!Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) return null;
     return redactPrecise
         ? [Math.round(lng * 10) / 10, Math.round(lat * 10) / 10]
@@ -64,8 +63,8 @@ const sanitizeMapSnapshot = (raw) => {
                 mode: ALLOWED_LEG_MODES.has(r.mode) ? r.mode : 'flight',
                 count: Math.max(1, Math.round(Number(r.count) || 1)),
                 distanceKm: Math.max(0, Math.round(Number(r.distanceKm) || 0)),
-                ...(shortText(r.origin, 48) ? { origin: shortText(r.origin, 48) } : {}),
-                ...(shortText(r.destination, 48) ? { destination: shortText(r.destination, 48) } : {}),
+                ...(!redactPrecise && shortText(r.origin, 48) ? { origin: shortText(r.origin, 48) } : {}),
+                ...(!redactPrecise && shortText(r.destination, 48) ? { destination: shortText(r.destination, 48) } : {}),
             });
         }
     }
@@ -78,7 +77,7 @@ const sanitizeMapSnapshot = (raw) => {
             if (!coords) continue;
             places.push({
                 coords,
-                label: shortText(p.label || 'Visited place', 60),
+                label: redactPrecise ? 'Visited stop' : shortText(p.label, 60) || 'Visited stop',
                 count: Math.max(1, Math.round(Number(p.count) || 1)),
             });
         }
@@ -104,7 +103,7 @@ const sanitizeMapSnapshot = (raw) => {
     return { snapshot };
 };
 
-const createHandlers = ({ pool, sendError }) => ({
+const createHandlers = ({ pool, sendError, withTransaction }) => ({
     listMine: async (req, res) => {
         try {
             const { rows } = await pool.query(
@@ -127,25 +126,31 @@ const createHandlers = ({ pool, sendError }) => ({
             const { snapshot, error } = sanitizeMapSnapshot(req.body?.snapshot ?? req.body);
             if (error || !snapshot) return res.status(400).json({ error: error || 'Invalid snapshot' });
 
-            const countRes = await pool.query(
-                'SELECT COUNT(*)::int AS n FROM map_shares WHERE owner_id = $1 AND (expires_at IS NULL OR expires_at > NOW())',
-                [req.user.id],
-            );
-            if (Number(countRes.rows[0]?.n || 0) >= MAX_SHARES_PER_USER) {
+            const now = new Date();
+            const daysRaw = Number(req.body?.expiresInDays);
+            const days = Number.isFinite(daysRaw) ? Math.min(365, Math.max(1, Math.round(daysRaw))) : 30;
+            const expiresAt = new Date(now.getTime() + days * 86_400_000).toISOString();
+            const token = newToken();
+
+            const created = await withTransaction(async client => {
+                // Serialize one owner's count and insert without blocking other owners.
+                await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+                const countRes = await client.query(
+                    'SELECT COUNT(*)::int AS n FROM map_shares WHERE owner_id = $1 AND (expires_at IS NULL OR expires_at > $2::timestamp)',
+                    [req.user.id, now.toISOString()],
+                );
+                if (Number(countRes.rows[0]?.n || 0) >= MAX_SHARES_PER_USER) return false;
+                await client.query(
+                    'INSERT INTO map_shares (token, owner_id, title, snapshot, expires_at) VALUES ($1, $2, $3, $4::jsonb, $5)',
+                    [token, req.user.id, snapshot.title, JSON.stringify(snapshot), expiresAt],
+                );
+                return true;
+            });
+            if (!created) {
                 return res.status(429).json({
                     error: `Maximum active public map shares reached (${MAX_SHARES_PER_USER}). Revoke an existing link first.`,
                 });
             }
-
-            const daysRaw = Number(req.body?.expiresInDays);
-            const days = Number.isFinite(daysRaw) ? Math.min(365, Math.max(1, Math.round(daysRaw))) : 30;
-            const expiresAt = new Date(Date.now() + days * 86_400_000).toISOString();
-            const token = newToken();
-
-            await pool.query(
-                'INSERT INTO map_shares (token, owner_id, title, snapshot, expires_at) VALUES ($1, $2, $3, $4::jsonb, $5)',
-                [token, req.user.id, snapshot.title, JSON.stringify(snapshot), expiresAt],
-            );
             res.status(201).json({
                 token,
                 title: snapshot.title,
@@ -180,13 +185,15 @@ const createHandlers = ({ pool, sendError }) => ({
             const token = String(req.params.token || '');
             if (!TOKEN_PATTERN.test(token)) return res.status(404).json({ error: 'Share link not found' });
             const { rows } = await pool.query(
-                'SELECT title, snapshot, expires_at, created_at FROM map_shares WHERE token = $1 AND (expires_at IS NULL OR expires_at > NOW())',
-                [token],
+                'SELECT title, snapshot, expires_at, created_at FROM map_shares WHERE token = $1 AND (expires_at IS NULL OR expires_at > $2::timestamp)',
+                [token, new Date().toISOString()],
             );
             if (!rows[0]) return res.status(404).json({ error: 'Share link expired or revoked' });
+            const { snapshot } = sanitizeMapSnapshot(rows[0].snapshot);
+            if (!snapshot) return res.status(404).json({ error: 'Share link unavailable' });
             res.json({
-                title: rows[0].title,
-                snapshot: rows[0].snapshot,
+                title: snapshot.title,
+                snapshot,
                 expiresAt: rows[0].expires_at,
                 createdAt: rows[0].created_at,
             });
@@ -196,8 +203,8 @@ const createHandlers = ({ pool, sendError }) => ({
     },
 });
 
-const registerSharedMapRoutes = (app, { pool, sendError }) => {
-    const h = createHandlers({ pool, sendError });
+const registerSharedMapRoutes = (app, { pool, sendError, withTransaction }) => {
+    const h = createHandlers({ pool, sendError, withTransaction });
     app.get('/api/map/shares', h.listMine);
     app.post('/api/map/shares', h.create);
     app.delete('/api/map/shares/:token', h.revoke);

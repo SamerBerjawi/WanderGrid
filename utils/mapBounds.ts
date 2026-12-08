@@ -16,6 +16,35 @@ export const normalizeLng = (lng: number): number => {
     return x;
 };
 
+/** Cuts a line at the date line, keeping both sides of each crossing (RFC 7946). */
+export function splitAntimeridianLine(points: LngLat[]): LngLat[][] {
+    if (points.length < 2) return [];
+    const segments: LngLat[][] = [];
+    let line: LngLat[] = [[normalizeLng(points[0][0]), points[0][1]]];
+    for (const [rawLng, lat] of points.slice(1)) {
+        const lng = normalizeLng(rawLng);
+        const [prevLng, prevLat] = line[line.length - 1];
+        const delta = lng - prevLng;
+        if (Math.abs(delta) <= 180) {
+            line.push([lng, lat]);
+            continue;
+        }
+        const edge = delta > 0 ? -180 : 180;
+        const unwrapped = lng + (delta > 0 ? -360 : 360);
+        if (unwrapped === prevLng) {
+            line.push([prevLng, lat]);
+            continue;
+        }
+        const seamLat = prevLat + (lat - prevLat) * (edge - prevLng) / (unwrapped - prevLng);
+        if (prevLng !== edge || prevLat !== seamLat) line.push([edge, seamLat]);
+        if (line.length > 1) segments.push(line);
+        line = [[-edge, seamLat]];
+        if (lng !== -edge || lat !== seamLat) line.push([lng, lat]);
+    }
+    if (line.length > 1) segments.push(line);
+    return segments;
+}
+
 export const clampLat = (lat: number, limit = 85): number => {
     if (!Number.isFinite(lat)) return 0;
     return Math.max(-limit, Math.min(limit, lat));

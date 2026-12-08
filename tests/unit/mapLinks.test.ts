@@ -32,6 +32,18 @@ describe('mapLinks (MAP-03)', () => {
         expect(readMapLink('?focus=abc,def').malformedFocus).toBe(true);
     });
 
+    it('opens the exact flight even when the link includes a visible route fallback', () => {
+        const { routes } = buildMapModel([UPCOMING_DEEP_LINK_TRIP], { mode: 'all', groupAirports: false, today: TEST_TODAY });
+        const [route] = routes;
+        const id = route.legs[0].legId;
+        const target = { route: [route.origin, route.destination] as [string, string], flightId: id };
+        expect(resolveMapLinkTarget(target, [{ ...route, legs: [] }], routes)).toEqual({ status: 'hidden_by_filters', route });
+        expect(resolveMapLinkTarget({ ...target, flightId: 'missing' }, routes, routes).status).toBe('not_found');
+        expect(resolveMapLinkTarget({ ...target, flightId: undefined, mode: 'rail' }, routes, routes).status).toBe('not_found');
+        expect(mapLink({ mode: 'flight' })).toBe('/map?mode=flight');
+        expect(readMapLink('?focus=10,20,').malformedFocus).toBe(true);
+    });
+
     it('resolves hidden upcoming trip deep links against unfiltered authorized trips', () => {
         const trips = [UPCOMING_DEEP_LINK_TRIP];
         const filtered = filterTripsForMap(

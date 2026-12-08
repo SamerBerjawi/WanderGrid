@@ -27,6 +27,8 @@ describe('sharedMap (STORY-04)', () => {
                 distanceKm: 1700,
                 tripId: 'secret-trip-id',
                 provider: 'SecretAir',
+                origin: 'Home base',
+                destination: 'Private destination',
                 track: [[4.4844, 50.901], [-9.1342, 38.7742]],
             }],
             places: [{ coords: [4.4844, 50.901], label: 'Home Base', count: 5, workspaceId: 'ws-99' }],
@@ -38,6 +40,9 @@ describe('sharedMap (STORY-04)', () => {
         assert.equal(snapshot.routes[0].tripId, undefined);
         assert.equal(snapshot.routes[0].track, undefined);
         assert.equal(snapshot.places[0].workspaceId, undefined);
+        assert.equal(snapshot.routes[0].origin, undefined);
+        assert.equal(snapshot.routes[0].destination, undefined);
+        assert.equal(snapshot.places[0].label, 'Visited stop');
         assert.deepEqual(snapshot.countries, ['BE', 'PT']);
     });
 
@@ -69,7 +74,7 @@ describe('sharedMap (STORY-04)', () => {
                 return { rows: [] };
             },
         };
-        const h = createHandlers({ pool, sendError: (res, _e, code, msg) => res.status(code).json({ error: msg }) });
+        const h = createHandlers({ pool, withTransaction: fn => fn(pool), sendError: (res, _e, code, msg) => res.status(code).json({ error: msg }) });
 
         const createRes = mockRes();
         await h.create({ user: { id: 'u1', role: 'Member' }, body: { snapshot: { title: 'Demo', routes: [], places: [] }, expiresInDays: 7 } }, createRes);
@@ -98,13 +103,14 @@ describe('sharedMap (STORY-04)', () => {
     it('enforces the per-user active share limit (50) with HTTP 429', async () => {
         const pool = {
             async query(sql) {
+                if (sql.startsWith('SELECT id FROM users')) return { rows: [{ id: 'u1' }] };
                 if (sql.includes('SELECT COUNT(*)::int AS n FROM map_shares')) {
                     return { rows: [{ n: 50 }] };
                 }
                 throw new Error('Unexpected query');
             },
         };
-        const h = createHandlers({ pool, sendError: (res, _e, code, msg) => res.status(code).json({ error: msg }) });
+        const h = createHandlers({ pool, withTransaction: fn => fn(pool), sendError: (res, _e, code, msg) => res.status(code).json({ error: msg }) });
         const cappedRes = mockRes();
         await h.create({ user: { id: 'u1', role: 'Member' }, body: { snapshot: { title: 'Too Many', routes: [], places: [] } } }, cappedRes);
         assert.equal(cappedRes.out.statusCode, 429);

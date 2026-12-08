@@ -33,8 +33,8 @@ export const mapLink = ({ route, mode, routeId, tripId, flightId, airport, focus
     } else if (route) {
         params.set('from', route[0].trim().toUpperCase());
         params.set('to', route[1].trim().toUpperCase());
-        if (mode) params.set('mode', mode);
     }
+    if (mode) params.set('mode', mode);
     if (tripId) params.set('trip', tripId);
     if (flightId) params.set('flightId', flightId);
     if (airport) params.set('airport', airport.trim().toUpperCase());
@@ -118,7 +118,7 @@ export const readMapLink = (search: string): MapLinkTarget => {
             Number.isFinite(lng) &&
             Math.abs(lat) <= 90 &&
             Math.abs(lng) <= 180;
-        const validZoom = rawZoom === undefined || (Number.isFinite(rawZoom) && rawZoom >= 0 && rawZoom <= 22);
+        const validZoom = rawZoom === undefined || (tokens[2].trim() !== '' && Number.isFinite(rawZoom) && rawZoom >= 0 && rawZoom <= 22);
         if (validCoords && validZoom) {
             out.focus = { lat, lng, zoom: rawZoom };
         } else {
@@ -142,36 +142,24 @@ const routeMatchesEndpoints = (r: MapRoute, a: string, b: string): boolean => {
 };
 
 const findRouteInList = (routes: MapRoute[], target: MapLinkTarget): MapRoute | undefined => {
-    if (target.routeId) {
-        const byId = routes.find(r => r.id === target.routeId);
-        if (byId) return byId;
-    }
+    const scoped = target.mode ? routes.filter(r => r.mode === target.mode) : routes;
+    if (target.routeId) return scoped.find(r => r.id === target.routeId);
 
     const candidates: [string, string][] = [];
-    if (target.route) {
-        candidates.push([target.route[0].trim().toUpperCase(), target.route[1].trim().toUpperCase()]);
-    }
     if (target.rawRoute) {
         const raw = target.rawRoute.toUpperCase();
         for (let i = 1; i < raw.length - 1; i++) {
-            if (raw[i] === '-') {
-                const a = raw.slice(0, i).trim();
-                const b = raw.slice(i + 1).trim();
-                if (a && b) candidates.push([a, b]);
-            }
+            if (raw[i] !== '-') continue;
+            const a = raw.slice(0, i).trim();
+            const b = raw.slice(i + 1).trim();
+            if (a && b) candidates.push([a, b]);
         }
+    } else if (target.route) {
+        candidates.push([target.route[0].trim().toUpperCase(), target.route[1].trim().toUpperCase()]);
     }
-
-    for (const [a, b] of candidates) {
-        if (target.mode) {
-            const exact = routes.find(r => r.mode === target.mode && routeMatchesEndpoints(r, a, b));
-            if (exact) return exact;
-        }
-        const anyMode = routes.find(r => routeMatchesEndpoints(r, a, b));
-        if (anyMode) return anyMode;
-    }
-
-    return undefined;
+    const matches = scoped.filter(r => candidates.some(([a, b]) => routeMatchesEndpoints(r, a, b)));
+    // A legacy URL can split into more than one real pair of place names.
+    return matches.length === 1 ? matches[0] : undefined;
 };
 
 /**
@@ -183,20 +171,20 @@ export const resolveMapLinkTarget = (
     filteredRoutes: MapRoute[],
     unfilteredRoutes: MapRoute[],
 ): LinkResolution => {
-    if (target.routeId || target.route || target.rawRoute) {
-        const inFiltered = findRouteInList(filteredRoutes, target);
+    if (target.flightId) {
+        const matchesFlight = (r: MapRoute) => r.mode === 'flight' && r.legs.some(l => l.legId === target.flightId);
+        const inFiltered = filteredRoutes.find(matchesFlight);
         if (inFiltered) return { status: 'visible', route: inFiltered };
-        const inUnfiltered = findRouteInList(unfilteredRoutes, target);
+        const inUnfiltered = unfilteredRoutes.find(matchesFlight);
         if (inUnfiltered) return { status: 'hidden_by_filters', route: inUnfiltered };
         return { status: 'not_found' };
     }
 
-    if (target.flightId) {
-        const inFiltered = filteredRoutes.find(r => r.legs.some(l => l.legId === target.flightId));
-        if (inFiltered) return { status: 'visible', route: inFiltered };
-        const inUnfiltered = unfilteredRoutes.find(r => r.legs.some(l => l.legId === target.flightId));
-        if (inUnfiltered) return { status: 'hidden_by_filters', route: inUnfiltered };
-        return { status: 'not_found' };
+    if (target.routeId || target.route || target.rawRoute) {
+        const route = findRouteInList(unfilteredRoutes, target);
+        if (!route) return { status: 'not_found' };
+        const visible = filteredRoutes.find(r => r.id === route.id);
+        return visible ? { status: 'visible', route: visible } : { status: 'hidden_by_filters', route };
     }
 
     if (target.tripId) {
