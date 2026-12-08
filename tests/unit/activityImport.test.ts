@@ -111,4 +111,18 @@ describe('activityImport', () => {
         expect(saved.map(a => a.id)).toEqual([`file-${Date.UTC(2026, 4, 2, 7, 30)}-ride`, `file-${Date.UTC(2026, 4, 2, 7, 30)}-run`]);
         expect(saved[1].name).toBe('Made-up loop');
     });
+
+    it('a re-import leaves a linked workout as it is and only adds missing streams, keeping the trip link (WG-21)', async () => {
+        const id = `file-${Date.UTC(2026, 4, 2, 7, 30)}-run`;
+        const link = { tripId: 'trip-1', day: '2026-05-02', placeIds: ['place-1'], linkedAt: '2026-05-04T10:00:00.000Z' };
+        const stored = { id, sport: 'Run', startTime: '2026-05-02T07:30:00.000Z', source: 'file' as const, trip: link };
+        vi.spyOn(dataService, 'getActivities').mockImplementation(async (opts?: any) => (opts?.summary ? [{ ...stored, hasTrack: false, cellCount: 0, hasStreams: false }] : [stored]) as any);
+        const save = vi.spyOn(dataService, 'saveActivities').mockResolvedValue();
+        const file = { name: 'run.gpx', arrayBuffer: async () => strToU8(gpx).buffer } as unknown as File;
+        const report = await importActivityFiles([file]);
+        expect(report.added).toBe(0);
+        const updates = save.mock.calls.flatMap(c => c[0]).filter(a => a.id === id);
+        expect(updates.length).toBeGreaterThan(0);
+        for (const u of updates) expect(u.trip).toEqual(link);
+    });
 });

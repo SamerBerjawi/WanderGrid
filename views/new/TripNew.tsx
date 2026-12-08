@@ -47,7 +47,9 @@ import { WeatherChip } from '../../components/new/WeatherChip';
 import { ExpensesPanel } from '../../components/new/trip/ExpensesPanel';
 import { BookingsPanel, CostsPanel, GearPanel, ItineraryPanel, NotesPanel, type EditStep } from '../../components/new/trip/TripPanels';
 import { TripVisitPrompts } from '../../components/new/places/TripVisitPrompts';
-import { Airplane, ArrowLeft, ArrowRight, Backpack, Compass, Bed, Calendar, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
+import { Airplane, ArrowLeft, ArrowRight, Backpack, BookOpen, Compass, Bed, Calendar, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
+import { TripJournal } from '../../components/new/trip/TripJournal';
+import { journalAvailable } from '../../services/journal';
 import { studioDraftIdOf } from '../../utils/studioTrip';
 import { cn } from '../../utils/cn';
 
@@ -72,7 +74,7 @@ interface TripNewProps {
     onOpenStudio?: (draftId: string) => void;
 }
 
-type TabId = 'itinerary' | 'canvas' | 'plan' | 'map' | 'bookings' | 'costs' | 'gear' | 'notes';
+type TabId = 'itinerary' | 'canvas' | 'plan' | 'map' | 'bookings' | 'costs' | 'gear' | 'notes' | 'journal';
 const TAB_KEY = 'wandergrid_trip_new_tab';
 const TAB_PILL: Record<TabId, { bg: string; text: string; icon: string }> = {
     itinerary: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard', icon: 'text-rp-ochre' },
@@ -83,11 +85,12 @@ const TAB_PILL: Record<TabId, { bg: string; text: string; icon: string }> = {
     costs: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-ink' },
     gear: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-ink' },
     notes: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-muted' },
+    journal: { bg: 'bg-rp-green', text: 'text-rp-paper', icon: 'text-rp-green' },
 };
 const readTab = (): TabId => {
     try {
         const v = localStorage.getItem(TAB_KEY);
-        return v === 'canvas' || v === 'plan' || v === 'map' || v === 'bookings' || v === 'costs' || v === 'gear' || v === 'notes' ? v : 'itinerary';
+        return v === 'canvas' || v === 'plan' || v === 'map' || v === 'bookings' || v === 'costs' || v === 'gear' || v === 'notes' || (v === 'journal' && journalAvailable()) ? v : 'itinerary';
     } catch { return 'itinerary'; }
 };
 
@@ -295,6 +298,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
         { id: 'costs', title: 'Costs', icon: Receipt },
         { id: 'gear', title: 'Gear', icon: Backpack },
         { id: 'notes', title: 'Notes', icon: FileText },
+        ...(journalAvailable() ? [{ id: 'journal', title: 'Journal', icon: BookOpen }] as const : []),
     ] as const).map(t => ({ ...t, iconClassName: tab === t.id ? undefined : TAB_PILL[t.id].icon }));
 
     const circleBtn = cn('inline-flex size-11 items-center justify-center rounded-full border outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-current', skin.ring);
@@ -503,7 +507,10 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                     {tab === 'map' ? (
                         <RoutePlanner
                             trip={trip}
-                            onSave={async (transports, locations) => { await data.patch(trip.id, { transports, locations }); }}
+                            onSave={async (transports, locations) => {
+                                const saved = await data.patch(trip.id, { transports, locations }, { optimistic: false });
+                                if (!saved) throw new Error('This trip is no longer available.');
+                            }}
                             onFocus={seg => {
                                 void seg;
                                 scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -519,6 +526,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                         </>
                     ) : null}
                     {tab === 'gear' ? <GearPanel items={trip.packingList || []} onChange={savePacking} /> : null}
+                    {tab === 'journal' && journalAvailable() ? <TripJournal trip={trip} /> : null}
                     {tab === 'notes' ? (
                         <NotesPanel
                             notes={trip.notes || ''}

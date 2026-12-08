@@ -7,7 +7,7 @@ COPY package.json package-lock.json .npmrc tsconfig.json vite.config.ts ./
 RUN npm ci --legacy-peer-deps --no-audit --no-fund
 
 COPY . .
-RUN npm run build
+RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
 
 FROM node:20-alpine AS backend
 

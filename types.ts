@@ -870,9 +870,20 @@ export interface SportActivity {
   alsoFrom?: ActivitySourceCopy[];
   /** What this activity took from another source because it had none itself (a total, the route, the streams, a heart-rate line). */
   filledFrom?: Partial<Record<ActivityFillable, SportActivitySource>>;
+  /** The trip this workout was part of, as the member linked it (WG-21, D-32). Kept through re-imports and merges. */
+  trip?: ActivityTripLink;
   shared?: boolean;
   version?: number;
   updatedAt?: string;
+}
+
+/** A workout's link to a trip (WG-21, D-32): set only by the member; places are ones the route passed that they chose. */
+export interface ActivityTripLink {
+  tripId: string;
+  /** YYYY-MM-DD, the trip day. */
+  day: string;
+  placeIds?: string[];
+  linkedAt: string;
 }
 
 /** What a merged duplicate can fill in on an activity (D-12). */

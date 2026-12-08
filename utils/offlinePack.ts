@@ -1,4 +1,5 @@
 import type { Trip } from '../types';
+import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
 
 /**
  * Offline trip pack, the pure parts: where the trip is on the map, which map tiles to keep for it, what of the
@@ -9,17 +10,97 @@ import type { Trip } from '../types';
 export interface Box { west: number; south: number; east: number; north: number }
 export interface Tile { z: number; x: number; y: number }
 
+/** The bundle format (WG-15). 2 was the trip alone; 3 adds places, answers, map coverage and a checksum. */
+export const PACK_VERSION = 3;
+
+/** A saved place as kept offline: enough to find it and read about it. */
+export interface OfflinePlace { id: string; name: string; lat: number; lon: number; category?: string; locality?: string; saved?: boolean; note?: string }
+
+/** Which map tiles were asked for and how many came back: what the map can show offline. */
+export interface PackCoverage {
+    box: Box;
+    minZoom: number;
+    /** The deepest zoom kept; beyond it the map is blank offline. */
+    maxZoom: number;
+    /** Tiles asked for, and tiles that answered. Fewer kept than wanted means the download was cut short. */
+    wanted: number;
+    kept: number;
+    /** The tile address template, so a readiness check can look the tiles up offline. */
+    template: string;
+}
+
 export interface PackMeta {
     tripId: string;
     name: string;
     startDate: string;
     endDate: string;
-    /** When the copy was made (ms since the epoch). */
+    /** When the copy was made or last refreshed (ms since the epoch). */
     savedAt: number;
     /** Map tiles kept for it. */
     tiles: number;
+    version?: number;
+    /** Parts that could not be fetched when it was saved ("places", "answers", "map"). */
+    failures?: string[];
+    coverage?: PackCoverage | null;
+    places?: number;
+    /** About how many bytes the copy itself takes on this device (tiles not counted). */
+    bytes?: number;
+    /** The checksum does not match: the copy is damaged and is not used. */
+    damaged?: boolean;
 }
-export interface PackSnapshot extends PackMeta { trip: Trip }
+export interface PackSnapshot extends PackMeta {
+    trip: Trip;
+    placesKept?: OfflinePlace[];
+    visits?: VisitRecord[];
+    checksum?: string;
+}
+
+/** FNV-1a (32 bit) of a string, hex: enough to notice a truncated or edited copy, not a security check. */
+export const fnv1a = (text: string): string => {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(16).padStart(8, '0');
+};
+
+/** The checksum over what a bundle holds. */
+export const packChecksum = (p: Pick<PackSnapshot, 'trip' | 'placesKept' | 'visits'>): string =>
+    fnv1a(JSON.stringify([p.trip, p.placesKept || [], p.visits || []]));
+
+/** Whether a stored bundle is whole: a v3 bundle must match its checksum; a v2 copy has none to check. */
+export const packIntact = (p: PackSnapshot): boolean => (p.version ?? 2) < 3 || p.checksum === packChecksum(p);
+
+/** A v2 copy (the trip alone) as a v3 bundle: nothing is lost, the new parts are simply empty. */
+export const migratePack = (old: PackSnapshot): PackSnapshot => {
+    const next: PackSnapshot = { ...old, version: PACK_VERSION, placesKept: old.placesKept || [], visits: old.visits || [], coverage: old.coverage ?? null, failures: old.failures || [] };
+    return { ...next, checksum: packChecksum(next), places: next.placesKept!.length };
+};
+
+/**
+ * How the copy stands: whether the map download finished, and whether it may be out of date (saved more than a
+ * week ago for a trip that is not over).
+ */
+export const packHealth = (m: PackMeta, now = Date.now(), today = new Date(now).toISOString().slice(0, 10)) => {
+    const cov = m.coverage;
+    const mapComplete = !cov || cov.wanted === 0 || cov.kept >= cov.wanted;
+    const stale = now - m.savedAt > 7 * 86_400_000 && (m.endDate || m.startDate) >= today;
+    return { mapComplete, stale, damaged: !!m.damaged, failures: m.failures || [] };
+};
+
+/** Roughly how much room the map tiles take (vector tiles average a few tens of KB). */
+export const TILE_BYTES_ESTIMATE = 25_000;
+
+/** "120 KB", "6.8 MB". */
+export const describeBytes = (n: number): string =>
+    n < 1_000_000 ? `${Math.max(1, Math.round(n / 1000))} KB` : `${(n / 1_000_000).toFixed(1)} MB`;
+
+/** Places linked from the trip's items (ids). */
+export const linkedPlaceIds = (trip: Trip): string[] => [...new Set([
+    ...(trip.locations || []).map(l => l.placeId), ...(trip.accommodations || []).map(a => a.placeId), ...(trip.activities || []).map(a => a.placeId),
+].filter((x): x is string => !!x))];
+
+/** Whether a position lies in a box (which may cross the date line). */
+export const inBox = (b: Box, lat: number, lon: number): boolean =>
+    lat >= b.south && lat <= b.north && (b.west <= b.east ? lon >= b.west && lon <= b.east : lon >= b.west || lon <= b.east);
 
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 

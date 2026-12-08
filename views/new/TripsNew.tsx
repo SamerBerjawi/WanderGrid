@@ -19,7 +19,7 @@ import { TripDetailsModal, type TripOrigin } from '../../components/new/trips/Tr
 import { DeleteTripSheet, TripSheet, type TripSheetTarget } from '../../components/new/trips/TripSheets';
 import { OfflinePacksSheet } from '../../components/new/trips/OfflinePacksSheet';
 import { useOfflinePacks, useOnline } from '../../hooks/useOfflinePacks';
-import { getPack, refreshPack, removePack, savePack, syncPacks } from '../../services/offlinePack';
+import { getPack, removePack, savePack, syncPacks } from '../../services/offlinePack';
 import { LeavePlanSheet } from '../../components/new/trips/LeavePlanSheet';
 import { LeavePlannerContext, addStarterLeaveType, takeLeave, useLeavePlanner } from '../../hooks/useLeavePlanner';
 import { openPage } from '../../utils/appNavigation';
@@ -520,7 +520,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
                     onUpdate={id => attempt(async () => {
                         const live = data.trips.find(t => t.id === id);
                         if (!live) return;
-                        refreshPack(memberId, live);
+                        await savePack(memberId, live);
                         toast.success('Trip updated on this device');
                     })}
                     onRemove={id => { removePack(memberId, id); toast.info('Removed from this device'); }}

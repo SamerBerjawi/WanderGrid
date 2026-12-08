@@ -368,11 +368,11 @@ export const useTripsData = () => {
     }, []);
 
     /** Saves a change to part of a trip (packing list, notes, an activity) without touching the rest. */
-    const patch = useCallback(async (id: string, changes: Partial<Trip>): Promise<Trip | undefined> => {
+    const patch = useCallback(async (id: string, changes: Partial<Trip>, { optimistic = true } = {}): Promise<Trip | undefined> => {
         const current = tripsRef.current.find(t => t.id === id);
         if (!current) return undefined;
         const next = { ...current, ...changes };
-        replace(next);
+        if (optimistic) replace(next);
         const saved = await guarded(() => dataService.updateTrip(next));
         replace(saved);
         return saved;

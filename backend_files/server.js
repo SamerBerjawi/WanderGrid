@@ -33,6 +33,7 @@ const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerPlaceRoutes = require('./places/routes');
 const { registerElevationRoute } = require('./outdoor/elevation');
+const registerDawarichRoutes = require('./dawarich/dawarich');
 const registerCollectionRoutes = require('./places/collections');
 const { registerLinkRoute } = require('./places/linkResolver');
 const { createApiTokens } = require('./platform/apiTokens');
@@ -1058,7 +1059,7 @@ app.post('/api/saved-places', store.createResource('saved_places'));
 app.put('/api/saved-places/:id', store.updateResource('saved_places'));
 app.delete('/api/saved-places/:id', store.deleteResource('saved_places'));
 // Visits and collections (WG-04): owner-only records, plus a collection's resolved places.
-for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'], ['planned-routes', 'planned_routes']]) {
+for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'], ['planned-routes', 'planned_routes'], ['journal', 'journal_entries']]) {
     app.get(`/api/${path}`, store.getResources(table));
     app.post(`/api/${path}`, store.createResource(table));
     app.put(`/api/${path}/:id`, store.updateResource(table));
@@ -1070,6 +1071,8 @@ registerAtlasRegionRoutes(app, { sendError, requireAdmin, fetchUpstream, EXTERNA
 registerDiscoveryRoutes(app, { pool, sendError, BoundedMap, routeService });
 // Planned routes (WG-12): owner-only records above; heights from Open-Meteo on request (outdoor/elevation.js).
 registerElevationRoute(app, { sendError, BoundedMap });
+// Dawarich location history (WG-20): a member's own, per trip, on request (dawarich/dawarich.js).
+registerDawarichRoutes(app, { pool, store, sendError, readWorkspaceSettings });
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.
@@ -1150,4 +1153,4 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 module.exports.gracefulShutdown = gracefulShutdown;
 // Internals exercised directly by the API test-suite.
-module.exports.__test = { strava, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };
+module.exports.__test = { routeService, strava, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };

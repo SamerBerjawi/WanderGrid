@@ -25,6 +25,7 @@ import { compareSources, list, sourceName, sourcesLine, sourcesOf, type SourceCo
 
 // The route map (MapLibre) loads with its own chunk, only when a card with a route opens.
 const ActivityRouteMap = lazy(() => import('./ActivityRouteMap'));
+const ActivityTrip = lazy(() => import('./ActivityTrip'));
 
 /**
  * Hike, Bike, Run: one activity's details, in the trip card's shape (TripDetailsModal): a card in the sport's colour
@@ -108,8 +109,10 @@ const Body: React.FC<{
     all: SportActivitySummary[];
     onClose: () => void;
     onDeleted?: () => void;
+    /** The whole activity after the card changed it (its trip link, WG-21). */
+    onChanged?: (a: SportActivity) => void;
     titleId: string;
-}> = ({ summary, full, loading, loadError, all, onClose, onDeleted, titleId }) => {
+}> = ({ summary, full, loading, loadError, all, onClose, onDeleted, onChanged, titleId }) => {
     const act = full ?? summary;
     const group = sportGroup(act.sport);
     const skin = SKINS[group];
@@ -323,6 +326,11 @@ const Body: React.FC<{
                     <Info size={18} className="mt-0.5 shrink-0" aria-hidden /> {note}
                 </p>
             ) : null}
+            {full && onChanged ? (
+                <Suspense fallback={null}>
+                    <ActivityTrip activity={full} mine={isMine(full)} skin={skin} onChanged={onChanged} />
+                </Suspense>
+            ) : null}
             {onDeleted && isMine(act) ? (
                 choosing ? (
                     <div role="group" aria-label="What to delete" className={cn('flex flex-col gap-3 rounded-2xl p-4', skin.panel)}>
@@ -512,7 +520,7 @@ export const ActivityDetail: React.FC<{
     }, [open, mobile, onClose]);
 
     const skin = SKINS[activity ? sportGroup(activity.sport) : 'other'];
-    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} onDeleted={onDeleted} titleId={titleId} /> : null;
+    const body = activity ? <Body summary={activity} full={full && full.id === activity.id ? full : null} loading={loading} loadError={loadError} all={all} onClose={onClose} onDeleted={onDeleted} onChanged={setFull} titleId={titleId} /> : null;
 
     if (mobile) {
         return (
