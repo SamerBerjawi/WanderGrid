@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged as #169–#171); WG-04 IN_REVIEW (merged as #172–#175 on 2026-12-08); both await sign-off. WG-05 IN_REVIEW (built 2026-12-08 on branches `feat/wg-05a-capture` → `feat/wg-05b-capture-ui` → `feat/wg-05c-share-target`, not merged; awaits review and sign-off)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged as #169–#171); WG-04 IN_REVIEW (merged as #172–#175 on 2026-12-08); both await sign-off. WG-13, 16, 17, 19, 22, 23, 25, 26, 27 and 28 SKIPPED by the user (2026-12-08). WG-05 IN_REVIEW (built 2026-12-08 on branches `feat/wg-05a-capture` → `feat/wg-05b-capture-ui` → `feat/wg-05c-share-target`, not merged; awaits review and sign-off)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -50,6 +50,7 @@ Use exactly these package states in the master tracker:
 | `DONE` | All applicable acceptance criteria passed, dependencies satisfied, documentation updated and user sign-off received. |
 | `BLOCKED` | Cannot proceed safely; blocker, next action and decision owner recorded. |
 | `DEFERRED` | User explicitly postponed the package or approved a scope split. |
+| `SKIPPED` | User decided not to build the package. Its plan text stays for reference; packages that depended on it are re-scoped when they are planned. |
 
 Allowed normal transition: `BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW → DONE`. A blocked package may resume its appropriate previous state after resolution; record why. Never claim DONE from a plan, screenshot, generated code, passing lint alone, or a PR merely being opened. A user-approved verification-only package can follow the same lifecycle without application code changes. Reopen DONE only when a regression or incomplete criterion is documented.
 
@@ -214,22 +215,22 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
-| WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | BACKLOG | — | — |
+| WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
 | WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
-| WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | BACKLOG | — | — |
-| WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | BACKLOG | — | — |
+| WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | BACKLOG | — | — |
-| WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | BACKLOG | — | — |
+| WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | BACKLOG | — | — |
 | WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | BACKLOG | — | — |
-| WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | BACKLOG | — | — |
-| WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | BACKLOG | — | — |
-| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23, existing achievements | M | BACKLOG | — | — |
-| WG-25 | 8 | A07 | Portable trip archives | WG-04, WG-09, WG-18, WG-21, stable media interfaces | L–XL | BACKLOG | — | — |
-| WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | BACKLOG | — | — |
-| WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | BACKLOG | — | — |
-| WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | BACKLOG | — | — |
+| WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | BACKLOG | — | — |
+| WG-25 | 8 | A07 | Portable trip archives | WG-04, WG-09, WG-18, WG-21, stable media interfaces | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 
 Effort is relative, not a time estimate: S = small, M = moderate, L = large, XL = major architectural/engineering work. Re-estimate after inspection. External integrations are optional at runtime; dependencies on their interfaces are not requirements to install those services or have live credentials.
 
@@ -614,6 +615,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 #### WG-13 — EV road trip planner (T06)
 
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
+
 **Reuse:** existing road-trip routes and WG-07 corridor discovery. Candidate charging data: Open Charge Map and OSM; validate current terms, coverage and capabilities before adoption.
 
 - [ ] Design configurable vehicle profiles: usable battery, initial/target/minimum SoC, consumption assumptions, charging curve/power limits, connector compatibility, optional elevation/speed/weather adjustments with uncertainty. Avoid binding to one manufacturer.
@@ -653,6 +656,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 #### WG-16 — Offline editing & synchronization (L03)
 
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
+
 **Reuse:** existing versioned REST writes, batch API, reactive cache; `useWanderSync` is not a durable queue.
 
 - [ ] Design persistent account-bound operation queue with stable idempotency IDs, target ID, base version, dependencies, retry/error state and local optimistic view. Define server-side replay/idempotency guarantees and retention.
@@ -664,6 +669,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 **Acceptance:** Offline actions survive refresh/restart and apply at most once after reconnect. Concurrent edits produce a reviewable conflict rather than silent data loss; unauthorized operations never replay successfully.
 
 #### WG-17 — Dynamic itinerary replanning (L04)
+
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
 
 **Reuse:** deterministic Studio schedule, visit model, provider discovery and WG-10 proposal contract.
 
@@ -689,6 +696,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 **Acceptance:** A traveler can add, edit and export a private daily memory linked to actual visits and trip day without exposing it through ordinary trip sharing.
 
 #### WG-19 — Immich integration (M02)
+
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
 
 **Reuse:** optional integration settings, scoped authorization, journal/media association. Immich remains the photo source of truth.
 
@@ -725,6 +734,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 #### WG-22 — Automatic daily recaps (M04)
 
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
+
 **Reuse:** journal, ordinary trip expenses, confirmed visits, recorded activity and optional external inputs. Crystal integration is explicitly excluded.
 
 - [ ] Define deterministic recap generation per trip/day/member timezone: planned itinerary, actual confirmed visits, skipped/missed items, authorized media, recorded GPS routes, workouts and existing expenses.
@@ -738,6 +749,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 ### Phase 7 — Atlas & achievements
 
 #### WG-23 — Regional Atlas (M07)
+
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
 
 **Reuse:** country/city Atlas, existing region grouping and status inference, canonical places and spatial strategy. Do not confuse continents/subregions with administrative boundaries.
 
@@ -764,6 +777,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 #### WG-25 — Portable trip archives (A07)
 
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
+
 **Reuse:** existing `wandergrid-trip-interchange` JSON, import preview, merge/conflicts, batch commit and undo; do not replace backup/restore or introduce a conflicting importer.
 
 - [ ] Design versioned ZIP container with manifest/checksums, `trip.json`, `places.json`, permitted `visits.json` and `journal.json`, selected `attachments/`, `media/`, `routes/`, `licenses.json` (conceptual filenames). Preserve existing JSON compatibility; separate private archive from shareable export.
@@ -775,6 +790,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 **Acceptance:** A selected trip can move between instances with its permitted records/attachments, no duplication, no hidden data leakage and no regression of existing interchange.
 
 #### WG-26 — Travel Book & Field Guide (M09)
+
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
 
 **Reuse:** existing trip records, collections, journal/media and archive/export infrastructure. Start with template-driven PDFs, not a full photo-book editor.
 
@@ -788,6 +805,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 #### WG-27 — Optional AI approval & undo (A03)
 
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
+
 **Reuse:** Studio Phase 5 contract, manual AI interchange, WG-10/17 deterministic proposal validation, scoped APIs and existing undo. MCP server not selected.
 
 - [ ] Define approved provider capabilities and opt-in settings (e.g., OpenAI, Gemini, Anthropic, compatible local models only where verified); keys server-side, data minimization, explicit sharing/consent and provider-specific costs/terms.
@@ -799,6 +818,8 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 **Acceptance:** AI can suggest a valid change, the user reviews and explicitly approves it, deterministic validation prevents unsafe or invented changes, and undo is conflict-aware. No mandatory AI; no MCP implementation.
 
 #### WG-28 — Contextual help center (A14)
+
+> **SKIPPED** (the user, 2026-12-08): not to be built. Kept for reference only.
 
 **Reuse:** current help, installation hints, AI import guide, project documentation and existing design components. Maintain help during every package; consolidate here.
 
@@ -1069,6 +1090,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Review/PR/commit references: pushed branches `feat/wg-05a-capture` (`3aa432a`), `feat/wg-05b-capture-ui` (`5d008fc`), `feat/wg-05c-share-target` (this roadmap commit on top); no PRs yet
 - Limitations: short links not followed against the real Google/Apple hosts from here; share target only where the platform offers it (not iOS Safari)
 - Next action and decision required: user allows opening the PRs (5a, 5b, 5c stacked) and later merging; then sign-off for WG-03, WG-04 and WG-05
+
+### 2026-12-08 — Scope: ten packages skipped
+- The user, after reviewing the roadmap (2026-12-08 10:39 UTC): "I want to Skip WG13, 16, 17, 19, 22, 23, 25, 26, 27 and 28"
+- WG-13 EV road trips, WG-16 offline editing and sync, WG-17 dynamic replanning, WG-19 Immich, WG-22 daily recaps, WG-23 Regional Atlas, WG-25 trip archives, WG-26 Travel Book, WG-27 AI approval and undo, WG-28 help center: BACKLOG → SKIPPED (new status in §2). Plan texts kept for reference
+- Knock-on: WG-24 (achievements) depended on WG-23; it will be re-scoped without regional coverage when it is planned. WG-18 (journal) only mentioned WG-16 as optional. No other remaining package depends on a skipped one
+- WG-05 PRs opened on the user's "yes do that": #178 (5a), #179 (5b), #180 (5c), stacked on #177 (roadmap)
 
 ### Entry template (copy for each transition or material checkpoint)
 
