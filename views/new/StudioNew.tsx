@@ -8,8 +8,10 @@ import { RpPageToolbar } from '../../components/new/PageToolbar';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
 import {
-    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Copy, Database, List, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
+    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Compass, Copy, Database, List, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
 } from '../../components/ui/hugeicons';
+// Discover nearby (WG-06): loaded when first opened.
+const StudioDiscover = lazy(() => import('../../components/new/places/StudioDiscover'));
 import { addCandidates } from '../../utils/collectionStudio';
 import {
     CommonsImage, MonthPicker, PlaceTile, SeasonChip, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
@@ -516,6 +518,7 @@ const DestinationView: React.FC<{
     }, [filterKey, offset]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const d = detail?.destination;
+    const [discoverOpen, setDiscoverOpen] = useState(false);
     const self = dests.find(x => x.id === id);
     const nearby = self ? nearbyDestinations(self, dests) : [];
     const inDraft = !!draft?.destinations.some(x => x.id === id);
@@ -592,6 +595,16 @@ const DestinationView: React.FC<{
                         ) : null}
 
                         <DestinationGuide destination={d} brief={brief} />
+                        {typeof d.lat === 'number' && typeof d.lon === 'number' ? (
+                            <div>
+                                <button type="button" onClick={() => setDiscoverOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}><Compass size={16} aria-hidden /> Discover nearby</button>
+                                {discoverOpen ? (
+                                    <Suspense fallback={null}>
+                                        <StudioDiscover open={discoverOpen} onClose={() => setDiscoverOpen(false)} lat={d.lat} lon={d.lon} label={d.name} />
+                                    </Suspense>
+                                ) : null}
+                            </div>
+                        ) : null}
                     </div>
                 </section>
             ) : !error ? <p className="text-sm text-rp-muted">Loading…</p> : null}

@@ -203,12 +203,12 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
-| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization of 2026-12-08 10:53 UTC; D-20, UI decision 364, `docs/API.md`; PR on branch `feat/wg-01-api-platform`; checks in §7 WG-01; awaiting sign-off |
+| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization of 2026-12-08 10:53 UTC; D-20, UI decision 364, `docs/API.md`; merged as #182 `ec22fb7` after green CI; checks in §7 WG-01; awaiting sign-off |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-07 23:07 UTC; merged 2026-12-08 as #172 (roadmap) `85ab0aa`, #173 (4a) `800efcb`, #174 (4b) `7e5f7f8`, #175 (4c) `05fb158`; D-18, UI decisions 361–362; awaiting sign-off |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); merged 2026-12-08 as #177 (roadmap) `c843bb1`, #178 (5a) `3ee91d9`, #179 (5b) `2daf11a`, #180 (5c) `a5b2747`; checks in §7 WG-05; awaiting sign-off |
-| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
+| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; branch `feat/wg-06-discovery`, one PR; checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | BACKLOG | — | — |
@@ -543,15 +543,31 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 **Reuse:** `services/placeSearch.ts`, geocoding chain, WanderEngine, catalog packs and source registry. Keep installed packs as an offline, deterministic knowledge source. Do not build an independent competing planner.
 
-- [ ] Define normalized POI and enrichment interfaces, provider capability registry, query contexts, error/availability states, source-level IDs and per-field provenance (retrieved date, source, license, confidence, permitted persistence).
-- [ ] Reuse current Open-Meteo/Photon/Nominatim search as applicable; extend discovery and curated knowledge through Wikivoyage, Wikidata, OSM and regional Overture extracts first. Evaluate optional Geoapify/OpenTripMap and existing Studio commercial-provider plans under approved terms; don't register or purchase services without permission.
-- [ ] Choose providers on measurable coverage, relevance, latency, license, cost, cacheability and usefulness for hidden gems; use regionally diverse test cases. Hosted TREK API is not assumed to be available to third-party apps.
-- [ ] Implement backend-mediated queries, quotas, TTLs, caching where permitted, retry/backoff, fallback, partial results and attribution. Honor OSM/ODbL and other source-specific terms and separation where needed; no unlicensed content copying or prohibited bulk caching.
-- [ ] Match results against canonical identities; preserve editorial tags and explain ranking. Distinguish iconic/highlight/standard/hidden gem and actual experience concepts from ordinary POIs; unknown remains unknown. Do not manufacture popularity, opening hours, ratings or prices.
-- [ ] Connect search/enrichment to Studio and Places Library. External data enriches the existing catalog without modifying the deterministic pack contract or requiring live APIs for installed packs.
-- [ ] Test provider outages, quota exhaustion, duplicates, language/region ambiguity, attribution, stale data and pack-only mode. Benchmark before importing global-scale datasets; regional packs/on-demand extracts first.
+- [x] Define normalized POI and enrichment interfaces, provider capability registry, query contexts, error/availability states, source-level IDs and per-field provenance (retrieved date, source, license, confidence, permitted persistence).
+- [~] Reuse current Open-Meteo/Photon/Nominatim search as applicable; extend discovery and curated knowledge through Wikivoyage, Wikidata, OSM and regional Overture extracts first. Evaluate optional Geoapify/OpenTripMap and existing Studio commercial-provider plans under approved terms; don't register or purchase services without permission.
+- [~] Choose providers on measurable coverage, relevance, latency, license, cost, cacheability and usefulness for hidden gems; use regionally diverse test cases. Hosted TREK API is not assumed to be available to third-party apps.
+- [x] Implement backend-mediated queries, quotas, TTLs, caching where permitted, retry/backoff, fallback, partial results and attribution. Honor OSM/ODbL and other source-specific terms and separation where needed; no unlicensed content copying or prohibited bulk caching.
+- [x] Match results against canonical identities; preserve editorial tags and explain ranking. Distinguish iconic/highlight/standard/hidden gem and actual experience concepts from ordinary POIs; unknown remains unknown. Do not manufacture popularity, opening hours, ratings or prices.
+- [x] Connect search/enrichment to Studio and Places Library. External data enriches the existing catalog without modifying the deterministic pack contract or requiring live APIs for installed packs.
+- [x] Test provider outages, quota exhaustion, duplicates, language/region ambiguity, attribution, stale data and pack-only mode. Benchmark before importing global-scale datasets; regional packs/on-demand extracts first.
 
 **Acceptance:** A destination can produce useful multi-source results, save/merge them with canonical IDs, explain provenance and remain usable if one or all live providers fail. No mandatory paid API or AI.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08, on WG-01's branch; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Three separate places of outside data: the app's geocoding chain (`services/placeSearch.ts`: Photon, Nominatim, Open-Meteo; names to positions, not discovery); Studio's keyed providers (D-14: Tripadvisor, Google, Wikipedia summary, live per pack place) and open sources (D-15: Wikivoyage, OSM tags by Wikidata id, Commons, …, per destination). Packs carry editorial priorities (iconic/highlight/standard/hidden gem with a reason). Map 2.0's discovery sheet filters pack places client-side. Nothing answered "what is worth seeing around here" across sources, and nothing joined outside results to the places library.
+
+*Design (D-21).* One server route `GET /api/discover` (`backend_files/discovery/`): library places (WG-03 `placesNear`) and pack places (catalog bbox) always; OpenStreetMap via Overpass (named tourism/historic/leisure/natural POIs, places of worship only with a Wikidata id) and Wikipedia geosearch (titles, positions, Wikidata ids) only with `live=`. A registry states each source's licence, credit, what a saved place keeps, cache hours and daily quota. The merge groups by shared ids or the WG-03 matcher, lists every source, keeps facts as the source's own, and explains the rank in words; tiers only from pack editors. Saving asks the matcher, then makes a library place with ids and `capture.kind = 'discovery'`. Token scope `places:read`; OpenAPI entry. UI: Discover nearby sheet from the Places tab, a place, and a Studio destination.
+
+*Choices made under the standing authorization:* (1) OSM and Wikipedia as the first live sources (free, open licences, no key); Geoapify/OpenTripMap/Overture not added (keys, terms, or a bulk import); (2) live only on a button press, like D-14; (3) no import of regional extracts in this package (benchmark first, D-16 triggers); (4) nothing from live sources stored until a member saves, and then only name, position, category and ids.
+
+**Build (2026-12-08):** `backend_files/discovery/discoveryCore.mjs` (+ `.d.mts`), `discovery/discovery.js`; `places/routes.js` exports `placesNear`; `captureCore.mjs` capture kind `discovery`; `server.js` route; `platform/apiCore.mjs` + `openapi.js` (`GET /api/discover`, `places:read`); app `services/discovery.ts`, `utils/discovery.ts`, `components/new/places/DiscoverSheet.tsx`, `StudioDiscover.tsx`, `PlacesPanel.tsx`, `PlaceSheet.tsx`, `placeUi.ts`, `views/new/AtlasNew.tsx`, `views/new/StudioNew.tsx`.
+
+**Checks:** see the execution log entry "WG-06 — planned, built, IN_REVIEW".
+
+**Acceptance status:** multi-source results around any point (library + packs offline; OSM + Wikipedia on request), merged with canonical ids, provenance and reasons per result, usable when one or all live sources fail (tested with a fake network, and in e2e where outside hosts are blocked). Not done in this package: Wikivoyage/Wikidata as discovery sources (Wikivoyage stays the destination guide), regional Overture/OSM extracts and a provider benchmark on real regions (the container cannot reach the live services; first real answers will be seen on the NAS), Geoapify/OpenTripMap (need keys and agreed terms).
 
 #### WG-07 — Nearby & route corridor discovery (P06)
 
@@ -1119,6 +1135,15 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: §7 WG-01 "Checks"
 - Review/PR/commit references: branch `feat/wg-01-api-platform`, one PR into `main`
 - Next action: merge once CI is green; then WG-06; WG-01 sign-off by the user
+
+### 2026-12-08 — WG-01 merged; WG-06 — planned, built, IN_REVIEW
+- WG-01: CI green on PR #182 (test, backend-postgres, e2e, build-and-push); squash-merged as `ec22fb7` under the standing authorization
+- WG-06 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-21; UI decision 365; four choices listed in §7 WG-06
+- Completed checklist items: WG-06 items 1, 4, 5, 6, 7; items 2 and 3 partly (see §7)
+- Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest (new `tests/unit/discovery.test.ts` 4); backend (new `test/discoveryCore.test.js` 6, `test/api/discovery.test.js` 5: offline answer with no network, OSM merged with a pack place, Wikipedia outage reported, saved places marked, cache and daily quota, query checks, token scope; `apiPlatform` OpenAPI test covers `/discover`); e2e new `golden/discover.spec.ts` (desktop + mobile); axe on the sheet light/dark, desktop/phone: no new findings. Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-06-discovery`
+- Next action: merge once CI is green; then WG-07 (nearby and route corridors), which builds on this route
 
 ### Entry template (copy for each transition or material checkpoint)
 

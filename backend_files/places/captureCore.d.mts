@@ -1,6 +1,6 @@
 import type { PlaceRef } from './placeCore.mjs';
 
-export type CaptureKind = 'link' | 'coordinates' | 'pluscode' | 'name' | 'csv' | 'kml';
+export type CaptureKind = 'link' | 'coordinates' | 'pluscode' | 'name' | 'csv' | 'kml' | 'discovery';
 export declare const CAPTURE_KINDS: readonly CaptureKind[];
 export declare const CAPTURE_LIMITS: Readonly<{
     lines: number; text: number; csvRows: number; csvBytes: number; kmlBytes: number; placemarks: number;

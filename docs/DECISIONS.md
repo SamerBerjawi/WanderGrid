@@ -12,6 +12,24 @@ _Nothing open._
 
 ## Decided
 
+### D-21 Discover nearby: several sources, merged, never invented
+- **Context:** WG-06 (P05). Members want places worth seeing around a point from more than the installed packs,
+  without a paid API, without AI, and without the app inventing popularity, ratings or hours. Studio already has two
+  registries of outside sources (D-14 keyed, D-15 open) used on a single pack place.
+- **Options:** A) one server route that asks the places library and packs always, and OpenStreetMap (Overpass) and
+  Wikipedia (geosearch) on request, merges by ids and the place matcher, and stores nothing from them until a member
+  saves a result; B) import regional OSM/Overture extracts into the database; C) Geoapify/OpenTripMap (keys, terms).
+- **Decision (2026-12-08, under the owner's standing authorization):** A. `backend_files/discovery/discoveryCore.mjs`
+  holds the source registry (licence, credit, what a saved place keeps, cache hours, daily quota), the requests and
+  readers, and the merge: two results are one place when they share a Wikidata/OSM/pack id or the WG-03 matcher calls
+  them the same; each result lists every source, its facts as that source's, and `why` in words. A tier (iconic,
+  highlight, hidden gem, listed) comes only from a pack's editors; nothing else is rated. Live answers live in memory
+  for 24 h; quotas 500/day (Overpass) and 2,000/day (Wikipedia); a failing source is reported and the rest shown.
+  Saving makes a library place with name, position, category, ids (OSM, Wikidata, pack) and `capture.kind =
+  'discovery'`, after asking the matcher; the OSM credit is shown wherever OSM results are. Packs are unchanged and
+  keep working with no network. Options not taken: B (benchmark first, D-16 triggers; a later step), C (keys and
+  terms not agreed). Live radius ≤ 5 km (Wikipedia ≤ 10 km by its API), library/packs ≤ 50 km.
+
 ### D-20 API platform: personal scoped tokens and optional modules
 - **Context:** WG-01 (A01, A09). Scripts and later integrations (Dawarich, WG-20) need to call WanderGrid without a
   browser session, and the owner wants optional parts of the app to be switchable without losing data. The only

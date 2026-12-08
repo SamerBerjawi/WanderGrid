@@ -7,7 +7,7 @@ export declare const PLACE_PROVIDERS: Readonly<Record<PlaceProvider, RegExp>>;
 export declare const MATCH_RADIUS_M: number;
 export declare const LIMITS: Readonly<{ name: number; aliases: number; refs: number; locality: number; note: number; tags: number; tag: number }>;
 
-export interface PlaceCapture { kind: 'link' | 'coordinates' | 'pluscode' | 'name' | 'csv' | 'kml'; at: string; file?: string }
+export interface PlaceCapture { kind: 'link' | 'coordinates' | 'pluscode' | 'name' | 'csv' | 'kml' | 'discovery'; at: string; file?: string }
 export interface PlaceRef { provider: PlaceProvider; externalId: string }
 export interface MergeEntry { id: string; addedAliases: string[]; addedRefs: PlaceRef[]; filled: Array<'category' | 'countryCode' | 'locality'> }
 /** A shared, household-wide place identity. */

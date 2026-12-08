@@ -30,7 +30,7 @@ export const whereOf = (p: { locality?: string; countryCode?: string }) => [p.lo
 export const VERDICT_LABEL = { same: 'Same place', maybe: 'Might be the same', different: 'Different' } as const;
 
 const CAPTURE_HOW: Record<PlaceCapture['kind'], string> = {
-    link: 'From a map link', coordinates: 'From coordinates', pluscode: 'From a Plus Code', name: 'From a searched name', csv: 'From a CSV file', kml: 'From a KML file',
+    link: 'From a map link', coordinates: 'From coordinates', pluscode: 'From a Plus Code', name: 'From a searched name', csv: 'From a CSV file', kml: 'From a KML file', discovery: 'Found with Discover nearby',
 };
 /** How a place first came in (WG-05): "From a CSV file (harbour.csv) · 8 Dec 2026". */
 export const captureText = (c: PlaceCapture) => [`${CAPTURE_HOW[c.kind]}${c.file ? ` (${c.file})` : ''}`, formatDate(c.at.slice(0, 10), 'short-with-year')].filter(Boolean).join(' · ');

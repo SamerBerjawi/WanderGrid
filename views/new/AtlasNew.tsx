@@ -27,6 +27,7 @@ import { PlaceSheet } from '../../components/new/places/PlaceSheet';
 import { PlacePickerSheet } from '../../components/new/places/PlacePickerSheet';
 import { BackfillSheet } from '../../components/new/places/BackfillSheet';
 import { CaptureSheet, type CaptureSeed } from '../../components/new/places/CaptureSheet';
+import { DiscoverSheet, type DiscoverCenter } from '../../components/new/places/DiscoverSheet';
 import { sharedText } from '../../utils/placeCapture';
 import { TONE_LABEL, toneOf, type AtlasTone } from '../../components/new/atlas/atlasStatus';
 import { openPage } from '../../utils/appNavigation';
@@ -119,6 +120,8 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     // Add places from links, coordinates, lists and files (WG-05).
     const [captureOpen, setCaptureOpen] = useState(false);
     const [captureSeed, setCaptureSeed] = useState<CaptureSeed | null>(null);
+    // Discover nearby (WG-06): around a saved place, or a place the member searches for (center null).
+    const [discover, setDiscover] = useState<{ center: DiscoverCenter | null } | null>(null);
 
     const changeTab = (next: Tab) => {
         setTab(next);
@@ -395,7 +398,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                     : <RpEmpty title="No countries yet" action={<EmptyActions hasHistory={data.hasHistory} onScan={() => setScanOpen(true)} onAdd={() => setAdding('visited')} />}>Add the countries you've been to, or find them in your trips.</RpEmpty>}
                             />
                         ) : tab === 'places' ? (
-                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} onFind={() => setBackfillOpen(true)} onCapture={() => setCaptureOpen(true)} />
+                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} onFind={() => setBackfillOpen(true)} onCapture={() => setCaptureOpen(true)} onDiscover={() => setDiscover({ center: null })} />
                         ) : tab === 'layovers' ? (
                             <CountryGroups
                                 view="grid"
@@ -457,7 +460,9 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             <FindNamesSheet open={findingNames} onClose={() => setFindingNames(false)} data={data} />
             <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} data={data} />
             <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} />
-            <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places} />
+            <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places}
+                onDiscover={p => { setPlaceId(null); setDiscover({ center: { lat: p.lat, lon: p.lon, label: p.name, placeId: p.id } }); }} />
+            <DiscoverSheet open={discover !== null} onClose={() => setDiscover(null)} data={places} center={discover?.center ?? null} />
             <PlacePickerSheet open={savingPlace} onClose={() => setSavingPlace(false)} data={places} seed={savingPlace ? { name: '' } : null} mode="save" onPicked={p => setPlaceId(p.id)} />
             <BackfillSheet open={backfillOpen} onClose={() => setBackfillOpen(false)} data={places} />
             <CaptureSheet open={captureOpen} onClose={() => { setCaptureOpen(false); setCaptureSeed(null); }} data={places} seed={captureSeed} />
