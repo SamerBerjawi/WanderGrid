@@ -109,7 +109,8 @@ docker compose up -d --build     # full stack (app :4921 -> 3000, db). Needs JWT
   - Server responses go through `sendError(res, err, status, msg)`, which sanitizes messages in production. Logs are structured JSON when `NODE_ENV=production` or `STRUCTURED_LOGGING=true`.
   - On the client, `ErrorBoundary` wraps the root (`index.tsx`) and `AppErrorBoundary` wraps views.
   - External calls fail fast and return empty results rather than throwing to the UI.
-- **Feature work:** there are no feature flags. A feature is finished, tested and on when it merges; unfinished work stays on a branch.
+- **Feature work:** there are no feature flags. A feature is finished, tested and on when it merges; unfinished work stays on a branch. The only switches are the admin's optional modules (Moves, Trip Studio, Map; `backend_files/platform/apiCore.mjs` `MODULES`, D-20): a new optional part joins that registry instead of adding a flag.
+- **External API:** token-reachable routes and their scopes are listed once in `apiCore.mjs` `SCOPE_RULES`; a new one also needs an entry in `platform/openapi.js` (the API test fails otherwise). See `docs/API.md`.
 
 ## Fragile, legacy, or out of scope
 

@@ -203,11 +203,11 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
-| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
+| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization of 2026-12-08 10:53 UTC; D-20, UI decision 364, `docs/API.md`; PR on branch `feat/wg-01-api-platform`; checks in §7 WG-01; awaiting sign-off |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-07 23:07 UTC; merged 2026-12-08 as #172 (roadmap) `85ab0aa`, #173 (4a) `800efcb`, #174 (4b) `7e5f7f8`, #175 (4c) `05fb158`; D-18, UI decisions 361–362; awaiting sign-off |
-| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); built as 5a `3aa432a`, 5b `5d008fc`, 5c (stacked branches, pushed, no PRs yet); checks in §7 WG-05 |
+| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); merged 2026-12-08 as #177 (roadmap) `c843bb1`, #178 (5a) `3ee91d9`, #179 (5b) `2daf11a`, #180 (5c) `a5b2747`; checks in §7 WG-05; awaiting sign-off |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
@@ -332,14 +332,28 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Reuse:** REST, JWT sessions, existing ownership checks, versioned writes, workspace/integration settings and calendar tokens. A calendar token is not a general API token.
 
-- [ ] Define a versioned API contract covering existing endpoints and new domains incrementally; preserve compatibility for current clients.
-- [ ] Add scoped, user-bound API credentials with least privilege, one-time token display, hashed-at-rest secrets, expiration, revocation and last-used metadata. Example scopes: `trips:read/write`, `places:read/write`, `visits:read`, `activities:read`, `media:read`, `exports:read`; add scopes only when their resource exists.
-- [ ] Enforce scopes AND existing workspace/member/record access rules on the server. Test denied cross-user, cross-workspace, disabled/expired/revoked and insufficient-scope requests; no secrets in logs or URLs.
-- [ ] Add an OpenAPI specification with documented auth/errors/pagination/versioning, and protected or explicitly enabled interactive docs; validate spec against actual responses.
-- [ ] Implement a small internal module registry for optional features, dependencies, availability, configuration and navigation visibility. Separate workspace-level availability from personal UI preference. Enforce disabled actions server-side where relevant; keep data readable/exportable under approved policy and never delete data on disable.
-- [ ] Add Settings UI, accessibility and management documentation. Preserve core Trips/Atlas/leave/flight navigation; no plugin marketplace or MCP in scope.
+- [x] Define a versioned API contract covering existing endpoints and new domains incrementally; preserve compatibility for current clients. _(`/api/v1` rewritten onto `/api`, header `WanderGrid-API-Version: 1`; the app keeps `/api`)_
+- [x] Add scoped, user-bound API credentials with least privilege, one-time token display, hashed-at-rest secrets, expiration, revocation and last-used metadata. Example scopes: `trips:read/write`, `places:read/write`, `visits:read`, `activities:read`, `media:read`, `exports:read`; add scopes only when their resource exists. _(8 scopes; `media`/`exports` left out: no such resources yet)_
+- [x] Enforce scopes AND existing workspace/member/record access rules on the server. Test denied cross-user, cross-workspace, disabled/expired/revoked and insufficient-scope requests; no secrets in logs or URLs. _(cross-workspace: one workspace per install, so N/A; "disabled" = deleted member, tokens deleted with them)_
+- [x] Add an OpenAPI specification with documented auth/errors/pagination/versioning, and protected or explicitly enabled interactive docs; validate spec against actual responses. _(protected JSON, no interactive explorer on the server)_
+- [x] Implement a small internal module registry for optional features, dependencies, availability, configuration and navigation visibility. Separate workspace-level availability from personal UI preference. Enforce disabled actions server-side where relevant; keep data readable/exportable under approved policy and never delete data on disable.
+- [x] Add Settings UI, accessibility and management documentation. Preserve core Trips/Atlas/leave/flight navigation; no plugin marketplace or MCP in scope.
 
 **Acceptance:** A scoped token cannot perform actions the issuing user cannot perform, revocation works, documentation matches reality, and toggling a module preserves its data and doesn't break dependent modules.
+
+**Investigation and plan (2026-12-08, `main` `a5b2747`; approved under the user's standing authorization of 2026-12-08 10:53 UTC to plan, build, review, push and merge each remaining package without check-ins):**
+
+*What existed.* Sessions are JWTs checked against the user row (`tokenVersion`); record access is decided by `OWNERSHIP` policies in `records.js` and per-route checks; the only other credentials are the calendar feed token and public share links. No API prefix or description, no switches (CLAUDE.md: "no feature flags"). Workspace settings are one JSON row, admin-written.
+
+*Design (D-20).* **Tokens:** `wgt_` + 32 random bytes, SHA-256 in a new `api_tokens` table (`id`, `user_id`, `token_hash` unique, `data`), shown once; 7/30/90/365 days (90 default); revoke keeps the row 30 days; last use written at most once a minute; ≤ 20 active per member; deleted with the member; not in backups; wiped with the workspace. `authenticateToken` takes `wgt_` values, loads the member (current role), then a scope guard allows only routes listed in `SCOPE_RULES` (`backend_files/platform/apiCore.mjs`, shared with the app), each with its scope; anything else 403 even for admins, so admin routes, settings, backups, bulk imports, merges and token management are session-only. Record policies run unchanged after that. **Contract:** `/api/v1/*` rewritten to `/api/*` before anything else; OpenAPI 3.1 generated from `SCOPE_RULES` (`platform/openapi.js`) at `GET /api/v1/openapi.json`, for members and tokens only. **Modules:** `MODULES` = Moves (`/api/activities`, `/api/strava`), Trip Studio (`/api/studio`), Map (`/api/map/shares`), each with `requires` and allowed writes (disconnect Strava, Strava webhook acknowledgement, take a map link down); workspace `modules.disabled` (validated, dependency order enforced); a guard refuses writes to an off module for everyone; reads, exports and data stay; Strava polling pauses. Personal "show in my menu" per member in the browser. **UI:** Settings > Features and Settings > API (UI decision 364); off modules leave the menus and cross-links, and their page explains. **Docs:** `docs/API.md`, D-20, CLAUDE.md.
+
+*Choices made under the standing authorization (would otherwise have been asked):* (1) personal tokens only, no workspace keys or OAuth; (2) token lifetime capped at one year, no "never expires"; (3) password change does not revoke tokens (as with most personal access tokens; said in the UI); (4) personal menu preference stays in the browser, like the theme; (5) no interactive API explorer on the server (no new dependency).
+
+**Build (2026-12-08):** files `backend_files/platform/apiCore.mjs` (+ `.d.mts`), `platform/apiTokens.js`, `platform/modules.js`, `platform/openapi.js`; `server.js` (v1 rewrite, token branch, guards, routes), `dbSchema.js`/`schema.sql` (`api_tokens`), `settings.js` (modules validation), `auth.js` (tokens go with the member), `jobs.js` (wipe), `strava.js` (pause when Moves is off); app `utils/modules.ts`, `hooks/useModules.ts`, `services/apiTokens.ts`, `components/new/settings/FeaturesPane.tsx`, `ApiPane.tsx`, `components/new/ModuleOffNew.tsx`, `ShellNew.tsx` (`hiddenPaths`, phone tabs refill), `App.tsx`, `views/new/SettingsNew.tsx`, `types.ts`.
+
+**Checks (2026-12-08, on `feat/wg-01-api-platform`):** `npx tsc --noEmit` clean; `npm run lint:tokens` 251 files clean; `npx vitest run` 140 files / 1,049 tests pass (new `tests/unit/modules.test.ts` 5); backend `npm test` 509 pass + 1 skipped on pg-mem, 510/510 on PostgreSQL 15 (new `test/apiCore.test.js` 5, `test/api/apiPlatform.test.js` 12: one-time display and hashing, validation, /api and /api/v1, scope denial, admin tokens refused off-list, cross-user writes refused, revoked/expired/unknown/malformed/deleted-member tokens, current role, last use throttled, 20-token cap, not in backups, OpenAPI = token routes with every operation exercised and every response validated against the document, modules off/on with data kept); e2e 98/98 (new `golden/api-platform.spec.ts`, desktop + mobile: Moves off and on, token made, used, revoked). axe (WCAG 2 A/AA) on Features, API, the new-token sheet and a turned-off page, light and dark, desktop and phone: no violations from these screens; the dark desktop top-tab contrast findings (6) are the same on `main` before this change.
+
+**Acceptance status:** a token cannot exceed its member (record policies + current role, tested), revocation is immediate (tested), the document matches the responses (tested on every operation), and turning a module off keeps its data and refuses only its changes; no current module requires another, the dependency rule is tested with a test registry. Limitations: no interactive explorer; the personal menu choice does not follow the member to other browsers; rate limit is the app's shared one.
 
 #### WG-02 — Geospatial architecture evaluation (A13)
 
@@ -909,9 +923,9 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo | PROPOSED | WG-10/17/27 |
 | R-D09 | KItinerary | Compare with existing parser; optional adoption only if useful | OPEN | WG-09 |
 | R-D10 | Integrations | Immich/Dawarich optional, opt-in and member-scoped | PROPOSED | WG-19/20/22 |
-| R-D11 | External API | Scoped hashed credentials plus existing permission checks | PROPOSED | WG-01/19/20/27 |
+| R-D11 | External API | Decided 2026-12-08 as D-20: personal scoped hashed tokens on an explicit route list, plus the existing permission checks; `/api/v1`; OpenAPI generated from the same list | DECIDED | WG-01/19/20/27 |
 | R-D12 | Archive/export | Extend existing interchange; privacy-aware media and PDF templates | PROPOSED | WG-25/26 |
-| R-D13 | Module settings | Lightweight registry; not a public plugin system | PROPOSED | WG-01 and later modules |
+| R-D13 | Module settings | Decided 2026-12-08 as D-20: `MODULES` registry (Moves, Trip Studio, Map), admin switch per workspace enforced on writes, personal menu preference; not a plugin system | DECIDED | WG-01 and later modules |
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
 | R-D15 | Map 2.0 workstream overlap (resolved 2026-12-07: merged as #166, see §4) | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
 | R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
@@ -1096,6 +1110,15 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - WG-13 EV road trips, WG-16 offline editing and sync, WG-17 dynamic replanning, WG-19 Immich, WG-22 daily recaps, WG-23 Regional Atlas, WG-25 trip archives, WG-26 Travel Book, WG-27 AI approval and undo, WG-28 help center: BACKLOG → SKIPPED (new status in §2). Plan texts kept for reference
 - Knock-on: WG-24 (achievements) depended on WG-23; it will be re-scoped without regional coverage when it is planned. WG-18 (journal) only mentioned WG-16 as optional. No other remaining package depends on a skipped one
 - WG-05 PRs opened on the user's "yes do that": #178 (5a), #179 (5b), #180 (5c), stacked on #177 (roadmap)
+
+### 2026-12-08 — WG-01 — planned, built, IN_REVIEW
+- State: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW
+- Approval evidence: the user's standing authorization (2026-12-08 10:53 UTC): "yes merge them, and then proceed with the next WGs. I will be away from my PC, so I want you to work continuously, build each WG, review it, commit and push, merge once ready, and move to the next one." No deploy, no destructive migration (the change only adds a table)
+- Decisions: D-20 (R-D11, R-D13 decided); UI decision 364; five choices listed in §7 WG-01 "Choices made under the standing authorization"
+- Completed checklist items: WG-01 items 1–6
+- Tests and actual results: §7 WG-01 "Checks"
+- Review/PR/commit references: branch `feat/wg-01-api-platform`, one PR into `main`
+- Next action: merge once CI is green; then WG-06; WG-01 sign-off by the user
 
 ### Entry template (copy for each transition or material checkpoint)
 

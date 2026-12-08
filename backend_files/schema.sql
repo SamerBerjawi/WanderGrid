@@ -125,6 +125,13 @@ CREATE TABLE IF NOT EXISTS map_shares (
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS api_tokens (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  user_id TEXT NOT NULL,
+  token_hash TEXT NOT NULL UNIQUE,
+  data JSONB NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS catalog_packs (
   id TEXT PRIMARY KEY CHECK (id <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
@@ -255,6 +262,7 @@ CREATE INDEX IF NOT EXISTS idx_cached_routes_route_key ON cached_routes (route_k
 CREATE INDEX IF NOT EXISTS idx_flight_monitors_next_check ON flight_monitors (status, paused, next_check_at);
 CREATE INDEX IF NOT EXISTS idx_flight_events_user_created ON flight_events (user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_flight_events_instance ON flight_events (instance_id, occurrence_key);
+CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens (user_id);
 
 -- Dropped on existing databases (never used by a query)
 DROP INDEX IF EXISTS idx_trips_data;

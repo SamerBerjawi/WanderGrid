@@ -112,6 +112,17 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Personal API tokens (WG-01, D-20): only a SHA-256 hash of each secret is kept. Credentials, so never in
+          // backups; deleting the user deletes them (auth.js).
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS api_tokens (
+                id TEXT PRIMARY KEY CHECK (id <> ''),
+                user_id TEXT NOT NULL,
+                token_hash TEXT NOT NULL UNIQUE,
+                data JSONB NOT NULL
+              );
+          `);
+
           // Trip Studio catalog (D-13): installed destination packs and their records. Reference data, rebuilt by
           // installing a pack (tripStudio/routes.js); not in backups.
           await client.query(`
@@ -289,6 +300,7 @@ module.exports = function createInitDb({ pool, onReady }) {
           await client.query("CREATE INDEX IF NOT EXISTS idx_flight_monitors_next_check ON flight_monitors (status, paused, next_check_at)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_flight_events_user_created ON flight_events (user_id, created_at)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_flight_events_instance ON flight_events (instance_id, occurrence_key)");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens (user_id)");
           
           console.log('Database schema initialized successfully!');
 

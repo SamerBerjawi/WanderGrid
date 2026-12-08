@@ -710,6 +710,8 @@ export interface Carrier {
 export type ServerHeldKey = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret' | 'tripadvisorApiKey' | 'googlePlacesApiKey';
 
 export interface WorkspaceSettings {
+    /** Optional modules turned off for the whole workspace (WG-01, D-20; ids from backend_files/platform/apiCore.mjs). */
+    modules?: { disabled?: string[] };
     orgName: string;
     currency: string;
     dateFormat: string;
