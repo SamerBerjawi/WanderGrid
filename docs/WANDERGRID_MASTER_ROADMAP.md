@@ -214,19 +214,19 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; merged as PR #186 (`10ad4e9`); corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; merged as PR #187 (`cde41f8`); R-D08 and R-D16 decided; awaiting sign-off |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; merged #189 as c806115; awaiting sign-off |
-| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; branch `feat/wg-12-hike-planner`, one PR; awaiting sign-off |
+| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; merged #190 as 46de681; awaiting sign-off |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
-| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
+| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-28, UI decision 372; merged #191 as f6f0665; awaiting sign-off |
+| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-29, UI decision 373; merged #193 as 4a8103f; awaiting sign-off |
 | WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | BACKLOG | — | — |
+| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-30, UI decision 374; merged #195 as `9a862c4`; awaiting sign-off |
 | WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | BACKLOG | — | — |
-| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | BACKLOG | — | — |
+| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-31, UI decision 375; merged #196 as `a749ca4`; awaiting sign-off |
+| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-32, UI decision 376; merged #197 as `0f8d488`; original files wait for R-D06; awaiting sign-off |
 | WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | BACKLOG | — | — |
+| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | IN_REVIEW | 2026-12-08 | Built under the standing authorization, re-scoped without WG-23; D-33, UI decision 377; branch `feat/wg-24-achievements`, one PR; awaiting sign-off |
 | WG-25 | 8 | A07 | Portable trip archives | WG-04, WG-09, WG-18, WG-21, stable media interfaces | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
@@ -763,26 +763,58 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** current-trip detection, itinerary, next-flight cards, bookings and boarding-pass views. The new mode is a mobile-first view of ordinary trips.
 
-- [ ] Build a Today view based on trip-local dates and traveler context: next action, chronological items, local weather if available, flexible vs fixed, completed/skipped/unconfirmed states and navigation shortcuts.
-- [ ] Mark actual visits explicitly and associate them to planned activity/place/member. Support skip/cancel and manual corrections; do not confirm solely on elapsed dates.
-- [ ] Provide unified ticket/booking/document access by referencing existing reservation records and authorized attachments, including boarding passes and wallet/PDF files where supported. No second booking database.
-- [ ] Include essentials, accommodation/contact information, upcoming transfers, nearby discovery and links to journal/expenses when available; optional modules must not block core use.
-- [ ] Prepare storage interfaces for WG-15; test across time zones, overnight legs, multiple simultaneous trips, canceled items, permissions, poor connectivity and accessible mobile navigation.
+- [~] Build a Today view based on trip-local dates and traveler context: next action, chronological items, local weather if available, flexible vs fixed, completed/skipped/unconfirmed states and navigation shortcuts.
+- [x] Mark actual visits explicitly and associate them to planned activity/place/member. Support skip/cancel and manual corrections; do not confirm solely on elapsed dates.
+- [~] Provide unified ticket/booking/document access by referencing existing reservation records and authorized attachments, including boarding passes and wallet/PDF files where supported. No second booking database.
+- [~] Include essentials, accommodation/contact information, upcoming transfers, nearby discovery and links to journal/expenses when available; optional modules must not block core use.
+- [~] Prepare storage interfaces for WG-15; test across time zones, overnight legs, multiple simultaneous trips, canceled items, permissions, poor connectivity and accessible mobile navigation.
 
 **Acceptance:** A traveler can open the current day quickly, find the next activity and reservation, navigate, and confirm or skip visits without altering booked facts.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Travel mode (`views/new/LiveTravel.tsx`, route `/travel/:id`, "Travel mode" on the trip page and in offline packs): day navigation, the next timed commitment (`utils/liveTravel.ts`, zone-aware), tonight's stay, the day's items with booking references, seats, gates and directions, and the offline trip pack. It used the device's date. WG-04 visits (`visited` / `skipped` / `canceled`, linked to a trip item and a place, owner-only) and the trip page's "Did you go?" prompts. WG-09 parses boarding passes and wallet passes into legs but no files are kept (attachment contract C-06 is still open).
+
+*Design (D-28).* Travel mode becomes the Today view instead of a second page: `utils/liveDay.ts` (trip-local today, item states, fixed/flexible, next action, tickets, transfers ahead, trips under way), `services/liveVisits.ts` (device copy of the member's answers for a trip: the read interface WG-15 takes over), answers through the WG-04 visits API, and a "Trips under way" banner on the dashboard with "Open today".
+
+*Choices made under the standing authorization:* (1) "today" is the date in the trip's zone (the stay over that night, else the stop), else the device's; (2) only items linked to a place (activities and stays) can be answered, because a visit belongs to a place; other past activities say how to link one; legs are never "visited"; (3) answering needs a connection (offline editing, WG-16, is skipped); answers are readable offline from the device copy; (4) tickets list the trip's own legs, stays and booked activities with references, seats and gates; no files, since none are stored yet; (5) "nearby discovery" and "expenses" link to the trip's Map and Costs tabs rather than repeating them; no journal link until WG-18; (6) weather is the existing forecast chip for tonight's stay, online only.
+
+**Build (2026-12-08):** `utils/liveDay.ts`, `services/liveVisits.ts`, `views/new/LiveTravel.tsx` (trip-local today, state and fixed/flexible badges, Went / Skipped / Change answer, transfers in the next 48 hours, Tickets and bookings, links to the trip map and costs, weather), `views/new/DashboardNew.tsx` ("Trips under way").
+
+**Checks:** see the execution log entry "WG-14 — planned, built, IN_REVIEW".
+
+**Acceptance status:** the dashboard opens today's trip in one tap (several trips under way each get a row); Travel mode opens on the trip-local day with the next commitment, the stay, the day's items as Coming up / Not confirmed / Went / Skipped / Cancelled / No time set and Fixed (why) or Flexible, directions, transfers in the next 48 hours and the member's tickets; "Went" and "Skipped" write WG-04 visits for place-linked items and never change the trip; answers can be changed. Not done: ticket files (boarding pass images, wallet and PDF files: no attachment storage, C-06), accommodation phone or e-mail (the stay record has none; website and address are shown), a journal link (WG-18), answering offline, items without a place cannot be answered, and a screen-reader pass on a real phone.
 
 #### WG-15 — Offline travel packs enhancement (L02)
 
 **Reuse:** current localStorage snapshots, `services/offlinePack.ts`, map prefetch and service worker. Distinguish existing local/demo mode from actual offline use of a server-backed account.
 
-- [ ] Design a versioned offline bundle with IndexedDB or justified equivalent, migration from existing snapshots, account isolation, storage quota/eviction and integrity checks.
-- [ ] Include selected trip itinerary, bookings, approved ticket files, accommodations, saved POIs, cached routes, permitted map tiles and essential info. Separate optional sensitive attachments and allow selected download/remove.
-- [ ] Respect tile/provider storage licenses; show region/zoom limits, estimated size, progress, completeness, failures, last sync and stale status. Don't promise maps/navigation beyond downloaded coverage.
-- [ ] Support robust refresh and atomic replacement of a good snapshot; partial downloads cannot destroy the prior offline copy. Handle low space and interrupted downloads.
-- [ ] Provide offline readiness/test mode and clear login/logout/device storage policy; isolate accounts, purge sensitive data on logout where technically possible, document browser limitations.
-- [ ] Test installed PWA in airplane mode, server unavailable, refresh, browser storage pressure, account switching and interrupted downloads.
+- [x] Design a versioned offline bundle with IndexedDB or justified equivalent, migration from existing snapshots, account isolation, storage quota/eviction and integrity checks.
+- [~] Include selected trip itinerary, bookings, approved ticket files, accommodations, saved POIs, cached routes, permitted map tiles and essential info. Separate optional sensitive attachments and allow selected download/remove.
+- [x] Respect tile/provider storage licenses; show region/zoom limits, estimated size, progress, completeness, failures, last sync and stale status. Don't promise maps/navigation beyond downloaded coverage.
+- [x] Support robust refresh and atomic replacement of a good snapshot; partial downloads cannot destroy the prior offline copy. Handle low space and interrupted downloads.
+- [~] Provide offline readiness/test mode and clear login/logout/device storage policy; isolate accounts, purge sensitive data on logout where technically possible, document browser limitations.
+- [~] Test installed PWA in airplane mode, server unavailable, refresh, browser storage pressure, account switching and interrupted downloads.
 
 **Acceptance:** A downloaded trip and opted-in documents remain usable during loss of connectivity, with visible coverage/completeness and no unauthorized leakage between accounts.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* `services/offlinePack.ts` + `utils/offlinePack.ts`: one localStorage snapshot per trip, keyed by workspace (server or local demo) and account (format "v2"), written in one `setItem`; readable only by the signed-in owner; refreshed when the live trip changes; map tiles of the trip's box (zoom 3 up to 300 tiles) requested so the service worker's `openfreemap-tiles` cache keeps them; the "Saved for offline" sheet; Travel mode reads the copy offline (WG-14). Gaps: no format version or migration, no integrity check, no places or answers, tile results reduced to a count, no completeness/failure/coverage display, no resume, nothing removed on sign-out.
+
+*Design (D-29).* Format 3 bundles in the same atomic per-trip records: trip, places (linked from the trip plus the member's saved places in its area), the member's answers for the trip, map coverage (box, zooms, wanted/kept, tile template), failures and an FNV-1a checksum. v2 copies migrate on first read. A damaged copy is listed, never opened. "Check offline" reads the copy back and looks the tiles up in the service worker cache. "Finish map" resumes an interrupted tile download. Signing out purges the account's bundles and Travel mode answers.
+
+*Choices made under the standing authorization:* (1) localStorage instead of IndexedDB: bundles are small JSON, one `setItem` is atomic, reads are synchronous for the offline first paint; IndexedDB comes with ticket files (attachment contract C-06); (2) ticket files and "sensitive attachments" are not applicable yet, since no files are stored; (3) cached routes are not bundled (routes are drawn from the trip's own coordinates; routed geometry needs the server); (4) explicit sign-out removes this account's copies; an expired session keeps them, still readable only by the same account; map tiles are public and stay in the shared cache; (5) the app asks the browser for persistent storage on the first save and shows the answer; (6) "stale" = saved more than a week ago for a trip that is not over.
+
+**Build (2026-12-08):** `utils/offlinePack.ts` (format 3, checksum, migration, health, bytes, linked places, box test), `services/offlinePack.ts` (bundle store, extras, coverage, resume, purge, readiness, storage summary), `components/new/trips/OfflinePacksSheet.tsx`, `views/new/TripsNew.tsx` (Update refreshes the whole bundle), `views/new/LiveTravel.tsx` (answers and places from the bundle), `App.tsx` (purge on sign-out).
+
+**Checks:** see the execution log entry "WG-15 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a saved trip reads offline with its bookings, stays, places and answers; the sheet shows size, map zoom range and area, tiles kept of wanted, what was not fetched, age and staleness, persistence and quota, and a readiness check; a refresh replaces the whole copy or leaves the old one; an interrupted map download can be finished; another account never reads a copy and signing out removes them. Not done: ticket files and opt-in documents (C-06), cached routes, an automated installed-PWA airplane-mode run on a real phone (the existing e2e covers offline reading through the service worker in Chromium), and browser storage-pressure eviction tests (cannot be simulated in Playwright).
 
 #### WG-16 — Offline editing & synchronization (L03)
 
@@ -818,12 +850,28 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** trip notes, confirmed visits and existing member permissions. Journal is not a new trip database.
 
-- [ ] Add structured daily journal entries, title/body, optional mood, favorite highlights, place/visit/activity links, dates/timezones and authorship. Preserve existing notes; migration or linking requires clear user choice.
-- [ ] Add Journal/Memories view and quick entry from Today/place/visit; private by default, granular sharing only under existing approved permission rules.
-- [ ] Define attachment/media associations and accessible day/photo timeline; support editing, deletion and export. Do not silently duplicate media.
-- [ ] Connect journal operations to offline queue from WG-16 when available; test conflict handling, partial records and multiple member access.
+- [x] Add structured daily journal entries, title/body, optional mood, favorite highlights, place/visit/activity links, dates/timezones and authorship. Preserve existing notes; migration or linking requires clear user choice.
+- [~] Add Journal/Memories view and quick entry from Today/place/visit; private by default, granular sharing only under existing approved permission rules.
+- [~] Define attachment/media associations and accessible day/photo timeline; support editing, deletion and export. Do not silently duplicate media.
+- [~] Connect journal operations to offline queue from WG-16 when available; test conflict handling, partial records and multiple member access.
 
 **Acceptance:** A traveler can add, edit and export a private daily memory linked to actual visits and trip day without exposing it through ordinary trip sharing.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Trip notes (one shared text per trip, Notes tab, mentions); WG-04 visits (owner-only, linked to place and trip item); WG-14 Travel mode with the trip-local day; owner-only record handling (`OWNERSHIP` in `records.js`, as for Studio drafts, visits and planned routes); the public trip link (`/api/public/trips/:token`) serves a sanitised trip snapshot only.
+
+*Design (D-30).* New owner-only table `journal_entries` with a shared pure core `backend_files/journal/journalCore.mjs` (validation, ordering, grouping by day, Markdown export), `/api/journal`, `services/journal.ts`, a "Journal" tab on the trip page (`components/new/trip/TripJournal.tsx`, day timeline and entry sheet), and "Write in your journal" in Travel mode.
+
+*Choices made under the standing authorization:* (1) entries are private to their author, admins and fellow travellers included; no sharing yet (no approved journal-sharing rule exists); (2) trip notes are left as they are, with no migration and no automatic link; (3) media are references only (`{kind, ref, caption}`), with no upload and no copy, until the attachment contract (C-06) says where files live; the UI says photos are not attached yet; (4) quick entry is from Travel mode (today); a place or visit entry point is left for later; (5) export is Markdown per trip (the backup also carries the table); (6) WG-16 is skipped, so there is no offline queue: writing needs a connection; (7) journal entries are restored with trips in a backup restore.
+
+**Build (2026-12-08):** `backend_files/journal/journalCore.mjs` (+ `.d.mts`), `journal_entries` in `dbSchema.js`/`schema.sql`/`records.js`/`jobs.js` (backup, restore with trips, wipe), `/api/journal` in `server.js`, `services/journal.ts`, `components/new/trip/TripJournal.tsx`, `views/new/TripNew.tsx` (Journal tab), `views/new/LiveTravel.tsx` (quick entry).
+
+**Checks:** see the execution log entry "WG-18 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a traveller writes an entry for a trip day (title, text, mood, up to five highlights, links to that day's place-linked items and their visits), sees the trip's entries as a day timeline, edits or deletes them and exports the journal as Markdown; entries are invisible to fellow travellers, admins and the public trip link. Not done: photos and other media (C-06), a Memories view across trips, quick entry from a place or a visit, sharing, offline writing and conflict handling (WG-16 skipped; saves use the record store's version check).
 
 #### WG-19 — Immich integration (M02)
 
@@ -842,25 +890,57 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** canonical geography, routing/map layers, visit confirmation and scoped permissions.
 
-- [ ] Verify available Dawarich API/auth, pagination, time window, permissions, rate limits and data-use terms. Member-specific opt-in, explicit instance configuration and restricted server connection.
-- [ ] Import/reference permitted time-bounded location history, preserve timestamps/timezones/source, deduplicate, handle GPS noise/gaps and identify potential stops based on configurable distance/dwell criteria.
-- [ ] Display recorded vs planned route layers, actual distance with method/limitations, and suggested place/visit matches. Suggestions must not auto-confirm visits or assume a member was at every place.
-- [ ] Support masking sensitive locations, retention/deletion controls, exclusion from sharing/exports by default, disconnect and clear separation between members.
-- [ ] Test overlapping trips, midnight/timezones, sparse GPS, inaccurate stops, revisits, deleted/withdrawn data, failures and repeat sync.
+- [~] Verify available Dawarich API/auth, pagination, time window, permissions, rate limits and data-use terms. Member-specific opt-in, explicit instance configuration and restricted server connection.
+- [x] Import/reference permitted time-bounded location history, preserve timestamps/timezones/source, deduplicate, handle GPS noise/gaps and identify potential stops based on configurable distance/dwell criteria.
+- [x] Display recorded vs planned route layers, actual distance with method/limitations, and suggested place/visit matches. Suggestions must not auto-confirm visits or assume a member was at every place.
+- [x] Support masking sensitive locations, retention/deletion controls, exclusion from sharing/exports by default, disconnect and clear separation between members.
+- [~] Test overlapping trips, midnight/timezones, sparse GPS, inaccurate stops, revisits, deleted/withdrawn data, failures and repeat sync.
 
 **Acceptance:** An opted-in member can compare recorded and planned travel, review suggested stops and confirm or reject them. No native continuous tracking app is required; raw history is not public by default.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* No Dawarich code. WG-04 visits (owner-only, confirmed by the member), the WG-08 trip Map tab with its MapLibre layers, the WG-14 trip-local day (`tripZoneOn`), per-member settings rows (as for the Strava link) and server-held integration secrets. Dawarich (self-hosted) serves `GET /api/v1/points` with `start_at`, `end_at`, `page`, `per_page` and `order`, an API key per user (sent as `Authorization: Bearer`, older versions as `api_key`), and `X-Total-Pages`; points carry `latitude`, `longitude`, `timestamp` (seconds) and sometimes `accuracy` or a WKT `lonlat`. This was read from Dawarich's public API documentation; the exact point serializer of every version was not checked against a live instance (none is reachable from here), so parsing accepts numbers, numeric strings and WKT. There is no published rate limit; WanderGrid reads at most 60 pages of 1 000 points, only when asked.
+
+*Design (D-31).* A pure core `backend_files/dawarich/locationCore.mjs` (parsing, cleaning, segments, distance, stops, matching, masking) shared by server and app; `backend_files/dawarich/dawarich.js` (link, sync, reject, delete) with tracks in a new table `location_tracks`; `services/dawarich.ts`; `components/new/trip/TripRecorded.tsx` under the trip Map tab, which draws the recorded line and stops on the WG-08 map.
+
+*Choices made under the standing authorization:* (1) each member connects their own instance with their own key; an admin allow-lists instance hosts first (workspace setting `dawarichHosts`, or `DAWARICH_ALLOWED_HOSTS`), so the server only talks to approved addresses; (2) history is read only on request ("Read recorded route"), for the trip's dates plus one day either side; nothing runs in the background and there is no continuous tracking; (3) only a cleaned, thinned track (at most 4 000 points), its stops and counts are kept, not the raw points; (4) points with accuracy worse than 150 m, repeats and jumps faster than 250 km/h are dropped and counted; gaps over 30 minutes or jumps over 50 km split the line and are not counted in the distance (straight lines between points, as the method line says); (5) a stop is 100 m for 10 minutes by default, both adjustable per member; a stop within 150 m of a trip item on that trip-local day is a suggestion; (6) suggestions never confirm anything: "I was there" writes a WG-04 visit (only for place-linked items), "Not there" hides that stop for good; (7) hidden areas (latitude, longitude, radius) drop points before anything is stored; (8) tracks are owner-only, not in backups, exports or trip shares; members can delete a trip's track, and disconnecting deletes all of their tracks and the key; the key is never sent back to the browser and travels in a header.
+
+**Build (2026-12-08):** `backend_files/dawarich/locationCore.mjs` (+ `.d.mts`), `backend_files/dawarich/dawarich.js`, `location_tracks` in `dbSchema.js`/`schema.sql`/`jobs.js` (wipe only), routes in `server.js`, `services/dawarich.ts`, `components/new/trip/TripRecorded.tsx`, `components/new/trip/TripPlanMap.tsx` (recorded line and stops layers).
+
+**Checks:** see the execution log entry "WG-20 — planned, built, IN_REVIEW".
+
+**Acceptance status:** an opted-in member connects their own allow-listed Dawarich, reads the recorded route for a trip, sees it on the trip map with its distance, the measuring method and what was left out, and confirms or turns down suggested stops near the trip's places; nothing is confirmed automatically; hidden areas, deletion, disconnect and per-member separation work. Not done: a check against a live Dawarich instance (tested against a made-up server that follows the documented API), overlapping trips are read independently (no shared cache), a revisit of the same place on another day is suggested once per item, and there is no automatic retention period (tracks stay until the member deletes them or disconnects).
 
 #### WG-21 — Activity import enhancements (M05)
 
 **Reuse:** existing GPX/FIT/TCX/Strava/Apple Health import, activity merge/dedup, streams and H3 tracks. Do not rebuild existing parsers or add unselected Strava/Wanderer features.
 
 - [ ] Add opt-in original-file preservation under the shared attachment contract, checksum, format/source metadata, storage limits and explicit deletion/export permissions. Original files may contain GPS and fitness data; preserve current privacy.
-- [ ] Associate a recorded workout with a trip/day/place and optionally a planned route (WG-12 when available). Match by date/time/geometry, offer review, never fabricate a visit or workout.
-- [ ] Preserve canonical activity ID, edited fields, source-copy/merge semantics and existing import compatibility; re-import remains idempotent across sources.
-- [ ] Provide source-file export where available and explain missing originals for older records; ensure removal of a source does not incorrectly remove other merged sources.
-- [ ] Test multiple sources of same workout, file limits, archive safety, large tracks, permissions, activity/source deletion and migration.
+- [x] Associate a recorded workout with a trip/day/place and optionally a planned route (WG-12 when available). Match by date/time/geometry, offer review, never fabricate a visit or workout.
+- [x] Preserve canonical activity ID, edited fields, source-copy/merge semantics and existing import compatibility; re-import remains idempotent across sources.
+- [~] Provide source-file export where available and explain missing originals for older records; ensure removal of a source does not incorrectly remove other merged sources.
+- [~] Test multiple sources of same workout, file limits, archive safety, large tracks, permissions, activity/source deletion and migration.
 
 **Acceptance:** Existing imports continue to work; authorized originals and normalized tracks can be retrieved, linked to a trip and deduplicated without losing prior edits.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Imports of Strava exports, single FIT/GPX/TCX files and Apple Health exports run in the browser and send finished activities; a re-import skips activities already stored (by id, including the ids of merged sources) and only adds missing streams; duplicates across sources are merged into one activity (`alsoFrom`, `filledFrom`, D-12); removing one source promotes the next (`withoutSource`, app and server copies). The Strava sync also skips known ids. Activities have no user-edited fields today and no link to trips. WG-12 planned routes already carry `activityId` ("done, linked to a recorded hike"). No file storage exists (C-06, R-D06 OPEN).
+
+*Design (D-32).* A member-set `trip` link on the activity (`{tripId, day, placeIds, linkedAt}`), validated by the server and carried through merges and source removal; `utils/activityTrip.ts` (trips holding the workout day, places the route passed, planned routes followed, GPX of the stored route); `components/new/activities/ActivityTrip.tsx` ("Trip and route" on the activity card).
+
+*Choices made under the standing authorization:* (1) original files are not kept: R-D06 (attachment contract) is still open and keeping them needs a storage volume in the deployment, which this authorization does not cover; the card says so and points to the source; (2) "retrieved" is met by a GPX of WanderGrid's own copy (resampled streams with time, height and heart rate, else the simplified track), labelled as not the original; (3) trips are offered when the workout's day (its own zone, else the trip's zone, else UTC) falls within a trip the member takes part in; archived trips are not offered; overlapping trips are all offered and the member picks; (4) places are offered when the route passes within 150 m of that day's place-linked items; ticking them stores the place ids on the link and records no visit; (5) a planned route covering at least 60% is offered as "followed" and uses WG-12's existing `activityId` link (one source of truth); (6) the link is the only user-edited field, and it is kept by re-imports (which never overwrite), merges and source removal; (7) the trip page does not list linked workouts yet.
+
+**Build (2026-12-08):** `types.ts` (`ActivityTripLink`), `backend_files/records.js` (validator), `backend_files/activityMatch.js` and `utils/activityMerge.ts` (link kept on promotion), `utils/activityTrip.ts`, `components/new/activities/ActivityTrip.tsx`, `components/new/activities/ActivityDetail.tsx`.
+
+**Checks:** see the execution log entry "WG-21 — planned, built, IN_REVIEW".
+
+**Acceptance status:** existing imports work unchanged; a recorded workout during a trip is offered on its card and the member links it to the trip and day, with the places the route passed that they tick, and marks the planned route it followed; nothing becomes a visit; the link survives re-imports, merges with other sources and removing a source; WanderGrid's copy of the route downloads as GPX. Not done: original-file preservation and download (waits for R-D06 / C-06 and a storage volume), a list of linked workouts on the trip page, archive-safety and file-limit tests beyond the existing import tests (no new parser or archive code was added).
 
 #### WG-22 — Automatic daily recaps (M04)
 
@@ -896,12 +976,28 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** deterministic `utils/achievements.ts` stamps, levels, dashboards and member passports.
 
-- [ ] Inventory existing achievement rules and avoid duplicates. Add approved new categories for regional coverage, heritage/UNESCO, nature/national parks, outdoor milestones, repeat visits and family travel.
-- [ ] Define eligibility, source evidence, thresholds and denominator for each stamp. Preserve meaningful distinction between planned and actual; support member/family aggregation only with correct participation data.
-- [ ] Recompute from underlying records after edits/deletion; avoid permanent inaccurate awards or double counting. Keep sustainability achievements grounded in measurable behavior, not invented emissions.
-- [ ] Integrate with existing achievements view, dashboard and passport, test boundary cases, old records, optional module disabled and cross-member privacy.
+- [~] Inventory existing achievement rules and avoid duplicates. Add approved new categories for regional coverage, heritage/UNESCO, nature/national parks, outdoor milestones, repeat visits and family travel.
+- [x] Define eligibility, source evidence, thresholds and denominator for each stamp. Preserve meaningful distinction between planned and actual; support member/family aggregation only with correct participation data.
+- [x] Recompute from underlying records after edits/deletion; avoid permanent inaccurate awards or double counting. Keep sustainability achievements grounded in measurable behavior, not invented emissions.
+- [~] Integrate with existing achievements view, dashboard and passport, test boundary cases, old records, optional module disabled and cross-member privacy.
 
 **Acceptance:** New stamps appear consistently, reflect real evidence and can be recalculated deterministically; existing achievements continue to work.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC; re-scoped without WG-23 as recorded on 2026-12-08):**
+
+*What existed.* `utils/achievements.ts` builds 14 stamps (continents, countries, trips, nights, month streak, distance, longest flight, aircraft types, airlines, big hubs, rail km, sea crossings, equator crossings, polar places) from countries, trips, legs and flights, each with levels; nothing is stored, so every count is recomputed when the sheet opens. The Atlas shows them in the Achievements sheet (dock button) and the Passport tab; passport country stamps (`buildPassportStamps`) come from confirmed country visits. The dashboard does not show stamps. Places carry a category (`nature` among them) but no heritage or protected-area designation.
+
+*Design (D-33).* `buildEvidenceStamps` in the same module, counted from the member's own WG-04 visits, their trips that name another traveller, and (only when Moves is on for them) their own workouts; the existing `useAchievements` hook loads those and the sheet shows what each new stamp is counted from.
+
+*Choices made under the standing authorization:* (1) regional coverage is out (WG-23 skipped); (2) heritage/UNESCO is not built: no place carries a heritage designation and inferring one from names or pack text would invent evidence; it needs a designation field (for example from Wikidata P1435 at capture) first; (3) "nature" counts places the member went to that are marked Nature, not national parks specifically (no protected-area data); (4) new stamps count actual evidence only: visits marked "went" up to today (skipped, cancelled and future ones never count), places resolved through merges so one place counts once, a return is the same place on another date; (5) "travelling together" counts past, not cancelled trips whose participants list names the member and another traveller, or a travelling (not payer-only) companion; trips that name no participants are not counted (no participation data); (6) workout stamps (km hiked or walked, metres climbed) use only the member's own activities, and are left out when Moves is off for the workspace or hidden by the member; (7) when visits or workouts cannot be read the stamps from them are left out, not shown as zero; (8) no sustainability stamp (no measured behaviour to count); (9) the existing 14 stamps are unchanged.
+
+**Build (2026-12-08):** `utils/achievements.ts` (`buildEvidenceStamps`, `basis`), `hooks/useAchievements.ts`, `components/new/atlas/AchievementsSheet.tsx`.
+
+**Checks:** see the execution log entry "WG-24 — planned, built, IN_REVIEW".
+
+**Acceptance status:** six new stamps (Been there, Into the wild, Old favourites, Better together, Trail miles, Summit seeker) appear in the Achievements sheet and the Passport tab beside the existing ones, say what they are counted from, and are recounted from the records each time (deleting a visit lowers them); existing stamps are unchanged. Not done: heritage/UNESCO and national-park stamps (no designation data), regional coverage (WG-23 skipped), stamps on the dashboard, and family aggregation across members (each member sees their own; visits and workouts are owner-only).
 
 ### Phase 8 — Publishing, portability & optional intelligence
 
@@ -1300,6 +1396,67 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Limitations: Open-Meteo and the routers are not reachable from the build container, so real elevation and path following were only seen through test doubles
 - Review/PR/commit references: branch `feat/wg-12-hike-planner`
 - Next action: merge once CI is green; then WG-14
+
+### 2026-12-08 — WG-12 merged; WG-14 — planned, built, IN_REVIEW
+- WG-12: CI green on PR #190 (test, backend-postgres, e2e, build-and-push); squash-merged as `46de681` under the standing authorization
+- WG-14 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-28; UI decision 372; six choices listed in §7 WG-14
+- Completed checklist items: WG-14 item 2; items 1, 3, 4 and 5 partly (see §7)
+- Migration: none (answers are WG-04 visits; the device copy is localStorage)
+- Tests and actual results: vitest new `tests/unit/liveDay.test.ts` (6: trip-local date across the date line and without a zone, no confirmation by the clock, skipped and visited answers, items without a place, fixed vs flexible, cancelled legs, other travellers' legs, overnight leg arrival, next action skipping plans, tickets and transfers, several trips under way, cancelled trips); e2e new `golden/live-today.spec.ts` (desktop + mobile: dashboard "Open today" at a Tokyo morning from a Brussels evening, Not confirmed, Fixed · Booked, tickets, Went writes a visit with the trip zone and leaves the paid activity unchanged, Change answer, Skipped); `golden/live-travel.spec.ts` (offline) still passes. Local full runs: tsc clean, lint:tokens clean, vitest 1172/1172, e2e 122/122 (backend unchanged)
+- Limitations: no ticket files (C-06); answering needs a connection
+- Review/PR/commit references: branch `feat/wg-14-live-trip`
+- Next action: merge once CI is green; then WG-15 (offline packs)
+
+### 2026-12-08 — WG-14 merged; WG-15 — planned, built, IN_REVIEW
+- WG-14: CI green on PR #191 (test, backend-postgres, e2e, build-and-push); squash-merged as `f6f0665` under the standing authorization
+- WG-15 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-29; UI decision 373; six choices listed in §7 WG-15
+- Completed checklist items: WG-15 items 1, 3 and 4; items 2, 5 and 6 partly (see §7)
+- Migration: device-side only (v2 localStorage copies become v3 on first read); no server change
+- Tests and actual results: vitest new `tests/unit/offlineBundle.test.ts` (10: checksum and tamper detection, v2 migration, map completeness and staleness, sizes, date-line box, places and answers kept, failures recorded, damaged copy listed and never opened, a refresh that does not fit leaves the good copy, sign-out purge per account, readiness); existing `offlinePack.test.ts` (account isolation, workspaces, delayed tile download) unchanged and passing; e2e new `golden/offline-bundle.spec.ts` (desktop + mobile: save writes v3 with place and answer, v2 copy migrated, readiness check, policy text; desktop: sign-out removes every copy); `live-travel.spec.ts` (service worker offline) passing. Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, e2e 124/124 (backend unchanged)
+- Review/PR/commit references: branch `feat/wg-15-offline-bundles`
+- Next action: merge once CI is green; then WG-18 (travel journal)
+
+### 2026-12-08 — WG-15 merged; WG-18 — planned, built, IN_REVIEW
+- WG-15: CI green on PR #193 (test, backend-postgres, e2e); squash-merged as `4a8103f` under the standing authorization
+- WG-18 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-30; UI decision 374; seven choices listed in §7 WG-18
+- Completed checklist items: WG-18 item 1; items 2, 3 and 4 partly (see §7)
+- Migration: new table `journal_entries` (additive, `CREATE TABLE IF NOT EXISTS`); no change to existing tables
+- Tests and actual results: backend new `test/journalCore.test.js` (validation incl. empty entries, moods, highlight and link limits, media references, dangerous keys; ordering, grouping, Markdown export with escaping and unknown places left out) and `test/api/journal.test.js` (owner-only for fellow traveller and admin, public trip link never carries an entry, edit and delete, validation, backup); e2e new `golden/journal.spec.ts` (desktop + mobile: quick entry from Travel mode on the trip-local day, mood, highlights, linked visited place, edit, Markdown export file, fellow traveller sees nothing). Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, backend 548/548 (pg-mem), e2e 126/126
+- Review/PR/commit references: branch `feat/wg-18-journal`
+- Next action: merge once CI is green; then WG-20 (Dawarich integration)
+
+### 2026-12-08 — WG-18 merged; WG-20 — planned, built, IN_REVIEW
+- WG-18: CI green on PR #195 (test, backend-postgres, e2e); squash-merged as `9a862c4` under the standing authorization
+- WG-20 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-31; UI decision 375; eight choices listed in §7 WG-20
+- Completed checklist items: WG-20 items 2, 3 and 4; items 1 and 5 partly (see §7)
+- Migration: new table `location_tracks` (additive, `CREATE TABLE IF NOT EXISTS`); no change to existing tables
+- Tests and actual results: backend new `test/locationCore.test.js` (parsing of numbers, strings, WKT and milliseconds; duplicates, poor fixes, spikes and hidden areas dropped and counted; gaps and flights split the line and stay out of the distance; stops, suggestions on the trip-local day, rejected stops never suggested; hidden areas typed as lines) and `test/api/dawarich.test.js` (admin allow-list, file and other hosts refused, wrong key refused, key never returned or put in an address; sync window and masking, per-member separation, reject, delete, disconnect removes tracks); e2e new `golden/recorded-route.spec.ts` (desktop + mobile, against a made-up Dawarich server on the test machine: admin allows the host while connecting, read the route, summary counts, confirm one suggestion as a visit, turn one down, key not returned, delete). Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, backend 555/555 (pg-mem), e2e 128/128
+- Review/PR/commit references: branch `feat/wg-20-dawarich`
+- Next action: merge once CI is green; then WG-21 (activity import enhancements)
+
+### 2026-12-08 — WG-20 merged; WG-21 — planned, built, IN_REVIEW
+- WG-20: CI green on PR #196 (test, backend-postgres, e2e); squash-merged as `a749ca4` under the standing authorization
+- WG-21 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-32; UI decision 376; seven choices listed in §7 WG-21; R-D06 stays OPEN (original files not kept)
+- Completed checklist items: WG-21 items 2 and 3; items 4 and 5 partly; item 1 not started (R-D06)
+- Migration: none; `trip` is a new optional field on activity records
+- Tests and actual results: vitest new `tests/unit/activityTrip.test.ts` (workout day by zone, trips offered incl. overlapping and not others' or archived, places along the route, link limits, planned routes followed and not ones linked elsewhere, GPX with and without streams, escaping); `activityMerge.test.ts` (link kept through merge and source removal, app and server copies); `activityImport.test.ts` (re-import of a linked workout adds streams and keeps the link); backend `test/api/activities.test.js` (link validation, kept in the summary list, moves to the remaining source on removal); e2e new `golden/workout-trip.spec.ts` (desktop + mobile: offer, link with a place, no visit created, planned route marked as followed, GPX download name). Local full runs: tsc clean, lint:tokens clean, vitest 1192/1192, backend 556/556 (pg-mem), e2e 130/130
+- Review/PR/commit references: branch `feat/wg-21-activity-trips`
+- Next action: merge once CI is green; then WG-24 (achievements, re-scoped without WG-23)
+
+### 2026-12-08 — WG-21 merged; WG-24 — planned, built, IN_REVIEW
+- WG-21: CI green on PR #197 (test, backend-postgres, e2e); squash-merged as `0f8d488` under the standing authorization
+- WG-24 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC), re-scoped without WG-23
+- Decisions: D-33; UI decision 377; nine choices listed in §7 WG-24
+- Completed checklist items: WG-24 items 2 and 3; items 1 and 4 partly (see §7)
+- Migration: none (stamps are computed, nothing is stored)
+- Tests and actual results: vitest new `tests/unit/achievementsEvidence.test.ts` (places once each through merges; skipped, cancelled and future visits left out; same-day repeats are not returns; recount after a deleted visit; travelling together with members or companions, payer-only, unknown participants, cancelled and future trips; workouts only when Moves is on and only the member's own; existing 14 stamp ids unchanged); `achievements.test.ts` and `atlas20Phase5.test.ts` unchanged and passing; e2e new `golden/achievements-evidence.spec.ts` (desktop + mobile: nature visit and hike shown with what they count from; deleting the visit takes the stamp down). Local full runs: tsc clean, lint:tokens clean, vitest 1197/1197, e2e 132/132 (backend unchanged)
+- Review/PR/commit references: branch `feat/wg-24-achievements`
+- Next action: merge once CI is green; every remaining non-skipped package is then IN_REVIEW and waits for the user's sign-off
 
 ### Entry template (copy for each transition or material checkpoint)
 

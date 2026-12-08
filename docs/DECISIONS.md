@@ -12,6 +12,89 @@ _Nothing open._
 
 ## Decided
 
+### D-33 New achievement stamps count only actual evidence the member owns
+- **Context:** WG-24 (M08), re-scoped without WG-23. New stamps were asked for heritage, nature, outdoor milestones,
+  repeat visits and family travel; they must reflect real evidence and recount deterministically.
+- **Options:** A) count planned trip items as well; B) count confirmed visits, trips that name the member with
+  another traveller, and the member's own workouts; C) store awarded stamps.
+- **Decision (2026-12-08, under the owner's standing authorization):** B, computed each time like the existing
+  stamps (nothing stored). Been there, Into the wild (places marked Nature), Old favourites (same place, another
+  date) count the member's "went" visits up to today, through place merges; Better together counts past trips
+  naming the member and another traveller or a travelling companion; Trail miles and Summit seeker count the
+  member's own workouts only when Moves is on for them. Each says what it is counted from. Heritage/UNESCO and
+  national parks wait for a designation field; no sustainability stamp.
+
+### D-32 A recorded workout links to a trip by the member's choice; original files wait for the attachment contract
+- **Context:** WG-21 (M05). Workouts recorded on a trip should be tied to it (day, places, the planned route) and
+  their route retrievable, without fabricating visits and without losing the link when sources are re-imported,
+  merged or removed. Keeping original files needs the attachment contract (R-D06), still open.
+- **Options:** A) automatic linking by date; B) suggestions the member confirms, stored as a `trip` field on the
+  activity; C) a separate link table.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. Trips whose dates hold the workout day are
+  offered, with that day's place-linked items the route passed within 150 m; the member picks the trip and any
+  places, stored as `{tripId, day, placeIds (max 20), linkedAt}`; no visit is written. A planned route covered at
+  least 60% is offered and linked through WG-12's existing `activityId`. The link is kept by re-imports (which never
+  overwrite), merges and source removal (app and server). The route downloads as a GPX of WanderGrid's own copy,
+  labelled as not the original. Original files are not kept until R-D06 is decided.
+
+### D-31 Dawarich history is read per member, on request, cleaned and kept owner-only
+- **Context:** WG-20 (M03). Members who record their own location with Dawarich want to compare where they went with
+  the plan and turn real stops into visits, without WanderGrid tracking anyone or exposing raw history.
+- **Options:** A) a background sync of all history; B) read on request for one trip's dates, keep a cleaned track and
+  its stops; C) only draw the history live, keep nothing.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. Each member connects their own instance
+  and key; the server talks only to hosts an admin allow-listed. A sync reads the trip's dates plus a day either side
+  (at most 60 pages of 1 000 points), drops poor fixes (over 150 m), repeats, spikes (over 250 km/h) and points in
+  the member's hidden areas, splits at gaps (30 min) and jumps (50 km), and keeps a thinned track (4 000 points),
+  stops (100 m / 10 min, adjustable) and counts in the owner-only table `location_tracks`, which is left out of
+  backups, exports and shares. Stops near the trip's items are suggestions only: "I was there" writes a WG-04 visit,
+  "Not there" hides the stop. Disconnecting deletes the key and every track. C would need the key in the browser.
+
+### D-30 The travel journal is a private table of daily entries that point at places and visits
+- **Context:** WG-18 (M01). Travellers want a daily memory linked to what they actually did, without exposing it
+  through trip sharing and without turning the journal into a second trip database. Trip notes are shared text.
+- **Options:** A) extend trip notes with per-day sections; B) an owner-only `journal_entries` table (like visits and
+  planned routes) that references the trip, its day, places, items and visits; C) store entries inside the trip.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. An entry has a trip, a trip-local day and
+  zone, optional title, body (20 000 characters), mood (great, good, okay, tired, rough), up to five highlights,
+  place, visit and trip item ids, and media references (`{kind, ref, caption}`, no upload). Owner-only for reading
+  and writing, admins and fellow travellers included; the public trip link serves the trip snapshot only. Trip notes
+  are untouched. The trip page has a Journal tab (day timeline, entry sheet, Markdown export); Travel mode opens a
+  new entry for the day. Backups carry the table and restore it with trips. Sharing, media files (C-06) and
+  offline writing (WG-16, skipped) are left out.
+
+### D-29 Offline trips are versioned, checksummed bundles in per-trip localStorage records
+- **Context:** WG-15 (L02). Saved trips were bare snapshots: no format version, no integrity check, no places or
+  answers, no record of what the map covered, and nothing removed on sign-out.
+- **Options:** A) move to IndexedDB now; B) keep one localStorage record per trip and account (one `setItem` is
+  atomic, reads are synchronous for the offline first paint) and make it a versioned bundle; C) the service worker
+  cache for everything.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. Format 3 holds the trip, its places (linked
+  from its items, plus the member's saved places in its area), the member's answers for the trip, the map coverage
+  (box, zooms, tiles wanted and kept, tile template) and what could not be fetched, with an FNV-1a checksum over the
+  content. Format 2 copies migrate on first read; a copy that fails its checksum is listed as damaged and never
+  opened. Each save step writes the whole bundle at once and only for the same save and account, so a failed or
+  interrupted refresh leaves the previous copy; "Finish map" resumes tiles. "Check offline" reads the copy back and
+  looks its tiles up in the service worker's `openfreemap-tiles` cache. The first save asks for persistent storage;
+  the sheet shows the answer, usage and quota. Explicit sign-out removes the account's bundles and Travel mode
+  answers (an expired session keeps them for the same account). IndexedDB comes with ticket files (C-06).
+
+### D-28 Live trip mode is Travel mode on the trip-local day, with answers as WG-04 visits
+- **Context:** WG-14 (L01, L05). Travellers need today's items, the next commitment and their tickets fast, and a way
+  to say what they did without the clock deciding for them or the trip's bookings changing.
+- **Options:** A) a new Today page with its own day state stored on the trip; B) extend Travel mode and record
+  answers as WG-04 visits (owner-only, linked to the trip item and its place); C) mark items done inside the trip.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. `utils/liveDay.ts` works out "today" in the
+  trip's zone (the stay over that night, else the stop covering the date, else the device's date), the state of each
+  item for the member (Coming up, Not confirmed once its time has passed, Went, Skipped, Cancelled for a cancelled or
+  refunded leg, No time set) and why it is fixed (C-03 `fixedReason`) or that it is flexible. Nothing is confirmed by
+  the clock. Went and Skipped create a visit (`source: 'trip'`, the trip zone as `timezone`) for activities and stays
+  linked to a place; "Change answer" deletes it. The trip itself is never written. Tickets are read from the trip's
+  own legs, stays and booked activities (no second booking store). The dashboard lists the member's trips under way
+  with "Open today". `services/liveVisits.ts` keeps a per-account device copy of the trip's answers so they read
+  offline; it is the interface WG-15's bundle takes over. Answering needs a connection. Ticket files wait for the
+  attachment contract (C-06).
+
 ### D-27 Planned hikes are their own owner-only records, with elevation from the file or Open-Meteo on request
 - **Context:** WG-12 (T05). A hike plan needs a route, honest figures (distance, climb, time, difficulty) and links to
   a trip day and to the workout that later followed it, without becoming a recorded activity.

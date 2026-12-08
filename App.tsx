@@ -1,6 +1,7 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { LiveTravel } from './views/new/LiveTravel';
+import { purgeOffline } from './services/offlinePack';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { User } from './types';
 import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
@@ -225,6 +226,8 @@ export default function App() {
   // Explicit sign-out returns to the Dashboard; an expired/invalid session keeps the current URL so
   // signing in again lands on the page the user was trying to open.
   const handleLogout = (options?: { keepLocation?: boolean }) => {
+      // Signing out removes this account's offline copies (WG-15); an expired session keeps them for the same member.
+      if (!options?.keepLocation && currentUser?.id) purgeOffline(currentUser.id);
       void dataService.logout(); // reads the token synchronously before it is cleared below
       setCurrentUser(null);
       setIsAuthReady(true);

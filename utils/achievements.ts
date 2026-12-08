@@ -1,4 +1,7 @@
-import type { Transport, Trip, VisitedItem } from '../types';
+import type { SportActivitySummary, Transport, Trip, VisitedItem } from '../types';
+import type { PlaceRecord } from '../backend_files/places/placeCore.mjs';
+import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
+import { sportGroup } from './activityStats';
 import { canonicalCountryName, normalizeCountryCode } from '../services/countryRegistry';
 import type { ClassifiedEvidence } from './atlasVisitEngine';
 import { getCoordinatesSync } from '../services/geocoding';
@@ -12,7 +15,8 @@ import { isFlightLeg } from './legMode';
  * log changes. A stamp has a value, the targets for its levels, and how far the next level is. Pure.
  */
 
-export type StampIcon = 'continents' | 'countries' | 'aircraft' | 'airlines' | 'hubs' | 'streak' | 'distance' | 'longest' | 'rail' | 'sea' | 'equator' | 'polar' | 'trips' | 'nights';
+export type StampIcon = 'continents' | 'countries' | 'aircraft' | 'airlines' | 'hubs' | 'streak' | 'distance' | 'longest' | 'rail' | 'sea' | 'equator' | 'polar' | 'trips' | 'nights'
+    | 'places' | 'nature' | 'repeat' | 'together' | 'hiking' | 'climb';
 export type StampAccent = 'green' | 'navy' | 'plum' | 'rust' | 'sea' | 'ochre';
 
 export interface Stamp {
@@ -33,6 +37,8 @@ export interface Stamp {
     next: number | null;
     /** How far along the way to the next level, 0 to 1 (1 at the top). */
     progress: number;
+    /** What it is counted from, when that is not the trips and flights (WG-24): "visits you confirmed". */
+    basis?: string;
 }
 
 export interface AchievementInput {
@@ -93,7 +99,7 @@ export const polarPlaces = (legs: Leg[]): number => {
 
 const ONE: Record<string, string> = {
     continents: 'continent', countries: 'country', trips: 'trip', nights: 'night', months: 'month', 'aircraft types': 'aircraft type',
-    airlines: 'airline', hubs: 'hub', crossings: 'crossing', places: 'place',
+    airlines: 'airline', hubs: 'hub', crossings: 'crossing', places: 'place', 'nature places': 'nature place', 'trips together': 'trip together',
 };
 /** The unit for a count of one ("1 crossing", "1 country"); units like "km" stay as they are. */
 export const singular = (unit: string): string => ONE[unit] ?? unit;
@@ -144,6 +150,64 @@ export const buildStamps = ({ today, countries, continentOf, trips, legs, flight
         stamp({ id: 'equator', title: 'Line crosser', counts: 'times you crossed the equator', icon: 'equator', accent: 'rust', unit: 'crossings', value: equatorCrossings(legs), tiers: [1, 5, 15] }),
         stamp({ id: 'polar', title: 'Polar explorer', counts: 'places within a polar circle', icon: 'polar', accent: 'navy', unit: 'places', value: polarPlaces(legs), tiers: [1, 3, 6] }),
     ];
+};
+
+/**
+ * WG-24 (D-33): stamps counted from what actually happened rather than from plans: the member's own confirmed visits
+ * (WG-04), their trips with other travellers named on them, and their own recorded workouts (only when Moves is on).
+ */
+export interface EvidenceInput {
+    today: string;
+    memberId: string | null | undefined;
+    /** The member's own visits (owner-only records). */
+    visits: VisitRecord[];
+    /** The shared places, to resolve merged ones and read categories. */
+    places: PlaceRecord[];
+    trips: Trip[];
+    /** The member's activities; others' shared ones are left out here. Null when Moves is off. */
+    activities: SportActivitySummary[] | null;
+}
+
+export const VISITS_BASIS = 'visits you confirmed';
+
+/** Place ids each visit counts for, after merges; visits marked as skipped or cancelled, and future ones, are left out. */
+const wentTo = (visits: VisitRecord[], places: PlaceRecord[], today: string): Array<{ place: PlaceRecord | null; placeId: string; date: string }> => {
+    const byId = new Map(places.map(p => [p.id, p]));
+    const resolve = (id: string) => {
+        let p = byId.get(id) || null;
+        for (let hops = 0; p?.mergedInto && hops < 10; hops++) p = byId.get(p.mergedInto) || p;
+        return p;
+    };
+    return visits
+        .filter(v => v.outcome === 'visited' && v.date && v.date.slice(0, 10) <= today)
+        .map(v => { const place = resolve(v.placeId); return { place, placeId: place?.id || v.placeId, date: v.date }; });
+};
+
+export const buildEvidenceStamps = ({ today, memberId, visits, places, trips, activities }: EvidenceInput): Stamp[] => {
+    const went = wentTo(visits, places, today);
+    const distinct = new Set(went.map(w => w.placeId));
+    const nature = new Set(went.filter(w => w.place?.category === 'nature').map(w => w.placeId));
+    const days = new Map<string, Set<string>>();
+    for (const w of went) days.set(w.placeId, (days.get(w.placeId) || new Set()).add(w.date));
+    const repeat = [...days.values()].filter(d => d.size >= 2).length;
+    const together = realTrips(trips).filter(t => t.startDate <= today && memberId && Array.isArray(t.participants) && t.participants.includes(memberId)
+        && (t.participants.length >= 2 || (t.companions || []).some(c => !c.isPayerOnly))).length;
+    const out = [
+        stamp({ id: 'places', title: 'Been there', counts: 'places you went to', icon: 'places', accent: 'green', unit: 'places', value: distinct.size, tiers: [10, 25, 50, 100, 250], basis: VISITS_BASIS }),
+        stamp({ id: 'nature', title: 'Into the wild', counts: 'nature places you went to', icon: 'nature', accent: 'green', unit: 'nature places', value: nature.size, tiers: [1, 5, 15, 40], basis: `${VISITS_BASIS} at places marked Nature` }),
+        stamp({ id: 'repeat', title: 'Old favourites', counts: 'places you went back to on another day', icon: 'repeat', accent: 'plum', unit: 'places', value: repeat, tiers: [1, 3, 10, 25], basis: VISITS_BASIS }),
+        stamp({ id: 'together', title: 'Better together', counts: 'trips you took with someone else on the trip', icon: 'together', accent: 'ochre', unit: 'trips together', value: together, tiers: [1, 5, 10, 25], basis: 'trips that name you and another traveller' }),
+    ];
+    if (activities) {
+        const mine = activities.filter(a => !a.ownerId || a.ownerId === memberId);
+        const hikeKm = mine.filter(a => sportGroup(a.sport) === 'hike').reduce((n, a) => n + (a.distanceM || 0), 0) / 1000;
+        const climb = mine.reduce((n, a) => n + (a.elevationGainM || 0), 0);
+        out.push(
+            stamp({ id: 'hiking', title: 'Trail miles', counts: 'kilometres hiked or walked', icon: 'hiking', accent: 'green', unit: 'km', value: Math.round(hikeKm), tiers: [50, 200, 500, 1000], basis: 'your recorded workouts' }),
+            stamp({ id: 'climb', title: 'Summit seeker', counts: 'metres climbed (8,849 is Everest from sea level)', icon: 'climb', accent: 'rust', unit: 'm climbed', value: Math.round(climb), tiers: [1000, 8849, 25000, 100000], basis: 'your recorded workouts' }),
+        );
+    }
+    return out;
 };
 
 export interface StampTotals { earned: number; possible: number; stampsWithLevel: number }

@@ -63,8 +63,10 @@ const placeCoreLoading = import('./places/placeCore.mjs').then((m) => { placeCor
 let visitCore = null;
 let collectionCore = null;
 let plannedRouteCore = null;
+let journalCore = null;
 const visitCoreLoading = Promise.all([
   import('./outdoor/plannedRouteCore.mjs').then((m) => { plannedRouteCore = m; }),
+  import('./journal/journalCore.mjs').then((m) => { journalCore = m; }),
   import('./places/visitCore.mjs').then((m) => { visitCore = m; }),
   import('./places/collectionCore.mjs').then((m) => { collectionCore = m; }),
 ]);
@@ -218,6 +220,15 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           }
           const sourcesProblem = activitySourcesProblem(r);
           if (sourcesProblem) return sourcesProblem;
+          // WG-21 (D-32): the member's link to a trip; places are place ids they chose (at most 20).
+          if (r.trip !== undefined && r.trip !== null) {
+              const t = r.trip;
+              if (typeof t !== 'object' || Array.isArray(t) || typeof t.tripId !== 'string' || !t.tripId || t.tripId.length > 200) return 'trip must have a tripId';
+              if (typeof t.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(t.day)) return 'trip.day must be a YYYY-MM-DD date';
+              if (t.placeIds !== undefined && (!Array.isArray(t.placeIds) || t.placeIds.length > 20 || !t.placeIds.every(id => typeof id === 'string' && id && id.length <= 200))) return 'trip.placeIds must be a list of place ids (max 20)';
+              if (typeof t.linkedAt !== 'string' || !ISO_DATE_TIME.test(t.linkedAt)) return 'trip.linkedAt must be an ISO date-time';
+              if (Object.keys(t).some(k => !['tripId', 'day', 'placeIds', 'linkedAt'].includes(k))) return 'trip has an unknown field';
+          }
           if (r.shared !== undefined && r.shared !== null && typeof r.shared !== 'boolean') return 'shared must be true or false';
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
@@ -259,6 +270,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       collections: (r) => (collectionCore ? collectionCore.collectionProblem(r) : 'the server is still starting'),
       // A member's own planned routes (WG-12, outdoor/plannedRouteCore.mjs).
       planned_routes: (r) => (plannedRouteCore ? plannedRouteCore.plannedRouteProblem(r) : 'the server is still starting'),
+      // A member's own journal entries (WG-18, journal/journalCore.mjs).
+      journal_entries: (r) => (journalCore ? journalCore.journalProblem(r) : 'the server is still starting'),
       users: (r) => {
           if (!isStringOrMissing(r.name, 200)) return 'name must be text (max 200 characters)';
           if (r.email !== undefined && r.email !== null && (typeof r.email !== 'string' || (r.email && !EMAIL_PATTERN.test(r.email.trim())))) return 'email is not valid';
@@ -381,6 +394,8 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
   OWNERSHIP.collections = OWNERSHIP.studio_drafts;
   // Planned routes (WG-12) are personal like recorded activities.
   OWNERSHIP.planned_routes = OWNERSHIP.studio_drafts;
+  // Journal entries (WG-18) are private: never shown through trip sharing.
+  OWNERSHIP.journal_entries = OWNERSHIP.studio_drafts;
   // A list view needs the summary, not every track and cell list (an activity can be over a megabyte).
   const activitySummary = (rec) => {
       const { track, cells, streams, ...rest } = rec;
@@ -495,7 +510,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         conditions.push(`((data->>'ownerId') = $${params.length} OR (data->>'shared') = 'true')`);
       }
 
-      if (table === 'studio_drafts' || table === 'saved_places' || table === 'visits' || table === 'collections' || table === 'planned_routes') {
+      if (table === 'studio_drafts' || table === 'saved_places' || table === 'visits' || table === 'collections' || table === 'planned_routes' || table === 'journal_entries') {
         params.push(req.user ? req.user.id : '');
         conditions.push(`(data->>'ownerId') = $${params.length}`);
       }

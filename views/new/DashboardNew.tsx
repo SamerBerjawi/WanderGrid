@@ -24,6 +24,8 @@ import { balancesFor, leaveTitle, summarise } from '../../utils/calendarModel';
 import { useLeaveRules } from '../../hooks/useLeaveRules';
 import { useLeaveEntries } from '../../hooks/useLeaveEntries';
 import { cn } from '../../utils/cn';
+import { tripsUnderWay } from '../../utils/liveDay';
+import { PATHS } from '../../utils/routes';
 
 /**
  * DashboardNew (UI_UX_DESIGN_REFERENCE.md §5.0, §5.2 rows 2 and 14): the redesigned dashboard at
@@ -133,6 +135,8 @@ const WidgetIcon: React.FC<{ icon: Icon }> = ({ icon: IconC }) => <IconC size={1
 
 export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMemberClick }) => {
     const data = useDashboardData();
+    // Trips the member is on today (trip-local date): one tap to Travel mode (WG-14).
+    const underWay = useMemo(() => data.memberId ? tripsUnderWay(data.trips, new Date(), t => (t.participants || []).includes(data.memberId!)) : [], [data.trips, data.memberId]);
     const mobile = useIsMobile();
     const userId = sessionUserId();
     const [layout, setLayout] = useState<WidgetLayoutItem[]>(() => readLayout(userId));
@@ -269,6 +273,19 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
                             {data.error}
                         </RpEmpty>
                     </div>
+                ) : null}
+
+                {underWay.length ? (
+                    <section aria-label="Trips under way" className="flex flex-col gap-2">
+                        {underWay.map(({ trip, day }) => (
+                            <div key={trip.id} className="flex flex-wrap items-center justify-between gap-3 rounded-rp-card bg-rp-green p-4 text-rp-paper rp-shadow-rest sm:px-6">
+                                <p className="min-w-0"><span className="block text-sm opacity-80">Day {day} of your trip</span><span className="text-lg font-medium">{trip.name}</span></p>
+                                <button type="button" onClick={() => openPage(PATHS.travel(trip.id))} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-paper px-5 text-sm font-medium text-rp-green outline-none focus-visible:ring-2 focus-visible:ring-rp-paper focus-visible:ring-offset-2 focus-visible:ring-offset-rp-green">
+                                    Open today<span className="sr-only"> for {trip.name}</span>
+                                </button>
+                            </div>
+                        ))}
+                    </section>
                 ) : null}
 
                 <div className="grid grid-cols-3 items-start gap-3 px-1 lg:gap-6">
