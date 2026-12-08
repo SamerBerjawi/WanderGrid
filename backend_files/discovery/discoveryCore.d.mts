@@ -2,7 +2,7 @@ import type { PlaceCategory, PlaceRef } from '../places/placeCore.mjs';
 
 export type DiscoverySourceId = 'library' | 'packs' | 'osm' | 'wikipedia';
 export type DiscoveryTier = 'iconic' | 'highlight' | 'hidden-gem' | 'standard';
-export type DiscoveryStatus = 'ok' | 'skipped' | 'quota' | 'timeout' | 'error';
+export type DiscoveryStatus = 'ok' | 'skipped' | 'quota' | 'timeout' | 'error' | 'resting';
 
 export interface DiscoverySource {
     id: DiscoverySourceId; name: string; live: boolean; license: string | null; credit: string | null; url: string | null;
@@ -19,7 +19,13 @@ export declare const OVERPASS_URLS: readonly string[];
 export interface DiscoveryPoi {
     source: DiscoverySourceId; sourceId: string; name: string; lat: number; lon: number; category: PlaceCategory | null;
     wikidata: string | null; tier?: DiscoveryTier | null; refs?: PlaceRef[]; facts: DiscoveryFacts; url: string | null;
+    /** OpenStreetMap results: what the mappers recorded (WG-29 PR 5). */
+    notability?: OsmNotability;
 }
+export type OsmSignal = 'wikidata' | 'wikipedia' | 'website' | 'hours' | 'image';
+export interface OsmNotability { points: number; signals: OsmSignal[] }
+export declare const OSM_NOTABILITY: Readonly<Record<OsmSignal | 'cap', number>>;
+export declare function osmNotability(tags?: Record<string, string>): OsmNotability;
 /** Facts as their source gives them; absent means unknown. */
 export interface DiscoveryFacts { summary?: string; minutes?: number; hiddenGemReason?: string; osmTag?: string; openingHours?: string; wheelchair?: string }
 

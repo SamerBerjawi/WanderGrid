@@ -69,6 +69,26 @@ const osmCategory = (tags) => {
     return null;
 };
 
+/**
+ * How much OpenStreetMap mappers say about a place (WG-29 PR 5, after AdventureLog's OSM score): a link to Wikidata or
+ * Wikipedia, a website, opening hours, a photo. Points are capped so an editor's pack rating still counts for more.
+ */
+export const OSM_NOTABILITY = Object.freeze({ wikidata: 8, wikipedia: 6, website: 4, hours: 3, image: 3, cap: 18 });
+const NOTABILITY_WORDS = { wikidata: 'a Wikidata link', wikipedia: 'a Wikipedia link', website: 'a website', hours: 'opening hours', image: 'a photo' };
+
+export function osmNotability(tags = {}) {
+    const signals = [];
+    if (WIKIDATA.test(tags.wikidata || '')) signals.push('wikidata');
+    if (typeof tags.wikipedia === 'string' && /^[a-z-]{2,12}:.+/.test(tags.wikipedia)) signals.push('wikipedia');
+    if (tags.website || tags['contact:website'] || tags.url) signals.push('website');
+    if (tags.opening_hours) signals.push('hours');
+    if (tags.image || tags.wikimedia_commons) signals.push('image');
+    const points = Math.min(OSM_NOTABILITY.cap, signals.reduce((n, s) => n + OSM_NOTABILITY[s], 0));
+    return { points, signals };
+}
+
+const listWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+
 /** Overpass JSON into results. Unnamed, unpositioned or untagged elements are dropped. */
 export function readOverpassPois(body, lang = 'en') {
     const out = [];
@@ -85,6 +105,7 @@ export function readOverpassPois(body, lang = 'en') {
             wikidata: WIKIDATA.test(tags.wikidata || '') ? tags.wikidata : null,
             facts: { osmTag: cat.kind, ...(tags.opening_hours ? { openingHours: String(tags.opening_hours).slice(0, 200) } : {}), ...(tags.wheelchair ? { wheelchair: String(tags.wheelchair) } : {}) },
             url: `https://www.openstreetmap.org/${sourceId}`,
+            notability: osmNotability(tags),
         });
     }
     return out;
@@ -203,6 +224,9 @@ export function mergeDiscovery(lists, { lat, lon, saved = new Set(), categories 
         const distinct = new Set(sources.map(s => s.source)).size;
         if (distinct > 1) { score += 5 * (distinct - 1); why.push(`Found by ${distinct} sources`); }
         if (sources.some(s => s.source === 'wikipedia')) { score += 5; why.push('Has a Wikipedia article'); }
+        const osmPoi = bySource('osm');
+        const notable = osmPoi?.notability;
+        if (notable?.points) { score += notable.points; why.push(`OpenStreetMap has ${listWords(notable.signals.map(x => NOTABILITY_WORDS[x]))}`); }
         score -= Math.min(20, distanceM / 250);
         why.push(`${metres(distanceM)} ${distanceWords}`);
         return {

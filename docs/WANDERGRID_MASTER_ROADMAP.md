@@ -607,7 +607,7 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 - [x] PR 2: selection rules (`packRulesCore.mjs`: destinations from Wikivoyage "Cities"/"Other destinations" or Wikidata population, places from Wikivoyage See/Do listings with Wikidata ids plus nearby Wikidata items, ranked by language links and OSM notability; categories, durations, nights, priority, day trips by fixed tables) and source fetchers (`packSources.js`) tested on made-up recorded answers.
 - [x] PR 3: build job (one at a time, progress, cancel, Open-Meteo spaced), admin-only `studio_pack_drafts` table (in backups), draft API (build, read, edit overlay, rebuild, publish through the existing installer, delete).
 - [x] PR 4: admin screens: Build a pack (country or Wikivoyage region), review with map (switch off, add by Wikidata id, edit nights/durations/priority/summary, add a season window), publish, rebuild with a list of changes; "Estimated by rule" labels.
-- [ ] PR 5: Discover ranking with an OSM notability score (Wikidata/Wikipedia link, website, hours, photos, distance) and a 2-minute cooldown for a failing Overpass mirror.
+- [x] PR 5: Discover ranking with an OSM notability score (Wikidata/Wikipedia link, website, hours, photos, distance) and a 2-minute cooldown for a failing Overpass mirror.
 
 **Acceptance:** an admin builds, reviews and publishes a pack for a country or a multi-country region without files or the command line; every pick and estimate names its rule or source; facts no source gives (prices, crowds, festival dates) stay empty unless the admin adds them with a source; edits survive a rebuild; the bundled packs still rebuild byte-identical; tests use made-up data only.
 
@@ -1485,7 +1485,9 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - PR 3 (`feat/wg-29-pack-drafts`, contains PRs 1-2): `packDraftCore.mjs` (edits check and overlay, manifest and sources, versions, pack ids, build request) and `packDrafts.js` (build job with progress, cancel and restart recovery; one build at a time; draft review, edits, add a place by Wikidata id, rebuild keeping edits with a list of changes, publish through the pack installer, delete); table `studio_pack_drafts` (admin-only, in backups; a draft restored mid-build is marked failed); the builder credits admin edits to the editorial source
 - PRs 1 and 2 merged (#203 `7326462`, #204 `5cdbb6e`); PR 3's backend-postgres run found a race (an un-awaited progress write could land after the build's result on a real database, leaving the draft "building"); fixed by chaining progress writes, 8/8 runs green on Postgres 15
 - PR 4 (`feat/wg-29-pack-ui`, contains PR 3): `PackBuilderSheet.tsx` (drafts, new build, review with map, edits, seasons, left-out list, check, save/publish/rebuild), "Build a pack" in the packs sheet, `utils/packDraftView.ts`, `utils/countryZones.ts`, client `studio.packDrafts`, UI decision 378; unit tests (7) and e2e `pack-builder.spec.ts` (desktop and phone; the e2e harness serves the made-up Fakeland in place of the sources); axe 0 findings
-- Next action: merge PR 3 then PR 4 once CI is green; then PR 5 (Discover score)
+- PR 3 merged (#205 `2a68250`); PR 4 is #206
+- PR 5 (`feat/wg-29-discover-score`, contains PR 4): `osmNotability` in `discoveryCore.mjs` (Wikidata 8, Wikipedia 6, website 4, hours 3, photo 3, cap 18) added to the score with its reason in words; `overpassMirrors.js` (two-minute rest for a failing mirror) in Discover and the Studio open sources; Discover status `resting` (no request, no quota spent); D-34 note; tests in `discoveryCore.test.js`, `api/discovery.test.js`, `tripStudioOpenSources.test.js`
+- Next action: merge PR 4 then PR 5 once CI is green; WG-29 → IN_REVIEW for the user's sign-off
 
 ### Entry template (copy for each transition or material checkpoint)
 

@@ -170,3 +170,25 @@ test('the Overpass query along a route is a linestring around, thinned to the li
     assert.equal(around[0], '45.00000');
     assert.equal(around[around.length - 2], '45.49900', 'the end is kept');
 });
+
+test('OSM notability: Wikidata, Wikipedia, website, hours and photo add points, capped below a pack rating; words say which', async () => {
+    const c = await load();
+    assert.deepEqual(c.osmNotability({}), { points: 0, signals: [] });
+    assert.deepEqual(c.osmNotability({ wikidata: 'Q1', website: 'https://x.example/' }), { points: 12, signals: ['wikidata', 'website'] });
+    assert.equal(c.osmNotability({ wikidata: 'nope', wikipedia: 'Some title', url: 'https://x.example/' }).points, c.OSM_NOTABILITY.website, 'a bad Wikidata id and a Wikipedia tag without a language do not count');
+    const all = c.osmNotability({ wikidata: 'Q1', wikipedia: 'en:Made-up Hall', website: 'https://x.example/', opening_hours: 'Mo-Su 09:00-17:00', image: 'https://img.example/a.jpg' });
+    assert.equal(all.points, c.OSM_NOTABILITY.cap);
+    assert.ok(all.points < 25, 'below a hidden gem or better from a pack');
+
+    // Two made-up viewpoints the same distance away: the one mappers say more about ranks first, and says why.
+    const body = { elements: [
+        { type: 'node', id: 1, lat: 50.001, lon: 4.0, tags: { tourism: 'viewpoint', name: 'Bare Lookout' } },
+        { type: 'node', id: 2, lat: 49.999, lon: 4.0, tags: { tourism: 'viewpoint', name: 'Known Lookout', wikidata: 'Q99000002', opening_hours: '24/7', wikimedia_commons: 'File:Made-up.jpg' } },
+    ] };
+    const pois = c.readOverpassPois(body);
+    assert.deepEqual(pois.find(p => p.name === 'Known Lookout').notability, { points: 14, signals: ['wikidata', 'hours', 'image'] });
+    const ranked = c.mergeDiscovery([pois], { lat: 50, lon: 4 });
+    assert.deepEqual(ranked.map(r => r.name), ['Known Lookout', 'Bare Lookout']);
+    assert.ok(ranked[0].why.includes('OpenStreetMap has a Wikidata link, opening hours and a photo'), ranked[0].why.join(' | '));
+    assert.ok(!ranked[1].why.some(w => w.startsWith('OpenStreetMap has')));
+});
