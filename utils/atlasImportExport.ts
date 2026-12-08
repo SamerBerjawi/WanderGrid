@@ -29,6 +29,10 @@ export interface AtlasExportOptions {
 }
 
 const MAX_IMPORT_CHARS = 5 * 1024 * 1024; // 5 MB safety guard
+const LEGACY_CSV_COLUMNS = [
+    'id', 'type', 'entityKind', 'code', 'name', 'countryCode', 'regionCode',
+    'statuses', 'visitDate', 'precision', 'lat', 'lng', 'rating', 'tags', 'notes',
+].join(',');
 
 /** Escapes dangerous leading formula characters to prevent spreadsheet formula injection (`A20-063`). */
 export const sanitizeCsvCell = (raw: unknown): string => {
@@ -52,10 +56,13 @@ const filterExportable = (items: VisitedItem[], opts: AtlasExportOptions): Visit
             }
             return true;
         })
-        .map(item => ({
+        .map(item => opts.includePrivateNotes === false ? {
             ...item,
-            notes: opts.includePrivateNotes === false ? undefined : item.notes,
-        }));
+            notes: undefined,
+            visitEvents: item.visitEvents?.map(event => ({ ...event, note: undefined, notes: undefined })),
+            residenceIntervals: item.residenceIntervals?.map(interval => ({ ...interval, note: undefined, notes: undefined })),
+            wishlistMeta: item.wishlistMeta && { ...item.wishlistMeta, notes: undefined },
+        } : item);
 
 export const exportAtlasJson = (items: VisitedItem[], opts: AtlasExportOptions = {}): string => {
     const clean = filterExportable(items, opts);
@@ -69,10 +76,7 @@ export const exportAtlasJson = (items: VisitedItem[], opts: AtlasExportOptions =
 
 export const exportAtlasCsv = (items: VisitedItem[], opts: AtlasExportOptions = {}): string => {
     const clean = filterExportable(items, opts);
-    const header = [
-        'id', 'type', 'entityKind', 'code', 'name', 'countryCode', 'regionCode',
-        'statuses', 'visitDate', 'precision', 'lat', 'lng', 'rating', 'tags', 'notes',
-    ].join(',');
+    const header = LEGACY_CSV_COLUMNS + ',privacy';
     const rows = clean.map(item => [
         sanitizeCsvCell(item.id),
         sanitizeCsvCell(item.type),
@@ -89,6 +93,7 @@ export const exportAtlasCsv = (items: VisitedItem[], opts: AtlasExportOptions = 
         sanitizeCsvCell(item.rating ?? ''),
         sanitizeCsvCell((item.tags || []).join(';')),
         sanitizeCsvCell(item.notes || ''),
+        item.privacy === 'private' ? 'private' : 'workspace',
     ].join(','));
     return [header, ...rows].join('\n');
 };
@@ -127,9 +132,9 @@ const stripDangerousKeys = <T extends Record<string, any>>(obj: T): T => {
     return clean as T;
 };
 
-const deterministicImportKey = (item: Pick<VisitedItem, 'type' | 'code' | 'name' | 'countryCode'>) => {
+const deterministicImportKey = (item: Pick<VisitedItem, 'type' | 'code' | 'name' | 'countryCode' | 'regionCode'>) => {
     if (item.type === 'country') return `country:${normalizeCountryCode(item.code)}`;
-    return `city:${item.name.trim().toLowerCase()}_${normalizeCountryCode(item.countryCode || 'XX').toLowerCase()}`;
+    return `city:${item.name.trim().toLowerCase()}_${normalizeCountryCode(item.countryCode || 'XX').toLowerCase()}|${item.regionCode?.trim().toUpperCase() || ''}`;
 };
 
 const parseCsvLine = (line: string): string[] => {
@@ -247,10 +252,18 @@ export const parseAtlasImport = (
                 return { format, validRecords, duplicates, rejectedRows, warnings, blockedReason: 'CSV needs a header row and at least one data row.' };
             }
             const headers = parseCsvLine(lines[0]).map(h => h.trim());
+            const legacyAtlasExport = headers.join(',') === LEGACY_CSV_COLUMNS;
+            if (legacyAtlasExport) {
+                warnings.push('This older Atlas CSV has no visibility column. Records will be imported as private.');
+            }
             rawRows = lines.slice(1).map(l => {
                 const cols = parseCsvLine(l);
                 const obj: Record<string, string> = {};
                 headers.forEach((h, i) => { if (h) obj[h] = cols[i] ?? ''; });
+                // Undo spreadsheet escaping on coordinate columns before numeric validation.
+                obj.lat = (obj.lat ?? '').replace(/^'(?=[+-])/, '');
+                obj.lng = (obj.lng ?? '').replace(/^'(?=[+-])/, '');
+                if (legacyAtlasExport) obj.privacy = 'private';
                 return obj;
             });
         } else if (format === 'geojson') {
