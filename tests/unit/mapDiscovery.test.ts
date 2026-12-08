@@ -8,6 +8,8 @@ import {
     filterPlacesByViewport,
     findCorridorCatalogPlaces,
     findNearbyCatalogPlaces,
+    routeDetourProfile,
+    routeLineOf,
 } from '../../utils/mapDiscovery';
 
 const placeCard = (id: string, name: string, lat: number | null, lon: number | null, extra: Partial<PlaceCard> = {}): PlaceCard => ({
@@ -127,5 +129,21 @@ describe('mapDiscovery (STUDIO-01..STUDIO-04)', () => {
         const second = appendCatalogPlaceToTrip(first.nextTrip, place);
         expect(second.duplicate).toBe(true);
         expect(second.nextTrip.activities).toHaveLength(1);
+    });
+});
+
+describe('WG-07 corridor geometry', () => {
+    it('measures the corridor on the sphere, across 180°', () => {
+        const reef = placeCard('reef', 'Made-up Reef', -16.81, -179.95);
+        const far = placeCard('far', 'Made-up Far', -16.8, 0);
+        const hits = findCorridorCatalogPlaces([[179.8, -16.8], [-179.8, -16.8]], [reef, far], 5);
+        expect(hits.map(h => h.place.id)).toEqual(['reef']);
+        expect(hits[0].distanceKm).toBeCloseTo(1.1, 1);
+    });
+    it('uses the traced track as the line, else from, waypoints and to', () => {
+        expect(routeLineOf({ from: [0, 0], to: [2, 2], waypoints: [{ coordinates: { lat: 1, lng: 1 } }] })).toEqual([[0, 0], [1, 1], [2, 2]]);
+        expect(routeLineOf({ from: [0, 0], to: [2, 2], pathVariants: [{ track: [] }, { track: [[0, 0], [0.5, 0.4], [2, 2]] }] })).toEqual([[0, 0], [0.5, 0.4], [2, 2]]);
+        expect(routeDetourProfile('road')).toBe('car');
+        expect(routeDetourProfile('flight')).toBeNull();
     });
 });

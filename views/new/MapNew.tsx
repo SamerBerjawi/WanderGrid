@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { Toolbar, type DockTool } from '../../components/kokonutui/tool-dock';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
@@ -25,6 +25,10 @@ import { MapTimelineBar } from '../../components/new/map/MapTimelineBar';
 import { MapRecapSheet } from '../../components/new/map/MapRecapSheet';
 import { MapExportSheet } from '../../components/new/map/MapExportSheet';
 import { MapDiscoverySheet } from '../../components/new/map/MapDiscoverySheet';
+import type { DiscoverArea } from '../../components/new/places/DiscoverSheet';
+import { routeDetourProfile, routeLineOf } from '../../utils/mapDiscovery';
+import { viewToBox } from '../../utils/discovery';
+import { toast } from '../../services/toast';
 import type { PlaceCard } from '../../types/tripStudio';
 import { ReplayBar } from '../../components/new/map/ReplayBar';
 import { buildTemporalSnapshot, timelineBounds, type TimelineConfig } from '../../utils/mapTimeline';
@@ -125,6 +129,10 @@ const useIsDark = () => {
     return dark;
 };
 
+const MapAreaDiscover = lazy(() => import('../../components/new/map/MapAreaDiscover'));
+/** "Brussels to Paris" for a selected route. */
+const routeName = (r: MapRoute) => `${r.originLabel || r.origin} to ${r.destinationLabel || r.destination}`;
+
 export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpenActivities, onOpenStudio, onThemeChange }) => {
     const [appearance, setAppearance] = useState<MapAppearanceSettings>(() => loadMapAppearanceSettings());
     const data = useExpeditionMapData(appearance);
@@ -169,6 +177,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
     const [recapOpen, setRecapOpen] = useState(false);
     const [exportOpen, setExportOpen] = useState(false);
     const [discoveryOpen, setDiscoveryOpen] = useState(false);
+    const [areaDiscover, setAreaDiscover] = useState<DiscoverArea | null>(null);
     const [discoveryPlaces, setDiscoveryPlaces] = useState<PlaceCard[]>([]);
     const [selectedDiscoveryPlace, setSelectedDiscoveryPlace] = useState<PlaceCard | null>(null);
     const [savedDiscoveryIds, setSavedDiscoveryIds] = useState<string[]>([]);
@@ -1694,7 +1703,23 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                 onSavedIdsChange={setSavedDiscoveryIds}
                 onOpenStudio={onOpenStudio}
                 onSaveTripActivity={async nextTrip => { await dataService.updateTrip(nextTrip); }}
+                selectedRoute={selection?.kind === 'route' ? routeName(selection.route) : null}
+                onDiscoverArea={kind => {
+                    if (kind === 'route' && selection?.kind === 'route') {
+                        const r = selection.route;
+                        setAreaDiscover({ kind: 'route', line: routeLineOf(r), label: routeName(r), profile: routeDetourProfile(r.mode) });
+                        return;
+                    }
+                    const box = viewportBounds ? viewToBox(viewportBounds) : null;
+                    if (box) setAreaDiscover({ kind: 'box', ...box, label: 'In the current map view' });
+                    else toast.info('Zoom in to a city or region first: the whole world is too large to search.');
+                }}
             />
+            {areaDiscover ? (
+                <Suspense fallback={null}>
+                    <MapAreaDiscover area={presentation ? null : areaDiscover} onClose={() => setAreaDiscover(null)} />
+                </Suspense>
+            ) : null}
         </div>
     );
 };

@@ -21,7 +21,7 @@ personal token instead of a signed-in session, and limited to a documented set o
 | `trips:read` | `GET /trips` |
 | `trips:write` | `POST /trips`, `PUT/DELETE /trips/{id}` |
 | `flights:read` | `GET /flights` |
-| `places:read` | `GET /places`, `/places/near`, `/places/{id}`, `POST /places/match`, `GET /discover`, `GET /saved-places`, `GET /collections`, `/collections/{id}/places` |
+| `places:read` | `GET /places`, `/places/near`, `/places/{id}`, `POST /places/match`, `GET /discover`, `POST /discover/area`, `GET /saved-places`, `GET /collections`, `/collections/{id}/places` |
 | `places:write` | `POST /places`, `PUT /places/{id}`, saved places and collections `POST`/`PUT`/`DELETE` |
 | `visits:read` | `GET /visits` |
 | `visits:write` | `POST /visits`, `PUT/DELETE /visits/{id}` |

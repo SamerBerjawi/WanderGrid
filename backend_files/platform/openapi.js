@@ -75,13 +75,35 @@ const SCHEMAS = {
                         distanceM: { type: 'number' }, placeId: { type: ['string', 'null'] }, saved: { type: 'boolean' },
                         sources: { type: 'array', items: { type: 'object', required: ['source', 'sourceId'], properties: { source: { type: 'string' }, sourceId: { type: 'string' }, url: { type: ['string', 'null'] } } } },
                         why: { type: 'array', items: { type: 'string' } }, facts: { type: 'object' },
+                        alongM: { type: 'number', description: 'Route areas: metres along the route to the nearest spot' },
+                        detour: { type: 'object', description: 'Route areas with a profile: status ok (extraKm, extraMin), pending, none, error or skipped (reason)' },
+                        routed: { type: 'object', description: 'Point areas with a profile: status ok (km, min), pending, none, error or skipped (reason)' },
                     },
                 },
             },
             sources: {
                 type: 'array',
-                items: { type: 'object', required: ['id', 'status'], properties: { id: { type: 'string' }, status: { type: 'string', enum: ['ok', 'skipped', 'quota', 'timeout', 'error'] }, count: { type: 'integer' }, credit: { type: ['string', 'null'] } } },
+                items: { type: 'object', required: ['id', 'status'], properties: { id: { type: 'string' }, status: { type: 'string', enum: ['ok', 'skipped', 'quota', 'timeout', 'error'] }, count: { type: 'integer' }, credit: { type: ['string', 'null'] }, reason: { type: 'string' } } },
             },
+            area: { type: 'object' }, pending: { type: 'boolean', description: 'Routed answers still being worked out: ask again in a few seconds' },
+        },
+    },
+    DiscoveryAreaQuery: {
+        type: 'object', required: ['area'],
+        properties: {
+            area: {
+                type: 'object', required: ['kind'],
+                description: "kind 'point' (lat, lon, r), 'box' (s, n, w, e; w > e crosses 180°; at most 300 km across) or 'route' (line of [lon, lat] points, bufferM 100-25000, default 2000; at most 3000 km). profile car, bike or foot asks for routed detours (route) or routed distances (point) for the first 8 results.",
+                properties: {
+                    kind: { type: 'string', enum: ['point', 'box', 'route'] }, lat: { type: 'number' }, lon: { type: 'number' }, r: { type: 'number' },
+                    s: { type: 'number' }, n: { type: 'number' }, w: { type: 'number' }, e: { type: 'number' },
+                    line: { type: 'array', items: { type: 'array', items: { type: 'number' }, minItems: 2, maxItems: 2 } }, bufferM: { type: 'number' },
+                    profile: { type: ['string', 'null'], enum: ['car', 'bike', 'foot', null] },
+                },
+            },
+            cats: { type: 'array', items: { type: 'string', enum: ['sight', 'museum', 'nature', 'venue'] } },
+            live: { type: 'array', items: { type: 'string', enum: ['osm', 'wikipedia'] } },
+            lang: { type: 'string' },
         },
     },
     SavedPlace: record("The member's own note on a place (owner-only).", ['id', 'placeId'], {
@@ -120,6 +142,10 @@ const ROUTES = {
             query('live', { type: 'string' }, 'Comma-separated live sources: osm, wikipedia (each has a daily quota)'),
             query('lang', { type: 'string' }, 'Wikipedia language and preferred OSM name language, default en'),
         ],
+    },
+    'POST /api/discover/area': {
+        summary: 'Places worth seeing in a map view (box) or along a route (line and buffer), with routed detours when a profile is given. Changes nothing; repeat while pending is true', tag: 'Places',
+        body: ref('DiscoveryAreaQuery'), response: ref('Discovery'),
     },
     'POST /api/places': { summary: 'Add a place to the library', tag: 'Places', body: ref('Place'), status: 201, response: ref('Place') },
     'PUT /api/places/:id': { summary: 'Edit a place (send the version you read)', tag: 'Places', body: ref('Place'), response: ref('Place'), conflict: true },
