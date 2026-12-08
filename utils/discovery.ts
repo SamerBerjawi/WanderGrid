@@ -29,7 +29,7 @@ const SOURCE_WORD: Record<string, string> = { library: 'Places library', packs: 
 /** "Trip Studio, OpenStreetMap" for a result's sources. */
 export const sourcesText = (r: Pick<DiscoveryResult, 'sources'>) => [...new Set(r.sources.map(s => SOURCE_WORD[s.source] || s.source))].join(', ');
 
-export const STATUS_WORD: Record<string, string> = { ok: 'answered', skipped: 'not asked', quota: 'reached its daily limit', timeout: 'took too long', error: 'did not answer' };
+export const STATUS_WORD: Record<string, string> = { ok: 'answered', skipped: 'not asked', quota: 'reached its daily limit', timeout: 'took too long', error: 'did not answer', resting: 'failed a moment ago; it is asked again in two minutes' };
 
 export const RADII = [500, 1000, 2000, 5000] as const;
 export const radiusLabel = (m: number) => (m < 1000 ? `${m} m` : `${m / 1000} km`);

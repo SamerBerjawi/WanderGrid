@@ -111,6 +111,21 @@ describe('open source service', () => {
         assert.equal(f.calls.filter(c => /open-meteo/.test(c.url)).length, 2, 'forecasts refresh after 3 hours');
     });
 
+    test('a failing Overpass mirror rests for two minutes; both resting means no request', async () => {
+        const at = { t: Date.parse('2026-12-08T12:00:00Z') };
+        let up = false;
+        const f = fakeFetch([[/overpass/, () => (up ? json(200, { elements: [{ type: 'node', id: 1, tags: { wikidata: 'Q990001', opening_hours: 'Mo-Fr 09:00-17:00' } }] }) : json(504, {}))]]);
+        const open = createOpenSources({ fetchImpl: f, now: () => at.t });
+        await assert.rejects(open.osm('Q990001'));
+        assert.deepEqual(f.calls.map(c => new URL(c.url).host), ['overpass-api.de', 'overpass.kumi.systems']);
+        await assert.rejects(open.osm('Q990002'), e => e.name === 'MirrorsResting');
+        assert.equal(f.calls.length, 2, 'nothing asked while both rest');
+        at.t += 2 * 60 * 1000 + 1;
+        up = true;
+        assert.ok(await open.osm('Q990001'));
+        assert.equal(new URL(f.calls[2].url).host, 'overpass-api.de');
+    });
+
     test('advice puts the UK first and leaves out what a source does not have', async () => {
         const open = createOpenSources({ fetchImpl: fakeFetch([[/gov\.uk\/api\/content\/foreign-travel-advice\/lebanon/, json(200, { ...FCDO, base_path: '/foreign-travel-advice/lebanon' })], [/gov\.uk/, json(404, {})], [/state\.gov/, json(200, US)]]) });
         assert.deepEqual((await open.advice('LB')).map(a => [a.source, a.level]), [['fcdo', 3], ['us-state', 3]]);

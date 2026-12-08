@@ -25,6 +25,12 @@ _Nothing open._
   and credits the `wandergrid-rules` source; facts no source gives stay empty. One builder core
   (`tripStudio/packBuildCore.mjs`) serves the command line and the server; the bundled packs must rebuild
   byte-identical through it. Five PRs, merged one by one under the standing authorization.
+- **Discover (PR 5):** an OpenStreetMap result gains points for what mappers recorded (Wikidata link 8, Wikipedia
+  link 6, website 4, opening hours 3, photo 3, at most 18, so a pack editor's rating of a hidden gem or better still
+  counts for more) and says which in `why` ("OpenStreetMap has a Wikidata link, a website and opening hours"). A
+  failing Overpass mirror rests for two minutes (`backend_files/overpassMirrors.js`, used by Discover and the Studio
+  open sources; the pack builder has the same rule); with every mirror resting OSM is reported as `resting` and not
+  asked, and no daily quota is spent.
 
 ### D-33 New achievement stamps count only actual evidence the member owns
 - **Context:** WG-24 (M08), re-scoped without WG-23. New stamps were asked for heritage, nature, outdoor milestones,

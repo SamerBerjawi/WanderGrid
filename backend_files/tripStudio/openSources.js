@@ -11,10 +11,13 @@ const TIMEOUT_MS = 8000;
 const TRANSIT_PER_DAY = 300; // Transitous asks apps to stay well under 720 plans a day, or to talk to them first.
 class PlainMap extends Map { constructor() { super(); } }
 
+const { createMirrors, MirrorsResting } = require('../overpassMirrors');
+
 const createOpenSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), now = () => Date.now(), BoundedMap = PlainMap } = {}) => {
     const cache = new BoundedMap(3000);
     const inflight = new Map();
     let transitDay = { day: '', count: 0 };
+    let mirrors = null; // Overpass mirrors with their cooldown, made on first use
 
     const getJson = async (req, { method = 'GET', body } = {}) => {
         const res = await fetchImpl(req.url, { method, headers: req.headers, body, signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -76,11 +79,16 @@ const createOpenSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), now =
         const q = c.overpassQuery(wikidata);
         if (!q) return null;
         return cached(`osm:${wikidata}`, await hoursOf('osm'), async () => {
+            mirrors = mirrors || createMirrors(c.OVERPASS_MIRRORS, { now });
+            const ready = mirrors.available();
+            if (!ready.length) throw new MirrorsResting();
             let last;
-            for (const url of c.OVERPASS_MIRRORS) {
+            for (const url of ready) {
                 try {
-                    return c.readOverpass(await getJson({ url, headers: { accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': c.USER_AGENT } }, { method: 'POST', body: `data=${encodeURIComponent(q)}` }));
-                } catch (err) { last = err; }
+                    const out = c.readOverpass(await getJson({ url, headers: { accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': c.USER_AGENT } }, { method: 'POST', body: `data=${encodeURIComponent(q)}` }));
+                    mirrors.ok(url);
+                    return out;
+                } catch (err) { last = err; mirrors.fail(url); }
             }
             throw last;
         });

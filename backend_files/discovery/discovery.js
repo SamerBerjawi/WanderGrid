@@ -9,11 +9,12 @@
 const core = import('./discoveryCore.mjs');
 const geo = import('../geo/geoCore.mjs');
 const { placesNear } = require('../places/routes');
+const { createMirrors, MirrorsResting } = require('../overpassMirrors');
 
 const TIMEOUT_MS = 8000;
 
 /** Swappable in tests (the network is replaced, the rules stay). */
-const state = { fetch: (...a) => globalThis.fetch(...a), now: () => Date.now() };
+const state = { fetch: (...a) => globalThis.fetch(...a), now: () => Date.now(), mirrors: null };
 
 function createDiscovery({ pool, BoundedMap = class extends Map { constructor() { super(); } }, routeService = null }) {
     const cache = new BoundedMap(1000);
@@ -44,7 +45,7 @@ function createDiscovery({ pool, BoundedMap = class extends Map { constructor() 
             cache.set(key, { items, expiresAt: state.now() + src.cacheHours * 3600000 });
             return { status: 'ok', items };
         } catch (err) {
-            return { status: err.name === 'TimeoutError' || err.name === 'AbortError' ? 'timeout' : 'error', items: [] };
+            return { status: err.name === 'TimeoutError' || err.name === 'AbortError' ? 'timeout' : err.name === 'MirrorsResting' ? 'resting' : 'error', items: [] };
         }
     }
 
@@ -169,14 +170,26 @@ function createDiscovery({ pool, BoundedMap = class extends Map { constructor() 
         const headers = { 'User-Agent': 'WanderGrid/1.x (self-hosted travel planner)' };
         if (!liveSources.includes('osm')) note('osm', 'skipped', 0);
         else if (plan.osm.skip) note('osm', 'skipped', 0, { reason: plan.osm.skip });
+        // Every mirror failed in the last two minutes and nothing is cached: say so without spending the quota.
+        else if (state.mirrors && !state.mirrors.available().length && !(cache.get(`${plan.osm.key}:${lang}`)?.expiresAt > state.now())) note('osm', 'resting', 0);
         else {
             tasks.push(live(c.sourceById('osm'), `${plan.osm.key}:${lang}`, async () => {
                 const body = `data=${encodeURIComponent(plan.osm.query)}`;
+                // Overpass mirrors and their cooldown, made on first use (tests clear state.mirrors).
+                const mirrors = state.mirrors = state.mirrors || createMirrors(c.OVERPASS_URLS, { now: () => state.now() });
+                const ready = mirrors.available();
+                if (!ready.length) throw new MirrorsResting();
                 let last;
-                for (const url of c.OVERPASS_URLS) {
+                for (const url of ready) {
                     try {
-                        return c.readOverpassPois(await getJson(url, { method: 'POST', body, headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' } }), lang);
-                    } catch (err) { last = err; if (err.name === 'TimeoutError') break; }
+                        const items = c.readOverpassPois(await getJson(url, { method: 'POST', body, headers: { ...headers, 'Content-Type': 'application/x-www-form-urlencoded' } }), lang);
+                        mirrors.ok(url);
+                        return items;
+                    } catch (err) {
+                        // A failing mirror rests for two minutes; a timeout ends the request (the member is waiting).
+                        last = err; mirrors.fail(url);
+                        if (err.name === 'TimeoutError') break;
+                    }
                 }
                 throw last;
             }).then(res => ({ id: 'osm', res })));

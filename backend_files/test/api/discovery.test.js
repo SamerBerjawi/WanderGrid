@@ -22,7 +22,7 @@ before(async () => {
     member = (await srv.api('POST', '/api/auth/register', { body: { name: 'Member', email: 'member@test.dev', password: 'member-pass-1' } })).json;
 });
 after(async () => { discovery.state.fetch = realFetch; discovery.state.now = realNow; await srv.close(); });
-beforeEach(() => { discovery.state.fetch = async () => { throw new Error('no network in this test'); }; discovery.state.now = realNow; });
+beforeEach(() => { discovery.state.fetch = async () => { throw new Error('no network in this test'); }; discovery.state.now = realNow; discovery.state.mirrors = null; });
 
 // Hakone Open-Air Museum in the Japan pack (a highlight there).
 const HAKONE = { lat: 35.24472, lon: 139.05151 };
@@ -226,4 +226,32 @@ test('routed detours for the first results come from the route store; pending, m
     assert.ok(walk.results.slice(0, n).every(r => r.routed && r.routed.status === 'pending'));
     const none = await discovery.createDiscovery({ pool: srv.pool }).discoverArea({ area: p, categories: [], liveSources: [], lang: 'en', user: member.user });
     assert.deepEqual(none.results[0].routed, { status: 'error', reason: 'routing_unavailable' });
+});
+
+test('a failing Overpass mirror rests for two minutes; with both resting OSM is not asked and says so', async () => {
+    let t = Date.parse('2026-12-08T12:00:00Z');
+    discovery.state.now = () => t;
+    const asked = [];
+    let up = false;
+    discovery.state.fetch = async (url) => {
+        if (String(url).includes('wikipedia')) return json({ query: { geosearch: [] } });
+        asked.push(new URL(url).host);
+        if (!up) return { ok: false, status: 504, json: async () => ({}) };
+        return json({ elements: [{ type: 'node', id: 7101, lat: HAKONE.lat + 0.101, lon: HAKONE.lon, tags: { tourism: 'viewpoint', name: 'Made-up Lookout', website: 'https://lookout.example/', opening_hours: '24/7', wikidata: 'Q99000001' } }] });
+    };
+    const ask = (lat) => get({ lat, lon: HAKONE.lon, r: 1000, live: 'osm' });
+    const first = await ask(HAKONE.lat);
+    assert.deepEqual(asked, ['overpass-api.de', 'overpass.kumi.systems'], 'both mirrors tried once');
+    assert.equal(first.json.sources.find(s => s.id === 'osm').status, 'error');
+
+    const second = await ask(HAKONE.lat + 0.05); // another spot: not cached
+    assert.equal(asked.length, 2, 'no mirror asked while both rest');
+    assert.equal(second.json.sources.find(s => s.id === 'osm').status, 'resting');
+
+    t += 2 * 60 * 1000 + 1;
+    up = true;
+    const third = await ask(HAKONE.lat + 0.1);
+    assert.deepEqual(asked.slice(2), ['overpass-api.de'], 'after the cooldown the first mirror is asked again');
+    const lookout = third.json.results.find(r => r.name === 'Made-up Lookout');
+    assert.ok(lookout.why.some(w => /OpenStreetMap has a Wikidata link, a website and opening hours/.test(w)), lookout.why.join(' | '));
 });
