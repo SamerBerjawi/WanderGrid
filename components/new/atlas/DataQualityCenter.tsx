@@ -316,6 +316,9 @@ export const DataQualityCenter: React.FC<DataQualityCenterProps> = ({
                                         <p className="font-semibold text-rp-ink rp-tabular">
                                             Dry-run: {importPreview.validRecords.length} ready · {importPreview.duplicates.length} duplicate(s) skipped · {importPreview.rejectedRows.length} rejected
                                         </p>
+                                        {importPreview.warnings.map(warning => (
+                                            <p key={warning} className="text-rp-muted">{warning}</p>
+                                        ))}
                                         {importPreview.rejectedRows.slice(0, 3).map(r => (
                                             <p key={r.index} className="text-rp-terra">{r.label}: {r.reason}</p>
                                         ))}

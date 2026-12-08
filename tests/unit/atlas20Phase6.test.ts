@@ -108,6 +108,70 @@ describe('Atlas 2.0 Phase 6 — Providers, Import/Export & Projections', () => {
         expect(geoRes.rejectedRows).toHaveLength(1);
     });
 
+    it('round-trips CSV visibility and signed coordinates while keeping text escaped', () => {
+        const lisbon: VisitedItem = {
+            id: 'lisbon', type: 'city', code: 'Lisbon', name: 'Lisbon', countryCode: 'PT',
+            privacy: 'private', lat: 38.7223, lng: -9.1393, notes: '=1+1',
+        };
+        const csv = exportAtlasCsv([lisbon, {
+            id: 'quito', type: 'city', code: 'Quito', name: 'Quito', countryCode: 'EC',
+            privacy: 'workspace', lat: -0.18, lng: -78.47,
+        }], { includePrivate: true });
+        const preview = parseAtlasImport(csv, 'csv');
+        expect(preview.rejectedRows).toEqual([]);
+        expect(preview.validRecords).toMatchObject([
+            { id: 'lisbon', privacy: 'private', lat: 38.7223, lng: -9.1393 },
+            { id: 'quito', privacy: 'workspace', lat: -0.18, lng: -78.47 },
+        ]);
+        expect(csv).toContain("'=1+1");
+
+        const oldExport = csv.split('\n').map(line => line.slice(0, line.lastIndexOf(','))).join('\n');
+        const legacy = parseAtlasImport(oldExport, 'csv');
+        expect(legacy.warnings).toHaveLength(1);
+        expect(legacy.validRecords.map(record => record.privacy)).toEqual(['private', 'private']);
+        expect(parseAtlasImport('name,countryCode\nLisbon,PT', 'csv').validRecords[0].privacy).toBe('workspace');
+        expect(parseAtlasImport("name,lat,lng\nLisbon,38.72,'-200", 'csv').rejectedRows).toHaveLength(1);
+    });
+
+    it('distinguishes cities with the same name in different regions on first and repeat import', () => {
+        const oregon: VisitedItem = {
+            id: 'portland-or', type: 'city', name: 'Portland', code: 'Portland',
+            countryCode: 'US', regionCode: 'us-or',
+        };
+        const maine = { ...oregon, id: 'portland-me', regionCode: 'US-ME' };
+        const batch = JSON.stringify([oregon, maine]);
+        const preview = parseAtlasImport(batch, 'json');
+        expect(preview.validRecords.map(record => record.id)).toEqual([oregon.id, maine.id]);
+        expect(preview.duplicates).toEqual([]);
+
+        const repeat = parseAtlasImport(batch, 'json', [{ ...oregon, id: 'existing-or' }]);
+        expect(repeat.validRecords.map(record => record.id)).toEqual([maine.id]);
+        expect(repeat.duplicates.map(record => record.existingId)).toEqual(['existing-or']);
+    });
+
+    it('suppresses top-level and nested notes together without changing source records', () => {
+        const record: VisitedItem = {
+            id: 'japan', type: 'country', code: 'JP', name: 'Japan', notes: 'record note',
+            visitEvents: [{
+                id: 'visit', placeKey: 'country:JP', placeKind: 'country', kind: 'visit',
+                confirmation: 'confirmed', precision: 'month', evidence: [], provenance: 'manual',
+                note: 'visit note',
+            }],
+            residenceIntervals: [{
+                id: 'residence', placeKey: 'country:JP', precision: 'year', note: 'residence note',
+            }],
+            wishlistMeta: { lifecycle: 'saved', notes: 'wishlist note' },
+        };
+        const content = exportAtlasJson([record], { includePrivateNotes: false });
+        expect(content).not.toContain(' note');
+        const redacted = JSON.parse(content).records[0];
+        expect(redacted.notes).toBeUndefined();
+        expect(redacted.visitEvents[0]).toMatchObject({ id: 'visit', precision: 'month' });
+        expect(redacted.residenceIntervals[0]).toMatchObject({ id: 'residence', precision: 'year' });
+        expect(redacted.wishlistMeta).toEqual({ lifecycle: 'saved' });
+        expect(JSON.parse(exportAtlasJson([record], { includePrivateNotes: true })).records[0]).toEqual(record);
+    });
+
     it('A20-064 / AT-18: Shared Atlas projections provide consistent country/dashboard/member footprints without leaking private entries', () => {
         const visited: VisitedItem[] = [
             { id: 'c_fr', type: 'country', code: 'FR', name: 'France', residenceStatuses: ['visited'], ownerId: 'ann' },
