@@ -4,6 +4,8 @@ import { LiveTravel } from './views/new/LiveTravel';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { User } from './types';
 import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
+import { useModules } from './hooks/useModules';
+import { MODULES, hiddenNavPaths, moduleOfPage } from './utils/modules';
 import { dataService } from './services/mockDb';
 
 // Lazy load views to split the bundle and improve performance
@@ -27,6 +29,7 @@ const loadAuth = () => import('./views/new/AuthNew');
 try { if (!localStorage.getItem('wandergrid_session_token')) void loadAuth(); } catch (e) {}
 const AuthNew = lazy(() => loadAuth().then(m => ({ default: m.AuthNew })));
 const NotFoundNew = lazy(() => import('./components/new/NotFoundNew').then(m => ({ default: m.NotFoundNew })));
+const ModuleOffNew = lazy(() => import('./components/new/ModuleOffNew').then(m => ({ default: m.ModuleOffNew })));
 
 import { PWAInstallBanner } from './components/PWAInstallBanner';
 import { Toaster } from './components/Toaster';
@@ -64,6 +67,8 @@ export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark' | 'auto'>('dark');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isAuthReady, setIsAuthReady] = useState<boolean>(false);
+  // Optional modules off for the workspace or hidden from this member's menu (WG-01).
+  const modules = useModules(currentUser?.id);
 
   // Every in-app link goes through here: push the path (once), then re-read the location, which also
   // replaces an alias such as a `-new` URL with its canonical path.
@@ -305,6 +310,10 @@ export default function App() {
   const isDarkMode = theme === 'dark' || (theme === 'auto' && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
   const page = route.page;
+  const off = (id: string) => modules.disabled.includes(id as never);
+  const pageModule = moduleOfPage(page);
+  const pageOff = pageModule && off(pageModule) ? MODULES.find(m => m.id === pageModule) ?? null : null;
+  const openStudio = off('studio') ? undefined : (draftId?: string) => navigateTo(draftId ? PATHS.studioDraft(draftId) : PATHS.studio);
   return (
         <Suspense fallback={<ViewLoader view={page} fullScreen />}>
           <ShellNew
@@ -318,14 +327,26 @@ export default function App() {
             localMode={!dataService.isDatabaseMode()}
             fullBleed={page === 'map'}
             hideBrandOnMobile={page === 'map'}
+            hiddenPaths={hiddenNavPaths(modules.disabled, modules.hidden)}
           >
             <AppErrorBoundary routeKey={`new-${page}-${route.id ?? ''}`} onResetToDashboard={() => navigateTo(PATHS.home)}>
               <Suspense fallback={<ViewLoader view={page} />}>
-                {page === 'map' ? <MapNew onTripClick={openTripNew} onOpenAtlas={() => navigateTo(PATHS.atlas)} onOpenActivities={() => navigateTo(PATHS.activities)} onOpenStudio={draftId => navigateTo(draftId ? PATHS.studioDraft(draftId) : PATHS.studio)} onThemeChange={t => handleThemeChange(t)} /> : null}
+                {pageOff ? (
+                  <ModuleOffNew
+                    label={pageOff.label}
+                    isAdmin={currentUser.role === 'Admin'}
+                    onHome={() => navigateTo(PATHS.home)}
+                    onSettings={() => {
+                      try { localStorage.setItem('wandergrid_settings_new_tab', 'features'); } catch { /* storage unavailable: Settings opens on its first section */ }
+                      navigateTo(PATHS.settings);
+                    }}
+                  />
+                ) : null}
+                {page === 'map' && !pageOff ? <MapNew onTripClick={openTripNew} onOpenAtlas={() => navigateTo(PATHS.atlas)} onOpenActivities={off('activities') ? undefined : () => navigateTo(PATHS.activities)} onOpenStudio={openStudio} onThemeChange={t => handleThemeChange(t)} /> : null}
                 {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
-                {page === 'activities' ? <ActivitiesNew /> : null}
-                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={() => navigateTo(PATHS.studio)} /> : null}
-                {page === 'studio' ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
+                {page === 'activities' && !pageOff ? <ActivitiesNew /> : null}
+                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={openStudio ? () => openStudio() : undefined} /> : null}
+                {page === 'studio' && !pageOff ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
                 {page === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
                 {page === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
                 {page === 'roadtrips' ? <RoadTripsNew onTripClick={openTripNew} /> : null}
@@ -345,7 +366,7 @@ export default function App() {
                   />
                 ) : null}
                 {page === 'trip' && route.id ? (
-                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
+                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={off('studio') ? undefined : draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
                 ) : null}
                 {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
               </Suspense>

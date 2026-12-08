@@ -12,6 +12,23 @@ _Nothing open._
 
 ## Decided
 
+### D-20 API platform: personal scoped tokens and optional modules
+- **Context:** WG-01 (A01, A09). Scripts and later integrations (Dawarich, WG-20) need to call WanderGrid without a
+  browser session, and the owner wants optional parts of the app to be switchable without losing data. The only
+  existing credentials were the calendar feed token and public share links.
+- **Options (credentials):** A) personal tokens bound to a member, hashed, scoped to an allowlist of routes;
+  B) workspace-wide service keys; C) OAuth clients. **(modules):** A) a small registry in code plus a workspace
+  setting, enforced on the server for changes only; B) per-member feature flags; C) a plugin system.
+- **Decision (2026-12-08, under the owner's standing authorization to build the remaining packages):** credentials A,
+  modules A. Tokens `wgt_` + 32 random bytes, SHA-256 at rest (`api_tokens`), shown once, 7–365 days, revocable,
+  last use recorded at most once a minute, never in backups. A token passes the normal session checks as its member
+  (current role, record policies) and then `SCOPE_RULES`: an explicit list of routes per scope; everything else 403,
+  admin or not. `/api/v1` is the documented prefix (rewritten to `/api`); OpenAPI 3.1 is generated from the same list.
+  Modules: Moves, Trip Studio, Map in `MODULES`; `settings.modules.disabled` (admin); changes to an off module's
+  routes are refused for everyone, reads stay, nothing is deleted; members may hide modules from their own menu in
+  their browser. Options not taken: workspace keys (not bound to anyone's permissions), OAuth (no third-party clients
+  yet), feature flags or plugins (out of scope; CLAUDE.md keeps "no feature flags"). See [API.md](API.md).
+
 ### D-19 Place capture: read only what is shared, expand short links on the server
 - **Context:** roadmap WG-05. Members want to add places from a shared map link, coordinates, Plus Codes, a list of
   names or a file (CSV, KML/KMZ). Short links (maps.app.goo.gl, maps.apple) hold nothing until they are followed,

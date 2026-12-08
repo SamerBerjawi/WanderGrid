@@ -34,6 +34,9 @@ const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerPlaceRoutes = require('./places/routes');
 const registerCollectionRoutes = require('./places/collections');
 const { registerLinkRoute } = require('./places/linkResolver');
+const { createApiTokens } = require('./platform/apiTokens');
+const { createModules } = require('./platform/modules');
+const { registerOpenApiRoute } = require('./platform/openapi');
 const { registerProviderRoutes: registerStudioProviderRoutes } = require('./tripStudio/providers');
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
@@ -265,6 +268,8 @@ function authenticateToken(req, res, next) {
     if (!token) {
         return res.status(401).json({ error: 'Access token required' });
     }
+    // Personal API tokens (WG-01): hashed, scoped, revocable; see platform/apiTokens.js.
+    if (token.startsWith('wgt_')) return apiTokens.authenticate(token, req, res, next);
     
     let decoded;
     try {
@@ -488,6 +493,16 @@ const authRateLimiter = rateLimit({
     message: { error: 'Too many authentication attempts, please try again later.' }
 });
 
+// Versioned API (WG-01, D-20): /api/v1/... is the documented contract and answers exactly like /api/..., which the
+// app keeps using. Rewritten before anything else sees the path.
+app.use((req, res, next) => {
+    if (req.url === '/api/v1' || req.url.startsWith('/api/v1/') || req.url.startsWith('/api/v1?')) {
+        req.url = `/api${req.url.slice('/api/v1'.length)}`;
+        res.set('WanderGrid-API-Version', '1');
+    }
+    next();
+});
+
 app.use('/api', apiRateLimiter);
 // The strict limiter only guards the endpoints that take credentials. Session checks (/auth/me) and the
 // public setup-status run on every page load and must not count towards it (F-02).
@@ -495,6 +510,14 @@ app.use(['/api/auth/login', '/api/auth/register', '/api/auth/demo', '/api/auth/r
 
 // Global API Route Protection
 app.use('/api', authenticateToken);
+// API tokens reach only the routes their scopes open; turned-off modules refuse changes (WG-01, D-20).
+// The store and settings reader are defined further down, so they are reached through closures.
+const apiTokens = createApiTokens({ pool, sendError, HttpError, withTransaction: (fn) => store.withTransaction(fn) });
+const modules = createModules({ readWorkspaceSettings: (...a) => readWorkspaceSettings(...a), sendError });
+app.use('/api', apiTokens.scopeGuard);
+app.use('/api', modules.moduleGuard);
+apiTokens.registerRoutes(app);
+registerOpenApiRoute(app, { sendError });
 
 // Table and index creation, then migrations: see dbSchema.js
 const initDb = createInitDb({ pool, onReady: () => { dbReady = true; } });
@@ -786,7 +809,7 @@ const readWorkspaceSettings = async (client = pool) => {
 
 // Workspace settings and third-party secrets: see settings.js
 const { SECRET_MASK, dropObsoleteSettings, invalidateSecretsCache, workspaceSecret } = registerSettingsRoutes(app, {
-    requireAdmin, sendError, withTransaction, readWorkspaceSettings,
+    requireAdmin, sendError, withTransaction, readWorkspaceSettings, modulesProblem: modules.settingsProblem,
 });
 
 // City areas for the 3D city map (built offline by tools/city-areas): see mapAreas.js
@@ -983,6 +1006,7 @@ registerRecordRoutes(app, { store, requireAdmin, sharedTrip, sendError, pool, Ht
 // Strava API sync for Hike, Bike, Run (connect, sync from a day, webhook or polling): see strava.js
 const strava = registerStravaRoutes(app, {
     pool, store, requireAdmin, sendError, HttpError, BoundedMap, readWorkspaceSettings, workspaceSecret, EXTERNAL_FETCH_TIMEOUT_MS,
+    movesEnabled: () => modules.moduleEnabled('activities'),
 });
 
 // Background jobs, backup, restore and wipe: see jobs.js

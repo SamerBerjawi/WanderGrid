@@ -43,6 +43,8 @@ class PausedError extends StravaError {
 
 module.exports = function registerStravaRoutes(app, {
     pool, store, requireAdmin, sendError, HttpError, BoundedMap, readWorkspaceSettings, workspaceSecret, EXTERNAL_FETCH_TIMEOUT_MS = 10000,
+    // Moves turned off for the workspace (WG-01): no polling, webhook events acknowledged and dropped.
+    movesEnabled = async () => true,
 }) {
     const pollMinutes = () => Math.max(5, Number.parseInt(process.env.STRAVA_POLL_MINUTES || '15', 10) || 15);
     let pausedUntil = 0;
@@ -369,7 +371,7 @@ module.exports = function registerStravaRoutes(app, {
     const tick = async () => {
         if (stopped || pausedUntil > Date.now()) return;
         try {
-            if (!(await appCredentials())) return;
+            if (!(await appCredentials()) || !(await movesEnabled())) return;
             const realtime = Boolean((await readApp()).subscriptionId);
             const every = (realtime ? WEBHOOK_POLL_MINUTES : pollMinutes()) * 60000;
             for (const link of await allLinks()) {
@@ -600,6 +602,7 @@ module.exports = function registerStravaRoutes(app, {
             const event = req.body || {};
             if (!appRow.subscriptionId || String(event.subscription_id) !== String(appRow.subscriptionId)) return res.status(403).json({ error: 'Unknown subscription' });
             res.status(200).json({ ok: true });
+            if (!(await movesEnabled())) return;
             handleEvent(event).catch(err => console.error('[STRAVA] Webhook event failed:', err.message));
         } catch (err) {
             if (!res.headersSent) sendError(res, err, 500, 'Webhook event failed');
