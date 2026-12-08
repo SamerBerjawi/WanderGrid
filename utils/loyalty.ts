@@ -1,5 +1,6 @@
 import type { Accommodation, Transport, User } from '../types';
 import { carrierLabel, journeyKm, journeyStatus, passengersOf, type JourneyRecord } from './journeysModel';
+import { resolveHistoricalAlliance } from './flightLogbook';
 
 /**
  * Loyalty wallet: each member's frequent-flyer and hotel numbers, matched to the carrier or hotel they are for,
@@ -138,4 +139,87 @@ export const newProgram = (kind: LoyaltyKind): LoyaltyProgram => ({
 export const walletText = (cards: WalletCard[]): string => {
     const names = new Set(cards.map(c => c.member.id));
     return cards.map(c => `${programLabel(c.program)} ${c.program.number.trim()}${names.size > 1 ? ` (${c.member.name.split(' ')[0]})` : ''}`).join(' · ');
+};
+
+/** Masks a loyalty membership number so only its last 4 characters appear by default (`LOY-01`). */
+export const maskLoyaltyNumber = (num: string | undefined): string => {
+    const clean = String(num || '').trim();
+    if (!clean) return '';
+    if (clean.length <= 4) return clean;
+    return `${'•'.repeat(Math.min(8, clean.length - 4))}${clean.slice(-4)}`;
+};
+
+export interface ProgramCreditSuggestion {
+    member: User;
+    program: LoyaltyProgram;
+    matchType: 'direct_carrier' | 'alliance_partner';
+    alliance?: string | null;
+}
+
+/**
+ * Suggests relevant airline loyalty programs from members' wallets for a flight (direct carrier first,
+ * then historical alliance partners on that flight date). Never fabricates earned balances.
+ */
+export const suggestProgramsForFlight = (
+    record: Pick<JourneyRecord, 'flight' | 'trip'> & { flight: Transport },
+    members: User[]
+): ProgramCreditSuggestion[] => {
+    const who = passengersOf(record as JourneyRecord);
+    const flying = who.length ? members.filter(m => who.some(w => isMember(m, w))) : members;
+    const carrierCode = (record.flight.operatingCarrierCode || record.flight.providerCode || (record.flight.identifier || '').match(/^([A-Z]{2})/)?.[1] || '').toUpperCase();
+    const flightAlliance = resolveHistoricalAlliance(carrierCode, record.flight.departureDate);
+
+    const out: ProgramCreditSuggestion[] = [];
+    for (const member of flying) {
+        for (const p of member.loyalty || []) {
+            if (p.kind !== 'airline' || !p.number.trim()) continue;
+            if (matchesFlight(p, record.flight)) {
+                out.push({ member, program: p, matchType: 'direct_carrier', alliance: flightAlliance });
+                continue;
+            }
+            if (flightAlliance) {
+                const progCode = p.provider.trim().toUpperCase();
+                const progAlliance = resolveHistoricalAlliance(progCode, record.flight.departureDate);
+                if (progAlliance && progAlliance === flightAlliance) {
+                    out.push({ member, program: p, matchType: 'alliance_partner', alliance: flightAlliance });
+                }
+            }
+        }
+    }
+    return out;
+};
+
+export interface LoyaltyLedgerEntry {
+    id: string;
+    programId: string;
+    date: string;
+    kind: 'earn' | 'redeem' | 'transfer' | 'expire' | 'adjust';
+    pointsDelta: number;
+    statusPointsDelta?: number;
+    basis: 'confirmed' | 'estimated';
+    flightId?: string;
+    note?: string;
+}
+
+export interface LoyaltyLedgerSummary {
+    confirmedRedeemable: number;
+    estimatedRedeemable: number;
+    confirmedStatus: number;
+    estimatedStatus: number;
+}
+
+export const summarizeLoyaltyLedger = (entries: LoyaltyLedgerEntry[]): LoyaltyLedgerSummary => {
+    let confirmedRedeemable = 0, estimatedRedeemable = 0, confirmedStatus = 0, estimatedStatus = 0;
+    for (const e of entries) {
+        const sign = e.kind === 'redeem' || e.kind === 'expire' ? -Math.abs(e.pointsDelta) : e.pointsDelta;
+        const statusSign = e.statusPointsDelta ?? 0;
+        if (e.basis === 'confirmed') {
+            confirmedRedeemable += sign;
+            confirmedStatus += statusSign;
+        } else {
+            estimatedRedeemable += sign;
+            estimatedStatus += statusSign;
+        }
+    }
+    return { confirmedRedeemable, estimatedRedeemable, confirmedStatus, estimatedStatus };
 };

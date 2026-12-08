@@ -12,6 +12,8 @@ import {
     formatMinutes, isIndependent, journeyKm, journeyMinutes, journeyRoute, journeyStatus, layoverMinutes, placeCode, placeName,
     type JourneyGroup, type JourneyRecord,
 } from '../../../utils/journeysModel';
+import { getFlightArrivalUtcMs, getFlightDepartureUtcMs } from '../../../utils/flightTime';
+import { evaluateConnection } from '../../../utils/flightConnections';
 import { cn } from '../../../utils/cn';
 
 /**
@@ -27,17 +29,78 @@ const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
     </div>
 );
 
-/** What fills the gap between two legs: a wait at the airport, or a stay somewhere. */
-const Gap: React.FC<{ a: JourneyRecord; b: JourneyRecord }> = ({ a, b }) => {
+/** What fills the gap between two legs: an airport transfer (if terminals/airports differ), a layover with live MCT risk/what-if slider, or a stay. */
+export const Gap: React.FC<{ a: JourneyRecord; b: JourneyRecord }> = ({ a, b }) => {
+    const [whatIfDelayMin, setWhatIfDelayMin] = useState(0);
+    const endA = placeCode(a.flight.destination, a.flight.mode);
+    const startB = placeCode(b.flight.origin, b.flight.mode);
+    const assessment = a.flight.mode === 'Flight' && b.flight.mode === 'Flight'
+        ? evaluateConnection(a.flight, b.flight, { trip: a.trip, whatIfInboundDelayMin: whatIfDelayMin })
+        : null;
+
+    if (endA !== startB && endA !== '—' && startB !== '—') {
+        return (
+            <li aria-hidden={false} className="relative ml-[0.7rem] flex min-h-9 flex-col gap-1.5 border-l-2 border-dashed border-rp-line py-1 pl-6">
+                <span className="rp-tabular inline-flex min-h-6 w-fit items-center rounded-full bg-rp-inset px-2.5 text-2xs font-semibold text-rp-ink">
+                    Ground transfer: {endA} → {startB}
+                    {assessment && assessment.availableMinutes != null ? ` · ${formatMinutes(Math.max(0, assessment.availableMinutes))}` : ''}
+                </span>
+                {assessment && (assessment.status === 'at_risk' || assessment.status === 'critical_risk' || assessment.status === 'tight') ? (
+                    <span className="text-2xs text-rp-rust">{assessment.riskReasons[0]} · {assessment.mctSource === 'heuristic_hub_table' ? 'Hub heuristic' : 'Conservative baseline'} {assessment.requiredMctMinutes}m</span>
+                ) : null}
+            </li>
+        );
+    }
     const mins = layoverMinutes(a.flight, b.flight);
     if (mins <= 0) return null;
     const stay = mins >= 24 * 60;
     const place = placeName(a.flight.destination) || placeCode(a.flight.destination, a.flight.mode);
+    const showWhatIf = !stay && assessment && (assessment.status === 'comfortable' || assessment.status === 'tight' || assessment.status === 'at_risk' || assessment.status === 'critical_risk');
+
     return (
-        <li aria-hidden={false} className="relative ml-[0.7rem] flex min-h-9 items-center border-l-2 border-dashed border-rp-line pl-6">
-            <span className={cn('rp-tabular inline-flex min-h-6 items-center rounded-full px-2.5 text-2xs font-semibold', layoverTone(mins))}>
-                {stay ? `${Math.round(mins / 1440)} ${Math.round(mins / 1440) === 1 ? 'day' : 'days'} in ${place}` : `${a.flight.mode === 'Flight' ? 'Layover' : 'Change'} ${formatMinutes(mins)} in ${placeCode(a.flight.destination, a.flight.mode)}`}
-            </span>
+        <li aria-hidden={false} className="relative ml-[0.7rem] flex min-h-9 flex-col gap-1.5 border-l-2 border-dashed border-rp-line py-1 pl-6">
+            <div className="flex flex-wrap items-center gap-2">
+                <span className={cn('rp-tabular inline-flex min-h-6 items-center rounded-full px-2.5 text-2xs font-semibold', layoverTone(mins))}>
+                    {stay ? `${Math.round(mins / 1440)} ${Math.round(mins / 1440) === 1 ? 'day' : 'days'} in ${place}` : `${a.flight.mode === 'Flight' ? 'Layover' : 'Change'} ${formatMinutes(mins)} in ${placeCode(a.flight.destination, a.flight.mode)}`}
+                </span>
+                {showWhatIf && assessment ? (
+                    <span className={cn(
+                        'rp-tabular inline-flex min-h-6 items-center rounded-full px-2.5 text-2xs font-semibold',
+                        assessment.status === 'critical_risk' || assessment.status === 'at_risk'
+                            ? 'bg-rp-rust/15 text-rp-rust'
+                            : assessment.status === 'tight'
+                                ? 'bg-rp-mustard/30 text-rp-on-mustard'
+                                : 'bg-rp-green/15 text-rp-green'
+                    )}>
+                        {assessment.status === 'critical_risk'
+                            ? `Critical risk (${assessment.availableMinutes}m)`
+                            : assessment.status === 'at_risk'
+                                ? `At risk (${assessment.availableMinutes}m < ${assessment.requiredMctMinutes}m target)`
+                                : assessment.status === 'tight'
+                                    ? `Tight (${assessment.availableMinutes}m)`
+                                    : `Buffer +${assessment.bufferMinutes}m`}
+                    </span>
+                ) : null}
+            </div>
+            {showWhatIf && assessment ? (
+                <div className="flex flex-wrap items-center gap-2 text-2xs text-rp-muted">
+                    <label className="inline-flex items-center gap-1.5">
+                        <span>If delayed:</span>
+                        <input
+                            type="range"
+                            min={0}
+                            max={120}
+                            step={15}
+                            value={whatIfDelayMin}
+                            onChange={e => setWhatIfDelayMin(Number(e.target.value))}
+                            aria-label="Simulate inbound delay minutes"
+                            className="h-2 w-24 accent-rp-ink"
+                        />
+                        <span className="rp-tabular font-medium text-rp-ink">+{whatIfDelayMin}m</span>
+                    </label>
+                    <span>· {assessment.mctSource === 'heuristic_hub_table' ? 'Hub heuristic' : 'Default'} {assessment.requiredMctMinutes}m</span>
+                </div>
+            ) : null}
         </li>
     );
 };
@@ -132,19 +195,25 @@ export const JourneyTimeline: React.FC<{
     const remove = onTrip && onTakeOff && g.legs.length > 1 ? onTakeOff : undefined;
 
     const minutes = g.legs.reduce((n, r) => n + journeyMinutes(r.flight), 0);
+    const firstDep = getFlightDepartureUtcMs(g.legs[0].flight);
+    const lastArr = getFlightArrivalUtcMs(g.legs[g.legs.length - 1].flight);
+    const elapsedTotalMin = firstDep != null && lastArr != null && lastArr > firstDep ? Math.round((lastArr - firstDep) / 60_000) : minutes;
     const km = g.legs.reduce((n, r) => n + journeyKm(r.flight), 0);
     const cost = g.legs.reduce((n, r) => n + (r.flight.cost || 0), 0);
     const title = journeyRoute(g.legs).join(' → ');
     const first = g.legs[0].flight;
     const last = g.legs[g.legs.length - 1].flight;
-    const subtitle = `${formatDate(first.departureDate, 'short')}${last.departureDate !== first.departureDate ? ` – ${formatDate(last.departureDate, 'short-with-year')}` : `, ${new Date(first.departureDate).getFullYear()}`} · ${g.legs.length} ${first.mode === 'Flight' ? 'flights' : 'journeys'} · ${g.shape === 'round-trip' ? 'round trip' : g.shape === 'multi-city' ? 'multi-city' : g.stops > 0 ? `${g.stops} ${g.stops === 1 ? 'stop' : 'stops'}` : 'connection'}`;
+    const dateSpan = first.departureDate
+        ? `${formatDate(first.departureDate, 'short')}${last.departureDate && last.departureDate !== first.departureDate ? ` – ${formatDate(last.departureDate, 'short-with-year')}` : `, ${first.departureDate.slice(0, 4)}`}`
+        : 'Undated';
+    const subtitle = `${dateSpan} · ${g.legs.length} ${first.mode === 'Flight' ? 'flights' : 'journeys'} · ${g.shape === 'round-trip' ? 'round trip' : g.shape === 'multi-city' ? 'multi-city' : g.stops > 0 ? `${g.stops} ${g.stops === 1 ? 'stop' : 'stops'}` : 'connection'}`;
     const turn = g.outbound.length && g.returns.length ? layoverMinutes(g.outbound[g.outbound.length - 1].flight, g.returns[0].flight) : 0;
 
     const body = (
         <div className="flex flex-col gap-5">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <Stat label={g.legs[0].flight.mode === 'Flight' ? 'Flights' : 'Journeys'} value={String(g.legs.length)} />
-                <Stat label="Time" value={formatMinutes(minutes)} />
+                <Stat label="Airborne / Elapsed" value={elapsedTotalMin > minutes ? `${formatMinutes(minutes)} / ${formatMinutes(elapsedTotalMin)}` : formatMinutes(minutes)} />
                 <Stat label="Distance" value={km ? `${km.toLocaleString('en-US')} km` : '—'} />
                 <Stat label="Cost" value={cost ? formatCurrency(cost) : '—'} />
             </div>

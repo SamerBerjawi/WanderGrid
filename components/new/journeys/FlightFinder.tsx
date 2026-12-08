@@ -42,7 +42,21 @@ const Card: React.FC<{ c: FlightCandidate; applied: boolean; onUse: (c: FlightCa
                         <span className="rp-tabular truncate text-xs text-rp-muted">{c.flightIata}{c.aircraft.model ? ` · ${c.aircraft.model}` : ''}</span>
                     </span>
                 </span>
-                {routeOnly ? null : <StatusPill status={STATE_LABEL[c.status]} mode="Flight" />}
+                <span className="flex flex-wrap items-center gap-1.5">
+                    {routeOnly ? (
+                        <span className="inline-flex min-h-6 items-center rounded-full bg-rp-inset px-2.5 text-2xs font-medium text-rp-muted">Route-only</span>
+                    ) : (
+                        <>
+                            <span className={cn(
+                                'inline-flex min-h-6 items-center rounded-full px-2.5 text-2xs font-semibold',
+                                c.departure.actualUtc || c.arrival.actualUtc ? 'bg-rp-green/15 text-rp-green' : 'bg-rp-inset text-rp-muted'
+                            )}>
+                                {c.departure.actualUtc || c.arrival.actualUtc ? 'Actuals' : 'Schedule'}
+                            </span>
+                            <StatusPill status={STATE_LABEL[c.status]} mode="Flight" />
+                        </>
+                    )}
+                </span>
             </div>
             <div className="flex items-center gap-3">
                 <span className="flex flex-col">
@@ -104,16 +118,31 @@ export const FlightFinder: React.FC<{
         );
     }
     const candidates = result?.candidates ?? [];
+    const attempts = result?.attempts ?? [];
+    const attemptStrip = attempts.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-1.5 px-1 text-2xs text-rp-muted">
+            <span>Sources:</span>
+            {attempts.map(a => (
+                <span key={a.source} className="rp-tabular rounded-full bg-rp-inset px-2 py-0.5">
+                    {a.source}: {a.state}{a.ms ? ` (${a.ms}ms)` : ''}
+                </span>
+            ))}
+        </div>
+    ) : null;
+
     if (status === 'error' || candidates.length === 0) {
         return (
-            <div role="status" className="flex items-start gap-3 rounded-rp-inset bg-rp-surface p-3 text-sm text-rp-muted">
-                <WarningCircle size={18} className="mt-0.5 shrink-0 text-rp-ochre" aria-hidden />
-                <span className="flex flex-1 flex-col items-start gap-2">
-                    {message}
-                    {onRun || status === 'error' ? (
-                        <button type="button" onClick={onRun} className="inline-flex min-h-11 items-center rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">Try again</button>
-                    ) : null}
-                </span>
+            <div className="flex flex-col gap-1.5">
+                <div role="status" className="flex items-start gap-3 rounded-rp-inset bg-rp-surface p-3 text-sm text-rp-muted">
+                    <WarningCircle size={18} className="mt-0.5 shrink-0 text-rp-ochre" aria-hidden />
+                    <span className="flex flex-1 flex-col items-start gap-2">
+                        {message}
+                        {onRun || status === 'error' ? (
+                            <button type="button" onClick={onRun} className="inline-flex min-h-11 items-center rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">Try again</button>
+                        ) : null}
+                    </span>
+                </div>
+                {attemptStrip}
             </div>
         );
     }
@@ -123,6 +152,7 @@ export const FlightFinder: React.FC<{
             <ul className="flex flex-col gap-2">
                 {candidates.map((c, i) => <Card key={`${c.source}-${c.departure.scheduledUtc}-${i}`} c={c} applied={appliedIndex === i} onUse={cand => onUse(cand, i)} brandfetchApiKey={brandfetchApiKey} carriers={carriers} />)}
             </ul>
+            {attemptStrip}
         </div>
     );
 };

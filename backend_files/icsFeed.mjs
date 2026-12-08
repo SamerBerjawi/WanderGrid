@@ -25,12 +25,13 @@ export const DEFAULT_FEED_OPTIONS = Object.freeze({
     cost: false,          // put prices in descriptions
     reminders: false,     // VALARMs
     private: 'full',      // Private trips: 'full' details, 'busy' (a bare block) or 'hide'
+    redactPrivate: false, // Strip PNR confirmation codes, seat numbers, tail numbers & cost from descriptions
     remindFlight: 180,    // minutes before a flight or other transport leg
     remindStay: 1440,     // minutes before a check-in
     remindActivity: 60,   // minutes before an activity
 });
 
-const BOOLEAN_KEYS = ['trips', 'flights', 'transport', 'stays', 'activities', 'leave', 'holidays', 'planning', 'cost', 'reminders'];
+const BOOLEAN_KEYS = ['trips', 'flights', 'transport', 'stays', 'activities', 'leave', 'holidays', 'planning', 'cost', 'reminders', 'redactPrivate'];
 const MINUTE_KEYS = ['remindFlight', 'remindStay', 'remindActivity'];
 const MAX_MINUTES = 60 * 24 * 14;
 
@@ -281,20 +282,37 @@ export function transportEvent(t, leg, options, ctx) {
     const where = (code, text) => { const n = airportName(code, ''); return n ? `${n}${code ? ` (${code})` : ''}` : String(text || '').trim(); };
     const dTerm = [t.departureTerminal && `Terminal ${t.departureTerminal}`, t.departureGate && `Gate ${t.departureGate}`].filter(Boolean).join(', ');
     const aTerm = [t.arrivalTerminal && `Terminal ${t.arrivalTerminal}`, t.arrivalGate && `Gate ${t.arrivalGate}`].filter(Boolean).join(', ');
+    const redactPrivate = Boolean(options && options.redactPrivate);
+    const transportStatus =
+        t.bookingStatus === 'cancelled' || t.bookingStatus === 'refunded' || t.bookingStatus === 'missed' || t.operationalStatus === 'cancelled'
+            ? 'CANCELLED'
+            : t.bookingStatus === 'planned'
+                ? 'TENTATIVE'
+                : (trip ? statusOf(trip) : 'CONFIRMED');
+    const liveNote =
+        t.operationalStatus === 'diverted'
+            ? 'Status: Diverted'
+            : t.operationalStatus === 'delayed' && typeof t.delayMinutes === 'number' && t.delayMinutes > 0
+                ? `Status: Delayed (+${t.delayMinutes}m)`
+                : transportStatus === 'CANCELLED'
+                    ? 'Status: Cancelled'
+                    : '';
+
     const description = [
         [t.provider, t.identifier].filter(Boolean).join(' '),
         dep ? `Departs ${dep}${t.departureDate ? ` on ${t.departureDate}` : ''} from ${where(fromCode, t.origin) || '—'}` : '',
         arr ? `Arrives ${arr}${arrDate !== t.departureDate ? ` on ${arrDate}` : ''} at ${where(toCode, t.destination) || '—'}` : '',
+        liveNote,
         dTerm ? `Departure: ${dTerm}` : '',
         aTerm ? `Arrival: ${aTerm}` : '',
-        t.seatNumber ? `Seat: ${t.seatNumber}${t.seatType ? ` (${String(t.seatType).toLowerCase()})` : ''}` : '',
+        !redactPrivate && t.seatNumber ? `Seat: ${t.seatNumber}${t.seatType ? ` (${String(t.seatType).toLowerCase()})` : ''}` : '',
         t.travelClass ? `Class: ${t.travelClass}` : '',
-        t.vehicleModel ? `${flight ? 'Aircraft' : 'Vehicle'}: ${t.vehicleModel}${t.tailNumber ? ` (${t.tailNumber})` : ''}` : '',
-        t.confirmationCode ? `Confirmation: ${t.confirmationCode}` : '',
+        t.vehicleModel ? `${flight ? 'Aircraft' : 'Vehicle'}: ${t.vehicleModel}${!redactPrivate && t.tailNumber ? ` (${t.tailNumber})` : ''}` : '',
+        !redactPrivate && t.confirmationCode ? `Confirmation: ${t.confirmationCode}` : '',
         t.pickupLocation ? `Pick-up: ${t.pickupLocation}` : '',
         t.dropoffLocation ? `Drop-off: ${t.dropoffLocation}` : '',
         t.notes || '',
-        options.cost ? (money(t.cost, ctx) ? `Cost: ${money(t.cost, ctx)}` : '') : '',
+        !redactPrivate && options.cost ? (money(t.cost, ctx) ? `Cost: ${money(t.cost, ctx)}` : '') : '',
         trip && trip.name ? `Trip: ${trip.name}` : '',
         trip ? tripUrl(trip, ctx) : '',
     ].filter(Boolean).join('\n');
@@ -303,7 +321,7 @@ export function transportEvent(t, leg, options, ctx) {
         summary, start, end,
         location: where(fromCode, t.origin) || t.pickupLocation || '',
         description, url: trip ? tripUrl(trip, ctx) : '',
-        status: trip ? statusOf(trip) : 'CONFIRMED',
+        status: transportStatus,
         alarm: options.reminders && dep ? options.remindFlight : 0,
         alarmText: `${t.identifier || (flight ? 'Flight' : t.mode)} leaves in ${lead(options.remindFlight)}`,
     });

@@ -17,6 +17,7 @@ import { fitView, nearLand, pinsOf } from '../../../utils/mapPoints';
 import { normalizeCountryCode } from '../../../services/countryRegistry';
 import { mapLink } from '../../../utils/mapLinks';
 import { FlagArt, FlagBadge } from '../atlas/AtlasParts';
+import { RpCarrierLogo } from '../CarrierLogos';
 import { RpHugeicon } from '../RpHugeicon';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../ui';
 import { openPage } from '../../../utils/appNavigation';
@@ -120,9 +121,27 @@ export const NextWidget: React.FC<{ data: DashboardData; size: WidgetSize; onTri
                 ) : null}
             </div>
             {flight && size !== 's' ? (
-                <button type="button" onClick={() => openPage('/flights')} className={cn('flex min-h-11 items-center gap-2 rounded-full px-4 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-rp-muted', c.chip, c.hover)}>
-                    <Airplane size={16} aria-hidden className="shrink-0" />
-                    <span className="truncate"><span className="font-semibold">{flight.code}</span> {flight.origin} → {flight.destination}{flight.time ? ` · ${flight.time}` : ''}</span>
+                <button
+                    type="button"
+                    onClick={() => openPage(flight.flightId ? `/flights?flight=${encodeURIComponent(flight.flightId)}` : '/flights')}
+                    className={cn('flex min-h-11 items-center gap-2 rounded-full px-4 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-rp-muted', c.chip, c.hover)}
+                >
+                    <RpCarrierLogo provider={flight.provider} identifier={flight.code} src={flight.logoUrl} fallback={Airplane} iconClassName="text-rp-ink" size="sm" className="size-6 rounded-md" />
+                    <span className="truncate">
+                        <span className="font-semibold">{flight.code}</span> {flight.origin} → {flight.destination}
+                        {flight.time ? ` · ${flight.time}` : ''}
+                        {flight.departureGate ? ` · Gate ${flight.departureGate}` : ''}
+                        {flight.delayMinutes && flight.delayMinutes >= 15 ? ` · +${flight.delayMinutes}m` : ''}
+                    </span>
+                </button>
+            ) : data.disruptedFlightsCount > 0 && size !== 's' ? (
+                <button
+                    type="button"
+                    onClick={() => openPage('/flights?view=live')}
+                    className={cn('flex min-h-11 items-center gap-2 rounded-full px-4 text-left text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-rp-muted', c.chip, c.hover)}
+                >
+                    <Airplane size={14} aria-hidden className="shrink-0" />
+                    <span className="truncate">{data.disruptedFlightsCount} disrupted {data.disruptedFlightsCount === 1 ? 'flight' : 'flights'}</span>
                 </button>
             ) : null}
         </div>

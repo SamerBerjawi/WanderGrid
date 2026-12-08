@@ -36,6 +36,7 @@ const registerCollectionRoutes = require('./places/collections');
 const { registerProviderRoutes: registerStudioProviderRoutes } = require('./tripStudio/providers');
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
+const registerAviationRoutes = require('./aviationRoutes');
 const createInitDb = require('./dbSchema');
 const fxRates = require('./fxRates');
 const { getAirportCoordsMap } = require('./airportCoords');
@@ -803,6 +804,11 @@ const { routeService } = registerProxyRoutes(app, {
   flightCache, memoryAirports, memoryCarriers, memoryGeocoding, openSkyCache, BoundedMap, HttpError, EXTERNAL_FETCH_TIMEOUT_MS,
 });
 
+// Aviation intelligence providers, METAR weather, durable monitor & event routes (Phase 3)
+const aviation = registerAviationRoutes(app, {
+    pool, requireAdmin, sendError, readWorkspaceSettings, withTransaction, invalidateSecretsCache, workspaceSecret, memoryAirports,
+});
+
 // --- Calendar subscription feed ---
 // The feed URL carries a random, rotatable per-user token instead of the (guessable) user id, so
 // knowing someone's email no longer reveals their travel plans. Text is escaped per RFC 5545.
@@ -998,7 +1004,10 @@ app.get('/api/studio/drafts', store.getResources('studio_drafts'));
 app.post('/api/studio/drafts', store.createResource('studio_drafts'));
 app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));
 app.delete('/api/studio/drafts/:id', store.deleteResource('studio_drafts'));
-ready.then(() => studio.recoverInterrupted());
+ready.then(() => {
+    studio.recoverInterrupted();
+    aviation.startMonitorLoop();
+});
 
 // Places (WG-03): shared place identities, nearby search, match preview and merge (places/routes.js), and each
 // member's own saved places (owner-only, generic record routes).
@@ -1043,7 +1052,7 @@ const start = (port = PORT) => {
 };
 if (require.main === module) start();
 
-const stopBackgroundTasks = () => { backgroundTasksStopped = true; if (schedulerInterval) clearInterval(schedulerInterval); strava.stopPolling(); };
+const stopBackgroundTasks = () => { backgroundTasksStopped = true; if (schedulerInterval) clearInterval(schedulerInterval); strava.stopPolling(); aviation.stopMonitorLoop(); };
 
 module.exports = { app, pool, ready, start, stopBackgroundTasks };
 
@@ -1056,6 +1065,7 @@ const gracefulShutdown = async (signal) => {
         clearInterval(schedulerInterval);
         console.log('[SYSTEM] Background scheduler dataset refresh timer cleared.');
     }
+    aviation.stopMonitorLoop();
 
     // Stop accepting new connections and wait (bounded) for in-flight requests to finish before the
     // pool is closed, so a deploy doesn't cut off a restore or multi-step save mid-way (REL-016).

@@ -7,7 +7,7 @@ import { affectsCollections } from './useWanderSync';
 import { buildTrackedCities, isVisitedCountry, isWishlistCountry, promoteToVisited, isLayoverCountry, WORLD_COUNTRY_COUNT } from '../utils/atlasModel';
 import { loadStickersProgress, ICONIC_STICKERS } from '../utils/stickersData';
 import {
-    dayAxis, distanceSeries, flightToday, legsOf, nightsSeries, recentTrips, spendSeries, travelTotals, tripEvents, upNext, upcomingTrips, yearlyRows,
+    activeDisruptedFlightsCount, dayAxis, distanceSeries, flightToday, legsOf, nightsSeries, recentTrips, spendSeries, travelTotals, tripEvents, upNext, upcomingTrips, yearlyRows,
 } from '../utils/dashboardModel';
 import { todayISO } from '../utils/tripsModel';
 import { scopeRecords, scopeTrips } from '../utils/scope';
@@ -91,7 +91,8 @@ export const useDashboardData = () => {
     const next = useMemo(() => upNext(trips, today), [trips, today]);
     const upcoming = useMemo(() => upcomingTrips(trips, today), [trips, today]);
     const recent = useMemo(() => recentTrips(trips, today), [trips, today]);
-    const flightNow = useMemo(() => flightToday(trips, today), [trips, today]);
+    const flightNow = useMemo(() => flightToday(trips, today, flights), [trips, today, flights]);
+    const disruptedFlightsCount = useMemo(() => activeDisruptedFlightsCount(trips, flights, today), [trips, flights, today]);
 
     const stickers = useMemo(() => {
         try { return { unlocked: loadStickersProgress(trips).claimsMap.size, total: ICONIC_STICKERS.length }; }
@@ -112,7 +113,7 @@ export const useDashboardData = () => {
         countries: visitedCountries, wishlist, cities,
         worldShare: Math.round((visitedCountries.length / WORLD_COUNTRY_COUNT) * 1000) / 10,
         series, events, years,
-        next, upcoming, recent, flightNow, stickers,
+        next, upcoming, recent, flightNow, disruptedFlightsCount, stickers,
         markVisited,
         isEmpty: allTrips.length === 0 && allFlights.length === 0 && allVisited.length === 0,
     };

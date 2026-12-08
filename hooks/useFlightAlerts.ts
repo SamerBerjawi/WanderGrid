@@ -2,16 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Transport } from '../types';
 import { lookupFlight, type FlightCandidate } from '../services/flightLookup';
 import { connectionAlert, diffAlerts, type FlightAlert, type FlightSnapshot } from '../utils/flightAlerts';
+import { matchFlightCandidates } from '../utils/flightIdentity';
+import { getFlightArrivalUtcMs, getFlightDepartureUtcMs, getFlightEstimatedDepartureUtcMs } from '../utils/flightTime';
+import { hasPassengerOverlap } from '../utils/flightScope';
 import { groupJourneys, isLiveWindow, type JourneyRecord } from '../utils/journeysModel';
-import { getFlightDepartureUtcDate } from '../utils/flightData';
+import { compareDepartureMs } from '../utils/flightTime';
 import { isFlightLeg } from '../utils/legMode';
 
 /**
- * Watches the flights that leave within 12 hours or are in the air: every few minutes, while the page is
- * visible, looks each one up, compares it with the last look (kept in localStorage, so a reload doesn't
- * forget) and raises an alert for a new delay, gate, terminal, baggage belt, cancellation, diversion, or a
- * connection that is no longer safe. With permission, alerts also appear as browser notifications.
- * It can only watch while the app is open: there is no server that pushes to a closed browser.
+ * Browser-only flight alert monitor (FLT-13 / FLT-15):
+ * Polls flights departing within 12 hours or currently airborne while this tab stays visible.
+ * Note: background server monitoring + push delivery when browser tabs are closed is scheduled in Phase 3 (DATA-06).
  */
 
 const SNAP_KEY = 'wandergrid_flight_snapshots';
@@ -34,12 +35,6 @@ const snapshotOf = (c: FlightCandidate): FlightSnapshot => ({
     baggage: c.arrival.baggage || '',
 });
 
-const pick = (list: FlightCandidate[], t: Transport): FlightCandidate | null => {
-    const code = (s: string) => (s || '').trim().toUpperCase().slice(0, 3);
-    const sched = list.filter(c => c.confidence === 'schedule');
-    return sched.find(c => c.departure.iata === code(t.origin) && c.arrival.iata === code(t.destination)) ?? sched.find(c => c.departure.iata === code(t.origin)) ?? sched[0] ?? null;
-};
-
 export const useFlightAlerts = (records: JourneyRecord[]) => {
     const [alerts, setAlerts] = useState<FlightAlert[]>([]);
     const [dismissed, setDismissed] = useState<string[]>(() => read<string[]>(SEEN_KEY, []));
@@ -49,54 +44,98 @@ export const useFlightAlerts = (records: JourneyRecord[]) => {
     const raised = useRef(new Set<string>());
     const latest = useRef({ records, notify });
     latest.current = { records, notify };
+    const abortRef = useRef<AbortController | null>(null);
 
     const canNotify = typeof window !== 'undefined' && 'Notification' in window;
 
     const watched = useMemo(() => records
-        .filter(r => isFlightLeg(r.flight) && r.flight.identifier && isLiveWindow(r.flight, 12))
-        .sort((a, b) => getFlightDepartureUtcDate(a.flight).getTime() - getFlightDepartureUtcDate(b.flight).getTime())
+        .filter(r => isFlightLeg(r.flight) && r.flight.identifier && r.flight.departureDate && isLiveWindow(r.flight, 12))
+        .sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), true))
         .slice(0, MAX_WATCHED), [records]);
     const watchKey = watched.map(r => r.flight.id).join(',');
 
     const check = useCallback(async () => {
         const { records: all, notify: notifyOn } = latest.current;
-        const list = all.filter(r => isFlightLeg(r.flight) && r.flight.identifier && isLiveWindow(r.flight, 12)).slice(0, MAX_WATCHED);
+        const now = Date.now();
+        const list = all
+            .filter(r => isFlightLeg(r.flight) && r.flight.identifier && r.flight.departureDate && isLiveWindow(r.flight, 12, now))
+            .slice(0, MAX_WATCHED);
         if (list.length === 0) return;
+
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+
         const units = groupJourneys(all);
         const found: FlightAlert[] = [];
         for (const rec of list) {
+            if (controller.signal.aborted) return;
             const f = rec.flight;
             try {
-                const r = await lookupFlight(f.identifier.replace(/\s/g, ''), f.departureDate);
-                const c = pick(r.candidates, f);
+                const r = await lookupFlight(f.identifier.replace(/\s/g, ''), f.departureDate, controller.signal);
+                const matched = matchFlightCandidates(f, r.candidates);
+                const c = matched.state === 'matched' ? matched.match : null;
                 if (!c) continue;
                 const next = snapshotOf(c);
-                found.push(...diffAlerts(f, snaps.current[f.id], next));
+                found.push(...diffAlerts(f, snaps.current[f.id], next, now));
                 snaps.current[f.id] = next;
-                // The next leg of its journey: will it still be there?
+
+                // Evaluate genuine connection risk against the next leg of the same journey
                 const unit = units.find(u => u.kind === 'journey' && u.group.legs.some(l => l.flight.id === f.id));
                 if (unit && unit.kind === 'journey') {
                     const i = unit.group.legs.findIndex(l => l.flight.id === f.id);
-                    const after = unit.group.legs[i + 1];
+                    const afterRec = unit.group.legs[i + 1];
+                    const after = afterRec?.flight;
                     const eta = c.arrival.actualUtc || c.arrival.estimatedUtc || c.arrival.scheduledUtc;
-                    if (after && eta && after.flight.origin.trim().toUpperCase() === f.destination.trim().toUpperCase()) {
-                        const a = connectionAlert(f, after.flight, Date.parse(eta), getFlightDepartureUtcDate(after.flight).getTime());
-                        if (a && getFlightDepartureUtcDate(after.flight).getTime() - Date.now() < 36 * 3_600_000) found.push(a);
+                    if (
+                        after
+                        && hasPassengerOverlap(rec, afterRec)
+                        && after.origin.trim().toUpperCase() === f.destination.trim().toUpperCase()
+                    ) {
+                        const schedFirstArr = getFlightArrivalUtcMs(f);
+                        const onwardDep = getFlightEstimatedDepartureUtcMs(after) ?? getFlightDepartureUtcMs(after);
+                        // Require genuine positive scheduled connection <= 24h
+                        if (
+                            eta
+                            && onwardDep != null
+                            && schedFirstArr != null
+                            && onwardDep >= schedFirstArr
+                            && onwardDep - schedFirstArr <= 24 * 3_600_000
+                            && onwardDep - now < 36 * 3_600_000
+                        ) {
+                            const a = connectionAlert(f, after, Date.parse(eta), onwardDep, now, undefined, { basis: 'heuristic', dataSource: c.sourceLabel });
+                            if (a) found.push(a);
+                        }
                     }
                 }
             } catch { /* one flight failing must not stop the rest */ }
         }
+        if (controller.signal.aborted) return;
+
+        // Drop expired connection alerts whose onward leg has already departed
         write(SNAP_KEY, snaps.current);
         setCheckedAt(Date.now());
-        if (found.length === 0) return;
         setAlerts(prev => {
-            const byId = new Map(prev.map(a => [a.id, a]));
+            const byId = new Map<string, FlightAlert>();
+            for (const a of prev) {
+                if (a.kind === 'connection') {
+                    const target = all.find(r => r.flight.id === a.flightId);
+                    const targetDep = target ? getFlightDepartureUtcMs(target.flight) : null;
+                    if (targetDep != null && targetDep + 15 * 60_000 < now) continue;
+                }
+                byId.set(a.id, a);
+            }
             found.forEach(a => byId.set(a.id, a));
             return [...byId.values()].sort((a, b) => b.at - a.at).slice(0, 20);
         });
         if (notifyOn && canNotify && Notification.permission === 'granted') {
-            found.filter(a => !raised.current.has(a.id) && a.severity !== 'info').forEach(a => { raised.current.add(a.id); try { new Notification(a.title, { body: a.detail, tag: a.id }); } catch { /* not allowed here */ } });
-        } else found.forEach(a => raised.current.add(a.id));
+            found.filter(a => !raised.current.has(a.id) && a.severity !== 'info').forEach(a => {
+                raised.current.add(a.id);
+                try { new Notification(a.title, { body: a.detail, tag: a.id }); } catch { /* not allowed */ }
+            });
+        } else {
+            found.forEach(a => raised.current.add(a.id));
+        }
     }, [canNotify]);
 
     useEffect(() => {
@@ -105,7 +144,11 @@ export const useFlightAlerts = (records: JourneyRecord[]) => {
         run();
         const timer = window.setInterval(run, EVERY_MS);
         document.addEventListener('visibilitychange', run);
-        return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', run); };
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', run);
+            abortRef.current?.abort();
+        };
     }, [watchKey, check]);
 
     const dismiss = useCallback((id: string) => {
@@ -120,5 +163,5 @@ export const useFlightAlerts = (records: JourneyRecord[]) => {
     }, [canNotify, notify]);
 
     const visible = alerts.filter(a => !dismissed.includes(a.id));
-    return { alerts: visible, dismiss, notify, canNotify, toggleNotify, watching: watched.length, checkedAt };
+    return { alerts: visible, dismiss, notify, canNotify, toggleNotify, watching: watched.length, checkedAt, browserOnly: true as const };
 };

@@ -53,7 +53,7 @@ export const CarrierCell: React.FC<{ t: Transport; brandfetchApiKey?: string; ca
                 <span className={cn('truncate text-sm font-medium', tone === 'onInk' ? 'text-rp-on-ink' : 'text-rp-ink')}>{carrierLabel(t) || look.label}</span>
                 <span className={cn('rp-tabular flex min-w-0 items-center gap-1 text-xs', tone === 'onInk' ? 'text-rp-on-ink/70' : 'text-rp-muted')}>
                     <span className="truncate">{t.identifier || look.label}</span>
-                    {t.liveDataSource ? <span className="inline-flex shrink-0" title="Live flight data (AeroDataBox)"><Broadcast size={12} className="text-rp-green" aria-label="Live flight data" role="img" /></span> : null}
+                    {t.liveDataSource ? <span className="inline-flex shrink-0" title={`Live flight data (${t.liveDataSource})`}><Broadcast size={12} className="text-rp-green" aria-label="Live flight data" role="img" /></span> : null}
                 </span>
             </span>
         </span>

@@ -26,10 +26,15 @@ describe('flightsToIcs', () => {
 });
 
 describe('flightsToText', () => {
-    it('lists flights in departure order with their details', () => {
+    it('redacts PNR and seat by default and reveals them when includePrivate is true (SHARE-01)', () => {
         const b = flight('2', 'JFK', 'AMS', '2026-11-10', '18:00', '2026-11-11', '07:00');
-        const text = flightsToText([record(b), record(f)]);
-        expect(text.indexOf('AMS')).toBeLessThan(text.indexOf('2026-11-10'));
-        expect(text).toContain('ABC123');
+        const safe = flightsToText([record(b), record(f)]);
+        expect(safe.indexOf('AMS')).toBeLessThan(safe.indexOf('2026-11-10'));
+        expect(safe).not.toContain('ABC123');
+        expect(safe).not.toContain('12A');
+
+        const priv = flightsToText([record(b), record(f)], { includePrivate: true });
+        expect(priv).toContain('ABC123');
+        expect(priv).toContain('12A');
     });
 });

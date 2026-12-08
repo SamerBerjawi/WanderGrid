@@ -1,10 +1,19 @@
-import type { Transport, Trip } from '../types';
+import type { FlightBookingStatus, FlightCompletionBasis, FlightOperationalStatus, Transport, Trip } from '../types';
 import { calculateDistance, getCoordinatesSync } from '../services/geocoding';
 import { getPhysicalRunwaysSync } from '../services/airportRunwayDataset';
 import { knownZone } from '../services/timezone';
 import { resolveLegEnd } from './mapPoints';
 import { footprintKg } from './footprint';
-import { getAirportTimezone, getCarrierName, getCityName, getFlightArrivalUtcDate, getFlightDepartureUtcDate, getFlightStatusTags, parseLocalDateInTimezone } from './flightData';
+import { getCarrierName, getCityName, getFlightStatusTags, parseLocalDateInTimezone } from './flightData';
+import {
+    compareDepartureMs,
+    computeFlightDelayMinutes,
+    getFlightArrivalUtcMs,
+    getFlightDepartureUtcMs,
+    getFlightEstimatedArrivalUtcMs,
+    resolveZoneForPlace,
+} from './flightTime';
+import { hasPassengerOverlap, resolveSegmentPassengers } from './flightScope';
 import { includedItemCost } from './tripPeople';
 
 /**
@@ -30,6 +39,8 @@ export const placeCode = (value: string, mode?: string): string => {
         return name.length <= 16 ? name : `${name.slice(0, 15)}…`;
     }
     if (/^[A-Za-z]{3,4}$/.test(v)) return v.toUpperCase();
+    const paren = v.match(/\(([A-Za-z]{3,4})\)\s*$/);
+    if (paren) return paren[1].toUpperCase();
     const head = v.split(/[,(\-–]/)[0].trim();
     return (head.length <= 4 ? head : head.slice(0, 3)).toUpperCase();
 };
@@ -43,8 +54,8 @@ export const placeName = (value: string): string => {
 
 export const carrierLabel = (t: Transport): string => (t.mode === 'Flight' ? getCarrierName(t.provider) || t.provider : t.provider) || '';
 
-const depMs = (t: Transport) => getFlightDepartureUtcDate(t).getTime();
-const arrMs = (t: Transport) => getFlightArrivalUtcDate(t).getTime();
+const depMs = (t: Transport) => getFlightDepartureUtcMs(t) ?? NaN;
+const arrMs = (t: Transport) => getFlightArrivalUtcMs(t) ?? NaN;
 
 /** Minutes the journey takes: the saved duration, or the gap between departure and arrival. */
 export const journeyMinutes = (t: Transport): number => {
@@ -93,35 +104,153 @@ export interface JourneyStatus {
     label: string;
     /** Minutes late (positive) or early (negative) against the schedule; 0 when on time or unknown. */
     delay: number;
+    operationalState?: FlightOperationalStatus;
+    bookingState?: FlightBookingStatus;
+    confidence?: FlightCompletionBasis;
+    isEstimated?: boolean;
+    divertedTo?: string;
 }
 
-const toMs = (date: string | undefined, time: string | undefined) => new Date(`${date || ''}T${time || '00:00'}:00`).getTime();
-
-/** Minutes the arrival (or, failing that, the departure) differs from the schedule, when actual times are known. */
-export const journeyDelay = (t: Transport): number => {
-    if (t.actualArrivalTime) return Math.round((toMs(t.arrivalDate || t.departureDate, t.actualArrivalTime) - toMs(t.arrivalDate || t.departureDate, t.arrivalTime)) / 60000) || 0;
-    if (t.actualDepartureTime) return Math.round((toMs(t.departureDate, t.actualDepartureTime) - toMs(t.departureDate, t.departureTime)) / 60000) || 0;
-    return 0;
-};
+/** Minutes the arrival (or departure) differs from the schedule, timezone-corrected and rollover-safe. */
+export const journeyDelay = (t: Transport): number => computeFlightDelayMinutes(t);
 
 export const journeyStatus = (t: Transport, now = Date.now()): JourneyStatus => {
     const flight = t.mode === 'Flight';
-    if (getFlightStatusTags(t).label === 'CANCELED') return { state: 'cancelled', label: 'Cancelled', delay: 0 };
+    const bookingState: FlightBookingStatus = t.bookingStatus
+        ?? (t.plan?.priority && t.plan.priority !== 'planned' && t.plan.bookingStatus !== 'booked' && t.plan.bookingStatus !== 'paid' ? 'planned' : 'booked');
+
+    if (t.operationalStatus === 'cancelled' || getFlightStatusTags(t).label === 'CANCELED') {
+        const opCancelled = t.operationalStatus === 'cancelled' || getFlightStatusTags(t).label === 'CANCELED';
+        const bookingOnly = !t.operationalStatus && (bookingState === 'cancelled' || bookingState === 'refunded');
+        return {
+            state: 'cancelled',
+            label: bookingOnly ? 'Booking cancelled' : 'Cancelled',
+            delay: 0,
+            operationalState: opCancelled ? 'cancelled' : 'unknown',
+            bookingState: bookingOnly ? bookingState : t.bookingStatus,
+            confidence: 'user_confirmed',
+        };
+    }
+    if (bookingState === 'cancelled' || bookingState === 'refunded') {
+        return {
+            state: 'cancelled',
+            label: bookingState === 'refunded' ? 'Refunded' : 'Booking cancelled',
+            delay: 0,
+            operationalState: t.operationalStatus || 'unknown',
+            bookingState,
+            confidence: 'user_confirmed',
+        };
+    }
+
     const delay = journeyDelay(t);
     const dep = depMs(t);
     const arr = arrMs(t);
-    if (Number.isFinite(arr) && arr <= now) return { state: 'done', label: flight ? 'Landed' : 'Arrived', delay };
-    if (Number.isFinite(dep) && dep <= now) return { state: 'travelling', label: flight ? 'In the air' : 'On the way', delay };
-    return { state: 'scheduled', label: 'Scheduled', delay };
+    const estArr = getFlightEstimatedArrivalUtcMs(t);
+    const effectiveArr = t.actualArrivalTime ? arr : (estArr ?? (delay > 0 && Number.isFinite(arr) ? arr + delay * 60_000 : arr));
+
+    if (t.operationalStatus === 'diverted') {
+        return {
+            state: 'done',
+            label: t.divertedTo ? `Diverted → ${placeCode(t.divertedTo)}` : 'Diverted',
+            delay,
+            operationalState: 'diverted',
+            bookingState,
+            confidence: 'verified',
+            divertedTo: t.divertedTo,
+        };
+    }
+    if (t.operationalStatus === 'returned') {
+        return { state: 'done', label: 'Returned', delay, operationalState: 'returned', bookingState, confidence: 'verified' };
+    }
+    if (t.operationalStatus === 'landed' || t.operationalStatus === 'arrived' || Boolean(t.actualArrivalTime) || Boolean(t.userConfirmedFlown)) {
+        return {
+            state: 'done',
+            label: flight ? 'Landed' : 'Arrived',
+            delay,
+            operationalState: t.operationalStatus === 'arrived' ? 'arrived' : 'landed',
+            bookingState,
+            confidence: t.userConfirmedFlown ? 'user_confirmed' : 'verified',
+        };
+    }
+    if (t.operationalStatus === 'en_route' || t.operationalStatus === 'departed') {
+        return {
+            state: 'travelling',
+            label: flight ? 'In the air' : 'On the way',
+            delay,
+            operationalState: t.operationalStatus,
+            bookingState,
+            confidence: 'verified',
+        };
+    }
+
+    if (!Number.isFinite(dep)) {
+        return {
+            state: 'scheduled',
+            label: 'Undated',
+            delay: 0,
+            operationalState: 'unknown',
+            bookingState,
+            confidence: 'unknown',
+        };
+    }
+
+    if (t.operationalStatus === 'delayed' && !t.actualArrivalTime && !t.userConfirmedFlown) {
+        if (t.actualDepartureTime) {
+            return { state: 'travelling', label: flight ? 'In the air · delayed' : 'Delayed', delay, operationalState: 'delayed', bookingState, confidence: 'estimated', isEstimated: true };
+        }
+        return { state: 'scheduled', label: 'Delayed', delay, operationalState: 'delayed', bookingState, confidence: 'estimated', isEstimated: true };
+    }
+
+    if (Number.isFinite(effectiveArr) && effectiveArr <= now) {
+        const hoursSince = (now - effectiveArr) / 3_600_000;
+        const estimatedOnly = hoursSince <= 24;
+        return {
+            state: 'done',
+            label: flight ? (estimatedOnly ? 'Est. landed' : 'Landed') : 'Arrived',
+            delay,
+            operationalState: 'landed',
+            bookingState,
+            confidence: t.completionBasis || (estimatedOnly ? 'estimated' : 'inferred'),
+            isEstimated: estimatedOnly,
+        };
+    }
+
+    if (dep <= now) {
+        // Delayed flights still past scheduled departure but before expected arrival stay in-flight / delayed
+        if (t.operationalStatus === 'delayed' && !t.actualDepartureTime) {
+            return { state: 'scheduled', label: 'Delayed', delay, operationalState: 'delayed', bookingState, confidence: 'estimated', isEstimated: true };
+        }
+        return {
+            state: 'travelling',
+            label: flight ? 'In the air' : 'On the way',
+            delay,
+            operationalState: 'en_route',
+            bookingState,
+            confidence: 'estimated',
+            isEstimated: true,
+        };
+    }
+
+    return {
+        state: 'scheduled',
+        label: t.operationalStatus === 'boarding' ? 'Boarding' : t.operationalStatus === 'delayed' || delay >= 15 ? 'Delayed' : 'Scheduled',
+        delay,
+        operationalState: t.operationalStatus || (delay >= 15 ? 'delayed' : 'scheduled'),
+        bookingState,
+        confidence: t.operationalStatus ? 'verified' : 'estimated',
+    };
 };
 
-/** Days from now to departure (negative when it has left). */
-export const daysToDeparture = (t: Transport, now = Date.now()): number => Math.ceil((depMs(t) - now) / 86_400_000);
+/** Days from now to departure (negative when it has left, NaN if undated). */
+export const daysToDeparture = (t: Transport, now = Date.now()): number => {
+    const dep = depMs(t);
+    return Number.isFinite(dep) ? Math.ceil((dep - now) / 86_400_000) : NaN;
+};
 
 export type JourneySortKey = 'date' | 'journey' | 'route' | 'duration' | 'distance' | 'cost';
 export const SORT_LABEL: Record<JourneySortKey, string> = { date: 'Date', journey: 'Airline', route: 'Route', duration: 'Duration', distance: 'Distance', cost: 'Cost' };
 
-/** Sorts records for the table and board. Date sorts by departure; everything else falls back to date. */
+/** Sorts records for the table and board. Date sorts by departure (undated last); everything else falls back to date. */
 export const sortJourneys = (items: JourneyRecord[], key: JourneySortKey, asc: boolean): JourneyRecord[] => {
     const value = (r: JourneyRecord): number | string => {
         const t = r.flight;
@@ -131,7 +260,10 @@ export const sortJourneys = (items: JourneyRecord[], key: JourneySortKey, asc: b
             case 'duration': return journeyMinutes(t);
             case 'distance': return journeyKm(t);
             case 'cost': return t.cost || 0;
-            default: return depMs(t);
+            default: {
+                const ms = depMs(t);
+                return Number.isFinite(ms) ? ms : (asc ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY);
+            }
         }
     };
     const dir = asc ? 1 : -1;
@@ -139,13 +271,19 @@ export const sortJourneys = (items: JourneyRecord[], key: JourneySortKey, asc: b
         const va = value(a), vb = value(b);
         if (va < vb) return -dir;
         if (va > vb) return dir;
-        return (depMs(a.flight) - depMs(b.flight)) * dir;
+        const ma = depMs(a.flight), mb = depMs(b.flight);
+        return compareDepartureMs(Number.isFinite(ma) ? ma : null, Number.isFinite(mb) ? mb : null, asc);
     });
 };
 
 export interface JourneyTotals {
     count: number;
     upcoming: number;
+    cancelled?: number;
+    flownCount?: number;
+    flownKm?: number;
+    flownMinutes?: number;
+    costBearingCount?: number;
     km: number;
     minutes: number;
     airports: number;
@@ -157,26 +295,47 @@ export interface JourneyTotals {
 const EARTH_KM = 40075;
 export const aroundTheWorld = (km: number) => km / EARTH_KM;
 
-/** The totals of a list of journeys. Cancelled ones don't count towards distance, time or places. */
+/** The totals of a list of journeys. Cancelled segments are excluded from count, distance, time, places and cost. */
 export const journeyTotals = (items: JourneyRecord[], now = Date.now()): JourneyTotals => {
     const places = new Set<string>();
     const carriers = new Set<string>();
     const countries = new Set<string>();
-    let km = 0, minutes = 0, upcoming = 0, cost = 0;
+    const seenCostGroups = new Set<string>();
+    let count = 0, km = 0, minutes = 0, upcoming = 0, cancelled = 0, cost = 0, costBearingCount = 0;
+    let flownCount = 0, flownKm = 0, flownMinutes = 0;
     for (const { flight: t, trip } of items) {
-        const cancelled = journeyStatus(t, now).state === 'cancelled';
-        if (depMs(t) >= now && !cancelled) upcoming += 1;
-        if (cancelled) continue;
-        km += journeyKm(t);
-        minutes += journeyMinutes(t);
-        cost += includedItemCost(t, isIndependent(trip.id) ? undefined : trip);
+        const st = journeyStatus(t, now);
+        if (st.state === 'cancelled') { cancelled += 1; continue; }
+        count += 1;
+        const dep = depMs(t);
+        if (Number.isFinite(dep) && dep >= now) upcoming += 1;
+        const segKm = journeyKm(t);
+        const segMin = journeyMinutes(t);
+        km += segKm;
+        minutes += segMin;
+        if (st.state === 'done') {
+            flownCount += 1;
+            flownKm += segKm;
+            flownMinutes += segMin;
+        }
+        const segCost = includedItemCost(t, isIndependent(trip.id) ? undefined : trip);
+        if (segCost > 0) {
+            if (!t.ticketCostGroupId || !seenCostGroups.has(t.ticketCostGroupId)) {
+                if (t.ticketCostGroupId) seenCostGroups.add(t.ticketCostGroupId);
+                cost += segCost;
+                costBearingCount += 1;
+            }
+        }
         [t.origin, t.destination].forEach(p => { if (p?.trim()) places.add(placeCode(p, t.mode)); });
         if (t.provider?.trim()) carriers.add(carrierLabel(t).toLowerCase());
         const a = pointOf(t.origin, t.originLat, t.originLng);
         const b = pointOf(t.destination, t.destLat, t.destLng);
         [a, b].forEach(p => { if (p?.countryCode) countries.add(p.countryCode.toUpperCase()); });
     }
-    return { count: items.length, upcoming, km, minutes, airports: places.size, carriers: carriers.size, countries: countries.size, cost };
+    return {
+        count, upcoming, cancelled, flownCount, flownKm, flownMinutes, costBearingCount,
+        km, minutes, airports: places.size, carriers: carriers.size, countries: countries.size, cost,
+    };
 };
 
 /* ------------------------------------------------------------------ */
@@ -292,51 +451,77 @@ const CONNECTION_MS = 24 * 3_600_000;
 const STAY_MS = 21 * 86_400_000;
 const SAME = (a: string, b: string, mode?: string) => placeCode(a, mode).toLowerCase() === placeCode(b, mode).toLowerCase();
 
+const rejectedBetween = (a: Transport, b: Transport): boolean =>
+    Boolean(a.rejectedJourneyPairs?.includes(b.id) || b.rejectedJourneyPairs?.includes(a.id));
+
 /**
- * Finds the journeys among flights that are on no trip and share no booking. Starting from the earliest
- * unplaced flight, the next leg is the first later flight that leaves from where the last one landed:
- * within 24 hours it is a connection; within three weeks it is a stay, and the chain is kept only if it
- * gets back to where it began (a return, or a multi-city loop). A chain that never gets home keeps just
- * its connections.
+ * Finds the journeys among loose independent dated flights (not cancelled, not undated).
+ * Uses an origin-indexed binary search map so 50,000-segment logs run in O(N log N).
  */
 const detect = (flights: JourneyRecord[]): JourneyRecord[][] => {
-    const left = [...flights].sort((a, b) => depMs(a.flight) - depMs(b.flight));
+    const dated = flights
+        .filter(r => journeyStatus(r.flight).state !== 'cancelled' && Number.isFinite(depMs(r.flight)) && Number.isFinite(arrMs(r.flight)))
+        .map(r => ({ r, dep: depMs(r.flight), arr: arrMs(r.flight), org: placeCode(r.flight.origin, r.flight.mode).toLowerCase(), dst: placeCode(r.flight.destination, r.flight.mode).toLowerCase() }))
+        .sort((a, b) => a.dep - b.dep);
+
+    const byOrigin = new Map<string, typeof dated>();
+    for (const item of dated) {
+        let bucket = byOrigin.get(item.org);
+        if (!bucket) { bucket = []; byOrigin.set(item.org, bucket); }
+        bucket.push(item);
+    }
+
     const used = new Set<string>();
     const out: JourneyRecord[][] = [];
-    const nextLeg = (last: JourneyRecord, maxGap: number): JourneyRecord | undefined =>
-        left.find(c => {
-            if (used.has(c.flight.id) || c.flight.id === last.flight.id) return false;
-            if (!SAME(c.flight.origin, last.flight.destination, c.flight.mode)) return false;
-            const gap = depMs(c.flight) - arrMs(last.flight);
-            return gap >= 0 && gap <= maxGap;
-        });
-    for (const first of left) {
-        if (used.has(first.flight.id)) continue;
-        const take = (list: JourneyRecord[]) => { list.forEach(r => used.add(r.flight.id)); out.push(list); };
-        // Everything reachable within a stay, to see whether it gets home.
+
+    const nextLeg = (last: typeof dated[number], maxGap: number): typeof dated[number] | undefined => {
+        const candidates = byOrigin.get(last.dst);
+        if (!candidates || candidates.length === 0) return undefined;
+        // Binary search for first candidate with dep >= last.arr
+        let lo = 0, hi = candidates.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >>> 1;
+            if (candidates[mid].dep < last.arr) lo = mid + 1; else hi = mid;
+        }
+        const limit = last.arr + maxGap;
+        for (let idx = lo; idx < candidates.length && candidates[idx].dep <= limit; idx++) {
+            const c = candidates[idx];
+            if (used.has(c.r.flight.id) || c.r.flight.id === last.r.flight.id) continue;
+            if (rejectedBetween(last.r.flight, c.r.flight)) continue;
+            if (!hasPassengerOverlap(last.r, c.r)) continue;
+            return c;
+        }
+        return undefined;
+    };
+
+    for (const first of dated) {
+        if (used.has(first.r.flight.id)) continue;
+        const take = (list: typeof dated) => { list.forEach(x => used.add(x.r.flight.id)); out.push(list.map(x => x.r)); };
+
         const chain = [first];
-        used.add(first.flight.id);
+        used.add(first.r.flight.id);
         let guard = 0;
         while (guard++ < 12) {
             const n = nextLeg(chain[chain.length - 1], STAY_MS);
             if (!n) break;
             chain.push(n);
-            used.add(n.flight.id);
-            if (SAME(n.flight.destination, first.flight.origin, n.flight.mode)) break;
+            used.add(n.r.flight.id);
+            if (n.dst === first.org) break;
         }
-        chain.forEach(r => used.delete(r.flight.id));
-        const home = chain.length > 1 && SAME(chain[chain.length - 1].flight.destination, first.flight.origin, chain[chain.length - 1].flight.mode);
+        chain.forEach(x => used.delete(x.r.flight.id));
+        const home = chain.length > 1 && chain[chain.length - 1].dst === first.org;
         if (home) { take(chain); continue; }
-        // No way home: only the connections stay together.
+
         const conn = [first];
-        used.add(first.flight.id);
-        for (;;) {
+        used.add(first.r.flight.id);
+        let connGuard = 0;
+        while (connGuard++ < 12) {
             const n = nextLeg(conn[conn.length - 1], CONNECTION_MS);
             if (!n) break;
             conn.push(n);
-            used.add(n.flight.id);
+            used.add(n.r.flight.id);
         }
-        conn.forEach(r => used.delete(r.flight.id));
+        conn.forEach(x => used.delete(x.r.flight.id));
         take(conn);
     }
     return out.filter(g => g.length > 1);
@@ -366,10 +551,19 @@ const describe = (legs: JourneyRecord[]): { shape: JourneyShape; stops: number; 
  * multi-city journeys found by matching airports and dates (see `detect`). Two or more make a journey; the
  * rest stay single. The order of `items` is kept, each journey sitting where its first flight was.
  */
+const PNR_MAX_WINDOW_MS = 45 * 86_400_000;
+
 export const groupJourneys = (items: JourneyRecord[]): JourneyUnit[] => {
     const keyOf = (r: JourneyRecord): { key: string; source: JourneyGroup['source'] } | null => {
-        if (!isIndependent(r.trip.id)) return { key: `trip:${r.trip.id}`, source: 'trip' };
-        if (r.flight.confirmationCode?.trim()) return { key: `pnr:${r.flight.confirmationCode.trim().toUpperCase()}`, source: 'booking' };
+        if (!isIndependent(r.trip.id)) {
+            if (r.flight.bookingGroupId) return { key: `trip:${r.trip.id}:bg:${r.flight.bookingGroupId}`, source: 'trip' };
+            return { key: `trip:${r.trip.id}`, source: 'trip' };
+        }
+        if (journeyStatus(r.flight).state === 'cancelled' || !Number.isFinite(depMs(r.flight))) return null;
+        if (r.flight.confirmationCode?.trim()) {
+            const pnr = r.flight.confirmationCode.trim().toUpperCase();
+            return { key: `pnr:${pnr}`, source: 'booking' };
+        }
         if (r.flight.itineraryId) return { key: `it:${r.flight.itineraryId}`, source: 'booking' };
         return null;
     };
@@ -384,11 +578,30 @@ export const groupJourneys = (items: JourneyRecord[]): JourneyUnit[] => {
         const k = keyOf(r);
         if (k) { const b = buckets.get(k.key) ?? { list: [], source: k.source }; b.list.push(r); buckets.set(k.key, b); }
     }
-    // Booking groups of one flight don't count: those flights go on to the matching step.
     const placed = new Set<string>();
     const groups: { id: string; list: JourneyRecord[]; source: JourneyGroup['source']; trip: Trip }[] = [];
     for (const [id, b] of buckets) {
         if (b.list.length < 2) continue;
+        if (b.source === 'booking' && id.startsWith('pnr:')) {
+            // Split booking buckets if spans exceed 45 days or have disjoint travelers
+            const sorted = [...b.list].sort((a, c) => (depMs(a.flight) || 0) - (depMs(c.flight) || 0));
+            const subClusters: JourneyRecord[][] = [];
+            for (const rec of sorted) {
+                const match = subClusters.find(cl => {
+                    const tail = cl[cl.length - 1];
+                    const tA = depMs(tail.flight), tB = depMs(rec.flight);
+                    const within = Number.isFinite(tA) && Number.isFinite(tB) && Math.abs(tB - tA) <= PNR_MAX_WINDOW_MS;
+                    return within && hasPassengerOverlap(tail, rec) && !rejectedBetween(tail.flight, rec.flight);
+                });
+                if (match) match.push(rec); else subClusters.push([rec]);
+            }
+            subClusters.forEach((cl, idx) => {
+                if (cl.length < 2) return;
+                cl.forEach(r => placed.add(r.flight.id));
+                groups.push({ id: idx === 0 ? id : `${id}#${idx}`, list: cl, source: 'booking', trip: cl[0].trip });
+            });
+            continue;
+        }
         b.list.forEach(r => placed.add(r.flight.id));
         groups.push({ id, list: b.list, source: b.source, trip: b.list[0].trip });
     }
@@ -399,7 +612,7 @@ export const groupJourneys = (items: JourneyRecord[]): JourneyUnit[] => {
     }
     const loose = pool.filter(r => isIndependent(r.trip.id) && !placed.has(r.flight.id));
     for (const list of detect(loose)) {
-        const sorted = [...list].sort((a, b) => depMs(a.flight) - depMs(b.flight));
+        const sorted = [...list].sort((a, b) => (depMs(a.flight) || 0) - (depMs(b.flight) || 0));
         list.forEach(r => placed.add(r.flight.id));
         groups.push({ id: `auto:${sorted[0].flight.id}`, list, source: 'detected', trip: sorted[0].trip });
     }
@@ -412,10 +625,45 @@ export const groupJourneys = (items: JourneyRecord[]): JourneyUnit[] => {
         if (!g) { out.push({ kind: 'single', rec: r }); continue; }
         if (seen.has(g.id)) continue;
         seen.add(g.id);
-        const legs = [...g.list].sort((a, b) => depMs(a.flight) - depMs(b.flight));
+        const legs = [...g.list].sort((a, b) => compareDepartureMs(Number.isFinite(depMs(a.flight)) ? depMs(a.flight) : null, Number.isFinite(depMs(b.flight)) ? depMs(b.flight) : null, true));
         out.push({ kind: 'journey', group: { id: g.id, trip: g.trip, legs, source: g.source, ...describe(legs) } });
     }
     return out;
+};
+
+/**
+ * Projects filtered `matchingIds` onto canonical `allUnits` so filtering preserves journey identity,
+ * route titles, and hidden-segment counts instead of fracturing groups (FLT-07).
+ */
+export const projectGroupedJourneys = (
+    allUnits: JourneyUnit[],
+    matchingIds: Set<string>,
+    mode: 'matching_segments' | 'whole_journeys' = 'matching_segments'
+): { units: JourneyUnit[]; hiddenSegmentsByGroup: Record<string, number> } => {
+    const units: JourneyUnit[] = [];
+    const hiddenSegmentsByGroup: Record<string, number> = {};
+    for (const u of allUnits) {
+        if (u.kind === 'single') {
+            if (matchingIds.has(u.rec.flight.id)) units.push(u);
+            continue;
+        }
+        const matchedLegs = u.group.legs.filter(l => matchingIds.has(l.flight.id));
+        if (matchedLegs.length === 0) continue;
+        const hidden = u.group.legs.length - matchedLegs.length;
+        if (hidden > 0) hiddenSegmentsByGroup[u.group.id] = hidden;
+        if (mode === 'whole_journeys') {
+            units.push(u);
+        } else {
+            units.push({
+                kind: 'journey',
+                group: {
+                    ...u.group,
+                    legs: matchedLegs,
+                },
+            });
+        }
+    }
+    return { units, hiddenSegmentsByGroup };
 };
 
 /** The route of a journey as place codes: "AMS → JFK → AMS". */
@@ -464,11 +712,13 @@ export const journeyProgress = (t: Transport, now = Date.now()): number => {
     return Math.min(1, Math.max(0, (now - dep) / (arr - dep)));
 };
 
-/** True while a journey is under way, or leaves within `hours` (the time to start following it live). */
+/** True while a journey is under way, or leaves within `hours` (never true for undated or cancelled flights). */
 export const isLiveWindow = (t: Transport, hours = 3, now = Date.now()): boolean => {
     if (journeyStatus(t, now).state === 'cancelled') return false;
     const dep = depMs(t), arr = arrMs(t);
-    return now >= dep - hours * 3_600_000 && now <= arr + 3_600_000;
+    if (!Number.isFinite(dep)) return false;
+    const effectiveEnd = Number.isFinite(arr) ? arr + 3_600_000 : dep + 6 * 3_600_000;
+    return now >= dep - hours * 3_600_000 && now <= effectiveEnd;
 };
 
 
@@ -502,13 +752,9 @@ export const byCarrier = (items: JourneyRecord[]): Tally[] =>
 export const byAirport = (items: JourneyRecord[]): Tally[] =>
     tally(items, r => [r.flight.origin, r.flight.destination].filter(p => p?.trim()).map(p => ({ key: placeCode(p, r.flight.mode), label: r.flight.mode && r.flight.mode !== 'Flight' ? placeName(p) : `${placeCode(p)} ${placeName(p)}`.trim() })));
 
-/** Who flew a leg: the people marked on it, else everyone travelling on its trip. */
-export const passengersOf = (r: JourneyRecord): string[] => {
-    if (r.flight.passengers !== undefined) return r.flight.passengers;
-    if (isIndependent(r.trip.id)) return [];
-    const companionIds = (r.trip.companions || []).filter(c => !c.isPayerOnly).map(c => c.id);
-    return Array.from(new Set([...(r.trip.participants || []), ...companionIds]));
-};
+/** Who flew a leg: explicit `passengers` is authoritative (`[]` stays empty); absent inherits trip travellers. */
+export const passengersOf = (r: JourneyRecord): string[] =>
+    resolveSegmentPassengers(r.flight, isIndependent(r.trip.id) ? undefined : r.trip);
 
 /** Flights per person, most flown first; empty when fewer than two people appear anywhere. */
 export const byPassenger = (items: JourneyRecord[], resolveName?: (id: string, trip: Trip) => string): Tally[] => {
@@ -563,7 +809,7 @@ export const fromLog = (items: JourneyRecord[], flightNumber: string): Transport
     return same[0] ?? null;
 };
 
-export const zoneOf = (iata: string): string | undefined => getAirportTimezone(iata.trim().toUpperCase()) || getCoordinatesSync(iata)?.tz || knownZone(iata);
+export const zoneOf = (iata: string): string | undefined => resolveZoneForPlace(iata);
 
 /**
  * Local arrival date and time at the destination for a flight that leaves at a local time and takes

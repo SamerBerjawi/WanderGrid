@@ -19,6 +19,7 @@ import { placeNameFromKey } from '../../../utils/mapPoints';
 import { collectRoutePoints, computeShortestBounds } from '../../../utils/mapBounds';
 import { buildAirportIntel, buildCountryIntel, buildRouteIntel } from '../../../utils/mapDetails';
 import { activityAnchorCoord } from '../../../utils/mapActivities';
+import { openPage } from '../../../utils/appNavigation';
 import { mapLink } from '../../../utils/mapLinks';
 import { RpCarrierLogo } from '../CarrierLogos';
 import type { ScratchCityPin } from '../../../hooks/useExpeditionMapData';
@@ -299,7 +300,13 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
                                         <li key={l.key}>
                                             <button
                                                 type="button"
-                                                onClick={() => onTripClick?.(l.tripId)}
+                                                onClick={() => {
+                                                    if (l.mode === 'flight' && l.sourceEntity === 'flight' && l.legId) {
+                                                        openPage(`/flights?flight=${encodeURIComponent(l.legId)}`);
+                                                    } else {
+                                                        onTripClick?.(l.tripId);
+                                                    }
+                                                }}
                                                 className="flex min-h-14 w-full items-center gap-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                                             >
                                                 <span className="relative">
@@ -347,6 +354,18 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
                         onBack={onBack}
                         onFocus={onFocusPoint ? () => onFocusPoint(p.coords[0], p.coords[1], p.kind === 'airport' ? 8 : 9) : undefined}
                     />
+                    {p.kind === 'airport' ? (
+                        <div className="flex flex-wrap gap-2">
+                            <button
+                                type="button"
+                                onClick={() => openPage(`/flights?view=logbook&airport=${encodeURIComponent(p.id)}`)}
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-inset px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-line outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                <Airplane size={14} aria-hidden />
+                                Open in Flights
+                            </button>
+                        </div>
+                    ) : null}
                     <div className="px-1"><WeatherChip lat={p.coords[1]} lng={p.coords[0]} /></div>
                     {intel.airportRef ? (
                         <div className="flex flex-wrap gap-2 px-1 text-xs text-rp-muted">
@@ -390,6 +409,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
                             <div className="flex flex-wrap gap-2 py-2">
                                 {intel.carriers.slice(0, 8).map(c => (
                                     <span key={c.name} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-surface px-3.5 text-xs font-medium text-rp-ink">
+                                        <RpCarrierLogo provider={c.name} brandfetchApiKey={brandfetchApiKey} carriers={carriers} fallback={Airplane} iconClassName="text-rp-rust" size="sm" className="size-6 rounded-md" />
                                         <span>{c.name}</span>
                                         <span className="rp-tabular text-rp-muted">{c.count}×</span>
                                     </span>

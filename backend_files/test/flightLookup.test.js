@@ -80,11 +80,19 @@ describe('resolveFlight', () => {
     assert.equal(f.calls.length, 0);
   });
 
-  test('finds a flight in FlightStats with its schedule', async () => {
-    const f = router({ 'flightstats.com': json(fixture('flightstats-scheduled')) });
+  test('FlightStats is disabled by default unless explicitly opted in (DATA-01)', async () => {
+    const f = router({ 'flightstats.com': json(fixture('flightstats-scheduled')), 'api.adsbdb.com': json({}, 404) });
     const r = await resolveFlight('ME215', '2026-10-24', { fetchImpl: f, now: NOW });
+    assert.ok(!f.calls.some((u) => u.includes('flightstats')));
+    assert.equal(r.candidates.length, 0);
+  });
+
+  test('finds a flight in FlightStats with its schedule when explicitly opted in', async () => {
+    const f = router({ 'flightstats.com': json(fixture('flightstats-scheduled')) });
+    const r = await resolveFlight('ME215', '2026-10-24', { fetchImpl: f, now: NOW, flightstats: true });
     assert.equal(r.candidates.length, 1);
     assert.equal(r.candidates[0].source, 'flightstats');
+    assert.equal(r.candidates[0].restricted, true);
     assert.equal(r.candidates[0].confidence, 'schedule');
     assert.match(f.calls[0], /flight-tracker\/ME\/215\/2026\/10\/24$/);
     assert.deepEqual(r.attempts.map((a) => [a.source, a.state]), [['flightstats', 'found']]);
@@ -92,7 +100,7 @@ describe('resolveFlight', () => {
 
   test('a callsign-style number is looked up under its IATA code', async () => {
     const f = router({ 'flightstats.com': json(fixture('flightstats-scheduled')) });
-    await resolveFlight('MEA215', '2026-10-24', { fetchImpl: f, now: NOW });
+    await resolveFlight('MEA215', '2026-10-24', { fetchImpl: f, now: NOW, flightstats: true });
     assert.match(f.calls[0], /flight-tracker\/ME\/215\//);
   });
 
@@ -100,7 +108,7 @@ describe('resolveFlight', () => {
     const f = router({
       'api.adsbdb.com': json({ response: { flightroute: { callsign_iata: 'ME215', airline: { name: 'Middle East Airlines', iata: 'ME', icao: 'MEA' }, origin: { iata_code: 'BEY', name: 'Beirut', municipality: 'Beirut' }, destination: { iata_code: 'BRU', name: 'Brussels', municipality: 'Brussels' } } } }),
     });
-    const r = await resolveFlight('ME215', '2027-03-01', { fetchImpl: f, now: NOW });
+    const r = await resolveFlight('ME215', '2027-03-01', { fetchImpl: f, now: NOW, flightstats: true });
     assert.ok(!f.calls.some((u) => u.includes('flightstats')));
     assert.equal(r.candidates.length, 1);
     assert.equal(r.candidates[0].confidence, 'route-only');
@@ -122,7 +130,7 @@ describe('resolveFlight', () => {
   test('two sources for the same leg are merged: the better answer wins and gaps are filled', async () => {
     const adb = [{ number: 'ME 215', status: 'Expected', departure: { airport: { iata: 'BEY' }, scheduledTime: { utc: '2026-10-24 04:05Z', local: '2026-10-24 07:05+03:00' }, gate: 'B7' }, arrival: { airport: { iata: 'BRU' }, scheduledTime: { utc: '2026-10-24 08:35Z', local: '2026-10-24 10:35+02:00' } }, codeShareStatus: 'IsOperator' }];
     const f = router({ 'flightstats.com': json(fixture('flightstats-scheduled')), aerodatabox: json(adb) });
-    const r = await resolveFlight('ME215', '2026-10-24', { fetchImpl: f, now: NOW, aerodatabox: { key: 'k', baseUrl: 'https://aerodatabox.p.rapidapi.com', authHeader: 'x-rapidapi-key' } });
+    const r = await resolveFlight('ME215', '2026-10-24', { fetchImpl: f, now: NOW, flightstats: true, aerodatabox: { key: 'k', baseUrl: 'https://aerodatabox.p.rapidapi.com', authHeader: 'x-rapidapi-key' } });
     assert.equal(r.candidates.length, 1);
     assert.equal(r.candidates[0].source, 'flightstats');
     assert.equal(r.candidates[0].departure.gate, 'B7');
@@ -131,14 +139,14 @@ describe('resolveFlight', () => {
 
   test('a flight number that does not exist answers with nothing, not an error', async () => {
     const f = router({ 'flightstats.com': json({ data: {} }), 'api.adsbdb.com': json({ response: 'unknown callsign' }, 404) });
-    const r = await resolveFlight('ZZ1', '2026-10-22', { fetchImpl: f, now: NOW });
+    const r = await resolveFlight('ZZ1', '2026-10-22', { fetchImpl: f, now: NOW, flightstats: true });
     assert.equal(r.ok, true);
     assert.equal(r.candidates.length, 0);
   });
 
   test('a source that errors does not stop the others, and the attempt says why', async () => {
     const f = router({ 'flightstats.com': json({}, 403), 'api.adsbdb.com': json({ response: { flightroute: { callsign_iata: 'ME215', airline: { name: 'MEA', iata: 'ME', icao: 'MEA' }, origin: { iata_code: 'BEY' }, destination: { iata_code: 'BRU' } } } }) });
-    const r = await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW });
+    const r = await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW, flightstats: true });
     assert.equal(r.candidates[0].source, 'adsbdb');
     const fs = r.attempts.find((a) => a.source === 'flightstats');
     assert.equal(fs.state, 'error');
@@ -146,10 +154,10 @@ describe('resolveFlight', () => {
 
   test('a source that keeps failing is skipped for a while (circuit breaker)', async () => {
     const f = router({ 'flightstats.com': json({}, 403), 'api.adsbdb.com': json({}, 404) });
-    for (let i = 0; i < BREAKER_FAILURES; i++) { clearUpstreamCache(); await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW }); }
+    for (let i = 0; i < BREAKER_FAILURES; i++) { clearUpstreamCache(); await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW, flightstats: true }); }
     const before = f.calls.filter((u) => u.includes('flightstats')).length;
     clearUpstreamCache();
-    const r = await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW });
+    const r = await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW, flightstats: true });
     assert.equal(f.calls.filter((u) => u.includes('flightstats')).length, before, 'no further calls once open');
     assert.equal(r.attempts.find((a) => a.source === 'flightstats').state, 'skipped');
   });
@@ -158,5 +166,16 @@ describe('resolveFlight', () => {
     const f = router({ 'api.adsbdb.com': json({}, 404) });
     await resolveFlight('ME215', '2026-10-22', { fetchImpl: f, now: NOW, flightstats: false });
     assert.ok(!f.calls.some((u) => u.includes('flightstats')));
+  });
+
+  test('does not merge two different flights on the same route 3 hours apart (FLT-02)', async () => {
+    const adb = [
+      { number: 'KL 101', status: 'Expected', departure: { airport: { iata: 'AMS' }, scheduledTime: { utc: '2027-03-01 07:00Z', local: '2027-03-01 08:00+01:00' } }, arrival: { airport: { iata: 'LHR' }, scheduledTime: { utc: '2027-03-01 08:20Z', local: '2027-03-01 08:20+00:00' } }, codeShareStatus: 'IsOperator' },
+      { number: 'KL 103', status: 'Expected', departure: { airport: { iata: 'AMS' }, scheduledTime: { utc: '2027-03-01 10:00Z', local: '2027-03-01 11:00+01:00' } }, arrival: { airport: { iata: 'LHR' }, scheduledTime: { utc: '2027-03-01 11:20Z', local: '2027-03-01 11:20+00:00' } }, codeShareStatus: 'IsOperator' },
+    ];
+    const f = router({ aerodatabox: json(adb) });
+    const r = await resolveFlight('KL101', '2027-03-01', { fetchImpl: f, now: NOW, flightstats: false, aerodatabox: { key: 'k', baseUrl: 'https://aerodatabox.p.rapidapi.com', authHeader: 'x-rapidapi-key' } });
+    assert.equal(r.candidates.length, 2);
+    assert.ok(r.candidates[0].flightInstanceId);
   });
 });

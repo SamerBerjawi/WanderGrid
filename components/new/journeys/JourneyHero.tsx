@@ -4,10 +4,12 @@ import { cn } from '../../../utils/cn';
 import NumberFlow from '@number-flow/react';
 import { BarChart } from '../../bklit/bar-chart';
 import { RpMoreButton } from '../ui';
+import { RpCarrierLogo } from '../CarrierLogos';
 import { RoutesMap } from './RoutesMap';
-import { Airplane, ArrowUpRight, Buildings, Clock, CurrencyDollar, Globe, Leaf, Seat, Tree, Users, type Icon } from '../../ui/hugeicons';
+import { Airplane, ArrowUpRight, Buildings, Clock, CurrencyDollar, Globe, Leaf, Seat, Train, Tree, Users, type Icon } from '../../ui/hugeicons';
 import { getActiveCurrency, formatCurrency } from '../../../utils/formatters';
-import { aroundTheWorld, byAirport, byCarrier, byClass, byMode, byPassenger, journeyTotals, mostFlownRoute, routeLines, totalCo2, totalsByYear, yearChange, type JourneyRecord, type Tally } from '../../../utils/journeysModel';
+import { aroundTheWorld, byAirport, byCarrier, byClass, byMode, byPassenger, journeyTotals, mostFlownRoute, routeLines, totalCo2, totalsByYear, type JourneyRecord, type Tally } from '../../../utils/journeysModel';
+import { comparableYearChange, computeFlightMetrics } from '../../../utils/flightMetrics';
 import { personName } from '../../../utils/tripPeople';
 import { footprintOf, formatKg, treeYears } from '../../../utils/footprint';
 
@@ -61,8 +63,8 @@ const Total: React.FC<{ icon: Icon; tone: keyof typeof TONE; value: number; unit
 const TITLE: Record<Metric, string> = { count: 'Flights per year', km: 'Kilometres per year', minutes: 'Hours in the air per year', cost: 'Spend per year' };
 const TITLE_LAND: Record<Metric, string> = { count: 'Journeys per year', km: 'Kilometres per year', minutes: 'Hours travelling per year', cost: 'Spend per year' };
 
-/** Top few with a bar for how many, then "+N more". */
-const Breakdown: React.FC<{ title: string; icon: Icon; rows: Tally[]; unit: string }> = ({ title, icon: IconC, rows, unit }) => {
+/** Top few with a bar for how many, then "+N more", with optional drill-down callback (`UX-04`). */
+const Breakdown: React.FC<{ title: string; icon: Icon; rows: Tally[]; unit: string; onSelect?: (key: string) => void; renderLeading?: (row: Tally) => React.ReactNode }> = ({ title, icon: IconC, rows, unit, onSelect, renderLeading }) => {
     const [all, setAll] = useState(false);
     const moreId = useId();
     const top = all ? rows : rows.slice(0, 3);
@@ -74,8 +76,33 @@ const Breakdown: React.FC<{ title: string; icon: Icon; rows: Tally[]; unit: stri
                 <ul id={moreId} className="flex flex-col gap-2">
                     {top.map(r => (
                         <li key={r.key} className="flex flex-col gap-1">
-                            <span className="flex items-baseline justify-between gap-2 text-sm"><span className="truncate text-rp-ink">{r.label}</span><span className="rp-tabular shrink-0 font-medium text-rp-ink">{r.count}<span className="font-normal text-rp-muted"> {r.count === 1 && unit.endsWith('s') && unit !== 'visits' ? unit.slice(0, -1) : r.count === 1 && unit === 'visits' ? 'visit' : unit}</span></span></span>
-                            <span className="h-1.5 rounded-full bg-rp-line"><span className="block h-full rounded-full bg-rp-ink" style={{ width: `${(r.count / max) * 100}%` }} /></span>
+                            {onSelect ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onSelect(r.key)}
+                                    className="flex min-h-8 w-full flex-col gap-1 rounded-md text-left outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                >
+                                    <span className="flex w-full items-center justify-between gap-2 text-sm">
+                                        <span className="flex min-w-0 items-center gap-2">
+                                            {renderLeading?.(r)}
+                                            <span className="truncate text-rp-ink">{r.label}</span>
+                                        </span>
+                                        <span className="rp-tabular shrink-0 font-medium text-rp-ink">{r.count}<span className="font-normal text-rp-muted"> {r.count === 1 && unit.endsWith('s') && unit !== 'visits' ? unit.slice(0, -1) : r.count === 1 && unit === 'visits' ? 'visit' : unit}</span></span>
+                                    </span>
+                                    <span className="h-1.5 w-full rounded-full bg-rp-line"><span className="block h-full rounded-full bg-rp-ink" style={{ width: `${(r.count / max) * 100}%` }} /></span>
+                                </button>
+                            ) : (
+                                <>
+                                    <span className="flex items-center justify-between gap-2 text-sm">
+                                        <span className="flex min-w-0 items-center gap-2">
+                                            {renderLeading?.(r)}
+                                            <span className="truncate text-rp-ink">{r.label}</span>
+                                        </span>
+                                        <span className="rp-tabular shrink-0 font-medium text-rp-ink">{r.count}<span className="font-normal text-rp-muted"> {r.count === 1 && unit.endsWith('s') && unit !== 'visits' ? unit.slice(0, -1) : r.count === 1 && unit === 'visits' ? 'visit' : unit}</span></span>
+                                    </span>
+                                    <span className="h-1.5 rounded-full bg-rp-line"><span className="block h-full rounded-full bg-rp-ink" style={{ width: `${(r.count / max) * 100}%` }} /></span>
+                                </>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -123,7 +150,14 @@ const Fact: React.FC<{ icon: Icon; label: string; value: string; note?: string }
 );
 
 /** `kind` = 'land' words and breakdowns it for land and sea journeys (Road trips); flights by default. */
-export const JourneyHero: React.FC<{ items: JourneyRecord[]; kind?: 'flight' | 'land'; users?: User[] }> = ({ items, kind = 'flight', users = [] }) => {
+export const JourneyHero: React.FC<{
+    items: JourneyRecord[];
+    kind?: 'flight' | 'land';
+    users?: User[];
+    onSelectCarrier?: (key: string) => void;
+    onSelectAirport?: (code: string) => void;
+    onSelectClass?: (cls: string) => void;
+}> = ({ items, kind = 'flight', users = [], onSelectCarrier, onSelectAirport, onSelectClass }) => {
     const land = kind === 'land';
     const titles = land ? TITLE_LAND : TITLE;
     const [metric, setMetric] = useState<Metric>(() => read(land));
@@ -132,9 +166,16 @@ export const JourneyHero: React.FC<{ items: JourneyRecord[]; kind?: 'flight' | '
     const flat = useMemo(() => routeLines(items), [items]);
     // RoutesMap follows the traced road, rail or shipping lane of each land and sea route once it is found.
     const routes = flat;
+    const canonical = useMemo(() => (land ? null : computeFlightMetrics(items)), [items, land]);
     const totals = useMemo(() => journeyTotals(items), [items]);
     const best = years.reduce((a, b) => (b[metric] > a[metric] ? b : a), years[0]);
-    const earth = aroundTheWorld(totals.km);
+    const displayCount = canonical ? canonical.counts.flown : totals.count;
+    const displayKm = canonical ? canonical.flown.km : totals.km;
+    const displayMinutes = canonical ? canonical.flown.minutes : totals.minutes;
+    const displayAirports = canonical ? canonical.flown.airports : totals.airports;
+    const displayCarriers = canonical ? canonical.flown.carriers : totals.carriers;
+    const displayCountries = canonical ? canonical.flown.countries : totals.countries;
+    const earth = aroundTheWorld(displayKm);
     const carriers = useMemo(() => byCarrier(items), [items]);
     const airports = useMemo(() => byAirport(items), [items]);
     const people = useMemo(() => byPassenger(items, (id, trip) => personName(id, trip, users)), [items, users]);
@@ -146,8 +187,8 @@ export const JourneyHero: React.FC<{ items: JourneyRecord[]; kind?: 'flight' | '
     const yoy = useMemo(() => {
         const last = years.length ? years[years.length - 1].year : '';
         const y = years.find(r => r.year === thisYear) ? thisYear : last;
-        return { year: y, pct: yearChange(years, metric === 'minutes' ? 'minutes' : metric, y) };
-    }, [years, metric, thisYear]);
+        return { year: y, pct: comparableYearChange(items, metric, y) };
+    }, [items, years, metric, thisYear]);
     const tonnes = (kg: number) => (kg >= 1000 ? `${(kg / 1000).toFixed(1)} t` : `${kg} kg`);
     const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
     const hours = (v: number) => Math.round(v / 60);
@@ -156,27 +197,31 @@ export const JourneyHero: React.FC<{ items: JourneyRecord[]; kind?: 'flight' | '
         <section aria-label="Flight statistics" className="flex flex-col gap-4 rounded-rp-card bg-rp-surface p-3 rp-shadow-rest sm:p-5 lg:gap-5 lg:p-6">
             <div role="group" aria-label="Totals. Choose one to chart it per year" className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 lg:gap-4">
                 <Total
-                    tone="ink" icon={Airplane} label={land ? 'Journeys' : 'Flights'} selected={metric === 'count'} onSelect={() => change('count')}
-                    value={totals.count} unit={land ? (totals.count === 1 ? 'journey' : 'journeys') : totals.count === 1 ? 'flight' : 'flights'}
-                    sub={[totals.upcoming > 0 ? `${totals.upcoming} upcoming` : '', (land ? plural(totals.carriers, 'operator', 'operators') : plural(totals.carriers, 'airline', 'airlines'))].filter(Boolean).join(' · ')}
-                    subShort={totals.upcoming > 0 ? `${totals.upcoming} upcoming` : land ? plural(totals.carriers, 'operator', 'operators') : plural(totals.carriers, 'airline', 'airlines')}
+                    tone="ink" icon={Airplane} label={land ? 'Journeys' : 'Flown'} selected={metric === 'count'} onSelect={() => change('count')}
+                    value={displayCount} unit={land ? (displayCount === 1 ? 'journey' : 'journeys') : displayCount === 1 ? 'flown' : 'flown'}
+                    sub={[totals.upcoming > 0 ? `${totals.upcoming} upcoming` : '', (land ? plural(displayCarriers, 'operator', 'operators') : plural(displayCarriers, 'airline', 'airlines'))].filter(Boolean).join(' · ')}
+                    subShort={totals.upcoming > 0 ? `${totals.upcoming} upcoming` : land ? plural(displayCarriers, 'operator', 'operators') : plural(displayCarriers, 'airline', 'airlines')}
                 />
                 <Total
                     tone="green" icon={Globe} label="Kilometres" selected={metric === 'km'} onSelect={() => change('km')}
-                    value={totals.km} unit="km"
-                    sub={[land ? plural(totals.airports, 'place', 'places') : plural(totals.airports, 'airport', 'airports'), earth >= 0.1 ? `${earth.toFixed(1)}× the Earth` : ''].filter(Boolean).join(' · ')}
-                    subShort={land ? plural(totals.airports, 'place', 'places') : plural(totals.airports, 'airport', 'airports')}
+                    value={displayKm} unit="km"
+                    sub={[land ? plural(displayAirports, 'place', 'places') : plural(displayAirports, 'airport', 'airports'), earth >= 0.1 ? `${earth.toFixed(1)}× the Earth` : ''].filter(Boolean).join(' · ')}
+                    subShort={land ? plural(displayAirports, 'place', 'places') : plural(displayAirports, 'airport', 'airports')}
                 />
                 <Total
                     tone="mustard" icon={Clock} label={land ? 'Hours travelling' : 'Hours in the air'} selected={metric === 'minutes'} onSelect={() => change('minutes')}
-                    value={hours(totals.minutes)} unit="hours"
-                    sub={plural(totals.countries, 'country', 'countries')} subShort={plural(totals.countries, 'country', 'countries')}
+                    value={hours(displayMinutes)} unit="hours"
+                    sub={plural(displayCountries, 'country', 'countries')} subShort={plural(displayCountries, 'country', 'countries')}
                 />
                 <Total
                     tone="rust" icon={CurrencyDollar} label="Spend" selected={metric === 'cost'} onSelect={() => change('cost')}
-                    value={totals.cost} unit="" money
-                    sub={totals.count > 0 && totals.cost > 0 ? `${formatCurrency(Math.round(totals.cost / totals.count))} a ${land ? 'journey' : 'flight'}` : 'No costs logged'}
-                    subShort={totals.count > 0 && totals.cost > 0 ? `${formatCurrency(Math.round(totals.cost / totals.count))} a ${land ? 'journey' : 'flight'}` : 'No costs'}
+                    value={canonical ? canonical.costs.total : totals.cost} unit="" money
+                    sub={(canonical?.costs.costBearingCount ?? totals.costBearingCount ?? 0) > 0 && (canonical?.costs.total ?? totals.cost) > 0
+                        ? `${formatCurrency(Math.round((canonical?.costs.averagePerCostBearing ?? (totals.cost / Math.max(1, totals.costBearingCount || totals.count)))))} a costed ${land ? 'journey' : 'flight'}`
+                        : 'No costs logged'}
+                    subShort={(canonical?.costs.costBearingCount ?? totals.costBearingCount ?? 0) > 0 && (canonical?.costs.total ?? totals.cost) > 0
+                        ? `${formatCurrency(Math.round((canonical?.costs.averagePerCostBearing ?? (totals.cost / Math.max(1, totals.costBearingCount || totals.count)))))} avg`
+                        : 'No costs'}
                 />
             </div>
 
@@ -222,9 +267,24 @@ export const JourneyHero: React.FC<{ items: JourneyRecord[]; kind?: 'flight' | '
             {!land && people.length > 0 ? <Breakdown title="Who flew" icon={Users} rows={people} unit="flights" /> : null}
 
             <div className="grid gap-2 sm:grid-cols-3 sm:gap-3">
-                <Breakdown title={land ? 'Operators' : 'Airlines'} icon={Buildings} rows={carriers} unit={land ? 'journeys' : 'flights'} />
-                <Breakdown title={land ? 'Places' : 'Airports'} icon={Airplane} rows={airports} unit="visits" />
-                {land ? <Breakdown title="Mode" icon={Airplane} rows={modes} unit="journeys" /> : <Breakdown title="Cabin class" icon={Seat} rows={classes} unit="flights" />}
+                <Breakdown
+                    title={land ? 'Operators' : 'Airlines'}
+                    icon={Buildings}
+                    rows={carriers}
+                    unit={land ? 'journeys' : 'flights'}
+                    onSelect={onSelectCarrier}
+                    renderLeading={r => (
+                        <RpCarrierLogo
+                            provider={r.label}
+                            fallback={land ? Train : Airplane}
+                            iconClassName="text-rp-rust"
+                            size="sm"
+                            className="size-6 rounded-md"
+                        />
+                    )}
+                />
+                <Breakdown title={land ? 'Places' : 'Airports'} icon={Airplane} rows={airports} unit="visits" onSelect={onSelectAirport} />
+                {land ? <Breakdown title="Mode" icon={Airplane} rows={modes} unit="journeys" /> : <Breakdown title="Cabin class" icon={Seat} rows={classes} unit="flights" onSelect={onSelectClass} />}
             </div>
             {land ? <FootprintStrip items={items} land /> : null}
         </section>

@@ -142,8 +142,21 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
     const attempt = async (run: () => Promise<void>, fallback = "That didn't save. Try again.") => {
         try { await run(); } catch (e) { toast.error(errorMessage(e, fallback)); }
     };
-    // The flights on the member's trips, for the status progress in their wallet.
-    const memberRecords: JourneyRecord[] = data.trips.flatMap(trip => (trip.transports || []).filter(t => t.mode === 'Flight').map(flight => ({ flight, trip })));
+    // The active/completed flights on the member's trips, for the status progress in their wallet.
+    const memberRecords: JourneyRecord[] = data.trips
+        .filter(trip => trip.status !== 'Cancelled')
+        .flatMap(trip =>
+            (trip.transports || [])
+                .filter(t =>
+                    t.mode === 'Flight' &&
+                    t.bookingStatus !== 'cancelled' &&
+                    t.bookingStatus !== 'refunded' &&
+                    t.bookingStatus !== 'missed' &&
+                    t.bookingStatus !== 'planned' &&
+                    t.operationalStatus !== 'cancelled'
+                )
+                .map(flight => ({ flight, trip }))
+        );
     const passport = passportStatus(member.passportExpiryDate);
     const hasPassport = Boolean(member.passportNumber || member.nationality || member.dateOfBirth || member.passportIssuingEntity || member.passportIssueDate || member.passportExpiryDate);
     const weekendRule = member.holidayWeekendRule || 'none';

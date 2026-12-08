@@ -138,11 +138,25 @@ export const legModeOf = (raw?: string): LegMode | null => {
 
 const STATUS_RANK: Record<LegStatus, number> = { past: 0, planning: 1, upcoming: 2 };
 
-const legStatusOf = (trip: Trip, depDate: string | undefined, today: string): LegStatus | null => {
+const legStatusOf = (trip: Trip, t: NonNullable<Trip['transports']>[number], today: string): LegStatus | null => {
     if (trip.status === 'Cancelled') return null;
-    if (isPastTrip(trip, today)) return 'past';
-    if (trip.status === 'Planning') return 'planning';
-    // Ongoing or upcoming trip: respect individual leg departure dates when present.
+    if (t.bookingStatus === 'cancelled' || t.bookingStatus === 'refunded' || t.bookingStatus === 'missed' || t.operationalStatus === 'cancelled') {
+        return null;
+    }
+    if (t.bookingStatus === 'planned') return 'planning';
+
+    const depDate = t.departureDate;
+    const isIndependentPlaceholder = trip.id.startsWith('independent-flight-') || trip.id.startsWith('independent-road-trip-');
+
+    if (t.operationalStatus === 'delayed' || t.operationalStatus === 'en_route' || t.operationalStatus === 'departed') return 'upcoming';
+    if (t.actualArrivalTime || t.actualArrivalUtc || t.operationalStatus === 'landed' || t.operationalStatus === 'arrived') return 'past';
+
+    if (!isIndependentPlaceholder) {
+        if (isPastTrip(trip, today)) return 'past';
+        if (trip.status === 'Planning') return 'planning';
+    }
+
+    // Ongoing, upcoming, or independent trip: respect individual leg departure dates when present.
     if (depDate && /^\d{4}-\d{2}-\d{2}/.test(depDate)) {
         return depDate.slice(0, 10) < today ? 'past' : 'upcoming';
     }
@@ -259,7 +273,7 @@ export const buildMapModel = (
         (trip.transports || []).forEach((t, i) => {
             const legMode = legModeOf(t.mode);
             if (!legMode) return;
-            const status = legStatusOf(trip, t.departureDate, today);
+            const status = legStatusOf(trip, t, today);
             if (!status) return;
             if (mode === 'none') return;
             if (mode === 'scratch' && !scratchRoutes.includes(legMode === 'flight' ? 'flight' : legMode === 'sea' ? 'sea' : 'land')) return;
@@ -297,12 +311,15 @@ export const buildMapModel = (
             const dId = canonicalPlaceKey(t.destination, to, isFlight, placeRegistry);
             const corridorId = oId < dId ? `${oId}<->${dId}` : `${dId}<->${oId}`;
             const rawTrack = validTrackOf(t.track);
-            const track = preferRecordedTracks ? rawTrack : undefined;
+            const trackUnverified = Boolean(t.trackMetadata && (t.trackMetadata.source === 'unverified' || t.trackMetadata.coverageRatio <= 0));
+            const trackAllowed = preferRecordedTracks && !trackUnverified;
+            const track = trackAllowed ? rawTrack : undefined;
             const wpSig = waypointsSignature(t.waypoints);
             const isPartialTrack = Boolean(
                 track &&
                 track.length >= 2 &&
-                (calculateDistance(track[0][1], track[0][0], from[1], from[0]) > 50 ||
+                (t.trackMetadata?.isPartial ||
+                    calculateDistance(track[0][1], track[0][0], from[1], from[0]) > 50 ||
                     calculateDistance(track[track.length - 1][1], track[track.length - 1][0], to[1], to[0]) > 50)
             );
             const trackPointCount = rawTrack?.length ?? 0;
@@ -312,9 +329,22 @@ export const buildMapModel = (
                     ? 'geodesic'
                     : 'calculated';
 
-            const hasRecordedDistance = typeof t.distance === 'number' && Number.isFinite(t.distance) && t.distance > 0;
+            const hasExplicitDistance = typeof t.distance === 'number' && Number.isFinite(t.distance) && t.distance > 0;
+            const hasFullTrackDistance =
+                !hasExplicitDistance &&
+                t.trackMetadata &&
+                !t.trackMetadata.isPartial &&
+                t.trackMetadata.coverageRatio >= 0.85 &&
+                typeof t.trackMetadata.actualDistanceKm === 'number' &&
+                Number.isFinite(t.trackMetadata.actualDistanceKm) &&
+                t.trackMetadata.actualDistanceKm > 0;
+            const hasRecordedDistance = hasExplicitDistance || hasFullTrackDistance;
             const estimatedDist = calculateDistance(from[1], from[0], to[1], to[0]);
-            const distanceKm = hasRecordedDistance ? t.distance! : estimatedDist;
+            const distanceKm = hasExplicitDistance
+                ? t.distance!
+                : hasFullTrackDistance
+                    ? t.trackMetadata!.actualDistanceKm!
+                    : estimatedDist;
             const distanceKnown = hasRecordedDistance || Number.isFinite(estimatedDist);
             if (!hasRecordedDistance && estimatedDist <= 0) {
                 unknownDistanceCount += 1;

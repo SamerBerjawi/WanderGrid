@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isMyRecord, isMyTrip } from '../utils/scope';
+import { isMyFlight } from '../utils/flightScope';
+import { compareDepartureMs, getFlightArrivalUtcMs, getFlightDepartureUtcMs } from '../utils/flightTime';
 import { useScope } from './useScope';
 import { toast } from '../services/toast';
 import { dataService } from '../services/mockDb';
@@ -174,16 +175,16 @@ export const useFlightLog = () => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const { scope, setScope, user: scopeUser } = useScope();
   const [allFlights, setFlights] = useState<FlightRecord[]>([]);
-  // D-02: a leg on a trip is mine when I am on the trip; an independent flight when I own it (utils/scope.ts).
+  // FLT-12: explicit flight.passengers is authoritative; otherwise fall back to owner (independent) or trip membership.
   const flights = useMemo(
-    () => scope === 'everyone' || !scopeUser ? allFlights
-      : allFlights.filter(r => r.trip.id === 'unassigned' ? isMyRecord(r.flight as { ownerId?: string }, scopeUser) : isMyTrip(r.trip, scopeUser)),
-    [allFlights, scope, scopeUser?.id]
+    () => scope === 'everyone' || !scopeUser ? allFlights : allFlights.filter(r => isMyFlight(r as { flight: Transport & { ownerId?: string }; trip: Trip }, scopeUser)),
+    [allFlights, scope, scopeUser]
   );
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [workspaceSettings, setWorkspaceSettings] = useState<WorkspaceSettings | null>(null);
   const [, setMetadataVersion] = useState(0);
+  const loadGenRef = useRef(0);
 
   // Filters and sort
   const [searchQuery, setSearchQuery] = useState('');
@@ -235,9 +236,11 @@ export const useFlightLog = () => {
   }, []);
 
   const refreshData = useCallback(() => {
+    const myGen = ++loadGenRef.current;
     setLoadError(null);
     Promise.all([dataService.getTrips(), dataService.getUsers(), dataService.getFlights(), dataService.getWorkspaceSettings()])
       .then(([t, u, independentFlights, s]) => {
+        if (myGen !== loadGenRef.current) return;
         setTrips(t);
         setUsers(u);
         setWorkspaceSettings(s);
@@ -257,11 +260,12 @@ export const useFlightLog = () => {
         const onlyFlights = (independentFlights || []).filter(fl => isFlightLeg(fl) && (!fl.tripId || fl.tripId === 'unassigned'));
         const unassignedTrip: Trip = { id: 'unassigned', name: 'Independent Flights', location: 'Various', startDate: '', endDate: '', status: 'Planning', participants: [], transports: onlyFlights };
         onlyFlights.forEach(fl => extracted.push({ flight: fl, trip: unassignedTrip }));
-        extracted.sort((a, b) => getFlightDepartureUtcDate(b.flight).getTime() - getFlightDepartureUtcDate(a.flight).getTime());
+        extracted.sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), false));
         setFlights(extracted);
         setLoaded(true);
       })
       .catch(err => {
+        if (myGen !== loadGenRef.current) return;
         console.error('Failed to load flight lists:', err);
         setLoadError(err?.message || 'The flight log could not be loaded.');
         setLoaded(true);
@@ -270,10 +274,21 @@ export const useFlightLog = () => {
 
   useEffect(() => { refreshData(); }, [refreshData]);
 
-  // Reload when other parts of the app change data
+  // Reload when flight/trip collections change (ignore unrelated collections like activities/visited)
   useEffect(() => {
-    window.addEventListener('wandergrid_db_updated', refreshData);
-    return () => window.removeEventListener('wandergrid_db_updated', refreshData);
+    let timer: number | undefined;
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      const cols: string[] | undefined = detail?.collections || (detail?.collection ? [detail.collection] : undefined);
+      if (cols && !cols.some(c => c === 'trips' || c === 'flights' || c === 'settings' || c === 'users')) return;
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => refreshData(), 40);
+    };
+    window.addEventListener('wandergrid_db_updated', onUpdate);
+    return () => {
+      window.removeEventListener('wandergrid_db_updated', onUpdate);
+      if (timer) window.clearTimeout(timer);
+    };
   }, [refreshData]);
 
   const handleSortHeader = (field: SortField) => {
@@ -611,8 +626,19 @@ export const useFlightLog = () => {
     const target = trips.find(t => t.id === editingBundleId);
     if (!target) return;
     const toMove = (target.transports || []).filter(isFlightLeg).map(f => ({ ...f, tripId: 'unassigned', itineraryId: '' }));
-    if (toMove.length > 0) await dataService.addFlights(toMove);
-    await dataService.deleteTrip(editingBundleId);
+    const nonFlight = (target.transports || []).filter(t => !isFlightLeg(t));
+    if (nonFlight.length === 0 && !(target.accommodations?.length) && !(target.activities?.length)) {
+      await dataService.applyBatch({
+        upsertFlights: toMove,
+        deleteTrips: [editingBundleId],
+        guardDeleteEmptyTripIds: [editingBundleId],
+      });
+    } else {
+      await dataService.applyBatch({
+        upsertFlights: toMove,
+        upsertTrips: [{ ...target, transports: nonFlight }],
+      });
+    }
     setIsEditingBundle(false);
     setEditingBundleId('');
     refreshData();
@@ -710,18 +736,19 @@ export const useFlightLog = () => {
   };
 
   /**
-   * Makes a trip from flights: named for where the first leg goes, spanning their dates, holding them. They
-   * leave the independent list (or the trip they were on). Gives back the trip and a function that undoes it.
+   * Makes a trip from flights in ONE atomic server transaction with an idempotency key (FLT-08).
+   * Returns a safe, delta-based, version-aware `undo` that fetches current state before reverting
+   * and preserves unrelated edits or new items added to the created trip (FLT-09).
    */
-  const createTripFromFlights = async (records: FlightRecord[]): Promise<{ tripId: string; name: string; undo: () => Promise<void> }> => {
+  const createTripFromFlights = async (records: FlightRecord[]): Promise<{ tripId: string; name: string; undo: () => Promise<{ partial: boolean }> }> => {
     if (records.length === 0) throw new Error('Choose at least one flight.');
-    const sorted = [...records].sort((a, b) => getFlightDepartureUtcDate(a.flight).getTime() - getFlightDepartureUtcDate(b.flight).getTime());
+    const sorted = [...records].sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), true));
     const home = sorted[0].flight.origin;
-    // Where the trip goes: the first place stayed at (a leg ends there and the next leaves more than a day later,
-    // or it is the last leg), not a connection and not where it started.
     const stay = sorted.find((r, i) => {
       const next = sorted[i + 1];
-      const connects = next && next.flight.origin === r.flight.destination && getFlightDepartureUtcDate(next.flight).getTime() - getFlightArrivalUtcDate(r.flight).getTime() <= 24 * 3_600_000;
+      const d1 = getFlightArrivalUtcMs(r.flight);
+      const d2 = next ? getFlightDepartureUtcMs(next.flight) : null;
+      const connects = next && next.flight.origin === r.flight.destination && d1 != null && d2 != null && d2 - d1 <= 24 * 3_600_000;
       return !connects && r.flight.destination !== home;
     });
     const away = stay?.flight.destination || sorted.find(r => r.flight.destination !== home)?.flight.destination || sorted[0].flight.destination;
@@ -730,6 +757,11 @@ export const useFlightLog = () => {
     const end = sorted.map(r => r.flight.arrivalDate || r.flight.departureDate).filter(Boolean).sort().slice(-1)[0] || start;
     const id = `trip-${Math.random().toString(36).slice(2, 11)}`;
     const name = `Trip to ${city}`;
+    const movedIds = sorted.map(r => r.flight.id);
+    const movedSet = new Set(movedIds);
+    const originContainers = new Map<string, string>(sorted.map(r => [r.flight.id, isUnassigned(r.trip.id) ? 'unassigned' : r.trip.id]));
+    const prevItinerary = new Map<string, string>(sorted.map(r => [r.flight.id, r.flight.itineraryId || '']));
+
     const trip = {
       id, name, location: city, startDate: start, endDate: end,
       status: end < today() ? 'Past' : 'Planning',
@@ -739,26 +771,126 @@ export const useFlightLog = () => {
       transports: sorted.map(r => ({ ...r.flight, itineraryId: `itinerary-${id}` })),
       accommodations: [], activities: [],
     } as unknown as Trip;
-    const snapshotFlights = sorted.filter(r => isUnassigned(r.trip.id)).map(r => r.flight);
+
+    const independentIds = sorted.filter(r => isUnassigned(r.trip.id)).map(r => r.flight.id);
     const touchedIds = Array.from(new Set(sorted.filter(r => !isUnassigned(r.trip.id)).map(r => r.trip.id)));
-    const snapshotTrips = touchedIds.map(tid => trips.find(t => t.id === tid)).filter(Boolean).map(t => JSON.parse(JSON.stringify(t)) as Trip);
-    // Add the trip first, then take the flights from where they were: a failure in between leaves a copy, never a loss.
-    await dataService.addTrip(trip);
-    const moved = new Set(sorted.map(r => r.flight.id));
+    const sourceTripUpdates = touchedIds
+      .map(tid => trips.find(t => t.id === tid))
+      .filter((t): t is Trip => Boolean(t))
+      .map(t => ({ ...t, transports: (t.transports || []).filter(x => !movedSet.has(x.id)) }));
+
     await dataService.applyBatch({
-      deleteFlights: snapshotFlights.map(f => f.id),
-      upsertTrips: snapshotTrips.map(t => ({ ...t, transports: (t.transports || []).filter(x => !moved.has(x.id)) })),
+      newTrips: [trip],
+      upsertTrips: sourceTripUpdates,
+      deleteFlights: independentIds,
+      idempotencyKey: `create-trip:${id}`,
     });
     refreshData();
+
     return {
       tripId: id,
       name,
       undo: async () => {
-        await dataService.deleteTrip(id);
-        await dataService.applyBatch({ upsertTrips: snapshotTrips, upsertFlights: snapshotFlights });
+        const [freshTrips] = await Promise.all([dataService.getTrips()]);
+        const createdTrip = freshTrips.find(t => t.id === id);
+        if (!createdTrip) {
+          refreshData();
+          return { partial: false };
+        }
+        const remainingLegs = (createdTrip.transports || []).filter(x => !movedSet.has(x.id));
+        const hasOtherContent = remainingLegs.length > 0
+          || Boolean(createdTrip.accommodations?.length)
+          || Boolean(createdTrip.activities?.length)
+          || Boolean(createdTrip.notes?.trim());
+
+        const restoreIndependent: Transport[] = [];
+        const restoreTripsById = new Map<string, Trip>();
+        for (const leg of (createdTrip.transports || []).filter(x => movedSet.has(x.id))) {
+          const origTripId = originContainers.get(leg.id) || 'unassigned';
+          const restoredLeg = { ...leg, itineraryId: prevItinerary.get(leg.id) || '' };
+          if (origTripId === 'unassigned') {
+            restoreIndependent.push(restoredLeg);
+          } else {
+            const existingDest = restoreTripsById.get(origTripId) || freshTrips.find(t => t.id === origTripId);
+            if (existingDest) {
+              const cur = existingDest.transports || [];
+              if (!cur.some(x => x.id === restoredLeg.id)) {
+                restoreTripsById.set(origTripId, { ...existingDest, transports: [...cur, restoredLeg] });
+              }
+            } else {
+              restoreIndependent.push(restoredLeg);
+            }
+          }
+        }
+
+        if (hasOtherContent) {
+          // Trip gained unrelated user edits: do not delete the trip, only move flights back atomically.
+          const createdWithoutMoved = { ...createdTrip, transports: remainingLegs };
+          await dataService.applyBatch({
+            upsertTrips: [createdWithoutMoved, ...Array.from(restoreTripsById.values())],
+            upsertFlights: restoreIndependent,
+            idempotencyKey: `undo-create-trip-partial:${id}`,
+          });
+          refreshData();
+          return { partial: true };
+        }
+
+        await dataService.applyBatch({
+          deleteTrips: [id],
+          guardDeleteEmptyTripIds: [id],
+          upsertTrips: Array.from(restoreTripsById.values()),
+          upsertFlights: restoreIndependent,
+          idempotencyKey: `undo-create-trip:${id}`,
+        });
         refreshData();
+        return { partial: false };
       },
     };
+  };
+
+  /** Delta-based assignment revert: fetches fresh trips & flights before moving ONLY the listed IDs back. */
+  const revertAssignDelta = async (moves: Array<{ flightId: string; fromTripId: string; toTripId: string; flightSnapshot: Transport }>): Promise<void> => {
+    if (moves.length === 0) return;
+    const [freshTrips, freshFlights] = await Promise.all([dataService.getTrips(), dataService.getFlights()]);
+    const touchedTrips = new Map<string, Trip>();
+    const editTrip = (tid: string) => {
+      if (!touchedTrips.has(tid)) {
+        const found = freshTrips.find(t => t.id === tid);
+        if (found) touchedTrips.set(tid, { ...found, transports: [...(found.transports || [])] });
+      }
+      return touchedTrips.get(tid);
+    };
+    const deleteFlights: string[] = [];
+    const upsertFlights: Transport[] = [];
+
+    for (const m of moves) {
+      let currentLeg: Transport = m.flightSnapshot;
+      if (m.toTripId === 'unassigned') {
+        currentLeg = freshFlights.find(f => f.id === m.flightId) || m.flightSnapshot;
+        deleteFlights.push(m.flightId);
+      } else {
+        const destTrip = editTrip(m.toTripId);
+        currentLeg = destTrip?.transports?.find(t => t.id === m.flightId) || m.flightSnapshot;
+        if (destTrip) destTrip.transports = (destTrip.transports || []).filter(t => t.id !== m.flightId);
+      }
+      if (m.fromTripId === 'unassigned') {
+        upsertFlights.push({ ...currentLeg, itineraryId: '' });
+      } else {
+        const origTrip = editTrip(m.fromTripId);
+        if (origTrip && !(origTrip.transports || []).some(t => t.id === currentLeg.id)) {
+          origTrip.transports = [...(origTrip.transports || []), currentLeg];
+        } else if (!origTrip) {
+          upsertFlights.push({ ...currentLeg, itineraryId: '' });
+        }
+      }
+    }
+
+    await dataService.applyBatch({
+      upsertTrips: Array.from(touchedTrips.values()),
+      deleteFlights,
+      upsertFlights,
+    });
+    refreshData();
   };
 
   /** Deletes flights (from their trips, or the independent list) in one transaction. */
@@ -784,9 +916,9 @@ export const useFlightLog = () => {
       const f = item.flight;
       const hay = `${f.provider} ${f.identifier} ${f.origin} ${f.destination} ${item.trip.name} ${f.confirmationCode}`.toLowerCase();
       if (searchQuery && !hay.includes(q)) return false;
-      const dep = getFlightDepartureUtcDate(f);
-      if (timeFilter === 'upcoming' && dep < t0) return false;
-      if (timeFilter === 'past' && dep >= t0) return false;
+      const depMsVal = getFlightDepartureUtcMs(f);
+      if (timeFilter === 'upcoming' && (depMsVal == null || depMsVal < t0.getTime())) return false;
+      if (timeFilter === 'past' && (depMsVal == null || depMsVal >= t0.getTime())) return false;
       if (classFilter !== 'all' && f.travelClass !== classFilter) return false;
       if (yearFilter !== 'all' && new Date(f.departureDate).getFullYear().toString() !== yearFilter) return false;
       if (colFilterFlight) {
@@ -911,7 +1043,7 @@ export const useFlightLog = () => {
 
   return {
     scope, setScope,
-    trips, users, currentUser, flights, loaded, loadError, workspaceSettings, refreshData,
+    trips, users, currentUser, flights, allFlights, loaded, loadError, workspaceSettings, refreshData,
     // filters
     searchQuery, setSearchQuery, timeFilter, setTimeFilter, classFilter, setClassFilter, yearFilter, setYearFilter,
     colFilterFlight, setColFilterFlight, colFilterSector, setColFilterSector, colFilterStatus, setColFilterStatus,
@@ -927,7 +1059,7 @@ export const useFlightLog = () => {
     isEditing, setIsEditing, editingFlight, form, patchForm, openFlightForm, saveFlight, saveDraft, flightFormError, isSavingFlight,
     showManualFields, setShowManualFields, searchedFlights, setSearchedFlights, isRouteSearching, routeSearchError, searchRouteFlights, selectRouteFlight,
     // whole-record writes
-    saveJourney, assignJourneys, setJourneyKey, deleteJourneys, createTripFromFlights,
+    saveJourney, assignJourneys, revertAssignDelta, setJourneyKey, deleteJourneys, createTripFromFlights,
     // derived
     filteredFlights, groupedFlights, groupedByYear, nextUpcomingFlight, metrics, uniqueYears, monthlyData,
   };

@@ -179,7 +179,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
     const [initialCamera] = useState<SavedCameraState | null>(() => {
         if (typeof window === 'undefined') return null;
         const t = readMapLink(window.location.search);
-        if (t.route || t.rawRoute || t.routeId || t.tripId || t.focus) return null;
+        if (t.route || t.rawRoute || t.routeId || t.tripId || t.flightId || t.airport || t.focus) return null;
         return loadSavedCamera(activeSessionUserId(), mode);
     });
 
@@ -644,7 +644,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
 
     const hasTargetQuery = useMemo(() => {
         const t = readMapLink(linkSearch);
-        return Boolean(t.route || t.rawRoute || t.routeId || t.tripId || t.focus || t.malformedFocus);
+        return Boolean(t.route || t.rawRoute || t.routeId || t.tripId || t.flightId || t.airport || t.focus || t.malformedFocus);
     }, [linkSearch]);
 
     const unfilteredAllModel = useMemo(
@@ -682,12 +682,12 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
         if (handledSearchRef.current === linkSearch) return;
         const target = readMapLink(linkSearch);
 
-        if (target.malformedFocus && !target.route && !target.tripId && !target.routeId) {
+        if (target.malformedFocus && !target.route && !target.tripId && !target.routeId && !target.flightId && !target.airport) {
             handledSearchRef.current = linkSearch;
             setFallbackNotice('That map coordinate link is invalid.');
             return;
         }
-        if (!target.route && !target.rawRoute && !target.routeId && !target.tripId && !target.focus) {
+        if (!target.route && !target.rawRoute && !target.routeId && !target.tripId && !target.flightId && !target.airport && !target.focus) {
             handledSearchRef.current = linkSearch;
             return;
         }

@@ -1,6 +1,7 @@
 import { Transport } from '../types';
 import { allAirports, getAirport, searchAirports as searchAirportIndex } from '../services/airportIndex';
 import { carrierIataForIcao, getCarrier, searchCarriers } from '../services/carrierIndex';
+import { parseLocalDateTimeInZone, resolveZoneForPlace, resolveRolloverDate } from './flightTime';
 
 // Airlines come from the server's carrier table (services/carrierIndex.ts, built by backend_files/carrierData.js).
 export { carrierIataForIcao };
@@ -146,60 +147,33 @@ export function getAirportTimezone(iataCode: string): string | undefined {
 }
 
 export function parseLocalDateInTimezone(dateStr: string, timeStr: string, timeZoneId?: string): Date {
-  const timeHex = timeStr ? timeStr.substring(0, 5) : '00:00';
-  const iso = `${dateStr}T${timeHex}:00`;
-  
-  if (!timeZoneId) {
-    return new Date(iso);
-  }
-  
-  try {
-    const parsedUtc = new Date(iso + 'Z');
-    if (isNaN(parsedUtc.getTime())) {
-      return new Date(iso);
-    }
-    
-    // Format UTC candidate in the target timezone
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timeZoneId,
-      year: 'numeric', month: 'numeric', day: 'numeric',
-      hour: 'numeric', minute: 'numeric', second: 'numeric',
-      hour12: false
-    });
-    
-    const parts = formatter.formatToParts(parsedUtc);
-    const getPart = (type: string) => parts.find(p => p.type === type)?.value || '';
-    
-    const yr = getPart('year');
-    const mo = getPart('month').padStart(2, '0');
-    const dy = getPart('day').padStart(2, '0');
-    let hr = getPart('hour');
-    if (hr === '24') hr = '00';
-    const min = getPart('minute').padStart(2, '0');
-    const sec = getPart('second').padStart(2, '0');
-    
-    const formattedIsoLocal = `${yr}-${mo}-${dy}T${hr.padStart(2, '0')}:${min}:${sec}Z`;
-    const formattedUtc = new Date(formattedIsoLocal);
-    
-    const offsetMs = formattedUtc.getTime() - parsedUtc.getTime();
-    return new Date(parsedUtc.getTime() - offsetMs);
-  } catch (err) {
-    return new Date(iso);
-  }
+  const res = parseLocalDateTimeInZone(dateStr, timeStr || '00:00', timeZoneId);
+  return res.instant ?? new Date(NaN);
 }
 
 export function getFlightDepartureUtcDate(flight: Transport): Date {
-  const tz = getAirportTimezone(flight.origin);
-  const depDate = flight.departureDate || '2026-05-24';
-  const depTime = flight.departureTime || '00:00';
-  return parseLocalDateInTimezone(depDate, depTime, tz);
+  if (!flight.departureDate && !flight.scheduledDepartureUtc) {
+    return new Date(NaN);
+  }
+  if (flight.scheduledDepartureUtc) {
+    const ms = Date.parse(flight.scheduledDepartureUtc);
+    if (Number.isFinite(ms)) return new Date(ms);
+  }
+  const tz = resolveZoneForPlace(flight.origin, flight.departureTimezone) || getAirportTimezone(flight.origin);
+  return parseLocalDateInTimezone(flight.departureDate, flight.departureTime || '00:00', tz);
 }
 
 export function getFlightArrivalUtcDate(flight: Transport): Date {
-  const tz = getAirportTimezone(flight.destination);
-  const arrDate = flight.arrivalDate || flight.departureDate || '2026-05-24';
-  const arrTime = flight.arrivalTime || '00:00';
-  return parseLocalDateInTimezone(arrDate, arrTime, tz);
+  const arrDate = flight.arrivalDate || flight.departureDate;
+  if (!arrDate && !flight.scheduledArrivalUtc) {
+    return new Date(NaN);
+  }
+  if (flight.scheduledArrivalUtc) {
+    const ms = Date.parse(flight.scheduledArrivalUtc);
+    if (Number.isFinite(ms)) return new Date(ms);
+  }
+  const tz = resolveZoneForPlace(flight.destination, flight.arrivalTimezone) || getAirportTimezone(flight.destination);
+  return parseLocalDateInTimezone(arrDate, flight.arrivalTime || '00:00', tz);
 }
 
 // Background fetch handlers and tracking sets to avoid redundant API queries
@@ -743,17 +717,23 @@ function parseDateTimeStr(str: string, defaultDate: string = ''): { date: string
 
 export function getFlightStatusTags(flight: Transport) {
   const isCanceledField = flight.customFields?.find(f => f.key.toLowerCase() === 'canceled' && f.value.toUpperCase() === 'TRUE');
-  const isCanceled = isCanceledField || flight.isApproximate; // we mapped isCanceled to isApproximate in Import
+  const isCanceled = isCanceledField || flight.isApproximate || flight.operationalStatus === 'cancelled';
 
   // Scheduled Departure info
   const depScheduledDate = flight.departureDate || '';
   const depScheduledTime = flight.departureTime || '00:00';
-  const depScheduledTimestamp = new Date(`${depScheduledDate}T${depScheduledTime}:00`).getTime();
+  const depZone = resolveZoneForPlace(flight.origin, flight.departureTimezone);
+  const depScheduledTimestamp = depScheduledDate
+    ? (parseLocalDateTimeInZone(depScheduledDate, depScheduledTime, depZone).utcMs ?? new Date(`${depScheduledDate}T${depScheduledTime}:00`).getTime())
+    : NaN;
 
   // Scheduled Arrival info
   const arrScheduledDate = flight.arrivalDate || depScheduledDate;
   const arrScheduledTime = flight.arrivalTime || '00:00';
-  const arrScheduledTimestamp = new Date(`${arrScheduledDate}T${arrScheduledTime}:00`).getTime();
+  const arrZone = resolveZoneForPlace(flight.destination, flight.arrivalTimezone);
+  const arrScheduledTimestamp = arrScheduledDate
+    ? (parseLocalDateTimeInZone(arrScheduledDate, arrScheduledTime, arrZone).utcMs ?? new Date(`${arrScheduledDate}T${arrScheduledTime}:00`).getTime())
+    : NaN;
 
   // Actual info from custom fields
   const actualDepVal = flight.customFields?.find(f => f.key.toLowerCase().includes('actual departure') || f.key.toLowerCase() === 'actual_departure')?.value;
@@ -770,8 +750,11 @@ export function getFlightStatusTags(flight: Transport) {
   let hasActual = false;
 
   if (flight.actualDepartureTime) {
+    depActualDate = resolveRolloverDate(depScheduledDate, depScheduledTime, flight.actualDepartureTime, flight.actualDepartureDate) || depScheduledDate;
     depActualTime = flight.actualDepartureTime;
-    depActualTimestamp = new Date(`${depScheduledDate}T${flight.actualDepartureTime}:00`).getTime();
+    depActualTimestamp = depActualDate
+      ? (parseLocalDateTimeInZone(depActualDate, flight.actualDepartureTime, depZone).utcMs ?? new Date(`${depActualDate}T${flight.actualDepartureTime}:00`).getTime())
+      : NaN;
     hasActual = true;
   } else if (actualDepVal) {
     const parsed = parseDateTimeStr(actualDepVal, depScheduledDate);
@@ -784,8 +767,11 @@ export function getFlightStatusTags(flight: Transport) {
   }
 
   if (flight.actualArrivalTime) {
+    arrActualDate = resolveRolloverDate(arrScheduledDate, arrScheduledTime, flight.actualArrivalTime, flight.actualArrivalDate) || arrScheduledDate;
     arrActualTime = flight.actualArrivalTime;
-    arrActualTimestamp = new Date(`${arrScheduledDate}T${flight.actualArrivalTime}:00`).getTime();
+    arrActualTimestamp = arrActualDate
+      ? (parseLocalDateTimeInZone(arrActualDate, flight.actualArrivalTime, arrZone).utcMs ?? new Date(`${arrActualDate}T${flight.actualArrivalTime}:00`).getTime())
+      : NaN;
     hasActual = true;
   } else if (actualArrVal) {
     const parsed = parseDateTimeStr(actualArrVal, arrScheduledDate);

@@ -21,10 +21,12 @@ export interface MapLinkOptions {
     mode?: LegMode;
     routeId?: string;
     tripId?: string;
+    flightId?: string;
+    airport?: string;
     focus?: { lat: number; lng: number; zoom?: number };
 }
 
-export const mapLink = ({ route, mode, routeId, tripId, focus }: MapLinkOptions = {}): string => {
+export const mapLink = ({ route, mode, routeId, tripId, flightId, airport, focus }: MapLinkOptions = {}): string => {
     const params = new URLSearchParams();
     if (routeId) {
         params.set('routeId', routeId);
@@ -34,6 +36,8 @@ export const mapLink = ({ route, mode, routeId, tripId, focus }: MapLinkOptions 
         if (mode) params.set('mode', mode);
     }
     if (tripId) params.set('trip', tripId);
+    if (flightId) params.set('flightId', flightId);
+    if (airport) params.set('airport', airport.trim().toUpperCase());
     if (focus && Number.isFinite(focus.lat) && Number.isFinite(focus.lng) && Math.abs(focus.lat) <= 90 && Math.abs(focus.lng) <= 180) {
         const parts: string[] = [
             Number(focus.lat).toFixed(4).replace(/\.?0+$/, ''),
@@ -55,6 +59,8 @@ export interface MapLinkTarget {
     mode?: LegMode;
     routeId?: string;
     tripId?: string;
+    flightId?: string;
+    airport?: string;
     focus?: { lat: number; lng: number; zoom?: number };
     malformedFocus?: boolean;
 }
@@ -90,6 +96,12 @@ export const readMapLink = (search: string): MapLinkTarget => {
 
     const trip = params.get('trip')?.trim();
     if (trip) out.tripId = trip;
+
+    const flightId = params.get('flightId')?.trim();
+    if (flightId) out.flightId = flightId;
+
+    const airport = params.get('airport')?.trim().toUpperCase();
+    if (airport) out.airport = airport;
 
     const focus = params.get('focus')?.trim();
     if (focus) {
@@ -179,10 +191,32 @@ export const resolveMapLinkTarget = (
         return { status: 'not_found' };
     }
 
+    if (target.flightId) {
+        const inFiltered = filteredRoutes.find(r => r.legs.some(l => l.legId === target.flightId));
+        if (inFiltered) return { status: 'visible', route: inFiltered };
+        const inUnfiltered = unfilteredRoutes.find(r => r.legs.some(l => l.legId === target.flightId));
+        if (inUnfiltered) return { status: 'hidden_by_filters', route: inUnfiltered };
+        return { status: 'not_found' };
+    }
+
     if (target.tripId) {
         const inFiltered = filteredRoutes.filter(r => r.legs.some(l => l.tripId === target.tripId));
         if (inFiltered.length) return { status: 'visible', tripRouteIds: inFiltered.map(r => r.id) };
         const inUnfiltered = unfilteredRoutes.filter(r => r.legs.some(l => l.tripId === target.tripId));
+        if (inUnfiltered.length) return { status: 'hidden_by_filters', tripRouteIds: inUnfiltered.map(r => r.id) };
+        return { status: 'not_found' };
+    }
+
+    if (target.airport) {
+        const code = target.airport.toUpperCase();
+        const matchesAirport = (r: MapRoute) =>
+            r.origin.toUpperCase() === code ||
+            r.destination.toUpperCase() === code ||
+            placeNameFromKey(r.origin).toUpperCase() === code ||
+            placeNameFromKey(r.destination).toUpperCase() === code;
+        const inFiltered = filteredRoutes.filter(matchesAirport);
+        if (inFiltered.length) return { status: 'visible', tripRouteIds: inFiltered.map(r => r.id) };
+        const inUnfiltered = unfilteredRoutes.filter(matchesAirport);
         if (inUnfiltered.length) return { status: 'hidden_by_filters', tripRouteIds: inUnfiltered.map(r => r.id) };
         return { status: 'not_found' };
     }
