@@ -1,7 +1,7 @@
 /**
  * Recorded vs planned (WG-20): a member connects their own Dawarich (here a tiny made-up server on this machine that
  * the admin allows), reads the recorded route for a trip, sees the distance and what was left out, confirms one
- * suggested visit and turns down another, then deletes the recorded route. Every point is made up.
+ * suggested visit and turns down another, then deletes the recorded route and disconnects. Every point is made up.
  */
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -32,6 +32,7 @@ test.beforeAll(async () => {
 test.afterAll(async () => { await new Promise(r => server.close(r)); });
 
 test('connect Dawarich, read the route, answer suggestions, delete it', async ({ page, request }) => {
+  test.setTimeout(90_000);
   await resetDb(request);
   const session = await apiRegister(request, ADMIN);
   const headers = { Authorization: `Bearer ${session.token}` };
@@ -77,5 +78,19 @@ test('connect Dawarich, read the route, answer suggestions, delete it', async ({
 
   await recorded.getByRole('button', { name: 'Delete the recorded route' }).click();
   await expect(recorded.getByRole('button', { name: 'Read recorded route' })).toBeVisible();
+  expect((await (await request.get(`/api/dawarich/trips/${trip.id}`, { headers })).json()).track).toBeNull();
+
+  // Read it again, then disconnect: the key and every recorded route go.
+  await recorded.getByRole('button', { name: 'Read recorded route' }).click();
+  await expect(recorded.getByTestId('recorded-summary')).toBeVisible();
+  await recorded.getByRole('button', { name: 'Disconnect', exact: true }).click();
+  const hold = page.getByRole('button', { name: /Hold to disconnect/ });
+  await hold.hover();
+  await page.mouse.down();
+  await page.waitForTimeout(2500);
+  await page.mouse.up();
+  await expect(recorded.getByRole('button', { name: 'Connect Dawarich' })).toBeVisible();
+  await expect(recorded.getByTestId('recorded-summary')).toBeHidden();
+  expect((await (await request.get('/api/dawarich/link', { headers })).json()).connected).toBe(false);
   expect((await (await request.get(`/api/dawarich/trips/${trip.id}`, { headers })).json()).track).toBeNull();
 });
