@@ -79,16 +79,15 @@ const draftOf = (trip: Trip, leave?: LeaveEntry): TripDraft => ({
     transports: (trip.transports || []).map(t => ({ ...t })),
     stays: (trip.accommodations || []).map(a => ({ ...a })),
     activities: (trip.activities || []).map(a => ({ ...a })),
-    shiftPlan: true,
 });
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * Shown under the dates when an existing trip's start moves: the choice to move everything dated on it by the same
- * days (on by default), with what that covers.
+ * Shown under the dates when an existing trip's start moves: what is planned on it does not move with this save; the
+ * trip page then shows a preview of moving it (WG-10), where booked items keep their dates unless ticked.
  */
-const ShiftPlanChoice: React.FC<{ original: Trip; draft: TripDraft; set: SetDraft }> = ({ original, draft, set }) => {
+const ShiftPlanChoice: React.FC<{ original: Trip; draft: TripDraft }> = ({ original, draft }) => {
     const days = daysBetween(original.startDate, draft.startDate);
     const n = datedItems(original);
     const parts = [
@@ -98,14 +97,9 @@ const ShiftPlanChoice: React.FC<{ original: Trip; draft: TripDraft; set: SetDraf
     if (!days || !parts.length) return null;
     const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
     return (
-        <RpToggle
-            label={`Move the plan ${plural(Math.abs(days), 'day')} ${days > 0 ? 'later' : 'earlier'} too`}
-            hint={draft.shiftPlan !== false
-                ? `${what} move with the trip, and so does any leave for it. Anything you add or re-date in this edit keeps the date you give it.`
-                : `${what} keep their dates.`}
-            checked={draft.shiftPlan !== false}
-            onChange={v => set('shiftPlan', v)}
-        />
+        <p className="rounded-xl bg-rp-inset px-3 py-2 text-sm text-rp-muted" data-testid="shift-plan-note">
+            The trip moves {plural(Math.abs(days), 'day')} {days > 0 ? 'later' : 'earlier'}. After you save, you can review moving its {what} with it; booked items keep their dates unless you choose otherwise.
+        </p>
     );
 };
 
@@ -296,7 +290,7 @@ const Basics: React.FC<{
                 <RpField label="Start and end" error={startError || endError}>
                     {id => <RpDateRangePicker label="Trip dates" id={id} value={{ start: draft.startDate, end: draft.endDate }} onChange={r => { set('startDate', r.start); set('endDate', r.end); }} />}
                 </RpField>
-                {original ? <ShiftPlanChoice original={original} draft={draft} set={set} /> : null}
+                {original ? <ShiftPlanChoice original={original} draft={draft} /> : null}
             </RpSection>
             <LoggedFlights draft={draft} set={set} brandfetchApiKey={brandfetchApiKey} />
 

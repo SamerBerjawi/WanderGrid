@@ -2,6 +2,7 @@ import { ShareLinkSheet } from '../../components/new/trip/ShareLinkSheet';
 import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import type { PackingItem, Trip, User } from '../../types';
 import { useTripsData, type TripDraft } from '../../hooks/useTripsData';
+import { afterDateChange, type ShiftPreset } from '../../utils/tripShift';
 import { bucketOf, canMoveTo, destinationsOf, isTravelling, timingOf, todayISO, tripDays, type TripBucket } from '../../utils/tripsModel';
 import { costSplit, shiftDate, tripStats } from '../../utils/tripItinerary';
 import { ledgerMembersFor, tripClassification, tripTravellers } from '../../utils/tripPeople';
@@ -40,12 +41,13 @@ const TripPlanMap = lazy(() => import('../../components/new/trip/TripPlanMap'));
 // The importer and exporter carry the file checks (zod); they load when first opened.
 const TripImportSheet = lazy(() => import('../../components/new/trips/TripImportSheet'));
 const TripExportSheet = lazy(() => import('../../components/new/trips/TripExportSheet'));
+const ShiftDatesSheet = lazy(() => import('../../components/new/trip/ShiftDatesSheet'));
 import { RoutePlanner } from '../../components/new/trip/RoutePlanner';
 import { WeatherChip } from '../../components/new/WeatherChip';
 import { ExpensesPanel } from '../../components/new/trip/ExpensesPanel';
 import { BookingsPanel, CostsPanel, GearPanel, ItineraryPanel, NotesPanel, type EditStep } from '../../components/new/trip/TripPanels';
 import { TripVisitPrompts } from '../../components/new/places/TripVisitPrompts';
-import { Airplane, ArrowLeft, ArrowRight, Backpack, Compass, Bed, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
+import { Airplane, ArrowLeft, ArrowRight, Backpack, Compass, Bed, Calendar, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
 import { studioDraftIdOf } from '../../utils/studioTrip';
 import { cn } from '../../utils/cn';
 
@@ -102,6 +104,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     const [planImport, setPlanImport] = useState<'closed' | 'open' | 'mounted'>('closed');
     const [aiGuide, setAiGuide] = useState(false);
     const [exporting, setExporting] = useState(false);
+    const [shifting, setShifting] = useState<ShiftPreset | null>(null);
     const offline = useOfflinePacks(memberId);
     const planner = useLeavePlanner(data.trips, data.users, data.entitlements);
     const [leaveOpen, setLeaveOpen] = useState(false);
@@ -172,6 +175,10 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
         const previous = await data.moveTo(trip.id, to);
         if (previous) undo.show(`Moved ${trip.name} to ${BUCKET_LABEL[to]}`, () => attempt(async () => { await data.setStatus(trip.id, previous); }));
     });
+    const undoChange = async (id: string) => {
+        const { kept } = await data.undoTripChange(trip.id, id);
+        toast.info(kept ? `Undone. ${kept} field${kept === 1 ? '' : 's'} changed since kept the newer value.` : 'Undone');
+    };
     const actions: TripActions = {
         onDetails: () => undefined,
         onEdit: t => setSheet({ kind: 'edit', trip: t }),
@@ -213,6 +220,8 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     menu.splice(shareAt + 1, 0, { id: 'export-json', label: 'Export as JSON', icon: DownloadSimple, onSelect: () => setExporting(true) });
     menu.splice(shareAt + 1, 0, { id: 'import-plan', label: 'Import itinerary', icon: UploadSimple, onSelect: () => setPlanImport('open') });
     menu.splice(shareAt + 1, 0, { id: 'import', label: 'Import a booking', icon: Envelope, onSelect: () => setImporting(true) });
+    const editAt = menu.findIndex(i => i.id === 'edit');
+    menu.splice(editAt + 1, 0, { id: 'move-dates', label: 'Move dates', icon: Calendar, onSelect: () => setShifting({ moveTripDates: true }) });
     const studioDraft = studioDraftIdOf(trip.plan?.source?.externalId);
     if (studioDraft && onOpenStudio) menu.splice(shareAt + 1, 0, { id: 'studio', label: 'Open in Trip Studio', icon: Compass, onSelect: () => onOpenStudio(studioDraft) });
     const planImported = ({ trip: updated, previous }: TripImportResult) => {
@@ -530,7 +539,11 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                 brandfetchApiKey={data.brandfetchApiKey}
                 linkedLeaveOf={data.linkedLeaveOf}
                 onClose={() => setSheet(null)}
-                onSave={async (draft: TripDraft, t?: Trip) => { if (t) await data.update(t, draft); }}
+                onSave={async (draft: TripDraft, t?: Trip) => {
+                    if (!t) return;
+                    const saved = await data.update(t, draft);
+                    setShifting(afterDateChange(t, saved));
+                }}
                 onDelete={setDeleting}
                 onOpenTrip={() => setSheet(null)}
             />
@@ -556,6 +569,23 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                 </Suspense>
             ) : null}
             <ItineraryAiGuide open={aiGuide} onClose={() => setAiGuide(false)} onImport={() => { setAiGuide(false); setPlanImport('open'); }} />
+            {shifting ? (
+                <Suspense fallback={null}>
+                    <ShiftDatesSheet
+                        trip={trip}
+                        preset={shifting}
+                        leave={data.leave}
+                        users={data.users}
+                        onClose={() => setShifting(null)}
+                        onApply={async proposal => {
+                            const record = await data.applyChange(proposal);
+                            undo.show(record.summary, () => attempt(async () => { await undoChange(record.id); }), { duration: 10000 });
+                            return record;
+                        }}
+                        onUndo={id => undoChange(id)}
+                    />
+                </Suspense>
+            ) : null}
             {exporting ? <Suspense fallback={null}><TripExportSheet trip={trip} onClose={() => setExporting(false)} /></Suspense> : null}
             <ShareLinkSheet open={sharing} tripId={trip.id} tripName={trip.name} onClose={() => setSharing(false)} />
             {undo.host}

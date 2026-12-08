@@ -408,6 +408,8 @@ export interface ItemPlan {
   /** Stop only: the area to stay in and the country (ISO code). */
   area?: string;
   countryCode?: string;
+  /** The member fixed this item: automated changes (a date shift, a replan) never move it (C-03). */
+  locked?: boolean;
 }
 
 /** A day's heading in a plan: what the day is about. */
@@ -491,6 +493,34 @@ export interface TripPlan {
   importNotes?: Record<string, string>;
   /** Fields of the file nothing in WanderGrid reads, kept so an export gives them back. */
   extra?: Record<string, unknown>;
+  /** Changes applied from a proposal (C-04), newest last, at most 10: the trip's change history and what undo reads. */
+  history?: ChangeRecord[];
+}
+
+/** One step into a record: a field name, a list position, or the list item with that id. */
+export type ChangePathStep = string | number | { id: string };
+
+/** One field changed by a proposal (C-04). `before`/`after` are the exact values; undefined means the field is absent. */
+export interface ProposalOperation {
+  record: 'trip' | 'leave';
+  recordId: string;
+  path: ChangePathStep[];
+  before?: unknown;
+  after?: unknown;
+  /** What it is, in words ("Flight SA1", "Leave"), for previews and history. */
+  label: string;
+}
+
+/** An applied proposal as the trip keeps it (audit history and undo). */
+export interface ChangeRecord {
+  id: string;
+  source: 'shift' | string;
+  summary: string;
+  appliedAt: string;
+  /** Who applied it (user id), when known. */
+  by?: string;
+  operations: ProposalOperation[];
+  undoneAt?: string;
 }
 
 export interface PackingItem {
