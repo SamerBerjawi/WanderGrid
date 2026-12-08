@@ -25,6 +25,7 @@ import { CollectionsExplorer } from '../../components/new/atlas/CollectionsExplo
 import { TravelPassportView } from '../../components/new/atlas/TravelPassportView';
 import { HistoricalAtlasPanel } from '../../components/new/atlas/HistoricalAtlasPanel';
 import { InsightsFamilyView } from '../../components/new/atlas/InsightsFamilyView';
+import { DataQualityCenter } from '../../components/new/atlas/DataQualityCenter';
 import { AchievementsSheet } from '../../components/new/atlas/AchievementsSheet';
 import { useAchievements } from '../../hooks/useAchievements';
 import { MergeDrawer } from '../../components/new/atlas/MergeDrawer';
@@ -150,6 +151,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const [achievementsOpen, setAchievementsOpen] = useState(false);
     const achievements = useAchievements(achievementsOpen || tab === 'passport', data.visitedCountries.map(c => c.code));
     const [mergeOpen, setMergeOpen] = useState(false);
+    const [qualityOpen, setQualityOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [addingCity, setAddingCity] = useState(false);
     const [findingNames, setFindingNames] = useState(false);
@@ -806,15 +808,18 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                             <InsightsFamilyView
                                 data={data}
                                 onOpenCountryCode={(code, name) => openCountry(code, name)}
-                                onOpenQualityCenter={() => setScanOpen(true)}
+                                onOpenQualityCenter={() => setQualityOpen(true)}
                             />
                             <div className="grid gap-4 md:grid-cols-2">
                                 <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-3">
                                     <h3 className="text-base font-semibold text-rp-ink">Data Quality &amp; Reconciliation</h3>
                                     <p className="text-sm text-rp-muted">
-                                        Review trips, deduplicate countries/cities, name unresolved places, and backfill Places Library records.
+                                        Review trips, deduplicate countries/cities, run migration dry-runs, and import/export JSON, CSV, GeoJSON or KML.
                                     </p>
                                     <div className="flex flex-wrap gap-2 pt-1">
+                                        <button type="button" onClick={() => setQualityOpen(true)} className={cn(PILL, 'bg-at-forest text-white hover:opacity-90')}>
+                                            Open Data Quality Center
+                                        </button>
                                         <button type="button" onClick={() => setScanOpen(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}>
                                             <Sparkle size={15} /> Scan travel history
                                         </button>
@@ -863,6 +868,15 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                 }}
             />
             <CityQuickAddSheet open={addingCity} onClose={() => { setAddingCity(false); setCityError(null); }} onAdd={addCity} error={cityError} />
+            <DataQualityCenter
+                open={qualityOpen}
+                onClose={() => setQualityOpen(false)}
+                data={data}
+                onOpenScan={() => setScanOpen(true)}
+                onOpenMerge={() => setMergeOpen(true)}
+                onOpenFindNames={() => setFindingNames(true)}
+                onOpenBackfill={() => { setPlacesWanted(true); setBackfillOpen(true); }}
+            />
             <FindNamesSheet open={findingNames} onClose={() => setFindingNames(false)} data={data} />
             <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} data={data} />
             <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} />

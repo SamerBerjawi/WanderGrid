@@ -14,8 +14,7 @@ import { canonicalCountryName, normalizeCountryCode } from '../../../services/co
 import type { AtlasData } from '../../../hooks/useAtlasData';
 import { RpChip, RpEmpty, RpSheet } from '../ui';
 import { WishlistPanel } from './WishlistPanel';
-import { FlagArt } from './AtlasParts';
-import { toneOf } from './atlasStatus';
+import { FlagBadge } from './AtlasParts';
 import { cn } from '../../../utils/cn';
 
 type DeckViewMode = 'deck' | 'grid' | 'list';
@@ -276,8 +275,8 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
                             <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-rp-inset/40">
                                 <div className="flex items-center gap-3 min-w-0">
                                     {item.type === 'country'
-                                        ? <FlagArt code={item.code} tone={toneOf(item)} />
-                                        : <span className="size-9 rounded-full bg-rp-inset flex items-center justify-center text-rp-muted"><MapPin size={16} /></span>}
+                                        ? <FlagBadge code={item.code} />
+                                        : <span className="size-10 rounded-xl bg-rp-inset flex items-center justify-center text-rp-muted shrink-0"><MapPin size={16} /></span>}
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-1.5">
                                             <span className="font-semibold text-sm text-rp-ink truncate">{item.name}</span>
@@ -325,8 +324,8 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             {item.type === 'country'
-                                                ? <FlagArt code={item.code} tone={toneOf(item)} />
-                                                : <span className="size-9 rounded-full bg-rp-inset flex items-center justify-center text-rp-ink"><Compass size={16} /></span>}
+                                                ? <FlagBadge code={item.code} />
+                                                : <span className="size-10 rounded-xl bg-rp-inset flex items-center justify-center text-rp-ink shrink-0"><Compass size={16} /></span>}
                                             <div className="min-w-0">
                                                 <button
                                                     type="button"

@@ -56,7 +56,7 @@ test('Atlas baseline & visual QA at 1440, 768, and 390 in light and dark mode', 
     await saveShot(page, testInfo, `${vp.tag}-atlas-dark.png`);
   }
 
-  // Interactive Stage A checks: counting standard switch + CountryProfileSheet w/ RegionalScratchMap
+  // Interactive checks across ALL 6 Atlas 2.0 subviews & Data Quality Center
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/atlas?country=JP');
   await expect(page.getByRole('heading', { name: 'Japan' })).toBeVisible({ timeout: 20_000 });
@@ -64,6 +64,31 @@ test('Atlas baseline & visual QA at 1440, 768, and 390 in light and dark mode', 
   await page.waitForTimeout(420);
   await expect(page.getByText('1 of 47 visited')).toBeVisible({ timeout: 10_000 });
   await saveShot(page, testInfo, '1440-country-profile-light.png');
+
+  // Close sheet, visit Bucket List, Passport, and Insights subviews
+  await page.getByRole('button', { name: 'Close' }).first().click();
+  await page.waitForTimeout(250);
+
+  await page.getByRole('tab', { name: /Bucket List/i }).click();
+  await expect(page.getByText('Portugal')).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(350);
+  await saveShot(page, testInfo, '1440-bucketlist-light.png');
+
+  await page.getByRole('tab', { name: /Passport/i }).click();
+  await expect(page.getByRole('heading', { name: 'WanderGrid Travel Passport' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('heading', { name: 'Historical Time Machine' })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(350);
+  await saveShot(page, testInfo, '1440-passport-light.png');
+
+  await page.getByRole('tab', { name: /Insights/i }).click();
+  await expect(page.getByRole('heading', { name: /Exploration Insights/i })).toBeVisible({ timeout: 10_000 });
+  await page.waitForTimeout(350);
+  await saveShot(page, testInfo, '1440-insights-light.png');
+
+  await page.getByRole('button', { name: /Open Data Quality Center/i }).click();
+  await page.waitForTimeout(400);
+  await expect(page.getByRole('heading', { name: 'Atlas Data Quality Center' })).toBeVisible({ timeout: 10_000 });
+  await saveShot(page, testInfo, '1440-quality-center-light.png');
 
   expect(pageErrors).toEqual([]);
 });

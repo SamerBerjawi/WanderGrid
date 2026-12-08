@@ -7,8 +7,7 @@ import type { AtlasData } from '../../../hooks/useAtlasData';
 import type { Stamp } from '../../../utils/achievements';
 import { buildPassportStamps } from '../../../utils/achievements';
 import { computeAtlasAnalytics } from '../../../utils/atlasAnalytics';
-import { FlagArt } from './AtlasParts';
-import { toneOf } from './atlasStatus';
+import { FlagBadge } from './AtlasParts';
 import { RpChip, RpSheet } from '../ui';
 
 const escapeXml = (s: string) => s.replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c] || c));
@@ -281,7 +280,7 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
                                     className="flex items-center justify-between gap-3 rounded-rp-tile border border-at-gold/35 bg-rp-inset/40 px-3.5 py-3 text-left hover:border-at-gold transition-colors"
                                 >
                                     <div className="flex items-center gap-3 min-w-0">
-                                        {item ? <FlagArt code={st.code} tone={toneOf(item)} /> : <Globe size={18} />}
+                                        {item ? <FlagBadge code={st.code} /> : <Globe size={18} />}
                                         <div className="min-w-0">
                                             <p className="font-semibold text-sm text-rp-ink truncate">{st.name}</p>
                                             <p className="text-xs text-rp-muted flex items-center gap-1 rp-tabular">
