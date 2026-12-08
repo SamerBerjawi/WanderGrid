@@ -12,6 +12,19 @@ _Nothing open._
 
 ## Decided
 
+### D-31 Dawarich history is read per member, on request, cleaned and kept owner-only
+- **Context:** WG-20 (M03). Members who record their own location with Dawarich want to compare where they went with
+  the plan and turn real stops into visits, without WanderGrid tracking anyone or exposing raw history.
+- **Options:** A) a background sync of all history; B) read on request for one trip's dates, keep a cleaned track and
+  its stops; C) only draw the history live, keep nothing.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. Each member connects their own instance
+  and key; the server talks only to hosts an admin allow-listed. A sync reads the trip's dates plus a day either side
+  (at most 60 pages of 1 000 points), drops poor fixes (over 150 m), repeats, spikes (over 250 km/h) and points in
+  the member's hidden areas, splits at gaps (30 min) and jumps (50 km), and keeps a thinned track (4 000 points),
+  stops (100 m / 10 min, adjustable) and counts in the owner-only table `location_tracks`, which is left out of
+  backups, exports and shares. Stops near the trip's items are suggestions only: "I was there" writes a WG-04 visit,
+  "Not there" hides the stop. Disconnecting deletes the key and every track. C would need the key in the browser.
+
 ### D-30 The travel journal is a private table of daily entries that point at places and visits
 - **Context:** WG-18 (M01). Travellers want a daily memory linked to what they actually did, without exposing it
   through trip sharing and without turning the journal into a second trip database. Trip notes are shared text.

@@ -460,7 +460,7 @@ module.exports = function registerJobRoutes(app, {
   app.post('/api/wipe', requireAdmin, async (req, res) => {
       try {
           await withTransaction(async (client) => {
-              const tables = ['api_tokens', 'map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries', 'settings'];
+              const tables = ['api_tokens', 'map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries', 'location_tracks', 'settings'];
               for (const table of tables) {
                   await client.query(`TRUNCATE TABLE ${table} CASCADE`);
               }

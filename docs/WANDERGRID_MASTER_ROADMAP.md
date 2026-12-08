@@ -220,9 +220,9 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-29, UI decision 373; merged #193 as 4a8103f; awaiting sign-off |
 | WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-30, UI decision 374; branch `feat/wg-18-journal`, one PR; awaiting sign-off |
+| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-30, UI decision 374; merged #195 as `9a862c4`; awaiting sign-off |
 | WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | BACKLOG | — | — |
+| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-31, UI decision 375; branch `feat/wg-20-dawarich`, one PR; awaiting sign-off |
 | WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | BACKLOG | — | — |
 | WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
@@ -890,13 +890,29 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** canonical geography, routing/map layers, visit confirmation and scoped permissions.
 
-- [ ] Verify available Dawarich API/auth, pagination, time window, permissions, rate limits and data-use terms. Member-specific opt-in, explicit instance configuration and restricted server connection.
-- [ ] Import/reference permitted time-bounded location history, preserve timestamps/timezones/source, deduplicate, handle GPS noise/gaps and identify potential stops based on configurable distance/dwell criteria.
-- [ ] Display recorded vs planned route layers, actual distance with method/limitations, and suggested place/visit matches. Suggestions must not auto-confirm visits or assume a member was at every place.
-- [ ] Support masking sensitive locations, retention/deletion controls, exclusion from sharing/exports by default, disconnect and clear separation between members.
-- [ ] Test overlapping trips, midnight/timezones, sparse GPS, inaccurate stops, revisits, deleted/withdrawn data, failures and repeat sync.
+- [~] Verify available Dawarich API/auth, pagination, time window, permissions, rate limits and data-use terms. Member-specific opt-in, explicit instance configuration and restricted server connection.
+- [x] Import/reference permitted time-bounded location history, preserve timestamps/timezones/source, deduplicate, handle GPS noise/gaps and identify potential stops based on configurable distance/dwell criteria.
+- [x] Display recorded vs planned route layers, actual distance with method/limitations, and suggested place/visit matches. Suggestions must not auto-confirm visits or assume a member was at every place.
+- [x] Support masking sensitive locations, retention/deletion controls, exclusion from sharing/exports by default, disconnect and clear separation between members.
+- [~] Test overlapping trips, midnight/timezones, sparse GPS, inaccurate stops, revisits, deleted/withdrawn data, failures and repeat sync.
 
 **Acceptance:** An opted-in member can compare recorded and planned travel, review suggested stops and confirm or reject them. No native continuous tracking app is required; raw history is not public by default.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* No Dawarich code. WG-04 visits (owner-only, confirmed by the member), the WG-08 trip Map tab with its MapLibre layers, the WG-14 trip-local day (`tripZoneOn`), per-member settings rows (as for the Strava link) and server-held integration secrets. Dawarich (self-hosted) serves `GET /api/v1/points` with `start_at`, `end_at`, `page`, `per_page` and `order`, an API key per user (sent as `Authorization: Bearer`, older versions as `api_key`), and `X-Total-Pages`; points carry `latitude`, `longitude`, `timestamp` (seconds) and sometimes `accuracy` or a WKT `lonlat`. This was read from Dawarich's public API documentation; the exact point serializer of every version was not checked against a live instance (none is reachable from here), so parsing accepts numbers, numeric strings and WKT. There is no published rate limit; WanderGrid reads at most 60 pages of 1 000 points, only when asked.
+
+*Design (D-31).* A pure core `backend_files/dawarich/locationCore.mjs` (parsing, cleaning, segments, distance, stops, matching, masking) shared by server and app; `backend_files/dawarich/dawarich.js` (link, sync, reject, delete) with tracks in a new table `location_tracks`; `services/dawarich.ts`; `components/new/trip/TripRecorded.tsx` under the trip Map tab, which draws the recorded line and stops on the WG-08 map.
+
+*Choices made under the standing authorization:* (1) each member connects their own instance with their own key; an admin allow-lists instance hosts first (workspace setting `dawarichHosts`, or `DAWARICH_ALLOWED_HOSTS`), so the server only talks to approved addresses; (2) history is read only on request ("Read recorded route"), for the trip's dates plus one day either side; nothing runs in the background and there is no continuous tracking; (3) only a cleaned, thinned track (at most 4 000 points), its stops and counts are kept, not the raw points; (4) points with accuracy worse than 150 m, repeats and jumps faster than 250 km/h are dropped and counted; gaps over 30 minutes or jumps over 50 km split the line and are not counted in the distance (straight lines between points, as the method line says); (5) a stop is 100 m for 10 minutes by default, both adjustable per member; a stop within 150 m of a trip item on that trip-local day is a suggestion; (6) suggestions never confirm anything: "I was there" writes a WG-04 visit (only for place-linked items), "Not there" hides that stop for good; (7) hidden areas (latitude, longitude, radius) drop points before anything is stored; (8) tracks are owner-only, not in backups, exports or trip shares; members can delete a trip's track, and disconnecting deletes all of their tracks and the key; the key is never sent back to the browser and travels in a header.
+
+**Build (2026-12-08):** `backend_files/dawarich/locationCore.mjs` (+ `.d.mts`), `backend_files/dawarich/dawarich.js`, `location_tracks` in `dbSchema.js`/`schema.sql`/`jobs.js` (wipe only), routes in `server.js`, `services/dawarich.ts`, `components/new/trip/TripRecorded.tsx`, `components/new/trip/TripPlanMap.tsx` (recorded line and stops layers).
+
+**Checks:** see the execution log entry "WG-20 — planned, built, IN_REVIEW".
+
+**Acceptance status:** an opted-in member connects their own allow-listed Dawarich, reads the recorded route for a trip, sees it on the trip map with its distance, the measuring method and what was left out, and confirms or turns down suggested stops near the trip's places; nothing is confirmed automatically; hidden areas, deletion, disconnect and per-member separation work. Not done: a check against a live Dawarich instance (tested against a made-up server that follows the documented API), overlapping trips are read independently (no shared cache), a revisit of the same place on another day is suggested once per item, and there is no automatic retention period (tracks stay until the member deletes them or disconnects).
 
 #### WG-21 — Activity import enhancements (M05)
 
@@ -1379,6 +1395,16 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: backend new `test/journalCore.test.js` (validation incl. empty entries, moods, highlight and link limits, media references, dangerous keys; ordering, grouping, Markdown export with escaping and unknown places left out) and `test/api/journal.test.js` (owner-only for fellow traveller and admin, public trip link never carries an entry, edit and delete, validation, backup); e2e new `golden/journal.spec.ts` (desktop + mobile: quick entry from Travel mode on the trip-local day, mood, highlights, linked visited place, edit, Markdown export file, fellow traveller sees nothing). Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, backend 548/548 (pg-mem), e2e 126/126
 - Review/PR/commit references: branch `feat/wg-18-journal`
 - Next action: merge once CI is green; then WG-20 (Dawarich integration)
+
+### 2026-12-08 — WG-18 merged; WG-20 — planned, built, IN_REVIEW
+- WG-18: CI green on PR #195 (test, backend-postgres, e2e); squash-merged as `9a862c4` under the standing authorization
+- WG-20 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-31; UI decision 375; eight choices listed in §7 WG-20
+- Completed checklist items: WG-20 items 2, 3 and 4; items 1 and 5 partly (see §7)
+- Migration: new table `location_tracks` (additive, `CREATE TABLE IF NOT EXISTS`); no change to existing tables
+- Tests and actual results: backend new `test/locationCore.test.js` (parsing of numbers, strings, WKT and milliseconds; duplicates, poor fixes, spikes and hidden areas dropped and counted; gaps and flights split the line and stay out of the distance; stops, suggestions on the trip-local day, rejected stops never suggested; hidden areas typed as lines) and `test/api/dawarich.test.js` (admin allow-list, file and other hosts refused, wrong key refused, key never returned or put in an address; sync window and masking, per-member separation, reject, delete, disconnect removes tracks); e2e new `golden/recorded-route.spec.ts` (desktop + mobile, against a made-up Dawarich server on the test machine: admin allows the host while connecting, read the route, summary counts, confirm one suggestion as a visit, turn one down, key not returned, delete). Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, backend 555/555 (pg-mem), e2e 128/128
+- Review/PR/commit references: branch `feat/wg-20-dawarich`
+- Next action: merge once CI is green; then WG-21 (activity import enhancements)
 
 ### Entry template (copy for each transition or material checkpoint)
 

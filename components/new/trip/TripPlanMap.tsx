@@ -15,6 +15,9 @@ import { RpChip, RpEmpty, useIsMobile } from '../ui';
 import { Airplane, Bed, Compass, Lock, MapPin, Path, PencilSimple, Plus, Star, Walking } from '../../ui/hugeicons';
 import type { EditStep } from './TripPanels';
 import { cn } from '../../../utils/cn';
+import { dawarichAvailable } from '../../../services/dawarich';
+import type { RecordedOverlay } from './TripRecorded';
+const TripRecorded = lazy(() => import('./TripRecorded'));
 
 const DiscoverSheet = lazy(() => import('../places/DiscoverSheet').then(m => ({ default: m.DiscoverSheet })));
 const CityWalkSheet = lazy(() => import('./CityWalkSheet'));
@@ -54,9 +57,11 @@ interface MapProps {
     label: string;
     /** A city walk being planned (WG-11): its line and numbered stops, drawn over the day. */
     walk?: { line: Array<[number, number]>; stops: Array<{ lat: number; lon: number }> } | null;
+    /** WG-20: the route recorded by the member's own Dawarich, and its suggested stops. */
+    recorded?: RecordedOverlay | null;
 }
 
-const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning, onPin, centerRef, label, walk }) => {
+const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning, onPin, centerRef, label, walk, recorded }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const isDark = useIsDark();
@@ -73,7 +78,7 @@ const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning,
         return {
             ink: token(el, '--rp-ink', [24, 26, 26]), green: token(el, '--rp-green', [44, 93, 79]), mustard: token(el, '--rp-mustard', [226, 180, 60]),
             sea: token(el, '--rp-sea', [40, 96, 140]), muted: token(el, '--rp-muted', [120, 120, 120]), surface: token(el, '--rp-surface', [246, 244, 239]),
-            canvas: token(el, '--rp-canvas', [235, 232, 225]),
+            canvas: token(el, '--rp-canvas', [235, 232, 225]), rust: token(el, '--rp-rust', [176, 82, 52]),
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isDark, styleVersion]);
@@ -145,7 +150,9 @@ const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning,
         }))),
         walkLine: collection(walk && walk.line.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: walk.line } }] : []),
         walkStops: collection((walk?.stops || []).map((p, i) => ({ type: 'Feature', properties: { n: String(i + 1) }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }))),
-    }), [located, path, selected, walk]);
+        recLine: collection(recorded && recorded.lines.length ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: recorded.lines } }] : []),
+        recStops: collection((recorded?.stops || []).map(p => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }))),
+    }), [located, path, selected, walk, recorded]);
 
     // Frame a walk when one is drawn.
     const walkKey = walk ? walk.line.map(p => p.join(',')).join(';') : '';
@@ -163,11 +170,16 @@ const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning,
         if (!map || !styleVersion || !(map as any).style?._loaded) return;
         const rgb = (c: RGB) => `rgb(${c.join(',')})`;
         const src = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource | undefined;
-        if (src('plan-path') && src('plan-legs') && src('plan-pins') && src('plan-walk') && src('plan-walk-stops')) {
+        if (src('plan-path') && src('plan-legs') && src('plan-pins') && src('plan-walk') && src('plan-walk-stops') && src('plan-recorded') && src('plan-recorded-stops')) {
             src('plan-path')!.setData(data.path); src('plan-legs')!.setData(data.legs); src('plan-pins')!.setData(data.pins);
             src('plan-walk')!.setData(data.walkLine); src('plan-walk-stops')!.setData(data.walkStops);
+            src('plan-recorded')!.setData(data.recLine); src('plan-recorded-stops')!.setData(data.recStops);
             return;
         }
+        map.addSource('plan-recorded', { type: 'geojson', data: data.recLine });
+        map.addSource('plan-recorded-stops', { type: 'geojson', data: data.recStops });
+        map.addLayer({ id: 'plan-recorded', type: 'line', source: 'plan-recorded', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': rgb(palette.rust), 'line-width': 3, 'line-opacity': 0.8 } });
+        map.addLayer({ id: 'plan-recorded-stops', type: 'circle', source: 'plan-recorded-stops', paint: { 'circle-radius': 6, 'circle-color': rgb(palette.rust), 'circle-stroke-color': rgb(palette.surface), 'circle-stroke-width': 2 } });
         map.addSource('plan-walk', { type: 'geojson', data: data.walkLine });
         map.addSource('plan-walk-stops', { type: 'geojson', data: data.walkStops });
         map.addLayer({ id: 'plan-walk', type: 'line', source: 'plan-walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': rgb(palette.green), 'line-width': 4, 'line-opacity': 0.85 } });
@@ -244,6 +256,7 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
     // WG-11: a city walk from the selected item, the day's stay or the map's middle, drawn on the map while planned.
     const [walkFrom, setWalkFrom] = useState<{ lat: number; lon: number; label: string } | null>(null);
     const [walkPreview, setWalkPreview] = useState<{ line: Array<[number, number]>; stops: Array<{ lat: number; lon: number }> } | null>(null);
+    const [recorded, setRecorded] = useState<RecordedOverlay | null>(null);
     const centerRef = useRef<(() => { lat: number; lon: number } | null) | null>(null);
     const listRef = useRef<HTMLUListElement>(null);
     const places = usePlaces(true, { withTrips: true });
@@ -400,7 +413,7 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
 
     const map = (
         <PlanMap items={items} path={path} selected={selected} onSelect={select} pinning={pinning}
-            onPin={(lat, lon) => { setPin({ lat, lon }); setPinning(false); }} centerRef={centerRef} walk={walkPreview} label={`Map of ${trip.name}${dayDate ? `, ${formatDate(dayDate, 'short')}` : ''}`} />
+            onPin={(lat, lon) => { setPin({ lat, lon }); setPinning(false); }} centerRef={centerRef} walk={walkPreview} recorded={recorded} label={`Map of ${trip.name}${dayDate ? `, ${formatDate(dayDate, 'short')}` : ''}`} />
     );
 
     return (
@@ -419,6 +432,11 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
                     {map}
                 </div>
             )}
+            {dawarichAvailable() ? (
+                <Suspense fallback={null}>
+                    <TripRecorded trip={trip} day={dayDate} onOverlay={setRecorded} />
+                </Suspense>
+            ) : null}
             {walkFrom ? (
                 <Suspense fallback={null}>
                     <CityWalkSheet open onClose={() => { setWalkFrom(null); setWalkPreview(null); }} tripName={trip.name} start={walkFrom}
