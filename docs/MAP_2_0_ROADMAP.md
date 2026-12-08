@@ -3,7 +3,7 @@
 **Project:** WanderGrid (`https://github.com/SamerBerjawi/WanderGrid`)
 **Target:** the global `/map` page, its shared map services and carefully scoped integrations
 **Role:** Gemini CLI / coding agent acting as senior full-stack engineer, geospatial engineer, product designer and QA lead
-**Status:** IN PROGRESS — Phase 0 & Phase 1 DONE on `feat/map-2-0` (from `main` @ `8822e99e`); ready for Phase 2
+**Status:** Merged in PR #166 at `af6dd02`. The [handover](./MAP_2_0_HANDOVER.md#5-december-8-follow-up-review) records the follow-up review against `main` at `d4cfa09`.
 **Baseline audit:** `main` at `8822e99e` (4 commits ahead of `abe3cfe66dfe8c689deb173ff0080478504584eb`, reconciled against actual checkout)
 
 ## 0. Mission and non-negotiable requirements
@@ -451,4 +451,4 @@ Required core outcome: corrected map model and filters, accurate event replay an
   - Animated video replay export (`STORY-05`) formally deferred post-v2.0 per `docs/MAP_VIDEO_EXPORT_FEASIBILITY.md`.
 - Final verification / release readiness: READY FOR HOST/NAS MANUAL & E2E SMOKE VERIFICATION (All Phases 0–7 unit, schema, lint, TypeScript, benchmark, and production build gates passed; `STORY-05` documented & deferred; see `docs/MAP_2_0_HANDOVER.md`).
 
-**Start now with Phase 0. Read the actual repository, establish the baseline, reconcile this specification, update the tracker, then implement Phase 1. Continue according to the execution protocol. Do not simply summarize this prompt back to the user.**
+The [follow-up handover](./MAP_2_0_HANDOVER.md#5-december-8-follow-up-review) records verified fixes and the remaining coverage gaps.

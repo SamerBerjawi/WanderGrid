@@ -1,5 +1,5 @@
 import type { PredefinedMapMode, Trip } from '../../../types';
-import { isPastTrip } from '../../../utils/tripsModel';
+import { isPastTrip, tripIntent } from '../../../utils/tripsModel';
 import { formatProperLocationName, calculateDistance, getCoordinatesSync } from '../../../services/geocoding';
 import {
     canonicalPlaceKey,
@@ -139,7 +139,7 @@ export const legModeOf = (raw?: string): LegMode | null => {
 
 const STATUS_RANK: Record<LegStatus, number> = { past: 0, planning: 1, upcoming: 2 };
 
-const legStatusOf = (trip: Trip, t: NonNullable<Trip['transports']>[number], today: string): LegStatus | null => {
+export const legStatusOf = (trip: Trip, t: NonNullable<Trip['transports']>[number], today: string): LegStatus | null => {
     if (trip.status === 'Cancelled') return null;
     if (t.bookingStatus === 'cancelled' || t.bookingStatus === 'refunded' || t.bookingStatus === 'missed' || t.operationalStatus === 'cancelled') {
         return null;
@@ -153,8 +153,8 @@ const legStatusOf = (trip: Trip, t: NonNullable<Trip['transports']>[number], tod
     if (t.actualArrivalTime || t.actualArrivalUtc || t.operationalStatus === 'landed' || t.operationalStatus === 'arrived') return 'past';
 
     if (!isIndependentPlaceholder) {
+        if (tripIntent(trip) === 'planned' && !['booked', 'rebooked'].includes(t.bookingStatus || '')) return 'planning';
         if (isPastTrip(trip, today)) return 'past';
-        if (trip.status === 'Planning') return 'planning';
     }
 
     // Ongoing, upcoming, or independent trip: respect individual leg departure dates when present.

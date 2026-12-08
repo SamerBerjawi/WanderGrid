@@ -820,7 +820,7 @@ registerMapAreaRoutes(app, { sendError, requireAdmin });
 registerMapLibraryRoutes(app, { sendError, requireAdmin });
 
 // Privacy-aware public map snapshot links: see sharedMap.js
-registerSharedMapRoutes(app, { pool, sendError });
+registerSharedMapRoutes(app, { pool, sendError, withTransaction });
 
 const aviationPolicyEngine = require('./aviationProviders.js').createPolicyEngine({ pool });
 // External-service proxies and the airport/carrier lookups: see proxy.js

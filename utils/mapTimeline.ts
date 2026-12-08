@@ -2,11 +2,11 @@ import type { CountryResidenceStatus, Trip, VisitedItem } from '../types';
 import { getResidenceStatuses } from '../types';
 import { airportRow } from '../services/geocoding';
 import { excludedCountryCodes, normalizeCountryCode, resolveCountryCode } from '../services/countryRegistry';
-import { buildMapModel, type MapModel } from '../components/new/map/mapModel';
+import { buildMapModel, legStatusOf, type MapModel } from '../components/new/map/mapModel';
 import { isLayoverOnly } from '../components/new/map/mapScratch';
 import { isFlightLeg } from './legMode';
 import { isoDay } from './mapFilters';
-import { todayISO } from './tripsModel';
+import { todayISO, tripIntent } from './tripsModel';
 
 /**
  * Historical timeline and temporal Atlas derivation (INT-01).
@@ -67,7 +67,7 @@ export const timelineBounds = (
 ): { minDate: string; maxDate: string; years: string[] } => {
     const dates: string[] = [];
     for (const trip of trips || []) {
-        if (trip.status === 'Cancelled') continue;
+        if (tripIntent(trip) !== 'confirmed') continue;
         const ts = isoDay(trip.startDate);
         const te = isoDay(trip.endDate);
         if (ts) dates.push(ts);
@@ -98,19 +98,24 @@ export const buildTemporalSnapshot = (
     config: TimelineConfig,
     today: string = todayISO(),
 ): TemporalSnapshot => {
-    const winEnd = isoDay(config.cutoffDate) || today;
+    const cutoff = isoDay(config.cutoffDate);
+    const winEnd = cutoff && cutoff < today ? cutoff : today;
     const winStart = config.mode === 'period' ? isoDay(config.startDate) : '';
     const highlightStart = winStart || `${winEnd.slice(0, 4)}-01-01`;
 
     // 1. Filter trips & transport legs cleanly without future leakage.
     const filteredTrips: Trip[] = [];
+    const eligibleTransports = new Map<string, NonNullable<Trip['transports']>>();
     for (const trip of trips || []) {
-        if (trip.status === 'Cancelled') continue;
+        if (tripIntent(trip) !== 'confirmed') continue;
         const tStart = isoDay(trip.startDate);
         const tEnd = isoDay(trip.endDate) || tStart;
 
-        const transports = trip.transports || [];
-        if (transports.length === 0) {
+        const transports = (trip.transports || [])
+            .filter(tr => legStatusOf(trip, tr, today) === 'past')
+            .sort((a, b) => `${a.departureDate || ''}T${a.departureTime || ''}`.localeCompare(`${b.departureDate || ''}T${b.departureTime || ''}`));
+        eligibleTransports.set(trip.id, transports);
+        if (!trip.transports?.length) {
             if (!tStart) {
                 if (config.includeUndatedManual && (!winStart || winEnd >= today)) filteredTrips.push(trip);
                 continue;
@@ -123,10 +128,11 @@ export const buildTemporalSnapshot = (
 
         const matchedLegs = transports.filter(tr => {
             const lDay = isoDay(tr.departureDate) || tStart;
-            return inWindow(lDay, winStart, winEnd);
+            const arrival = isoDay(tr.actualArrivalDate) || isoDay(tr.arrivalDate) || lDay;
+            return inWindow(lDay, winStart, winEnd) && inWindow(arrival, '', winEnd);
         });
         if (matchedLegs.length === 0) continue;
-        filteredTrips.push(matchedLegs.length === transports.length ? trip : { ...trip, transports: matchedLegs });
+        filteredTrips.push(matchedLegs.length === trip.transports?.length ? trip : { ...trip, transports: matchedLegs });
     }
 
     const excludedCodes = excludedCountryCodes(visitedItems || []);
@@ -190,11 +196,12 @@ export const buildTemporalSnapshot = (
     // 3. Trip-derived geography (distinguishing confirmed destinations/stops vs airport layovers).
     for (const trip of filteredTrips) {
         const tDate = isoDay(trip.startDate);
-        if (trip.coordinates?.countryCode) {
+        if (trip.coordinates?.countryCode && inWindow(tDate, winStart, winEnd)) {
             recordConfirmed(trip.coordinates.countryCode, tDate);
         }
         for (const loc of trip.locations || []) {
             const ld = isoDay(loc.startDate) || tDate;
+            if (!inWindow(ld, winStart, winEnd)) continue;
             if (loc.coordinates?.countryCode) {
                 recordConfirmed(loc.coordinates.countryCode, ld);
             } else if (loc.name) {
@@ -202,16 +209,15 @@ export const buildTemporalSnapshot = (
                 if (iso) recordConfirmed(iso, ld);
             }
         }
-        if (trip.location) {
+        if (trip.location && inWindow(tDate, winStart, winEnd)) {
             const iso = geoIsoOf(trip.location);
             if (iso) recordConfirmed(iso, tDate);
         }
 
-        const transports = [...(trip.transports || [])].sort((a, b) =>
-            (a.departureDate || '').localeCompare(b.departureDate || ''),
-        );
-
+        const transports = eligibleTransports.get(trip.id) || [];
+        const included = new Set(trip.transports || []);
         transports.forEach((tr, idx) => {
+            if (!included.has(tr)) return;
             const lDay = isoDay(tr.departureDate) || tDate;
             const originCode = tr.origin?.trim().toUpperCase() || '';
             const destCode = tr.destination?.trim().toUpperCase() || '';
@@ -239,11 +245,11 @@ export const buildTemporalSnapshot = (
                     if (isIntermediate || explicitLayover) {
                         layoverCountries.add(destIso);
                     } else {
-                        recordConfirmed(destIso, isoDay(tr.arrivalDate) || lDay);
+                        recordConfirmed(destIso, isoDay(tr.actualArrivalDate) || isoDay(tr.arrivalDate) || lDay);
                     }
                 }
             } else if (destIso) {
-                recordConfirmed(destIso, isoDay(tr.arrivalDate) || lDay);
+                recordConfirmed(destIso, isoDay(tr.actualArrivalDate) || isoDay(tr.arrivalDate) || lDay);
             }
         });
     }
@@ -268,7 +274,7 @@ export const buildTemporalSnapshot = (
     const model = buildMapModel(filteredTrips, {
         mode: 'all',
         groupAirports: false,
-        today: winEnd,
+        today,
     });
 
     const summary: TimelineSummary = {

@@ -134,6 +134,23 @@ describe('mapTimeline (INT-01)', () => {
         expect(end2023.undatedManualCount).toBe(1);
     });
 
+    it('excludes later stops, cancelled legs, and unconfirmed past plans from historical visits', () => {
+        const lisbon = trips[0];
+        const leg = lisbon.transports![0];
+        const source: Trip[] = [
+            { ...lisbon, locations: [{ name: 'Tokyo', startDate: '2023-06-14', coordinates: { lat: 35.6, lng: 139.7, countryCode: 'JP', country: 'Japan' } }] as Trip['locations'] },
+            { ...lisbon, id: 'cancelled-leg', transports: [{ ...leg, id: 'canceled', bookingStatus: 'cancelled' }] },
+            { ...lisbon, id: 'unconfirmed', intent: 'planned' },
+            { ...trips[1], id: 'overnight', startDate: '2023-06-11', transports: [{ ...leg, id: 'overnight', departureDate: '2023-06-11', arrivalDate: '2023-06-12' }] },
+        ];
+        const snap = buildTemporalSnapshot(source, [], {
+            enabled: true, mode: 'cumulative', cutoffDate: '2023-06-11', startDate: '', includeUndatedManual: false,
+        }, '2026-06-15');
+        expect(snap.visitedCountryCodes).toEqual(['GB-ENG', 'PT']);
+        expect(snap.summary.legs).toBe(1);
+        expect(snap.summary.uniqueTrips).toBe(1);
+    });
+
     it('never counts airport layovers as confirmed visited and keeps period-only & compare modes consistent', () => {
         const end2025 = buildTemporalSnapshot(trips, visitedItems, {
             enabled: true,
