@@ -231,7 +231,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-29 | 3 | — (added 2026-12-08) | Build Trip Studio packs in the app | Trip Studio phases 1-4 (merged), WG-06 Discover | L | IN_PROGRESS | 2026-12-08 | Added and approved by the user (2026-12-08 20:46 UTC, "let's go with your recommendation"); D-34; plan: Claude Doc "Trip Studio: build a pack in the app (plan)"; five PRs, PR 1 `feat/wg-29-pack-core` |
+| WG-29 | 3 | — (added 2026-12-08) | Build Trip Studio packs in the app | Trip Studio phases 1-4 (merged), WG-06 Discover | L | IN_REVIEW | 2026-12-08 | Added and approved by the user (2026-12-08 20:46 UTC, "let's go with your recommendation"); D-34; plan: Claude Doc "Trip Studio: build a pack in the app (plan)"; five PRs: #203 `7326462`, #204 `5cdbb6e`, #205 `2a68250`, #206, #207; awaiting the user's sign-off (never DONE without it) |
 
 Effort is relative, not a time estimate: S = small, M = moderate, L = large, XL = major architectural/engineering work. Re-estimate after inspection. External integrations are optional at runtime; dependencies on their interfaces are not requirements to install those services or have live credentials.
 
@@ -1487,7 +1487,8 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - PR 4 (`feat/wg-29-pack-ui`, contains PR 3): `PackBuilderSheet.tsx` (drafts, new build, review with map, edits, seasons, left-out list, check, save/publish/rebuild), "Build a pack" in the packs sheet, `utils/packDraftView.ts`, `utils/countryZones.ts`, client `studio.packDrafts`, UI decision 378; unit tests (7) and e2e `pack-builder.spec.ts` (desktop and phone; the e2e harness serves the made-up Fakeland in place of the sources); axe 0 findings
 - PR 3 merged (#205 `2a68250`); PR 4 is #206
 - PR 5 (`feat/wg-29-discover-score`, contains PR 4): `osmNotability` in `discoveryCore.mjs` (Wikidata 8, Wikipedia 6, website 4, hours 3, photo 3, cap 18) added to the score with its reason in words; `overpassMirrors.js` (two-minute rest for a failing mirror) in Discover and the Studio open sources; Discover status `resting` (no request, no quota spent); D-34 note; tests in `discoveryCore.test.js`, `api/discovery.test.js`, `tripStudioOpenSources.test.js`
-- Next action: merge PR 4 then PR 5 once CI is green; WG-29 → IN_REVIEW for the user's sign-off
+- WG-29 state: IN_PROGRESS → IN_REVIEW (all five PRs built and merged under the standing authorization; acceptance criteria met in tests with made-up data; not yet checked against the live sources from the user's server)
+- Next action: the user's review and sign-off; a first real build (for example Basque Country) on the user's server
 
 ### Entry template (copy for each transition or material checkpoint)
 
