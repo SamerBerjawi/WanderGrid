@@ -12,11 +12,12 @@ import { addResultToTrip } from '../../../utils/discovery';
 import { formatDate } from '../../../utils/formatters';
 import { errorMessage, toast } from '../../../services/toast';
 import { RpChip, RpEmpty, useIsMobile } from '../ui';
-import { Airplane, Bed, Compass, Lock, MapPin, Path, PencilSimple, Plus, Star } from '../../ui/hugeicons';
+import { Airplane, Bed, Compass, Lock, MapPin, Path, PencilSimple, Plus, Star, Walking } from '../../ui/hugeicons';
 import type { EditStep } from './TripPanels';
 import { cn } from '../../../utils/cn';
 
 const DiscoverSheet = lazy(() => import('../places/DiscoverSheet').then(m => ({ default: m.DiscoverSheet })));
+const CityWalkSheet = lazy(() => import('./CityWalkSheet'));
 
 /**
  * Map-first planning (WG-08, D-23; UI decision 367): the trip's own stays, legs and activities on a map, one day at a
@@ -51,9 +52,11 @@ interface MapProps {
     onPin: (lat: number, lon: number) => void;
     centerRef: React.MutableRefObject<(() => { lat: number; lon: number } | null) | null>;
     label: string;
+    /** A city walk being planned (WG-11): its line and numbered stops, drawn over the day. */
+    walk?: { line: Array<[number, number]>; stops: Array<{ lat: number; lon: number }> } | null;
 }
 
-const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning, onPin, centerRef, label }) => {
+const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning, onPin, centerRef, label, walk }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<maplibregl.Map | null>(null);
     const isDark = useIsDark();
@@ -140,16 +143,37 @@ const PlanMap: React.FC<MapProps> = ({ items, path, selected, onSelect, pinning,
             type: 'Feature', properties: { id: i.id, kind: i.kind, n: i.order ? String(i.order) : '', proposed: i.proposed ? 1 : 0, selected: i.id === selected ? 1 : 0 },
             geometry: { type: 'Point', coordinates: [i.lon!, i.lat!] },
         }))),
-    }), [located, path, selected]);
+        walkLine: collection(walk && walk.line.length > 1 ? [{ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: walk.line } }] : []),
+        walkStops: collection((walk?.stops || []).map((p, i) => ({ type: 'Feature', properties: { n: String(i + 1) }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }))),
+    }), [located, path, selected, walk]);
+
+    // Frame a walk when one is drawn.
+    const walkKey = walk ? walk.line.map(p => p.join(',')).join(';') : '';
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !walk || walk.line.length < 2) return;
+        let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+        for (const [x, y] of walk.line) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+        map.fitBounds([[w, s], [e, n]], { padding: 64, maxZoom: 16, duration: 300 });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [walkKey]);
 
     useEffect(() => {
         const map = mapRef.current;
         if (!map || !styleVersion || !(map as any).style?._loaded) return;
         const rgb = (c: RGB) => `rgb(${c.join(',')})`;
         const src = (id: string) => map.getSource(id) as maplibregl.GeoJSONSource | undefined;
-        if (src('plan-path') && src('plan-legs') && src('plan-pins')) {
+        if (src('plan-path') && src('plan-legs') && src('plan-pins') && src('plan-walk') && src('plan-walk-stops')) {
             src('plan-path')!.setData(data.path); src('plan-legs')!.setData(data.legs); src('plan-pins')!.setData(data.pins);
+            src('plan-walk')!.setData(data.walkLine); src('plan-walk-stops')!.setData(data.walkStops);
             return;
+        }
+        map.addSource('plan-walk', { type: 'geojson', data: data.walkLine });
+        map.addSource('plan-walk-stops', { type: 'geojson', data: data.walkStops });
+        map.addLayer({ id: 'plan-walk', type: 'line', source: 'plan-walk', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': rgb(palette.green), 'line-width': 4, 'line-opacity': 0.85 } });
+        map.addLayer({ id: 'plan-walk-stops', type: 'circle', source: 'plan-walk-stops', paint: { 'circle-radius': 9, 'circle-color': rgb(palette.green), 'circle-stroke-color': rgb(palette.surface), 'circle-stroke-width': 2 } });
+        if ((map.getStyle() as any)?.glyphs) {
+            map.addLayer({ id: 'plan-walk-numbers', type: 'symbol', source: 'plan-walk-stops', layout: { 'text-field': ['get', 'n'], 'text-size': 11, 'text-font': ['Noto Sans Regular'], 'text-allow-overlap': true }, paint: { 'text-color': rgb(palette.surface) } });
         }
         map.addSource('plan-path', { type: 'geojson', data: data.path });
         map.addSource('plan-legs', { type: 'geojson', data: data.legs });
@@ -217,6 +241,9 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
     const [pinName, setPinName] = useState('');
     const [savedOpen, setSavedOpen] = useState(false);
     const [discover, setDiscover] = useState<{ lat: number; lon: number; label: string; placeId?: string } | null>(null);
+    // WG-11: a city walk from the selected item, the day's stay or the map's middle, drawn on the map while planned.
+    const [walkFrom, setWalkFrom] = useState<{ lat: number; lon: number; label: string } | null>(null);
+    const [walkPreview, setWalkPreview] = useState<{ line: Array<[number, number]>; stops: Array<{ lat: number; lon: number }> } | null>(null);
     const centerRef = useRef<(() => { lat: number; lon: number } | null) | null>(null);
     const listRef = useRef<HTMLUListElement>(null);
     const places = usePlaces(true, { withTrips: true });
@@ -262,6 +289,15 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
         if (c) setDiscover({ ...c, label: 'the middle of the map' });
     };
 
+    const located = items.filter(i => i.lat !== null && i.lon !== null);
+    const walkEnds = located.map(i => ({ lat: i.lat!, lon: i.lon!, label: i.title }));
+    const planWalk = () => {
+        const from = (sel && sel.lat !== null ? sel : null) || located.find(i => i.kind === 'stay');
+        if (from) { setWalkFrom({ lat: from.lat!, lon: from.lon!, label: from.title }); return; }
+        const c = centerRef.current?.();
+        if (c) setWalkFrom({ ...c, label: 'the middle of the map' });
+    };
+
     const panel = (
         <div className="flex min-h-0 flex-col gap-3">
             <div role="group" aria-label="Day" className="-m-1 flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] [&>*]:shrink-0 [&>*]:whitespace-nowrap">
@@ -277,6 +313,9 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
                 </button>
                 <button type="button" onClick={discoverFrom} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
                     <Compass size={16} aria-hidden /> {sel && sel.lat !== null ? `Near ${sel.title}` : 'Discover here'}
+                </button>
+                <button type="button" onClick={planWalk} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                    <Walking size={16} aria-hidden /> Plan a walk
                 </button>
             </div>
             {pinning && !pin ? (
@@ -361,7 +400,7 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
 
     const map = (
         <PlanMap items={items} path={path} selected={selected} onSelect={select} pinning={pinning}
-            onPin={(lat, lon) => { setPin({ lat, lon }); setPinning(false); }} centerRef={centerRef} label={`Map of ${trip.name}${dayDate ? `, ${formatDate(dayDate, 'short')}` : ''}`} />
+            onPin={(lat, lon) => { setPin({ lat, lon }); setPinning(false); }} centerRef={centerRef} walk={walkPreview} label={`Map of ${trip.name}${dayDate ? `, ${formatDate(dayDate, 'short')}` : ''}`} />
     );
 
     return (
@@ -380,6 +419,14 @@ export const TripPlanMap: React.FC<Props> = ({ trip, onSaveActivities, onEdit, o
                     {map}
                 </div>
             )}
+            {walkFrom ? (
+                <Suspense fallback={null}>
+                    <CityWalkSheet open onClose={() => { setWalkFrom(null); setWalkPreview(null); }} tripName={trip.name} start={walkFrom}
+                        ends={walkEnds.filter(e => e.lat !== walkFrom.lat || e.lon !== walkFrom.lon)} date={dayDate} places={places}
+                        onPreview={setWalkPreview}
+                        onAdd={(acts, message) => onSaveActivities([...(trip.activities || []), ...acts], message, trip.activities || [])} />
+                </Suspense>
+            ) : null}
             {discover ? (
                 <Suspense fallback={null}>
                     <DiscoverSheet open onClose={() => setDiscover(null)} data={places} center={discover}

@@ -32,3 +32,15 @@ export async function discoverArea(q: { area: DiscoveryAreaInput; cats?: string[
     if (!res.ok) throw new Error(body?.error || `Request failed (${res.status})`);
     return body as DiscoveryResponse;
 }
+
+/** WG-11: pedestrian legs from the route store (POST /api/proxy/routes/resolve); misses come back `pending`. */
+export async function resolveRoutes(routes: Array<{ id: string; mode: 'road'; profile: string; coords: number[][] }>): Promise<Record<string, any>> {
+    const token = localStorage.getItem('wandergrid_session_token');
+    const res = await window.fetch('/api/proxy/routes/resolve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ routes }),
+    });
+    if (!res.ok) throw new Error(`Routes unavailable (${res.status})`);
+    return (await res.json())?.results || {};
+}
