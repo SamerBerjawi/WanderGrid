@@ -49,7 +49,7 @@ export const SeatMap: React.FC<{
                                                 <span
                                                     key={l}
                                                     className={cn(
-                                                        'flex size-6 items-center justify-center rounded-md text-2xs font-semibold',
+                                                        'flex size-6 items-center justify-center rounded-lg text-2xs font-semibold',
                                                         isMine
                                                             ? 'bg-rp-green text-rp-paper'
                                                             : isOther

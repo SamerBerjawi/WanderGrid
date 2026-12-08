@@ -12,12 +12,14 @@ import { formatDate } from './formatters';
 
 export type FlightsSubview = 'overview' | 'log' | 'live' | 'stats' | 'logbook';
 export type FlightDensity = 'compact' | 'detailed' | 'cards';
+export type MyFlightsTab = 'active' | 'finished';
+export type MyFlightsLayout = 'journeys' | 'compact' | 'table';
 
 export const FLIGHTS_SUBVIEWS: ReadonlyArray<{ id: FlightsSubview; label: string; shortLabel: string }> = [
-    { id: 'overview', label: 'Overview', shortLabel: 'Overview' },
-    { id: 'log', label: 'Flight Log', shortLabel: 'Log' },
-    { id: 'live', label: 'Live & Upcoming', shortLabel: 'Live' },
-    { id: 'stats', label: 'Statistics', shortLabel: 'Stats' },
+    { id: 'log', label: 'My Flights', shortLabel: 'My Flights' },
+    { id: 'overview', label: 'Briefing', shortLabel: 'Brief' },
+    { id: 'live', label: 'Live Board', shortLabel: 'Live' },
+    { id: 'stats', label: 'Passport', shortLabel: 'Passport' },
     { id: 'logbook', label: 'Logbook', shortLabel: 'Logbook' },
 ];
 
@@ -85,6 +87,20 @@ export function readPreferredSubview(): FlightsSubview {
 
 export function writePreferredSubview(v: FlightsSubview): void {
     try { localStorage.setItem(SUBVIEW_KEY, v); } catch { /* ignore */ }
+}
+
+const MY_FLIGHTS_LAYOUT_KEY = 'wandergrid_my_flights_layout_v1';
+
+export function readPreferredMyFlightsLayout(): MyFlightsLayout {
+    try {
+        const v = localStorage.getItem(MY_FLIGHTS_LAYOUT_KEY);
+        if (v === 'journeys' || v === 'compact' || v === 'table') return v;
+    } catch { /* ignore */ }
+    return 'journeys';
+}
+
+export function writePreferredMyFlightsLayout(layout: MyFlightsLayout): void {
+    try { localStorage.setItem(MY_FLIGHTS_LAYOUT_KEY, layout); } catch { /* ignore */ }
 }
 
 export function readPreferredDensity(): FlightDensity {

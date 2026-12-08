@@ -40,7 +40,7 @@ export const FlightsAnalyticsPanel: React.FC<{
 
     const scoped = useMemo(() => filterByAnalyticsHorizon(records, horizon, now), [records, horizon, now]);
     const adv = useMemo(() => computeAdvancedBreakdowns(scoped, now), [scoped, now]);
-    const punctuality = useMemo(() => computePunctualityAnalytics(records, 15, now), [records, now]);
+    const punctuality = useMemo(() => computePunctualityAnalytics(scoped, 15, now), [scoped, now]);
     const memberProfiles = useMemo(() => computeMemberProfiles(records, users, now), [records, users, now]);
 
     const yearsAvailable = useMemo(() => {
