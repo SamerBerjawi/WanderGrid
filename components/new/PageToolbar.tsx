@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { MagnifyingGlass, X } from '../ui/hugeicons';
 import { Toolbar, type DockTool } from '../kokonutui/tool-dock';
 import { cn } from '../../utils/cn';
+import { RpIconButton } from './ui';
 
 /**
  * The tool bar of a New page (UI_UX_DESIGN_REFERENCE.md §2.2): the Tool Dock, laid flat in the page's
@@ -28,8 +29,10 @@ export const RpPageToolbar: React.FC<{
     onValueChange?: (id: string) => void;
     ariaLabel: string;
     search?: PageSearch;
+    /** A wrapping strip for action-only tools when a fixed dock will not fit. */
+    wrapActions?: boolean;
     className?: string;
-}> = ({ tools, value, onValueChange, ariaLabel, search, className }) => {
+}> = ({ tools, value, onValueChange, ariaLabel, search, wrapActions, className }) => {
     const inputRef = useRef<HTMLInputElement>(null);
     useEffect(() => { if (search?.open) inputRef.current?.focus(); }, [search?.open]);
 
@@ -58,6 +61,15 @@ export const RpPageToolbar: React.FC<{
                     </button>
                 </label>
             ) : null}
+            {wrapActions ? (
+                <div role="group" aria-label={ariaLabel} className="flex max-w-full flex-wrap justify-center gap-0.5 rounded-rp-card bg-rp-surface p-1 rp-shadow-rest">
+                    {tools.map(({ id, label, icon: ToolIcon, action }) => (
+                        <RpIconButton key={id} label={label} tone="ghost" onClick={action}>
+                            <ToolIcon className="size-5" aria-hidden />
+                        </RpIconButton>
+                    ))}
+                </div>
+            ) : (
             <div className="relative h-[72px] shrink-0" style={{ width: dockWidth(tools) + 8 }}>
                 <Toolbar
                     key={tools.map(t => t.id).join('|')}
@@ -75,6 +87,7 @@ export const RpPageToolbar: React.FC<{
                     <span />
                 </Toolbar>
             </div>
+            )}
         </div>
     );
 };

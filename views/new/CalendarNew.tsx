@@ -5,8 +5,8 @@ import { useCalendarData } from '../../hooks/useCalendarData';
 import { buildConfig, calendarKey, followedKeys, missingYears, withCustomHoliday, withoutHoliday } from '../../utils/holidayCalendar';
 import { fetchHolidays } from '../../services/holidayCalendars';
 import {
-    ALL_LAYERS, balancesFor, addDaysISO, weekOf, buildItems, calendarYears, gridItems, configsFor, daysBetween, holidayDays, itemsOn, leaveTitle, memberWorkingDays, tripDates, leaveContext, monthOf, MONTH_NAMES,
-    nextLeave, summarise, workingDaysOf, type CalendarItem, type CalendarLayer, type LeaveColor, type LeaveContext, type WeekStart,
+    ALL_LAYERS, balancesFor, addDaysISO, weekOf, buildItems, calendarYears, combinedMemberHolidays, configsFor, daysBetween, exactLeaveSpan, holidayDays, itemsOn, leaveTitle, leaveYearOf, memberAvailability, memberHolidays, memberWorkingDays, leaveContext, monthOf, MONTH_NAMES,
+    nextLeave, summarise, workingDaysOf, yearStartOf, type CalendarItem, type CalendarLayer, type LeaveColor, type LeaveContext, type WeekStart,
 } from '../../utils/calendarModel';
 import { formatDate, formatDateRange } from '../../utils/formatters';
 import { readWeekStart, WEEK_START_KEY } from '../../utils/datePicker';
@@ -21,6 +21,7 @@ import { MonthGrid } from '../../components/new/calendar/MonthGrid';
 import { YearGrid } from '../../components/new/calendar/YearGrid';
 import { AgendaList } from '../../components/new/calendar/AgendaList';
 import { CalendarTile } from '../../components/new/calendar/CalendarTiles';
+import { TravelWindowSheet } from '../../components/new/calendar/TravelWindowSheet';
 import { LeaveBalances } from '../../components/new/calendar/LeaveBalances';
 import { DayPanel } from '../../components/new/calendar/DayPanel';
 import { LeaveSheet, type LeaveTarget } from '../../components/new/calendar/LeaveSheet';
@@ -112,16 +113,14 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const [leaveTarget, setLeaveTarget] = useState<LeaveTarget | null>(null);
     const [holidaysOpen, setHolidaysOpen] = useState(false);
     const [optionsOpen, setOptionsOpen] = useState(false);
-    const [balanceYear, setBalanceYear] = useState(thisYear);
+    const [windowsOpen, setWindowsOpen] = useState(false);
+    const [selectedBalanceYear, setBalanceYear] = useState<number>();
     const [colourBy, setColourBy] = useState<ColourBy>(readColourBy);
     const [layers, setLayers] = useState<Record<CalendarLayer, boolean>>(readLayers);
     const [eventOpen, setEventOpen] = useState<{ date?: string } | null>(null);
     const [optimizerOpen, setOptimizerOpen] = useState(false);
     const [optimizerMonths, setOptimizerMonths] = useState<3 | 6 | 12>(12);
     const [planPrefs, setPlanPrefs] = useState<PlanPrefs>({ budget: 10, months: [], length: 'any' });
-
-    // The balances follow the year being looked at.
-    useEffect(() => { setBalanceYear(cursor.year); }, [cursor.year]);
 
     const changeTab = (next: Tab) => {
         // The week view opens on the month being looked at: today when it is in it, else its first day.
@@ -154,12 +153,14 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     // Followed calendars cover every year: a year the workspace has no saved calendar for yet (this year, next year, the
     // year in view) is fetched once. An admin saves it for everyone; for anyone else it is used for this visit only.
     const [fetched, setFetched] = useState<SavedConfig[]>([]);
+    const [holidayFailures, setHolidayFailures] = useState<string[]>([]);
+    const [holidayRetry, setHolidayRetry] = useState(0);
     const tried = useRef(new Set<string>());
     const configs = useMemo(() => [...savedConfigs, ...fetched.filter(f => !savedConfigs.some(c => c.id === f.id))], [savedConfigs, fetched]);
     useEffect(() => {
         if (data.loading) return;
         const keys = [...new Set(savedConfigs.map(calendarKey))];
-        const wanted = [...new Set([thisYear, thisYear + 1, cursor.year])];
+        const wanted = [...new Set([thisYear - 1, thisYear, thisYear + 1, cursor.year - 1, cursor.year])];
         missingYears(keys, configs, wanted).forEach(m => {
             const id = `${m.key}-${m.year}`;
             if (tried.current.has(id)) return;
@@ -170,12 +171,19 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                     if (isAdmin) await latest.current.addCalendar(config);
                     else setFetched(prev => [...prev.filter(c => c.id !== config.id), config]);
                 })
-                .catch(() => { /* the service is down or has nothing for that year: the calendar simply has no holidays */ });
+                .catch(() => setHolidayFailures(previous => previous.includes(id) ? previous : [...previous, id]));
         });
         // configs is derived from savedConfigs and fetched, both listed.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [data.loading, savedConfigs, fetched, thisYear, cursor.year, isAdmin]);
+    }, [data.loading, savedConfigs, fetched, thisYear, cursor.year, isAdmin, holidayRetry]);
+    const retryHolidays = () => {
+        for (const id of holidayFailures) tried.current.delete(id);
+        setHolidayFailures([]);
+        setHolidayRetry(retry => retry + 1);
+    };
     const workingDays = useMemo(() => workingDaysOf(settings), [settings]);
+    const windowInput = useMemo(() => ({ today, members: users, trips, leave, configs, events, entitlements, workingDays }),
+        [today, users, trips, leave, configs, events, entitlements, workingDays]);
 
     // Whose balances: the one member in view, else you.
     const subject: User | undefined = useMemo(() => {
@@ -184,20 +192,27 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     }, [memberIds, users, me]);
     const inView = useMemo(() => (memberIds.length > 0 ? users.filter(u => memberIds.includes(u.id)) : users), [memberIds, users]);
 
+    const holidaysByMember = useMemo(() => new Map(
+        users.map(user => [user.id, memberHolidays(user, configs, workingDays)]),
+    ), [users, configs, workingDays]);
+
     // Counting rules per member: their followed holiday calendars and weekend rule.
     const contexts = useMemo(() => {
         const map = new Map<string, LeaveContext>();
         users.forEach(u => {
             const week = memberWorkingDays(u, workingDays);
-            map.set(u.id, leaveContext(week, holidayDays(configsFor(configs, [u]), u.holidayWeekendRule, week), events));
+            map.set(u.id, leaveContext(week, holidaysByMember.get(u.id) ?? [], events));
         });
         return map;
-    }, [users, configs, workingDays, events]);
+    }, [users, holidaysByMember, workingDays, events]);
     const contextFor = useCallback((id: string) => contexts.get(id) ?? leaveContext(workingDays, []), [contexts, workingDays]);
 
     // With one member in view the grid shows their own working week; otherwise the workspace's.
     const viewWeek = useMemo(() => (memberIds.length === 1 ? memberWorkingDays(subject, workingDays) : workingDays), [memberIds, subject, workingDays]);
-    const holidays = useMemo(() => holidayDays(configsFor(configs, inView), subject?.holidayWeekendRule, viewWeek), [configs, inView, subject, viewWeek]);
+    const holidays = useMemo(() => inView.length
+        ? combinedMemberHolidays(new Map(inView.map(user => [user.id, holidaysByMember.get(user.id) ?? []])))
+        : holidayDays(configs, undefined, viewWeek),
+    [configs, inView, holidaysByMember, viewWeek]);
     const leaveColors = useMemo(
         () => (colourBy === 'type' ? Object.fromEntries(entitlements.map(e => [e.id, e.color])) as Record<string, LeaveColor> : undefined),
         [colourBy, entitlements],
@@ -207,15 +222,22 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
         () => buildItems({ trips, leave, holidays, events, typeName }, { memberIds, leaveOnly, query, layers }, today, leaveColors),
         [trips, leave, holidays, events, typeName, memberIds, leaveOnly, query, layers, today, leaveColors],
     );
-    // The grids and lists draw leave taken for a trip as the trip's bar; the day's detail lists both.
-    const drawn = useMemo(() => gridItems(items), [items]);
 
+    const annualType = entitlements.find(type => type.category === 'Annual');
+    const currentBalanceYear = annualType ? leaveYearOf(today, yearStartOf(annualType)) : thisYear;
+    const balanceYear = selectedBalanceYear ?? currentBalanceYear;
     const balances = useMemo(
         () => (subject ? balancesFor({ user: subject, leave, entitlements, today, ctx: contextFor(subject.id) }, balanceYear) : []),
         [subject, leave, entitlements, today, contextFor, balanceYear],
     );
     const summary = useMemo(() => (subject ? summarise(balances, subject, balanceYear) : null), [balances, subject, balanceYear]);
-    const years = useMemo(() => calendarYears(users, leave, thisYear), [users, leave, thisYear]);
+    const hasFiniteBalance = balances.some(b => b.total !== null && !b.unlimited);
+    const optimizerDaysLeft = useMemo(() => {
+        if (!optimizerOpen || !subject) return null;
+        const current = balancesFor({ user: subject, leave, entitlements, today, ctx: contextFor(subject.id) }, currentBalanceYear);
+        return current.some(b => b.total !== null && !b.unlimited) ? summarise(current, subject, currentBalanceYear).left : null;
+    }, [optimizerOpen, subject, leave, entitlements, today, contextFor, currentBalanceYear]);
+    const years = useMemo(() => calendarYears(users, leave, currentBalanceYear), [users, leave, currentBalanceYear]);
     const next = useMemo(() => nextLeave(leave, subject ? [subject.id] : [], today), [leave, subject, today]);
     const nextName = next ? leaveTitle(next, typeName) : '';
 
@@ -232,43 +254,40 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
         [subject, me, leave, entitlements, contextFor, today, typeName],
     );
     const upcomingHolidays = useMemo(() => holidays.filter(h => h.counted && h.observed >= today).slice(0, 3), [holidays, today]);
-    // The optimizer works from the subject's own days off: their followed calendars, their working week, their booked leave.
-    const optimizer = useMemo(() => {
-        if (!optimizerOpen || !subject) return [];
-        const week = memberWorkingDays(subject, workingDays);
-        const mine = holidayDays(configsFor(configs, [subject]), subject.holidayWeekendRule, week);
-        const booked = new Set<string>();
-        leave.filter(e => e.memberId === subject.id && ['planned', 'requested', 'approved'].includes(e.state)).forEach(e => {
-            for (let d = e.startDate; d && d <= (e.endDate || e.startDate); d = new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + 1)).toISOString().slice(0, 10)) booked.add(d);
-        });
-        const to = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 + optimizerMonths, +today.slice(8, 10))).toISOString().slice(0, 10);
-        return suggestBreaks({ from: today, to, workingDays: week, holidays: mine, booked });
-    }, [optimizerOpen, subject, configs, workingDays, leave, today, optimizerMonths]);
-    const myTrips = useMemo(() => items.filter(i => i.kind === 'trip').map(i => i.trip!), [items]);
-
-    // The year plan: the best breaks for the leave days chosen, over the look-ahead, with the subject's own rules.
-    const yearPlan = useMemo(() => {
+    const optimizerInput = useMemo(() => {
         if (!optimizerOpen || !subject) return null;
         const ctx = contextFor(subject.id);
-        const booked = new Set<string>();
-        leave.filter(e => e.memberId === subject.id && ['planned', 'requested', 'approved'].includes(e.state)).forEach(e => tripDates(e).forEach(d => booked.add(d)));
         const to = new Date(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1 + optimizerMonths, +today.slice(8, 10))).toISOString().slice(0, 10);
+        const holidays = holidaysByMember.get(subject.id) ?? [];
+        const booked = new Set<string>();
+        const unavailable = new Set<string>();
+        const projection = memberAvailability(subject, leave, ctx, today, { startDate: addDaysISO(today, -10), endDate: addDaysISO(to, 10) });
+        for (const day of projection) {
+            if (day.working === 0) continue;
+            if (day.confirmed === 1) booked.add(day.iso);
+            // The current editor accepts whole-day optimizer selections. A partial or pending day needs review.
+            else if (day.conditional > 0 || day.confirmed > 0) unavailable.add(day.iso);
+        }
+        return { from: today, to, workingDays: ctx.workingDays, holidays, offDays: ctx.offDays, workDays: ctx.workDays, booked, unavailable };
+    }, [optimizerOpen, subject, contextFor, leave, today, optimizerMonths, holidaysByMember]);
+    const optimizer = useMemo(() => optimizerInput ? suggestBreaks(optimizerInput) : [], [optimizerInput]);
+    const myTrips = useMemo(() => items.filter(i => i.kind === 'trip').map(i => i.trip!), [items]);
+
+    const yearPlan = useMemo(() => {
+        if (!optimizerInput) return null;
         const len = BREAK_LENGTHS[planPrefs.length];
-        const mine = holidayDays(configsFor(configs, [subject]), subject.holidayWeekendRule, ctx.workingDays);
-        const companyDays = new Set([...ctx.offDays].filter(d => !mine.some(h => h.counted && h.observed === d)));
         return planYear({
-            from: addDaysISO(today, 1), to, workingDays: ctx.workingDays, holidays: mine, offDays: companyDays, workDays: ctx.workDays, booked,
+            ...optimizerInput, from: addDaysISO(today, 1),
             budget: planPrefs.budget, months: planPrefs.months, minDays: len.min, maxDays: len.max,
         });
-    }, [optimizerOpen, subject, contextFor, leave, today, optimizerMonths, planPrefs, configs]);
+    }, [optimizerInput, today, planPrefs]);
     // Opening the optimizer starts from what is left this year.
     const openedFor = useRef<string | null>(null);
     useEffect(() => {
         if (!optimizerOpen) { openedFor.current = null; return; }
         if (!subject || openedFor.current === subject.id) return;
         openedFor.current = subject.id;
-        const left = summarise(balancesFor({ user: subject, leave, entitlements, today, ctx: contextFor(subject.id) }, thisYear), subject, thisYear).left;
-        setPlanPrefs(p => ({ ...p, budget: Math.max(0, Math.floor(left)) || p.budget }));
+        setPlanPrefs(p => ({ ...p, budget: Math.max(0, Math.floor(optimizerDaysLeft ?? 0)) }));
         // Only when the sheet opens (or the member changes): later edits to leave must not reset the budget being set.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [optimizerOpen, subject?.id]);
@@ -306,15 +325,18 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
         setLeaveTarget({ kind: 'new', date: iso, memberId: subject?.id });
     };
 
+    const revertSavedLeave = useCallback(async (saved: LeaveEntry, before?: LeaveEntry) => {
+        if (!saved.version) throw new Error('The saved version is unavailable. Review the leave on the calendar.');
+        if (before) {
+            await dataService.applyBatch({ upsertLeave: [{ ...before, version: saved.version }] }, { strictLeaveVersions: true });
+        } else {
+            await dataService.applyBatch({ deleteLeave: [{ id: saved.id, version: saved.version }] });
+        }
+    }, []);
+
     const saveEntry = async (entry: LeaveEntry, before?: LeaveEntry) => {
-        await data.saveLeave(entry);
-        undo.show(before ? 'Leave saved' : 'Leave added', () => attempt(async () => {
-            if (before) await latest.current.saveLeave({ ...before, version: undefined });
-            else {
-                const current = latest.current.leave.find(e => e.id === entry.id);
-                if (current) await latest.current.deleteLeave(current);
-            }
-        }));
+        const saved = await data.saveLeave(entry);
+        undo.show(before ? 'Leave saved' : 'Leave added', () => attempt(() => revertSavedLeave(saved, before)));
     };
     // Dragging on the grid (leave Phase 2c): days picked open new leave for them; a leave bar dragged moves the leave.
     const pickDays = useCallback((start: string, end: string) => {
@@ -328,16 +350,16 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const dragLeave = useCallback((entry: LeaveEntry, by: number) => {
         const moved = moveLeave(entry, by, users.find(u => u.id === entry.memberId));
         void attempt(async () => {
-            await latest.current.saveLeave(moved);
-            undo.show(`Moved to ${formatDateRange(moved.startDate, moved.endDate)}${moved.state !== entry.state ? ', to be asked again' : ''}`, () => attempt(async () => {
-                await latest.current.saveLeave({ ...entry, version: undefined });
-            }));
+            const saved = await latest.current.saveLeave(moved);
+            undo.show(`Moved to ${formatDateRange(moved.startDate, moved.endDate)}${moved.state !== entry.state ? ', to be asked again' : ''}`, () => attempt(() => revertSavedLeave(saved, entry)));
         }, "Couldn't move the leave.");
-    }, [users, undo]);
+    }, [users, undo, revertSavedLeave]);
     const removeLeave = async (entry: LeaveEntry) => {
         await attempt(async () => {
             await data.deleteLeave(entry);
-            undo.show('Leave removed', () => attempt(async () => { await latest.current.saveLeave({ ...entry, version: undefined }); }));
+            undo.show('Leave removed', () => attempt(async () => {
+                await dataService.applyBatch({ upsertLeave: [{ ...entry, version: 0 }] }, { strictLeaveVersions: true });
+            }));
         }, "Couldn't remove the leave.");
         setLeaveTarget(null);
     };
@@ -403,28 +425,33 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const planAll = async (breaks: PlannedBreak[]) => {
         if (!subject || breaks.length === 0) return;
         const type = entitlements.find(e => e.category === 'Annual') ?? entitlements.find(e => e.category !== 'Sick' && e.category !== 'Unpaid');
-        const ideas: LeaveEntry[] = breaks.map(b => ({
-            id: newLeaveId(), memberId: subject.id, name: `Break: ${breakSentence(b).toLowerCase()}`, startDate: b.leaveDates[0], endDate: b.leaveDates[b.leaveDates.length - 1],
+        const ideas: LeaveEntry[] = breaks.filter(b => b.leaveDates.length > 0).map(b => ({
+            id: newLeaveId(), version: 0, memberId: subject.id, name: `Break: ${breakSentence(b).toLowerCase()}`, ...exactLeaveSpan(b.leaveDates),
             state: 'draft', ...(type ? { entitlementId: type.id } : {}), note: `Suggested by the optimizer: ${formatDateRange(b.start, b.end)} off${b.holidays.length ? ` around ${b.holidays.join(', ')}` : ''}.`,
         }));
-        await dataService.applyBatch({ upsertLeave: ideas });
+        if (ideas.length === 0) return;
+        const versions = await dataService.applyBatch({ upsertLeave: ideas });
+        const saved = ideas.map(({ id }) => ({ id, version: versions.leave?.[id] }));
         await data.reload();
         setOptimizerOpen(false);
         undo.show(`${ideas.length} ${ideas.length === 1 ? 'idea' : 'ideas'} added`, () => attempt(async () => {
-            await dataService.applyBatch({ deleteLeave: ideas.map(i => i.id) });
+            const deleteLeave = saved.flatMap(({ id, version }) => version === undefined ? [] : [{ id, version }]);
+            if (deleteLeave.length !== saved.length) throw new Error('Saved versions are unavailable. Review the ideas on the calendar.');
+            await dataService.applyBatch({ deleteLeave });
             await latest.current.reload();
         }));
     };
     const planBreak = (s: { leaveDates: string[] }) => {
         if (s.leaveDates.length === 0) return;
         setOptimizerOpen(false);
-        setLeaveTarget({ kind: 'new', date: s.leaveDates[0], endDate: s.leaveDates[s.leaveDates.length - 1], memberId: subject?.id });
+        const { startDate, endDate, excludedDates } = exactLeaveSpan(s.leaveDates);
+        setLeaveTarget({ kind: 'new', date: startDate, endDate, excludedDates, memberId: subject?.id });
     };
 
     const toggleMember = (id: string) => setMemberIds(ids => (ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]));
 
     const tools: DockTool[] = [
-        { id: 'today', label: 'Today', icon: CalendarBlank as any, action: goToday },
+        ...(!mobile || tab === 'schedule' ? [{ id: 'today', label: 'Today', icon: CalendarBlank as any, action: goToday }] : []),
         { id: 'search', label: 'Search the calendar', icon: MagnifyingGlass as any, action: () => setSearchOpen(o => !o) },
         { id: 'add', label: 'Add leave', icon: Plus as any, action: () => startLeave() },
         ...(isAdmin ? [{ id: 'event', label: 'Add an event', icon: Star as any, action: () => setEventOpen({}) }] : []),
@@ -449,8 +476,8 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
 
     const monthStart = `${cursor.year}-${String(cursor.month0 + 1).padStart(2, '0')}-01`;
     const monthEnd = `${cursor.year}-${String(cursor.month0 + 1).padStart(2, '0')}-${String(new Date(Date.UTC(cursor.year, cursor.month0 + 1, 0)).getUTCDate()).padStart(2, '0')}`;
-    const monthItems = drawn.filter(i => i.end >= monthStart && i.start <= monthEnd);
-    const scheduleItems = drawn.filter(i => i.end >= today);
+    const monthItems = items.filter(i => i.end >= monthStart && i.start <= monthEnd);
+    const scheduleItems = items.filter(i => i.end >= today);
     const shownWeek = weekOf(focusISO, weekStart);
     const heading = tab === 'year' ? String(cursor.year) : tab === 'week' ? formatDateRange(shownWeek[0], shownWeek[6]) : `${MONTH_NAMES[cursor.month0]} ${cursor.year}`;
     const tabItems = TABS.map(t => ({ id: t.id, title: t.title, icon: t.icon, hideTitle: mobile && t.id !== tab, iconClassName: tab === t.id ? undefined : t.iconClassName }));
@@ -477,7 +504,8 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                             label: 'Search the calendar',
                             placeholder: 'Search trips and holidays',
                         }}
-                        className="-my-2"
+                        wrapActions={mobile}
+                        className="max-w-full sm:-my-2"
                     />
                 </div>
 
@@ -489,10 +517,17 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                     </div>
                 ) : null}
 
+                {holidayFailures.length > 0 ? (
+                    <div role="status" className={cn(card, 'flex flex-wrap items-center justify-between gap-2 p-3 text-sm text-rp-ink')}>
+                        <span>Holiday data is incomplete. Leave estimates may change.</span>
+                        <button type="button" className={cn(PILL, 'bg-rp-inset text-rp-ink')} onClick={retryHolidays}>Retry holidays</button>
+                    </div>
+                ) : null}
+
                 {summary ? (
                     <div className="grid grid-cols-3 items-start gap-2 sm:gap-3 lg:gap-4">
-                        <CalendarTile tone="ink" icon={CalendarCheck} value={summary.used} unit={summary.used === 1 ? 'day taken' : 'days taken'} sub={`${summary.planned} planned in ${balanceYear}`} />
-                        <CalendarTile tone="green" icon={SunHorizon} value={summary.left} unit="days left" sub={summary.total > 0 ? `of ${summary.total} in ${balanceYear}` : `in ${balanceYear}`} />
+                        <CalendarTile tone="ink" icon={CalendarCheck} value={summary.used} unit={summary.used === 1 ? 'day taken' : 'days taken'} sub={`${summary.planned} planned · leave year ${balanceYear}`} />
+                        <CalendarTile tone="green" icon={SunHorizon} value={hasFiniteBalance ? summary.left : '—'} unit="days left" sub={!hasFiniteBalance ? 'No tracked allowance' : summary.total > 0 ? `of ${summary.total} · leave year ${balanceYear}` : `Leave year ${balanceYear}`} />
                         {next && daysToNext !== null ? (
                             daysToNext <= 0
                                 ? <CalendarTile tone="mustard" icon={Clock} value="Now" unit="on leave" sub={nextName} />
@@ -542,7 +577,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                             {tab !== 'schedule' ? (
                                 <div className="flex items-center justify-between gap-1 sm:justify-end lg:justify-between xl:justify-end">
                                     <RpIconButton label={tab === 'year' ? 'Previous year' : tab === 'week' ? 'Previous week' : 'Previous month'} tone="ghost" onClick={() => step(-1)}><CaretLeft size={20} /></RpIconButton>
-                                    <h2 aria-live="polite" className="rp-tabular min-w-[9.5rem] text-center text-lg font-medium text-rp-ink">{heading}</h2>
+                                    <h2 aria-live="polite" className="rp-tabular min-w-0 flex-1 text-center text-base font-medium text-rp-ink sm:min-w-[9.5rem] sm:flex-none sm:text-lg">{heading}</h2>
                                     <RpIconButton label={tab === 'year' ? 'Next year' : tab === 'week' ? 'Next week' : 'Next month'} tone="ghost" onClick={() => step(1)}><CaretRight size={20} /></RpIconButton>
                                     <button type="button" onClick={goToday} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Today</button>
                                 </div>
@@ -562,7 +597,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                                             year={cursor.year}
                                             month0={cursor.month0}
                                             weekStart={weekStart}
-                                            items={drawn}
+                                            items={items}
                                             workingDays={viewWeek}
                                             today={today}
                                             selected={day}
@@ -589,7 +624,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                                     <>
                                         <WeekGrid
                                             weekStart={weekStart}
-                                            items={drawn}
+                                            items={items}
                                             workingDays={viewWeek}
                                             today={today}
                                             selected={day}
@@ -609,7 +644,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                                     <YearGrid
                                         year={cursor.year}
                                         weekStart={weekStart}
-                                        items={drawn}
+                                        items={items}
                                         workingDays={viewWeek}
                                         today={today}
                                         onOpenDay={openDay}
@@ -632,6 +667,11 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                             summary={summary ?? { year: balanceYear, used: 0, planned: 0, pending: 0, left: 0, total: 0 }}
                             onMember={onMemberClick}
                         />
+                        {users.length > 0 ? (
+                            <button type="button" onClick={() => setWindowsOpen(true)} className={cn(PILL, card, 'justify-start text-rp-ink')}>
+                                <Users size={18} aria-hidden /> Find a travel window
+                            </button>
+                        ) : null}
                         <LeaveAttention items={attention} onOpenTrip={id => onTripClick?.(id)} />
                         <LeaveReminders
                             reminders={reminders}
@@ -719,7 +759,16 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                 onAddCalendar={addCalendar}
                 onRemoveCalendar={removeCalendar}
             />
-            <OptionsSheet open={optionsOpen} onClose={() => setOptionsOpen(false)} weekStart={weekStart} onWeekStart={changeWeekStart} colourBy={colourBy} onColourBy={changeColourBy} trips={myTrips} leave={leave.filter(e => e.memberId === me?.id)} typeName={typeName} />
+            {windowsOpen ? (
+                <TravelWindowSheet input={windowInput} initialMembers={memberIds.length ? memberIds : me ? [me.id] : []} onClose={() => setWindowsOpen(false)} />
+            ) : null}
+            <OptionsSheet
+                open={optionsOpen} onClose={() => setOptionsOpen(false)}
+                weekStart={weekStart} onWeekStart={changeWeekStart} colourBy={colourBy} onColourBy={changeColourBy}
+                trips={myTrips} leave={leave.filter(e => e.memberId === me?.id)} typeName={typeName}
+                holidayCalendars={me && followedKeys(me).length ? configsFor(savedConfigs, [me]) : []}
+                holidayWorkingDays={memberWorkingDays(me, workingDays)} holidayWeekendRule={me?.holidayWeekendRule}
+            />
             <EventSheet open={eventOpen !== null} date={eventOpen?.date} today={today} onClose={() => setEventOpen(null)} onSave={saveEvent} />
             <OptimizerSheet
                 open={optimizerOpen}
@@ -731,7 +780,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                 onPlanAll={planAll}
                 today={today}
                 memberName={subject?.name}
-                daysLeft={summary && summary.year === thisYear ? summary.left : subject ? summarise(balancesFor({ user: subject, leave, entitlements, today, ctx: contextFor(subject.id) }, thisYear), subject, thisYear).left : null}
+                daysLeft={optimizerDaysLeft}
                 window={optimizerMonths}
                 onWindow={setOptimizerMonths}
                 hasHolidays={holidays.length > 0}

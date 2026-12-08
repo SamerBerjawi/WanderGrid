@@ -675,6 +675,8 @@ export interface LeaveEntry extends LeaveSpan {
   entitlementId?: string;
   allocations?: TripAllocation[];
   state: LeaveState;
+  /** Approved was inferred during conversion from an older trip, without employer evidence. */
+  approvalSource?: 'legacy-trip';
   /** The trip this leave is for, when there is one. Travel dates and leave dates may differ. */
   tripId?: string;
   note?: string;
@@ -707,6 +709,7 @@ export interface SavedConfig {
     year: number;
     holidays: PublicHoliday[];
     updatedAt: string;
+    provider?: { source: string; coverage: 'reported' | 'partial'; stale: boolean };
 }
 
 export interface CustomEvent {

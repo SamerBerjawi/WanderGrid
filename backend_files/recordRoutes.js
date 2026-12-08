@@ -28,10 +28,17 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
           const list = body[key];
           if (list === undefined) continue;
           const isDelete = key.startsWith('delete');
-          const valid = Array.isArray(list) && list.every(item => isDelete
-              ? typeof item === 'string' && item
-              : item && typeof item === 'object' && typeof item.id === 'string' && item.id);
-          if (!valid) return res.status(400).json({ error: `${key} must be an array of ${isDelete ? 'ids' : 'records with an id'}` });
+          const recordWithId = item => item && typeof item === 'object' && typeof item.id === 'string' && item.id;
+          const valid = Array.isArray(list) && list.every(item => {
+              if (!isDelete) return recordWithId(item);
+              if (typeof item === 'string' && item) return true;
+              return key === 'deleteLeave' && recordWithId(item) && Number.isSafeInteger(item.version) && item.version > 0;
+          });
+          if (!valid) {
+              const entryType = key === 'deleteLeave' ? 'ids or records with an id and positive version'
+                  : isDelete ? 'ids' : 'records with an id';
+              return res.status(400).json({ error: `${key} must be an array of ${entryType}` });
+          }
       }
       const guardDeleteEmptyTripIds = Array.isArray(body.guardDeleteEmptyTripIds)
           ? new Set(body.guardDeleteEmptyTripIds.filter(id => typeof id === 'string' && id))
@@ -89,7 +96,10 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
               if (body.upsertLeave) versions.leave = versionMap(await guardedBulkUpsert(client, 'leave', body.upsertLeave, req.user));
               for (const id of body.deleteTrips || []) await guardedDelete(client, 'trips', id, req.user);
               for (const id of body.deleteFlights || []) await guardedDelete(client, 'flights', id, req.user);
-              for (const id of body.deleteLeave || []) await guardedDelete(client, 'leave', id, req.user);
+              for (const item of body.deleteLeave || []) {
+                  if (typeof item === 'string') await guardedDelete(client, 'leave', item, req.user);
+                  else await guardedDelete(client, 'leave', item.id, req.user, item.version);
+              }
           });
           const payload = { success: true, versions, savedTrip };
           if (idempotencyKey) {

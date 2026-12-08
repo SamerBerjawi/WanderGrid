@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { EntitlementType, SavedConfig, Trip, User, UserPolicy } from '../../types';
+import type { EntitlementType, LeaveEntry, SavedConfig, Trip, User, UserPolicy } from '../../types';
 import {
-    balancesFor, carryOverExpiry, holidayDays, leaveContext, leaveOverlaps, leaveYearLabel, leaveYearOf, leaveYearRange, memberLeaveDays, memberWorkingDays, monthsBegun, summarise, type BalanceInput,
+    balancesFor, carryOverExpiry, countedDays, exactLeaveSpan, holidayDays, leaveContext, leaveOverlaps, leaveYearLabel, leaveYearOf, leaveYearRange, memberAvailability, memberLeaveDays, memberWorkingDays, monthsBegun, summarise, type BalanceInput,
 } from '../../utils/calendarModel';
 import { canUseTravelLeave } from '../../utils/whereNext';
 import { leaveFigures } from '../../utils/leaveModel';
@@ -187,6 +187,20 @@ describe('carry-over expiry', () => {
         expect(after).toMatchObject({ expired: 2, used: 3, remaining: 25 - 0 + 5 - 2 - 3 });
     });
 
+    it('expires only the lot whose own deadline has passed', () => {
+        const other = { ...annual, id: 'other' };
+        const person = user({ policies: [
+            policy(2026, 5, { expiryType: 'months', expiryValue: 3 }),
+            { ...policy(2026, 3, { expiryType: 'months', expiryValue: 6, targetEntitlementId: 'annual' }), entitlementId: other.id },
+            policy(2027, 25),
+        ] });
+        const [balance] = balancesFor({ user: person, leave: [], entitlements: [annual, other], ctx, today: '2027-04-01' }, 2027);
+        expect(balance).toMatchObject({
+            expired: 5, expiring: { days: 3, on: '2027-06-30' }, carryOver: 8, remaining: 28,
+            carryOverLots: [{ sourceEntitlementId: 'annual', days: 5 }, { sourceEntitlementId: 'other', days: 3 }],
+        });
+    });
+
     it('never expires without a rule', () => {
         const keep = user({ policies: [policy(2026, 25, {}), policy(2027, 25)] });
         expect(balancesFor(input(keep, [used2026], '2027-12-01'), 2027)[0]).toMatchObject({ carryOver: 5, expired: 0, remaining: 30 });
@@ -268,6 +282,14 @@ describe('the balance ledger (leave Phase 1b)', () => {
         expect(balancesFor({ user: only, leave: [], entitlements: [annual], today: '2026-01-01', ctx }, 2026)[0]).toMatchObject({ allowance: null, total: 2 });
     });
 
+    it('does not make future adjustments or lieu credits available before their effective dates', () => {
+        const person = user({ leaveAdjustments: [{ id: 'later', entitlementId: 'annual', year: 2026, days: 2, date: '2026-03-01' }] });
+        const ledger = { user: person, leave: [], entitlements: [annual], ctx: { ...ctx, lieuDates: ['2026-05-01'] }, today: '2026-01-01' };
+        expect(balancesFor(ledger, 2026)[0]).toMatchObject({ accrued: 25, total: 28 });
+        expect(balancesFor(ledger, 2026, '2026-03-01')[0].accrued).toBe(27);
+        expect(balancesFor(ledger, 2026, '2026-05-01')[0].accrued).toBe(28);
+    });
+
     it('accrues monthly allowances month by month, from the leave year start', () => {
         const monthly = (start?: number) => user({ policies: [{ ...policy(2026, 0), accrual: { period: 'monthly', amount: 2 } }] });
         const b = (today: string, type = annual) => balancesFor({ user: monthly(), leave: [], entitlements: [type], today, ctx }, 2026)[0];
@@ -289,5 +311,54 @@ describe('the balance ledger (leave Phase 1b)', () => {
         const week = trip('w', '2026-10-05', '2026-10-11');
         const [b] = balancesFor({ user: user(), leave: L(week), entitlements: [annual], today: '2026-01-01', ctx: partTime }, 2026);
         expect(b.planned).toBe(3);
+    });
+});
+
+describe('daily availability and exact selections', () => {
+    const date = '2026-10-05';
+    const member = user();
+    const entry = (id: string, extra: Partial<LeaveEntry> = {}): LeaveEntry => ({
+        id, memberId: member.id, name: id, startDate: date, endDate: date,
+        state: 'approved', entitlementId: 'annual', durationMode: 'all_am', ...extra,
+    });
+    const project = (...entries: LeaveEntry[]) =>
+        memberAvailability(member, entries, ctx, date, { startDate: date, endDate: date })[0];
+
+    it('never counts two overlapping mornings as a full day', () => {
+        const a = entry('first');
+        const b = entry('second');
+        const afternoon = entry('third', { durationMode: 'all_pm' });
+        expect(memberLeaveDays(member, [a, b], ctx, date).map(d => d.days)).toEqual([0.5]);
+        expect(leaveOverlaps(member, [a, b], ctx)).toEqual([{ iso: date, entryIds: [a.id, b.id] }]);
+        expect(project(a, b)).toMatchObject({ approved: 0.5, confirmed: 0.5, confirmedPortion: 'am' });
+        expect(leaveOverlaps(member, [a, afternoon], ctx)).toEqual([]);
+        expect(project(a, afternoon).confirmed).toBe(1);
+    });
+
+    it('honors exclusions and distinguishes conditional leave from confirmed coverage', () => {
+        const entries = [
+            entry('a', { excludedDates: [date] }),
+            entry('b', { state: 'requested', durationMode: 'all_pm' }),
+            entry('c', { state: 'draft' }),
+            entry('d', { state: 'cancelled' }),
+        ];
+        expect(project(...entries)).toMatchObject({ working: 1, confirmed: 0, conditional: 0.5, requested: 0.5, draft: 0.5 });
+        expect(memberLeaveDays(member, entries, ctx, date)).toMatchObject([{ days: 0.5, pending: true }]);
+    });
+
+    it('keeps historical approval provenance without using it to confirm future coverage', () => {
+        const inferred = entry('leave:trip:u1', { tripId: 'trip', version: 1 });
+        expect(memberAvailability({ ...member, leaveApproval: true }, [inferred], ctx, date, { startDate: date, endDate: date })[0])
+            .toMatchObject({ working: 1, confirmed: 0, conditional: 0.5 });
+        expect(memberAvailability(member, [inferred], ctx, '2026-10-06', { startDate: date, endDate: date })[0])
+            .toMatchObject({ actual: 0.5 });
+    });
+
+    it('round-trips an exact selection with unselected workdays between its ends', () => {
+        const span = exactLeaveSpan(['2026-10-05', '2026-10-07']);
+        const saved = JSON.parse(JSON.stringify(entry('idea', { ...span, state: 'draft', durationMode: 'all_full' })));
+        expect(saved.excludedDates).toEqual(['2026-10-06']);
+        expect(countedDays(saved, ctx)).toBe(2);
+        expect(memberLeaveDays(member, [saved], ctx, date)).toEqual([]);
     });
 });

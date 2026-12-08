@@ -24,6 +24,14 @@ export const STATE_LABEL: Record<LeaveState, string> = {
 export const stateLabel = (state: LeaveState, user?: Pick<User, 'leaveApproval'>): string =>
     state === 'approved' && !user?.leaveApproval ? 'Confirmed' : STATE_LABEL[state];
 
+/** Older unedited migrated rows have a deterministic ID but no explicit evidence field. */
+export const hasLegacyInferredApproval = (entry: LeaveEntry): boolean =>
+    entry.state === 'approved' && (entry.approvalSource === 'legacy-trip' ||
+        Boolean(entry.version === 1 && entry.tripId && entry.id === `leave:${entry.tripId}:${entry.memberId}`));
+
+export const leaveStateLabel = (entry: LeaveEntry, user?: Pick<User, 'leaveApproval'>): string =>
+    hasLegacyInferredApproval(entry) ? 'Inferred approval' : stateLabel(entry.state, user);
+
 /** The states offered when adding or editing leave: a light set by default, the request flow when the member tracks approval. */
 export const statesFor = (user?: Pick<User, 'leaveApproval'>): LeaveState[] =>
     user?.leaveApproval ? ['draft', 'requested', 'approved', 'rejected', 'cancelled'] : ['draft', 'planned', 'approved', 'cancelled'];
@@ -67,6 +75,7 @@ export const leaveFromTrip = (trip: Trip): LeaveEntry[] => {
     if (!standalone && !tripCarriesLeave(trip)) return [];
     const members = [...new Set((trip.participants || []).filter(p => typeof p === 'string' && p))];
     if (members.length === 0 && trip.createdBy) members.push(trip.createdBy);
+    const state = stateOfTrip(trip);
     return members.map(memberId => clean<LeaveEntry>({
         id: standalone && members.length === 1 ? trip.id : `leave:${trip.id}:${memberId}`,
         memberId,
@@ -79,7 +88,8 @@ export const leaveFromTrip = (trip: Trip): LeaveEntry[] => {
         startPortion: trip.startPortion,
         endPortion: trip.endPortion,
         excludedDates: trip.excludedDates,
-        state: stateOfTrip(trip),
+        state,
+        approvalSource: state === 'approved' ? 'legacy-trip' : undefined,
         tripId: standalone ? undefined : trip.id,
         note: standalone ? (trip.notes || trip.description) : undefined,
         createdBy: trip.createdBy,

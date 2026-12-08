@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { dataService } from '../../../services/mockDb';
 import { calendarService } from '../../../services/calendarExport';
 import { errorMessage, toast } from '../../../services/toast';
-import type { LeaveEntry, Trip } from '../../../types';
+import type { LeaveEntry, SavedConfig, Trip, User } from '../../../types';
 import type { WeekStart } from '../../../utils/calendarModel';
 import HoldButton from '../../kokonutui/hold-button';
 import { CalendarCheck, Copy, DownloadSimple, Export } from '../../ui/hugeicons';
@@ -37,8 +37,11 @@ export const OptionsSheet: React.FC<{
     trips: Trip[];
     /** Your leave entries and the leave-type names, for the file's Leave layer. */
     leave?: LeaveEntry[];
+    holidayCalendars?: SavedConfig[];
+    holidayWorkingDays?: number[];
+    holidayWeekendRule?: User['holidayWeekendRule'];
     typeName?: (id: string) => string | undefined;
-}> = ({ open, onClose, weekStart, onWeekStart, colourBy, onColourBy, trips, leave = [], typeName }) => {
+}> = ({ open, onClose, weekStart, onWeekStart, colourBy, onColourBy, trips, leave = [], holidayCalendars, holidayWorkingDays, holidayWeekendRule, typeName }) => {
     const [token, setToken] = useState<string | null>(null);
     const [state, setState] = useState<'idle' | 'loading' | 'missing'>('idle');
     const server = dataService.isDatabaseMode();
@@ -72,7 +75,9 @@ export const OptionsSheet: React.FC<{
         }
     };
     const download = () => {
-        calendarService.downloadIcs(calendarService.generateIcsContent(trips, 'WanderGrid Trips', feed, { leave, entitlementName: typeName }), 'wandergrid-calendar.ics');
+        calendarService.downloadIcs(calendarService.generateIcsContent(trips, 'WanderGrid Trips', feed, {
+            leave, entitlementName: typeName, holidayCalendars, holidayWorkingDays, holidayWeekendRule,
+        }), 'wandergrid-calendar.ics');
     };
 
     return (

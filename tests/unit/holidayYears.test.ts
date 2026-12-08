@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedConfig, User } from '../../types';
 import { answerFromNager, buildConfig, calendarKey, configId, followedKeys, keyOfConfigId, missingYears, withCustomHoliday, withoutHoliday } from '../../utils/holidayCalendar';
-import { configsFor, countedDays, holidayDays, isRestDay, leaveContext } from '../../utils/calendarModel';
+import { combinedMemberHolidays, configsFor, countedDays, holidayDays, isRestDay, leaveContext, memberHolidays } from '../../utils/calendarModel';
 
 /** Leave Phase 1c: calendars by country or region, every year; days added by hand; company days. */
 
@@ -28,6 +28,7 @@ describe('calendars followed every year', () => {
         expect(configsFor(configs, [user({ holidayConfigIds: ['BE-2025'] })]).map(c => c.id)).toEqual(['BE-2025', 'BE-2026']);
         expect(configsFor(configs, [user({ holidayCalendars: ['DE-BY'] })]).map(c => c.id)).toEqual(['DE-BY-2026']);
         expect(configsFor(configs, [user()])).toHaveLength(4);
+        expect(configsFor(configs, [user({ holidayCalendars: [] })])).toEqual([]);
     });
 
     it('lists the years still to fetch for each calendar', () => {
@@ -81,4 +82,20 @@ describe('company days', () => {
         expect(isRestDay('2026-10-11', ctx)).toBe(true);
         expect(ctx.offDays.has('2026-10-07')).toBe(true);
     });
+});
+
+it('keeps household observance dates separate and resolves duplicate exclusions in either input order', () => {
+    const holiday = { id: 'regional', date: '2026-10-10', name: 'Local holiday', countryCode: 'BE', isIncluded: true };
+    const source = cfg('BE', 2026, { holidays: [holiday] });
+    const first = user({ id: 'a', holidayWeekendRule: 'monday' });
+    const second = user({ id: 'b', holidayWeekendRule: 'none' });
+    const view = combinedMemberHolidays(new Map([
+        [first.id, memberHolidays(first, [source], WORK)],
+        [second.id, memberHolidays(second, [source], WORK)],
+    ]));
+    expect(view.map(day => [day.observed, day.memberIds])).toEqual([['2026-10-10', ['b']], ['2026-10-12', ['a']]]);
+    const excluded = cfg('BE-VLG', 2026, { region: 'BE-VLG', holidays: [{ ...holiday, isIncluded: false }] });
+    for (const configs of [[source, excluded], [excluded, source]]) {
+        expect(holidayDays(configs, undefined, WORK).map(day => day.counted)).toEqual([false]);
+    }
 });

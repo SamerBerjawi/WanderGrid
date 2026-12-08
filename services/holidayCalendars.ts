@@ -7,7 +7,7 @@ import { answerFromNager, type CountryOption, type HolidayAnswer } from '../util
  * is no server, so the browser asks Nager.Date directly (it allows cross-origin requests).
  */
 
-const NAGER = 'https://date.nager.at/api/v3';
+const NAGER = 'https://nagerholidays.com/api/v4';
 const TIMEOUT_MS = 9000;
 
 const authHeaders = (): Record<string, string> => {
@@ -35,7 +35,7 @@ export const fetchHolidayCountries = async (): Promise<CountryOption[]> => {
         if (status !== 200 || !Array.isArray(body?.countries)) throw new Error(body?.error || 'The list of countries is not available right now.');
         return body.countries;
     }
-    const { status, body } = await getJson(`${NAGER}/AvailableCountries`);
+    const { status, body } = await getJson(`${NAGER}/Countries/Available`);
     if (status !== 200 || !Array.isArray(body)) throw new Error('The list of countries is not available right now.');
     return body.filter((c: any) => c?.countryCode && c?.name).map((c: any) => ({ code: String(c.countryCode).toUpperCase(), name: String(c.name) }))
         .sort((a: CountryOption, b: CountryOption) => a.name.localeCompare(b.name));
@@ -48,7 +48,7 @@ export const fetchHolidays = async (countryCode: string, year: number, region?: 
         if (status === 200 && Array.isArray(body?.holidays)) return body as HolidayAnswer;
         throw new Error(body?.error || 'No holidays came back for that country and year.');
     }
-    const { status, body } = await getJson(`${NAGER}/PublicHolidays/${year}/${encodeURIComponent(countryCode)}`);
+    const { status, body } = await getJson(`${NAGER}/Holidays/${encodeURIComponent(countryCode)}/${year}`);
     const answer = status === 200 ? answerFromNager(body, year, countryCode, region) : null;
     if (!answer) throw new Error(status === 404 ? `No public holidays found for ${countryCode.toUpperCase()} in ${year}.` : 'No holidays came back for that country and year.');
     return answer;
@@ -64,9 +64,9 @@ export const fetchRegions = async (countryCode: string): Promise<RegionOption[]>
         throw new Error(body?.error || 'The regions are not available right now.');
     }
     const year = new Date().getFullYear();
-    const { status, body } = await getJson(`${NAGER}/PublicHolidays/${year}/${encodeURIComponent(countryCode)}`);
+    const { status, body } = await getJson(`${NAGER}/Holidays/${encodeURIComponent(countryCode)}/${year}`);
     if (status !== 200 || !Array.isArray(body)) return [];
     const codes = new Set<string>();
-    body.forEach((r: any) => (Array.isArray(r?.counties) ? r.counties : []).forEach((c: unknown) => codes.add(String(c).toUpperCase())));
+    body.forEach((r: any) => (Array.isArray(r?.subdivisionCodes) ? r.subdivisionCodes : []).forEach((c: unknown) => codes.add(String(c).toUpperCase())));
     return [...codes].sort().map(code => ({ code, name: code }));
 };

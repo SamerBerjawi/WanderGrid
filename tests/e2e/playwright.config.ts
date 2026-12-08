@@ -40,7 +40,8 @@ export default defineConfig({
       // Production build (no localStorage fallback), served by vite preview which proxies /api -> API_PORT.
       command: `npx vite build --outDir tests/e2e/.dist --emptyOutDir --logLevel error && npx vite preview --outDir tests/e2e/.dist --port ${PREVIEW_PORT} --strictPort`,
       cwd: REPO,
-      env: { VITE_API_TARGET: `http://localhost:${API_PORT}` },
+      // The production build needs more than Node's default heap (same as the Dockerfile build).
+      env: { VITE_API_TARGET: `http://localhost:${API_PORT}`, NODE_OPTIONS: '--max-old-space-size=4096' },
       url: `http://localhost:${PREVIEW_PORT}`,
       timeout: 240_000,
       reuseExistingServer: false,

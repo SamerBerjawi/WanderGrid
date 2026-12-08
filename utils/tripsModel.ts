@@ -189,3 +189,7 @@ export const destinationLabel = (trip: Trip, max = 2): string => {
 /** Everything booked on the trip that counts in personal cost analytics (excludes employer-paid or marked-excluded items). */
 export const tripCost = (trip: Trip): number =>
     [...(trip.transports || []), ...(trip.accommodations || []), ...(trip.activities || [])].reduce((sum, i) => sum + includedItemCost(i, trip), 0);
+
+/** Whether a break overlaps a trip that is already planned (you are away then). */
+export const overlapsTrip = (b: { start: string; end: string }, trips: Trip[]): boolean =>
+    trips.some(t => t.status !== 'Cancelled' && !t.archived && t.startDate && t.startDate <= b.end && (t.endDate || t.startDate) >= b.start);

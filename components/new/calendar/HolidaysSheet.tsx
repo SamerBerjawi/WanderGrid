@@ -60,7 +60,7 @@ export const HolidaysSheet: React.FC<{
                         </div>
                     ) : null}
                     {member && linked.size === 0 ? (
-                        <p className="flex items-start gap-2 px-1 text-xs text-rp-muted"><Info size={14} className="mt-0.5 shrink-0" aria-hidden /> No calendar is followed yet, so every calendar shows. Follow one to narrow it.</p>
+                        <p className="flex items-start gap-2 px-1 text-xs text-rp-muted"><Info size={14} className="mt-0.5 shrink-0" aria-hidden /> {member.holidayCalendars !== undefined ? 'This member has no selected holiday calendars.' : 'This member uses the workspace calendars.'}</p>
                     ) : null}
                     {!canEditDays ? <p className="px-1 text-xs text-rp-muted">Only an admin can switch a holiday on or off as a day off.</p> : null}
                     {shown.map(config => <ConfigCard key={config.id} config={config} member={member} linked={linked.has(calendarKey(config))} canLink={canLink} canEditDays={canEditDays} onLink={onLink} onToggleDay={onToggleDay} onAddDay={onAddDay} onRemoveDay={onRemoveDay} onRemove={onRemoveCalendar} />)}
@@ -101,6 +101,17 @@ const ConfigCard: React.FC<{
                     <p className="rp-tabular text-xs text-rp-muted">{config.region || config.countryCode} · {config.year} · {days.length} {days.length === 1 ? 'holiday' : 'holidays'}</p>
                 </div>
             </div>
+            {config.provider ? (
+                <p className="text-xs text-rp-muted">
+                    {config.provider.source.includes('nager') ? 'Nager.Date' : ''}
+                    {config.provider.source === 'nager+openholidays' ? ' · ' : ''}
+                    {config.provider.source.includes('openholidays') ? (
+                        <a className="underline" href="https://www.openholidaysapi.org/en/faq/" target="_blank" rel="noreferrer">OpenHolidays (ODbL)</a>
+                    ) : null}
+                    {config.provider.coverage === 'partial' ? ' · Regional coverage incomplete' : ''}
+                    {config.provider.stale ? ' · Cached data' : ''}
+                </p>
+            ) : null}
             {member ? (
                 <RpToggle
                     label={`Follow for ${member.name.split(' ')[0]}`}

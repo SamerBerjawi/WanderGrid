@@ -432,7 +432,10 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       }
       const prepared = items.filter(i => i && i.id).map(item => {
           const prev = existing.get(item.id);
-          if (!prev) return withNextVersion(table, policy.prepareNew(item, user), null);
+          if (!prev) {
+              if (table === 'leave' && Number(item.version) > 0) throw conflict(table, item.id);
+              return withNextVersion(table, policy.prepareNew(item, user), null);
+          }
           if (!policy.canWrite(prev, user)) throw forbidden();
           return withNextVersion(table, policy.prepareUpdate(item, prev, user), prev);
       });
@@ -443,11 +446,14 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
   // { id: version } map so clients can continue editing without tripping their own version checks.
   const versionMap = (records) => Object.fromEntries((records || []).map(r => [r.id, r.version]));
 
-  async function guardedDelete(client, table, id, user) {
+  async function guardedDelete(client, table, id, user, expectedVersion) {
       const policy = OWNERSHIP[table];
       if (policy) {
-          const { rows } = await client.query(`SELECT data FROM ${table} WHERE id = $1`, [id]);
-          if (rows.length > 0 && !policy.canWrite(rows[0].data, user)) throw forbidden();
+          const lock = expectedVersion === undefined ? '' : ' FOR UPDATE';
+          const { rows } = await client.query(`SELECT data FROM ${table} WHERE id = $1${lock}`, [id]);
+          const existing = rows[0]?.data;
+          if (existing && !policy.canWrite(existing, user)) throw forbidden();
+          if (expectedVersion !== undefined && existing?.version !== expectedVersion) throw conflict(table, id);
       }
       if (table === 'trips') await client.query('DELETE FROM trip_shares WHERE trip_id = $1', [id]);
       await client.query(`DELETE FROM ${table} WHERE id = $1`, [id]);
@@ -664,6 +670,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
     let prepared = record;
     const { rows } = await client.query(`SELECT data FROM ${table} WHERE id = $1`, [record.id]);
     const existing = rows[0]?.data || null;
+    if (!existing && table === 'leave' && Number(record.version) > 0) throw conflict(table, record.id);
     if (!existing && table === 'trips') await client.query('DELETE FROM trip_shares WHERE trip_id = $1', [record.id]);
     if (policy) {
       if (!existing) prepared = policy.prepareNew(record, user);

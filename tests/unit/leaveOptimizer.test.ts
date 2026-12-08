@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HolidayDay } from '../../utils/calendarModel';
-import { daysOffRuns, suggestBreaks } from '../../utils/leaveOptimizer';
+import { addDaysISO, isWeekend, type HolidayDay } from '../../utils/calendarModel';
+import { daysOffRuns, planYear, suggestBreaks } from '../../utils/leaveOptimizer';
 
 const WORK = [1, 2, 3, 4, 5];
 const holiday = (date: string, name: string, counted = true): HolidayDay => ({ id: name, name, date, observed: date, countryCode: 'XX', isIncluded: counted, countryName: 'Testland', counted });
@@ -113,4 +113,42 @@ describe('the year planner', () => {
         expect(breakSentence({ leaveDates: ['a', 'b', 'c', 'd'], daysOff: 9 })).toBe('Take 4 days off to enjoy 9 days in a row');
         expect(breakSentence({ leaveDates: [], daysOff: 3 })).toBe('3 days off in a row, no leave needed');
     });
+});
+
+it('includes company closures and respects working-weekend and conditional-leave exceptions', () => {
+    const offDays = new Set(['2026-04-03']);
+    const workDays = new Set(['2026-04-04']);
+    const options = { ...input([], { offDays, workDays }), from: '2026-04-01', to: '2026-04-07' };
+    expect(daysOffRuns(options.from, options.to, WORK, [], offDays, workDays).map(r => r.start)).toEqual(['2026-04-03', '2026-04-05']);
+    expect(planYear({ ...options, budget: 4 }).free).toEqual([]);
+    const suggestions = suggestBreaks({ ...options, unavailable: new Set(['2026-04-04']) });
+    expect(suggestions.length).toBeGreaterThan(0);
+    expect(suggestions.every(x => x.end < '2026-04-04' || x.start > '2026-04-04')).toBe(true);
+});
+
+it('selects the same portfolio value as an exhaustive small-instance oracle', () => {
+    const from = '2026-01-03';
+    const to = '2026-01-15';
+    const dateList = Array.from({ length: 13 }, (_, i) => addDaysISO(from, i));
+    const candidates = dateList.flatMap((start, index) => dateList.slice(index + 3).map((end, offset) => ({
+        start, end, size: offset + 4,
+        cost: dateList.slice(index, index + offset + 4).filter(date => !isWeekend(date, WORK)).length,
+    }))).filter(c =>
+        !isWeekend(addDaysISO(c.start, -1), WORK) && !isWeekend(addDaysISO(c.end, 1), WORK) &&
+        c.cost > 0 && c.size / c.cost >= 1.4);
+    let greedyCounterexample = 0;
+    for (let budget = 1; budget <= 5; budget++) {
+        const exhaustive = (index: number, after: string, remaining: number): number => {
+            if (index >= candidates.length) return 0;
+            const candidate = candidates[index];
+            const skipped = exhaustive(index + 1, after, remaining);
+            if (candidate.start <= after || candidate.cost > remaining) return skipped;
+            return Math.max(skipped, candidate.size + exhaustive(index + 1, addDaysISO(candidate.end, 1), remaining - candidate.cost));
+        };
+        const plan = planYear({ ...input([]), from, to, budget, minDays: 4, maxDays: 16 });
+        expect(plan.daysOff).toBe(exhaustive(0, '', budget));
+        if (budget === 3) greedyCounterexample = plan.daysOff;
+    }
+    // With three days to spend, the old efficiency-first choice used two for a four-day break.
+    expect(greedyCounterexample).toBe(5);
 });

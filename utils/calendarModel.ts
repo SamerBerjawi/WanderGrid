@@ -1,8 +1,9 @@
 import type { CustomEvent, EntitlementType, LeaveEntry, LeaveSpan, PublicHoliday, SavedConfig, Trip, User, UserPolicy, WorkspaceSettings } from '../types';
-import { countsAsLeave } from './leaveEntry';
+import { countsAsLeave, hasLegacyInferredApproval } from './leaveEntry';
 import { calendarKey, followedKeys } from './holidayCalendar';
 import { isPastTrip, isTravelling } from './tripsModel';
 import { tripKind } from './tripKind';
+import { resolveHolidayDays } from '../backend_files/holidaySchedule.mjs';
 
 /**
  * Pure logic for the New calendar (UI_UX_DESIGN_REFERENCE.md §5.2 row 8): month and year grids, what
@@ -94,54 +95,17 @@ export interface HolidayDay extends PublicHoliday {
     countryName: string;
     /** False when the holiday is switched off: shown, but not a day off. */
     counted: boolean;
+    /** Members in the combined display who share this observance and inclusion. */
+    memberIds?: string[];
     /** A weekend holiday under the "Day in lieu" rule: it stays on its date and earns a day to take later. */
     inLieu?: boolean;
 }
 
-/**
- * Where a holiday falls for a member: a weekend holiday moves to the next working day under the "monday" rule,
- * skipping the days in `taken` (other holidays already there), so two weekend holidays never share a Monday.
- */
-export const observedDate = (date: string, rule: User['holidayWeekendRule'] | undefined, workingDays: number[], taken?: ReadonlySet<string>): string => {
-    if (rule !== 'monday' || workingDays.length === 0 || !isWeekend(date, workingDays)) return date;
-    let day = date;
-    for (let i = 0; i < 31 && (isWeekend(day, workingDays) || taken?.has(day)); i++) day = addDaysISO(day, 1);
-    return day;
-};
+export { observedDate } from '../backend_files/holidaySchedule.mjs';
 
-/**
- * The holidays of the given calendars as days, each once, with the member's weekend rule applied.
- * Holidays on working days keep their date; weekend ones are then placed in date order, each on the next working
- * day that no counted holiday holds yet ("monday"), or left on their date and marked `inLieu` ("lieu").
- */
-export const holidayDays = (configs: SavedConfig[], rule: User['holidayWeekendRule'] | undefined, workingDays: number[]): HolidayDay[] => {
-    const seen = new Set<string>();
-    const all: HolidayDay[] = [];
-    configs.forEach(c => (c.holidays || []).forEach(h => {
-        if (!h.date) return;
-        const key = `${h.date}|${h.name}`;
-        if (seen.has(key)) return;
-        seen.add(key);
-        all.push({ ...h, configId: c.id, observed: h.date, countryName: c.countryName, counted: h.isIncluded !== false });
-    }));
-    all.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
-    const onWeekend = (h: HolidayDay) => workingDays.length > 0 && isWeekend(h.date, workingDays);
-    // Days a counted holiday already holds: a moved holiday may not land on one of them.
-    const taken = new Set(all.filter(h => h.counted && !onWeekend(h)).map(h => h.date));
-    const out = all.map(h => {
-        if (!onWeekend(h)) return h;
-        if (rule === 'lieu') return h.counted ? { ...h, inLieu: true } : h;
-        if (rule !== 'monday') return h;
-        const observed = observedDate(h.date, rule, workingDays, taken);
-        if (h.counted) taken.add(observed);
-        return { ...h, observed };
-    });
-    // The same holiday from two calendars, moved to the same day, is still one day.
-    const once = new Set<string>();
-    return out
-        .filter(h => { const k = `${h.observed}|${h.name}`; if (once.has(k)) return false; once.add(k); return true; })
-        .sort((a, b) => a.observed.localeCompare(b.observed));
-};
+/** The member's saved holiday definitions projected onto their observed dates. */
+export const holidayDays = (configs: SavedConfig[], rule: User['holidayWeekendRule'] | undefined, workingDays: number[]): HolidayDay[] =>
+    resolveHolidayDays(configs, rule, workingDays);
 
 /**
  * The calendars shown for the members in view: the ones they follow (a country or a region, every year); when none of
@@ -149,7 +113,26 @@ export const holidayDays = (configs: SavedConfig[], rule: User['holidayWeekendRu
  */
 export const configsFor = (configs: SavedConfig[], members: User[]): SavedConfig[] => {
     const keys = new Set(members.flatMap(m => followedKeys(m)));
-    return keys.size > 0 ? configs.filter(c => keys.has(calendarKey(c))) : configs;
+    if (keys.size > 0) return configs.filter(c => keys.has(calendarKey(c)));
+    return members.length > 0 && members.every(m => m.holidayCalendars !== undefined) ? [] : configs;
+};
+
+/** The observed and informational days of a member, using their own schedule and follows. */
+export const memberHolidays = (user: User, configs: SavedConfig[], workspaceDays: number[]): HolidayDay[] =>
+    holidayDays(configsFor(configs, [user]), user.holidayWeekendRule, memberWorkingDays(user, workspaceDays));
+
+/** Display groups keep different observed dates and inclusion rules independently visible. */
+export const combinedMemberHolidays = (calendars: ReadonlyMap<string, HolidayDay[]>): HolidayDay[] => {
+    const days = new Map<string, HolidayDay>();
+    for (const [memberId, holidays] of calendars) {
+        for (const day of holidays) {
+            const key = JSON.stringify([day.date, day.observed, day.countryCode, day.name, day.counted, Boolean(day.inLieu)]);
+            const previous = days.get(key);
+            if (previous) previous.memberIds?.push(memberId);
+            else days.set(key, { ...day, memberIds: [memberId] });
+        }
+    }
+    return [...days.values()].sort((a, b) => a.observed.localeCompare(b.observed) || a.name.localeCompare(b.name));
 };
 
 /* ------------------------------- counting leave ------------------------------ */
@@ -161,7 +144,7 @@ export interface LeaveContext {
     /** Weekend holidays that earn a day in lieu (the member's "Day in lieu" rule), one per date. */
     lieuDates?: string[];
     /** Days off the working week says are working days anyway (a working Saturday, from the workspace's events). */
-    workDays?: Set<string>;
+    workDays?: ReadonlySet<string>;
 }
 
 /**
@@ -182,33 +165,37 @@ export const isRestDay = (iso: string, ctx: Pick<LeaveContext, 'workingDays' | '
 /** A leave entry (or, before leave Phase 1, a trip) with a leave type or a split of days across types. */
 export const hasLeave = (x: Pick<LeaveEntry, 'entitlementId' | 'allocations'>): boolean => Boolean(x.entitlementId || (x.allocations && x.allocations.length > 0));
 
-/**
- * What one date of a leave span takes from leave: 0 on a weekend, a public holiday or a day the member works
- * anyway, 0.5 for a half day (a morning or afternoon only, or the first day starting after lunch and the
- * last day ending before it), otherwise 1.
- */
-export const dayWeight = (span: LeaveSpan, iso: string, ctx: LeaveContext): number => {
+// A two-bit mask keeps overlapping claims on the same half from consuming the other half.
+const AM = 1;
+const PM = 2;
+const FULL_DAY = AM | PM;
+export const portionDays = (portions: number): number => portions === FULL_DAY ? 1 : portions ? 0.5 : 0;
+
+const workingPortions = (iso: string, ctx: LeaveContext): number =>
+    isRestDay(iso, ctx) || ctx.offDays.has(iso) ? 0 : FULL_DAY;
+
+export const leavePortions = (span: LeaveSpan, iso: string, ctx: LeaveContext): number => {
     const start = span.startDate;
-    const end = span.endDate || span.startDate;
-    if (iso < start || iso > end) return 0;
-    if ((span.excludedDates || []).includes(iso)) return 0;
-    if (isRestDay(iso, ctx) || ctx.offDays.has(iso)) return 0;
+    const end = span.endDate || start;
+    if (iso < start || iso > end || span.excludedDates?.includes(iso)) return 0;
+    if (!workingPortions(iso, ctx)) return 0;
+
     switch (span.durationMode) {
-        case 'all_am':
-        case 'all_pm':
-            return 0.5;
-        case 'single_am':
-        case 'single_pm':
-            return iso === start ? 0.5 : 1;
-        case 'custom': {
-            const startHalf = iso === start && span.startPortion === 'pm';
-            const endHalf = iso === end && span.endPortion === 'am';
-            return startHalf || endHalf ? 0.5 : 1;
-        }
-        default:
-            return 1;
+        case 'all_am': return AM;
+        case 'all_pm': return PM;
+        case 'single_am': return iso === start ? AM : FULL_DAY;
+        case 'single_pm': return iso === start ? PM : FULL_DAY;
+        case 'custom':
+            if (iso === start && span.startPortion === 'pm') return PM;
+            if (iso === end && span.endPortion === 'am') return AM;
+            return FULL_DAY;
+        default: return FULL_DAY;
     }
 };
+
+/** Working-day cost of a span on a date, after exclusions and the schedule. */
+export const dayWeight = (span: LeaveSpan, iso: string, ctx: LeaveContext): number =>
+    portionDays(leavePortions(span, iso, ctx));
 
 /** The longest span the model walks day by day (a mistyped year never freezes the page). */
 const MAX_SPAN = 800;
@@ -219,6 +206,17 @@ export const tripDates = (span: Pick<LeaveSpan, 'startDate' | 'endDate'>): strin
     if (!start || !end || end < start) return [];
     const n = Math.min(daysBetween(start, end), MAX_SPAN);
     return Array.from({ length: n + 1 }, (_, i) => addDaysISO(start, i));
+};
+
+/** An exact selection expressed in the existing range-and-exclusions format. */
+export const exactLeaveSpan = (dates: string[]): Required<Pick<LeaveSpan, 'startDate' | 'endDate' | 'excludedDates'>> => {
+    if (!dates.length) throw new RangeError('Select at least one leave date.');
+    const ordered = [...new Set(dates)].sort();
+    const startDate = ordered[0];
+    const endDate = ordered[ordered.length - 1];
+    const chosen = new Set(ordered);
+    const excludedDates = tripDates({ startDate, endDate }).filter(date => !chosen.has(date));
+    return { startDate, endDate, excludedDates };
 };
 
 /** Days a span counts against leave, in total or within one year. */
@@ -244,10 +242,14 @@ export interface LeaveDay {
     iso: string;
     entitlementId: string;
     days: number;
+    /** Dated AM/PM claim. Explicit allocation totals have no identifiable half. */
+    portions?: number;
     /** The leave entry it comes from. */
     entryId: string;
     /** Taken already (before today); otherwise planned. */
     used: boolean;
+    /** Service date for the taken/planned split, including when a split posts to another year. */
+    serviceDate: string;
     /** Requested and not answered yet. */
     pending: boolean;
 }
@@ -286,21 +288,20 @@ export const memberLeaveDays = (user: Pick<User, 'id'>, entries: LeaveEntry[], c
                 const s = startOf?.(x.entitlementId) ?? 1;
                 const own = leaveYearOf(e.startDate, s);
                 const y = x.targetYear ?? own;
-                out.push({ iso: y === own ? e.startDate : `${y}-${pad(s)}-01`, entitlementId: x.entitlementId, days: Number(x.days), entryId: e.id, used: over, pending });
+                out.push({ iso: y === own ? e.startDate : `${y}-${pad(s)}-01`, entitlementId: x.entitlementId, days: Number(x.days), entryId: e.id, used: over, serviceDate: e.endDate || e.startDate, pending });
             });
             tripDates(e).forEach(iso => {
-                const w = dayWeight(e, iso, ctx);
-                if (w > 0) claimed.set(iso, Math.min(1, (claimed.get(iso) || 0) + w));
+                const portions = leavePortions(e, iso, ctx);
+                if (portions) claimed.set(iso, (claimed.get(iso) ?? 0) | portions);
             });
             return;
         }
         tripDates(e).forEach(iso => {
-            const w = dayWeight(e, iso, ctx);
-            if (w <= 0) return;
-            const take = Math.min(w, 1 - (claimed.get(iso) || 0));
-            if (take <= 0) return;
-            claimed.set(iso, (claimed.get(iso) || 0) + take);
-            if (e.entitlementId) out.push({ iso, entitlementId: e.entitlementId, days: take, entryId: e.id, used: iso < today, pending });
+            const occupied = claimed.get(iso) ?? 0;
+            const take = leavePortions(e, iso, ctx) & ~occupied;
+            if (!take) return;
+            claimed.set(iso, occupied | take);
+            if (e.entitlementId) out.push({ iso, entitlementId: e.entitlementId, days: portionDays(take), portions: take, entryId: e.id, used: iso < today, serviceDate: iso, pending });
         });
     });
     return out;
@@ -312,6 +313,64 @@ export const entryCost = (entry: LeaveEntry, entries: LeaveEntry[], ctx: LeaveCo
     return memberLeaveDays({ id: entry.memberId }, withIt, ctx, today).filter(d => d.entryId === entry.id).reduce((n, d) => n + d.days, 0);
 };
 
+type AvailabilityState = 'approved' | 'planned' | 'requested' | 'draft';
+
+export interface MemberAvailabilityDay {
+    iso: string;
+    memberId: string;
+    working: number;
+    approved: number;
+    planned: number;
+    requested: number;
+    draft: number;
+    /** Approved coverage dated before the reference date. */
+    actual: number;
+    confirmed: number;
+    conditional: number;
+    /** The confirmed half on a partially covered date, when identifiable. */
+    confirmedPortion?: 'am' | 'pm';
+}
+
+/**
+ * Project coverage independently of which overlapping entry is charged for it. Planned and
+ * requested coverage is conditional even when it reserves a balance. Drafts never make time free.
+ */
+export const memberAvailability = (
+    user: Pick<User, 'id' | 'leaveApproval'>, entries: LeaveEntry[], ctx: LeaveContext, today: string,
+    range: Pick<LeaveSpan, 'startDate' | 'endDate'>,
+): MemberAvailabilityDay[] => {
+    const coverage = new Map<string, Partial<Record<AvailabilityState, number>>>();
+    const end = range.endDate || range.startDate;
+    for (const entry of entries) {
+        if (entry.memberId !== user.id || entry.startDate > end || (entry.endDate || entry.startDate) < range.startDate) continue;
+        const state = entry.state || 'planned';
+        if (state === 'rejected' || state === 'cancelled') continue;
+        for (const iso of tripDates(entry)) {
+            if (iso < range.startDate || iso > end) continue;
+            const portions = leavePortions(entry, iso, ctx);
+            if (!portions) continue;
+            const day = coverage.get(iso) ?? {};
+            const projectionState = iso >= today && user.leaveApproval && hasLegacyInferredApproval(entry) ? 'planned' : state;
+            day[projectionState] = (day[projectionState] ?? 0) | portions;
+            coverage.set(iso, day);
+        }
+    }
+    return tripDates(range).map(iso => {
+        const working = workingPortions(iso, ctx);
+        const { approved = 0, planned = 0, requested = 0, draft = 0 } = coverage.get(iso) ?? {};
+        const confirmed = (FULL_DAY & ~working) | approved;
+        const conditional = (planned | requested) & ~confirmed;
+        return {
+            iso, memberId: user.id, working: portionDays(working),
+            approved: portionDays(approved), planned: portionDays(planned),
+            requested: portionDays(requested), draft: portionDays(draft),
+            actual: iso < today ? portionDays(approved) : 0,
+            confirmed: portionDays(confirmed), conditional: portionDays(conditional),
+            confirmedPortion: confirmed === AM ? 'am' : confirmed === PM ? 'pm' : undefined,
+        };
+    });
+};
+
 export interface LeaveOverlap {
     iso: string;
     /** The entries that cover the day, in the order they claim it. */
@@ -319,26 +378,34 @@ export interface LeaveOverlap {
 }
 
 /**
- * Working days that two or more of a member's leave entries cover together for more than a day (two full days, or
- * a full day and a half day). Weekends, holidays and days worked cost nothing, so they never overlap.
+ * Working dates with competing claims on the same half of the day.
+ * Weekends, holidays and days worked cost nothing, so they never overlap.
  */
 export const leaveOverlaps = (user: Pick<User, 'id'>, entries: LeaveEntry[], ctx: LeaveContext): LeaveOverlap[] => {
-    const byDay = new Map<string, { weight: number; ids: string[] }>();
+    const byDay = new Map<string, { portions: number; overlaps: boolean; ids: string[] }>();
     memberLeaveEntries(user, entries).forEach(e => tripDates(e).forEach(iso => {
-        const w = dayWeight(e, iso, ctx);
-        if (w <= 0) return;
-        const slot = byDay.get(iso) || { weight: 0, ids: [] };
-        slot.weight += w;
+        const portions = leavePortions(e, iso, ctx);
+        if (!portions) return;
+        const slot = byDay.get(iso) ?? { portions: 0, overlaps: false, ids: [] };
+        if (slot.portions & portions) slot.overlaps = true;
+        slot.portions |= portions;
         slot.ids.push(e.id);
         byDay.set(iso, slot);
     }));
     return [...byDay.entries()]
-        .filter(([, v]) => v.ids.length > 1 && v.weight > 1)
+        .filter(([, v]) => v.overlaps)
         .map(([iso, v]) => ({ iso, entryIds: v.ids }))
         .sort((x, y) => x.iso.localeCompare(y.iso));
 };
 
 /* --------------------------------- balances -------------------------------- */
+
+export interface CarryOverLot {
+    sourceEntitlementId: string;
+    days: number;
+    used: number;
+    expiresOn: string | null;
+}
 
 export interface TypeBalance {
     entitlement: EntitlementType;
@@ -354,6 +421,7 @@ export interface TypeBalance {
     adjusted: number;
     /** Days carried over from the year before. */
     carryOver: number;
+    carryOverLots: CarryOverLot[];
     /** Carried-over days lost because they were not used by their expiry date (counted once that date is past). */
     expired: number;
     /** Carried-over days that will be lost on `on` unless more leave is booked before then (null when none). */
@@ -363,8 +431,8 @@ export interface TypeBalance {
     /** Allowance, opening balance, adjustments, carry-over and days in lieu; null when unlimited or without a policy. */
     total: number | null;
     /**
-     * Of the total, what has been earned by today: monthly accrual counts the months of the leave year begun so far;
-     * everything else is there from the start. Null when there is no total.
+     * Earned by the reference date. Includes dated credits when they take effect.
+     * Null when there is no tracked total.
      */
     accrued: number | null;
     /** Days taken (approved or planned, before today). */
@@ -428,7 +496,7 @@ const daysOf = (input: BalanceInput): LeaveDay[] => {
     return days;
 };
 
-const usedAndPlanned = (input: BalanceInput, entitlementId: string, year: number) => {
+const usedAndPlanned = (input: BalanceInput, entitlementId: string, year: number, asOf = input.today) => {
     const start = startFor(input, entitlementId);
     let used = 0;
     let planned = 0;
@@ -436,7 +504,7 @@ const usedAndPlanned = (input: BalanceInput, entitlementId: string, year: number
     daysOf(input).forEach(d => {
         if (d.entitlementId !== entitlementId || leaveYearOf(d.iso, start) !== year) return;
         if (d.pending) pending += d.days;
-        else if (d.used) used += d.days;
+        else if (d.serviceDate < asOf) used += d.days;
         else planned += d.days;
     });
     return { used, planned, pending };
@@ -449,8 +517,10 @@ const bookedThrough = (input: BalanceInput, entitlementId: string, year: number,
 };
 
 /** Manual adjustments for a type and leave year. */
-const adjustmentsFor = (user: User, entitlementId: string, year: number): number =>
-    (user.leaveAdjustments || []).reduce((n, a) => (a.entitlementId === entitlementId && a.year === year ? n + (Number(a.days) || 0) : n), 0);
+const adjustmentsFor = (user: User, entitlementId: string, year: number, through?: string): number =>
+    (user.leaveAdjustments || []).reduce((n, a) =>
+        a.entitlementId === entitlementId && a.year === year && (!through || !a.date || a.date <= through)
+            ? n + (Number(a.days) || 0) : n, 0);
 
 /**
  * The last day carried-over days can be used, from the policy they were carried from: `months` after the start of
@@ -478,51 +548,39 @@ export const carryOverExpiry = (carryOver: UserPolicy['carryOver'] | undefined, 
 };
 
 interface CarryIn {
-    /** Days carried in. */
     days: number;
-    /** Days that are lost at expiry, given what is booked now. */
-    lost: number;
-    /** The earliest expiry with days still at stake. */
-    expiresOn: string | null;
+    lots: CarryOverLot[];
 }
 
-/**
- * Days carried into a leave type for a year: each policy of the year before that has carry-over on gives what was
- * left of it, up to its limit, to its target type (itself unless another is chosen). Carried days are used first;
- * those not used by their expiry date are lost.
- */
+/** Carry-over retains each source policy's expiry and is allocated earliest expiry first. */
 const carryIn = (input: BalanceInput, entitlementId: string, year: number, depth: number): CarryIn => {
-    if (depth > 4) return { days: 0, lost: 0, expiresOn: null };
+    if (depth > 4) return { days: 0, lots: [] };
     const start = startFor(input, entitlementId);
-    const sources: { days: number; expiry: string | null }[] = [];
-    (input.user.policies || []).forEach(p => {
-        if (p.year !== year - 1 || !p.isActive || !p.carryOver?.enabled || p.isUnlimited) return;
-        if ((p.carryOver.targetEntitlementId || p.entitlementId) !== entitlementId) return;
+    const lots: CarryOverLot[] = [];
+    for (const p of input.user.policies || []) {
+        if (p.year !== year - 1 || !p.isActive || !p.carryOver?.enabled || p.isUnlimited) continue;
+        if ((p.carryOver.targetEntitlementId || p.entitlementId) !== entitlementId) continue;
         const left = leftAtYearEnd(input, p.entitlementId, year - 1, depth + 1);
         const days = Math.min(Math.max(0, left), Math.max(0, Number(p.carryOver.maxDays) || 0));
-        if (days > 0) sources.push({ days, expiry: carryOverExpiry(p.carryOver, year, start) });
-    });
-    // The soonest-expiring days are used first.
-    sources.sort((a, b) => (a.expiry ?? '9999').localeCompare(b.expiry ?? '9999'));
+        if (days > 0) lots.push({ sourceEntitlementId: p.entitlementId, days, used: 0, expiresOn: carryOverExpiry(p.carryOver, year, start) });
+    }
+    lots.sort((a, b) => (a.expiresOn ?? '9999').localeCompare(b.expiresOn ?? '9999') ||
+        a.sourceEntitlementId.localeCompare(b.sourceEntitlementId));
     let consumed = 0;
-    let lost = 0;
-    let expiresOn: string | null = null;
-    sources.forEach(src => {
-        if (!src.expiry) return;
-        const usable = Math.max(0, bookedThrough(input, entitlementId, year, src.expiry) - consumed);
-        const usedHere = Math.min(src.days, usable);
-        consumed += usedHere;
-        const gone = src.days - usedHere;
-        if (gone > 0) { lost += gone; expiresOn = expiresOn ?? src.expiry; }
-    });
-    return { days: sources.reduce((n, x) => n + x.days, 0), lost, expiresOn };
+    const throughYear = leaveYearRange(year, start).to;
+    for (const lot of lots) {
+        const usable = Math.max(0, bookedThrough(input, entitlementId, year, lot.expiresOn ?? throughYear) - consumed);
+        lot.used = Math.min(lot.days, usable);
+        consumed += lot.used;
+    }
+    return { days: lots.reduce((n, lot) => n + lot.days, 0), lots };
 };
 
 /** Days in lieu a leave year earns for the type that takes them. */
-const lieuFor = (input: BalanceInput, entitlementId: string, year: number): number => {
+const lieuFor = (input: BalanceInput, entitlementId: string, year: number, through?: string): number => {
     if (lieuTypeOf(input.entitlements)?.id !== entitlementId) return 0;
     const start = startFor(input, entitlementId);
-    return (input.ctx.lieuDates || []).filter(d => leaveYearOf(d, start) === year).length;
+    return (input.ctx.lieuDates || []).filter(d => leaveYearOf(d, start) === year && (!through || d <= through)).length;
 };
 
 /** The type days in lieu go to: a "Lieu" type if there is one, else the first annual type, else the first type. */
@@ -534,7 +592,8 @@ const leftAtYearEnd = (input: BalanceInput, entitlementId: string, year: number,
     const grant = policyDays(input.user, entitlementId, year);
     const carried = carryIn(input, entitlementId, year, depth);
     const { used, planned, pending } = usedAndPlanned(input, entitlementId, year);
-    return (grant.days ?? 0) + grant.opening + adjustmentsFor(input.user, entitlementId, year) + carried.days - carried.lost
+    const lost = carried.lots.reduce((sum, lot) => lot.expiresOn ? sum + lot.days - lot.used : sum, 0);
+    return (grant.days ?? 0) + grant.opening + adjustmentsFor(input.user, entitlementId, year) + carried.days - lost
         + lieuFor(input, entitlementId, year) - used - planned - pending;
 };
 
@@ -543,30 +602,72 @@ export const carryOverInto = (input: BalanceInput, entitlementId: string, year: 
     carryIn(input, entitlementId, year, depth).days;
 
 /** One row per leave type the member has a policy for or has leave on, in the workspace's order. */
-export const balancesFor = (input: BalanceInput, year: number): TypeBalance[] =>
+export const balancesFor = (input: BalanceInput, year: number, asOf = input.today): TypeBalance[] =>
     input.entitlements
         .map(entitlement => {
             const yearStart = yearStartOf(entitlement);
             const grant = policyDays(input.user, entitlement.id, year);
-            const { used, planned, pending } = usedAndPlanned(input, entitlement.id, year);
+            const { used, planned, pending } = usedAndPlanned(input, entitlement.id, year, asOf);
             const unlimited = grant.unlimited || Boolean(entitlement.isUnlimited && grant.days === null && used + planned + pending > 0);
             const carried = carryIn(input, entitlement.id, year, 0);
             const lieu = lieuFor(input, entitlement.id, year);
             const adjusted = adjustmentsFor(input.user, entitlement.id, year);
-            const past = carried.expiresOn !== null && carried.expiresOn < input.today;
-            const expired = past ? carried.lost : 0;
-            const expiring = !past && carried.lost > 0 && carried.expiresOn ? { days: carried.lost, on: carried.expiresOn } : null;
+            const expired = carried.lots.reduce((sum, lot) => lot.expiresOn && lot.expiresOn < asOf ? sum + lot.days - lot.used : sum, 0);
+            const nextExpiry = carried.lots.find(lot => lot.days > lot.used && lot.expiresOn && lot.expiresOn >= asOf)?.expiresOn;
+            const expiring = nextExpiry ? {
+                days: carried.lots.reduce((sum, lot) => lot.expiresOn === nextExpiry ? sum + lot.days - lot.used : sum, 0),
+                on: nextExpiry,
+            } : null;
             const hasGrant = grant.days !== null || grant.opening !== 0 || adjusted !== 0 || carried.days > 0 || lieu > 0;
             const total = unlimited || !hasGrant ? null : (grant.days ?? 0) + grant.opening + adjusted + carried.days + lieu;
-            const notYet = grant.monthly !== null ? grant.monthly * (12 - monthsBegun(year, yearStart, input.today)) : 0;
-            const accrued = total === null ? null : total - notYet;
+            const months = monthsBegun(year, yearStart, asOf);
+            const earnedGrant = grant.monthly !== null ? grant.monthly * months : grant.days ?? 0;
+            const accrued = total === null ? null : months === 0 ? 0
+                : earnedGrant + grant.opening + carried.days + adjustmentsFor(input.user, entitlement.id, year, asOf) + lieuFor(input, entitlement.id, year, asOf);
             const remaining = total === null ? null : total - expired - used - planned - pending;
             return {
-                entitlement, year, yearStart, allowance: grant.days, opening: grant.opening, adjusted, carryOver: carried.days, expired, expiring, lieu,
+                entitlement, year, yearStart, allowance: grant.days, opening: grant.opening, adjusted, carryOver: carried.days, carryOverLots: carried.lots, expired, expiring, lieu,
                 total, accrued, used, planned, pending, remaining, unlimited,
             } satisfies TypeBalance;
         })
         .filter(b => b.allowance !== null || b.unlimited || b.opening !== 0 || b.adjusted !== 0 || b.carryOver > 0 || b.lieu > 0 || b.used + b.planned + b.pending > 0);
+
+type LeaveNeed = { date: string; days: number };
+
+/** How many additional leave days are missing for the best eligible type, or null when the allowance is unknown. */
+export function travelLeaveAssessment(input: BalanceInput, reserve = 0) {
+    const cache = new Map<string, ReturnType<typeof balancesFor>>();
+    return (days: LeaveNeed[]): number | null => {
+        if (!days.length) return 0;
+        const eligible = input.entitlements.filter(type => type.category !== 'Sick' && type.category !== 'Unpaid');
+        let best: number | null = null;
+        for (const type of eligible) {
+            const shortByYear = new Map<number, number>();
+            let known = true;
+            const used = new Map<number, number>();
+            for (const { date, days: cost } of days) {
+                const year = leaveYearOf(date, yearStartOf(type));
+                const needed = (used.get(year) ?? 0) + cost;
+                used.set(year, needed);
+                const key = `${date}:${year}`;
+                const balances = cache.get(key) ?? balancesFor(input, year, date);
+                cache.set(key, balances);
+                const balance = balances.find(row => row.entitlement.id === type.id);
+                if (balance?.unlimited) continue;
+                if (balance?.remaining == null || balance.total == null || balance.accrued == null) {
+                    known = false;
+                    break;
+                }
+                const available = balance.remaining - (balance.total - balance.accrued) - Math.max(0, reserve);
+                shortByYear.set(year, Math.max(shortByYear.get(year) ?? 0, needed - available));
+            }
+            const shortfall = [...shortByYear.values()].reduce((sum, days) => sum + days, 0);
+            if (known) best = best === null ? shortfall : Math.min(best, shortfall);
+            if (best === 0) return 0;
+        }
+        return best;
+    };
+}
 
 export interface LeaveSummary {
     year: number;
@@ -621,7 +722,7 @@ export interface CalendarItem {
     pending?: boolean;
     /**
      * Leave linked to a trip that is on the calendar and falls within the trip's dates: the trip's bar already shows it
-     * (marked as leave booked), so the grids and lists leave it out. The day's detail still lists it.
+     * The day panel nests its leave details within the related trip when both appear together.
      */
     folded?: boolean;
     /** The leave type's colour, when the calendar colours leave by type (an entry's first type). */
@@ -727,7 +828,7 @@ export const buildItems = (
     });
     if (layers.holiday) holidays.forEach(h => {
         if (q && !h.name.toLowerCase().includes(q)) return;
-        items.push({ key: `holiday:${h.configId}:${h.id}`, kind: 'holiday', id: h.id, title: h.name, start: h.observed, end: h.observed, state: h.observed < today ? 'past' : 'planned', leave: false, muted: !h.counted, holiday: h });
+        items.push({ key: `holiday:${h.configId}:${h.id}:${h.observed}:${h.counted}:${Boolean(h.inLieu)}`, kind: 'holiday', id: h.id, title: h.name, start: h.observed, end: h.observed, state: h.observed < today ? 'past' : 'planned', leave: false, muted: !h.counted, holiday: h });
     });
     if (layers.event) events.forEach(e => {
         if (!e.date || (q && !e.name.toLowerCase().includes(q))) return;
@@ -742,8 +843,6 @@ const KIND_ORDER = { trip: 0, leave: 1, holiday: 2, event: 3 } as const;
 export const compareItems = (a: CalendarItem, b: CalendarItem): number =>
     KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.start.localeCompare(b.start) || b.end.localeCompare(a.end) || a.title.localeCompare(b.title);
 
-/** What the grids and lists draw: every item but leave folded into its trip's bar. */
-export const gridItems = (items: CalendarItem[]): CalendarItem[] => items.filter(i => !i.folded);
 
 export const itemsOn = (items: CalendarItem[], iso: string): CalendarItem[] =>
     items.filter(i => i.start <= iso && i.end >= iso).sort(compareItems);

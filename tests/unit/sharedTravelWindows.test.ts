@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EntitlementType, LeaveEntry, SavedConfig, Trip, User } from '../../types';
-import { sharedTravelWindows } from '../../utils/sharedTravelWindows';
+import { findTravelWindows, sharedTravelWindows } from '../../utils/sharedTravelWindows';
 
 const friday = '2027-03-05';
 const saturday = '2027-03-06';
@@ -67,4 +67,24 @@ describe('shared travel windows', () => {
         const result = sharedTravelWindows(base);
         expect(result.nearMiss?.travelers[1]?.blocker?.kind).toBe('unknown');
     });
+});
+
+it('searches an explicit range for exact shared windows and preserves reserve', () => {
+    const input = { ...base, members: [{ ...alice, holidayCalendars: [] }], leave: [half] };
+    const search = { from: friday, to: saturday, minDays: 2, maxDays: 2, maxLeavePerTraveler: 1 };
+    const { windows } = findTravelWindows(input, search);
+    expect(windows[0].travelers[0].additionalLeave).toEqual([{ date: friday, days: 0.5, portion: 'pm' }]);
+    expect(findTravelWindows(input, { ...search, reserveByMember: { alice: 1 } }).windows).toEqual([]);
+    expect(findTravelWindows(input, { ...search, avoid: [{ start: saturday, end: saturday }] }).windows).toEqual([]);
+});
+
+it('shows missing holiday coverage and requests only as conditional windows', () => {
+    const request = { ...half, state: 'requested' } as const;
+    const search = { from: friday, to: saturday, minDays: 2, maxDays: 2, maxLeavePerTraveler: 1 };
+    const input = { ...base, members: [{ ...alice, holidayCalendars: ['BE'] }], leave: [request] };
+    expect(findTravelWindows(input, search).windows).toEqual([]);
+    expect(findTravelWindows(input, { ...search, allowConditional: true }).windows[0].travelers[0].conditional).toBe('holiday-coverage');
+    expect(findTravelWindows({ ...input, members: [{ ...alice, holidayCalendars: [] }] }, {
+        ...search, allowConditional: true,
+    }).windows[0].travelers[0].conditional).toBe('approval');
 });

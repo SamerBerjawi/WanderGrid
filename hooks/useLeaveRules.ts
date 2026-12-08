@@ -3,7 +3,7 @@ import type { CustomEvent, SavedConfig, User } from '../types';
 import { dataService } from '../services/mockDb';
 import { followedKeys } from '../utils/holidayCalendar';
 import { affectsCollections } from './useWanderSync';
-import { configsFor, holidayDays, leaveContext, memberWorkingDays, workingDaysOf, type HolidayDay, type LeaveContext } from '../utils/calendarModel';
+import { leaveContext, memberHolidays, memberWorkingDays, workingDaysOf, type HolidayDay, type LeaveContext } from '../utils/calendarModel';
 
 /**
  * The rules that decide what a day of leave costs, for any page that counts leave: the saved holiday calendars
@@ -49,9 +49,9 @@ export const useLeaveRules = (): LeaveRules => {
         const weekOf = (u: User | undefined) => memberWorkingDays(u, workingDays);
         const holidaysOf = (u: User) => {
             const week = weekOf(u);
-            const key = `${u.id}|${u.holidayWeekendRule || ''}|${followedKeys(u).join(',')}|${week.join('')}`;
+            const key = `${u.id}|${u.holidayWeekendRule || ''}|${u.holidayCalendars !== undefined}|${followedKeys(u).join(',')}|${week.join('')}`;
             let h = holidays.get(key);
-            if (!h) { h = holidayDays(configsFor(configs, [u]), u.holidayWeekendRule, week); holidays.set(key, h); }
+            if (!h) { h = memberHolidays(u, configs, workingDays); holidays.set(key, h); }
             return h;
         };
         return { configs, events, workingDays, ready, holidaysOf, workingDaysOf: weekOf, contextFor: u => leaveContext(weekOf(u), holidaysOf(u), events) };

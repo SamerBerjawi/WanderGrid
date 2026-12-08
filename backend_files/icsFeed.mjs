@@ -10,6 +10,8 @@
  * updates the same calendar event.
  */
 
+import { resolveHolidayDays } from './holidaySchedule.mjs';
+
 /* ------------------------------------------------------------------ options (feed query parameters) */
 
 export const DEFAULT_FEED_OPTIONS = Object.freeze({
@@ -467,17 +469,17 @@ export function tripEvents(trip, options, ctx) {
 }
 
 function holidayEvents(holidayCalendars, ctx) {
-    const events = [];
-    for (const cfg of holidayCalendars || []) {
-        for (const h of Array.isArray(cfg.holidays) ? cfg.holidays : []) {
-            if (!validDay(h.date) || !h.name) continue;
-            events.push(vevent(`holiday-${cfg.id}-${h.id || ymd(h.date)}`, { stamp: ctx.now, lastModified: null, sequence: 0 }, {
-                summary: `🏳 ${h.name}`, start: { date: h.date }, end: { date: h.date },
-                description: [cfg.countryName ? `${cfg.countryName} ${cfg.year || ''}`.trim() : ''].filter(Boolean).join('\n'),
-            }));
-        }
-    }
-    return events;
+    const days = resolveHolidayDays(holidayCalendars, ctx.holidayWeekendRule, ctx.holidayWorkingDays || [1, 2, 3, 4, 5]);
+    return days.map(day => vevent(`holiday-${day.configId}-${day.id || ymd(day.date)}`, { stamp: ctx.now, lastModified: null, sequence: 0 }, {
+        summary: `🏳 ${day.name}`,
+        start: { date: day.observed },
+        end: { date: day.observed },
+        description: [
+            day.countryName ? `${day.countryName} ${day.calendarYear || ''}`.trim() : '',
+            !day.counted ? 'Informational holiday' : day.inLieu ? 'Day in lieu' : '',
+            day.observed !== day.date ? `Original date: ${day.date}` : '',
+        ].filter(Boolean).join('\n'),
+    }));
 }
 
 /* ------------------------------------------------------------------ the calendar */
