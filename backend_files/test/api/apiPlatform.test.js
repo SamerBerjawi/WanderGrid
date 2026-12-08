@@ -234,6 +234,8 @@ test('the OpenAPI document lists exactly the token routes, and real responses ma
     await check('GET', '/places/near', `/places/near?lat=100&lon=20`, undefined, 400);
     await check('GET', '/places/{id}', `/places/${place.id}`, undefined, 200);
     await check('GET', '/places/{id}', '/places/no-such-place', undefined, 404);
+    await check('GET', '/discover', '/discover?lat=10&lon=20&r=500', undefined, 200);
+    await check('GET', '/discover', '/discover?lat=10&lon=200', undefined, 400);
     await check('POST', '/places/match', '/places/match', { name: 'Made-up tower', lat: 10, lon: 20 }, 200);
     await check('PUT', '/places/{id}', `/places/${place.id}`, { ...place, name: 'Made-up tower (old)' }, 200);
     const saved = await check('POST', '/saved-places', '/saved-places', { id: 'saved-aaaaaaaa-0001', placeId: place.id, note: 'Nice' }, 201);

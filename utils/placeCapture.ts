@@ -58,7 +58,7 @@ export interface CaptureRow {
 /** What to do with a row: link to a saved place (its id), save as `new`, or null to skip. */
 export type CaptureChoice = string | null;
 
-const CAPTURE_KIND: Record<CaptureItem['kind'], CaptureKind> = { link: 'link', coordinates: 'coordinates', pluscode: 'pluscode', name: 'name', csv: 'csv', kml: 'kml' };
+const CAPTURE_KIND: Record<CaptureItem['kind'], CaptureKind> = { link: 'link', coordinates: 'coordinates', pluscode: 'pluscode', name: 'name', csv: 'csv', kml: 'kml', discovery: 'discovery' };
 const asCategory = (c?: string): PlaceCategory | undefined => (c && (PLACE_CATEGORIES as readonly string[]).includes(c) ? c as PlaceCategory : undefined);
 const hasPos = (r: { lat?: number; lon?: number }) => typeof r.lat === 'number' && typeof r.lon === 'number';
 

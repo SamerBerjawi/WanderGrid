@@ -60,6 +60,30 @@ const SCHEMAS = {
             },
         },
     },
+    Discovery: {
+        type: 'object', required: ['center', 'radiusM', 'results', 'sources'],
+        properties: {
+            center: { type: 'object', required: ['lat', 'lon'], properties: { lat: { type: 'number' }, lon: { type: 'number' } } },
+            radiusM: { type: 'number' }, liveRadiusM: { type: 'number' },
+            results: {
+                type: 'array',
+                items: {
+                    type: 'object', required: ['key', 'name', 'lat', 'lon', 'distanceM', 'sources', 'why', 'refs'],
+                    properties: {
+                        key: { type: 'string' }, name: { type: 'string' }, lat: { type: 'number' }, lon: { type: 'number' },
+                        category: { type: ['string', 'null'] }, tier: { type: ['string', 'null'], enum: ['iconic', 'highlight', 'hidden-gem', 'standard', null] },
+                        distanceM: { type: 'number' }, placeId: { type: ['string', 'null'] }, saved: { type: 'boolean' },
+                        sources: { type: 'array', items: { type: 'object', required: ['source', 'sourceId'], properties: { source: { type: 'string' }, sourceId: { type: 'string' }, url: { type: ['string', 'null'] } } } },
+                        why: { type: 'array', items: { type: 'string' } }, facts: { type: 'object' },
+                    },
+                },
+            },
+            sources: {
+                type: 'array',
+                items: { type: 'object', required: ['id', 'status'], properties: { id: { type: 'string' }, status: { type: 'string', enum: ['ok', 'skipped', 'quota', 'timeout', 'error'] }, count: { type: 'integer' }, credit: { type: ['string', 'null'] } } },
+            },
+        },
+    },
     SavedPlace: record("The member's own note on a place (owner-only).", ['id', 'placeId'], {
         placeId: { type: 'string' }, note: { type: 'string' }, tags: { type: 'array', items: { type: 'string' } }, rating: { type: 'number' },
     }),
@@ -87,6 +111,16 @@ const ROUTES = {
     },
     'GET /api/places/:id': { summary: 'One place', tag: 'Places', response: ref('Place') },
     'POST /api/places/match': { summary: 'Which stored places could this be? Changes nothing', tag: 'Places', body: { type: 'object' }, response: ref('PlaceMatches') },
+    'GET /api/discover': {
+        summary: 'Places worth seeing around a point, from your library and installed packs; OpenStreetMap and Wikipedia with live=', tag: 'Places', response: ref('Discovery'),
+        params: [
+            { ...query('lat', { type: 'number' }), required: true }, { ...query('lon', { type: 'number' }), required: true },
+            query('r', { type: 'number', minimum: 50, maximum: 50000 }, 'Metres, default 1000 (live sources use at most 5000)'),
+            query('cats', { type: 'string' }, 'Comma-separated: sight, museum, nature, venue'),
+            query('live', { type: 'string' }, 'Comma-separated live sources: osm, wikipedia (each has a daily quota)'),
+            query('lang', { type: 'string' }, 'Wikipedia language and preferred OSM name language, default en'),
+        ],
+    },
     'POST /api/places': { summary: 'Add a place to the library', tag: 'Places', body: ref('Place'), status: 201, response: ref('Place') },
     'PUT /api/places/:id': { summary: 'Edit a place (send the version you read)', tag: 'Places', body: ref('Place'), response: ref('Place'), conflict: true },
     'GET /api/saved-places': { summary: 'Your saved places', tag: 'Places', response: list('SavedPlace') },
