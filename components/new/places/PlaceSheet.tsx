@@ -6,7 +6,7 @@ import type { PlacesData } from '../../../hooks/usePlaces';
 import { errorMessage, toast } from '../../../services/toast';
 import { RpChip, RpSection, RpSheet } from '../ui';
 import { RP_FIELD, RpField } from '../fields';
-import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, CalendarCheck, MapPin, PencilSimple, Plus, Star, Suitcase } from '../../ui/hugeicons';
+import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, CalendarCheck, Funnel, List, MapPin, PencilSimple, Plus, Star, Suitcase } from '../../ui/hugeicons';
 import type { VisitRecord } from '../../../backend_files/places/visitCore.mjs';
 import { formatDate } from '../../../utils/formatters';
 import { VisitSheet } from './VisitSheet';
@@ -162,6 +162,23 @@ export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => vo
                             })}
                         </ul>
                     ) : !prompts.length && !planned.length ? <p className="py-2 text-sm text-rp-muted">No visits yet. Add one, or link this place from a trip.</p> : null}
+                </RpSection>
+
+                <RpSection title="My collections" icon={List}>
+                    {data.collections.length ? (
+                        <>
+                            <div role="group" aria-label="In my lists" className="flex flex-wrap gap-2 py-2">
+                                {data.collections.filter(c => c.kind === 'manual').map(c => {
+                                    const inside = (c.placeIds || []).some(id => data.resolveId(id) === place.id);
+                                    return <RpChip key={c.id} selected={inside} onClick={() => void run(() => data.togglePlaceIn(c, place.id, !inside), "Couldn't change the list.")}>{c.name}</RpChip>;
+                                })}
+                            </div>
+                            {(() => {
+                                const smart = data.collections.filter(c => c.kind === 'smart' && data.membersOf(c).some(p => p.id === place.id));
+                                return smart.length ? <p className="flex items-center gap-1.5 pb-2 text-xs text-rp-muted"><Funnel size={14} aria-hidden /> Also in {smart.map(c => c.name).join(', ')} (smart)</p> : null;
+                            })()}
+                        </>
+                    ) : <p className="py-2 text-sm text-rp-muted">Make a collection from the Collections view of the Places tab.</p>}
                 </RpSection>
 
                 <RpSection title={uses.length ? `Used in ${uses.length} ${uses.length === 1 ? 'trip item' : 'trip items'}` : 'Not used in a trip yet'} icon={Suitcase}>
