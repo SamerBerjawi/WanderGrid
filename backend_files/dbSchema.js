@@ -146,6 +146,82 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Flights 2.0 (Phase 3): durable canonical flight monitoring, event history, quota accounting & enrichment jobs.
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS flight_monitors (
+                instance_id TEXT PRIMARY KEY CHECK (instance_id <> ''),
+                flight_number TEXT NOT NULL,
+                departure_date TEXT NOT NULL,
+                origin TEXT,
+                destination TEXT,
+                status TEXT NOT NULL DEFAULT 'active',
+                priority INTEGER NOT NULL DEFAULT 50,
+                next_check_at TEXT,
+                last_checked_at TEXT,
+                last_success_at TEXT,
+                lease_until TEXT,
+                lease_owner TEXT,
+                attempt_count INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                last_provider TEXT,
+                last_snapshot JSONB,
+                event_fingerprint TEXT,
+                subscriber_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
+                paused BOOLEAN NOT NULL DEFAULT FALSE,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+              );
+          `);
+
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS flight_events (
+                id TEXT PRIMARY KEY CHECK (id <> ''),
+                instance_id TEXT NOT NULL,
+                flight_id TEXT,
+                trip_id TEXT,
+                user_id TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                severity TEXT NOT NULL,
+                title TEXT NOT NULL,
+                detail TEXT,
+                old_value JSONB,
+                new_value JSONB,
+                source TEXT,
+                occurrence_key TEXT NOT NULL,
+                read_at TEXT,
+                dismissed_at TEXT,
+                resolved_at TEXT,
+                created_at TEXT NOT NULL
+              );
+          `);
+
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS aviation_provider_usage (
+                provider_id TEXT NOT NULL CHECK (provider_id <> ''),
+                period_type TEXT NOT NULL CHECK (period_type IN ('day', 'month')),
+                period_key TEXT NOT NULL CHECK (period_key <> ''),
+                calls INTEGER NOT NULL DEFAULT 0,
+                cost_units INTEGER NOT NULL DEFAULT 0,
+                errors INTEGER NOT NULL DEFAULT 0,
+                last_called_at TEXT,
+                PRIMARY KEY (provider_id, period_type, period_key)
+              );
+          `);
+
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS aviation_enrichment_jobs (
+                id TEXT PRIMARY KEY CHECK (id <> ''),
+                status TEXT NOT NULL,
+                dry_run BOOLEAN NOT NULL DEFAULT FALSE,
+                config JSONB NOT NULL DEFAULT '{}'::jsonb,
+                progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+                results JSONB NOT NULL DEFAULT '{}'::jsonb,
+                created_by TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+              );
+          `);
+
           // Whole-document GIN indexes were never used by any query but were rewritten on every save, and the
           // dataset tables had duplicate iata indexes; drop them on existing databases (PERF-012).
           console.log('Creating database indexes on core tables...');
@@ -183,6 +259,11 @@ module.exports = function createInitDb({ pool, onReady }) {
 
           // Route Cache Indexes
           await client.query("CREATE INDEX IF NOT EXISTS idx_cached_routes_route_key ON cached_routes (route_key)");
+
+          // Flights 2.0 Monitor & Event Indexes
+          await client.query("CREATE INDEX IF NOT EXISTS idx_flight_monitors_next_check ON flight_monitors (status, paused, next_check_at)");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_flight_events_user_created ON flight_events (user_id, created_at)");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_flight_events_instance ON flight_events (instance_id, occurrence_key)");
           
           console.log('Database schema initialized successfully!');
 

@@ -24,6 +24,7 @@ export interface FlightCandidate {
     /** `schedule`: has times. `route-only`: the airports the number flies, no times. */
     confidence: 'schedule' | 'route-only';
     flightIata: string;
+    flightInstanceId?: string;
     airline: { name: string; iata: string; icao: string };
     status: LookupState;
     statusText: string;
@@ -73,27 +74,53 @@ export const looksLikeFlightNumber = (text: string): boolean => /^([A-Za-z][A-Za
 const hhmm = (local: string | null) => (local ? local.slice(11, 16) : '');
 const ymd = (local: string | null) => (local ? local.slice(0, 10) : '');
 
-/** The leg's form fields from a candidate: airports, times, airline, gates, aircraft and length. */
-export const candidateToLeg = (c: FlightCandidate): Partial<Transport> => ({
-    mode: 'Flight',
-    liveDataSource: c.source === 'aerodatabox' ? 'aerodatabox' : undefined,
-    origin: c.departure.iata,
-    destination: c.arrival.iata,
-    ...(c.airline.name ? { provider: c.airline.name } : {}),
-    ...(c.airline.iata ? { providerCode: c.airline.iata } : {}),
-    ...(c.departure.scheduledLocal ? { departureDate: ymd(c.departure.scheduledLocal), departureTime: hhmm(c.departure.scheduledLocal) } : {}),
-    ...(c.arrival.scheduledLocal ? { arrivalDate: ymd(c.arrival.scheduledLocal), arrivalTime: hhmm(c.arrival.scheduledLocal) } : {}),
-    ...(c.departure.actualLocal ? { actualDepartureTime: hhmm(c.departure.actualLocal) } : {}),
-    ...(c.arrival.actualLocal ? { actualArrivalTime: hhmm(c.arrival.actualLocal) } : {}),
-    ...(c.departure.terminal ? { departureTerminal: c.departure.terminal } : {}),
-    ...(c.departure.gate ? { departureGate: c.departure.gate } : {}),
-    ...(c.arrival.terminal ? { arrivalTerminal: c.arrival.terminal } : {}),
-    ...(c.arrival.gate ? { arrivalGate: c.arrival.gate } : {}),
-    ...(c.aircraft.model ? { vehicleModel: c.aircraft.model } : {}),
-    ...(c.aircraft.registration ? { tailNumber: c.aircraft.registration } : {}),
-    ...(c.durationMinutes ? { duration: c.durationMinutes } : {}),
-    ...(c.status === 'cancelled' ? { customFields: [{ key: 'canceled', value: 'TRUE' }] } : {}),
-});
+/** The leg's form fields from a candidate: airports, times, airline, gates, aircraft and length (strictly separating estimated vs actual). */
+export const candidateToLeg = (c: FlightCandidate): Partial<Transport> => {
+    const opStatus = c.status === 'active'
+        ? 'en_route'
+        : c.status === 'landed'
+            ? 'landed'
+            : c.status === 'cancelled'
+                ? 'cancelled'
+                : c.status === 'diverted'
+                    ? 'diverted'
+                    : c.status === 'scheduled'
+                        ? ((c.departure.delay || c.arrival.delay || 0) >= 15 ? 'delayed' : 'scheduled')
+                        : undefined;
+    return {
+        mode: 'Flight',
+        liveDataSource: c.source,
+        ...(c.flightInstanceId ? { flightInstanceId: c.flightInstanceId } : {}),
+        origin: c.departure.iata,
+        destination: c.arrival.iata,
+        ...(c.airline.name ? { provider: c.airline.name } : {}),
+        ...(c.airline.iata ? { providerCode: c.airline.iata } : {}),
+        ...(c.departure.timezone ? { departureTimezone: c.departure.timezone } : {}),
+        ...(c.arrival.timezone ? { arrivalTimezone: c.arrival.timezone } : {}),
+        ...(c.departure.scheduledLocal ? { departureDate: ymd(c.departure.scheduledLocal), departureTime: hhmm(c.departure.scheduledLocal) } : {}),
+        ...(c.arrival.scheduledLocal ? { arrivalDate: ymd(c.arrival.scheduledLocal), arrivalTime: hhmm(c.arrival.scheduledLocal) } : {}),
+        ...(c.departure.scheduledUtc ? { scheduledDepartureUtc: c.departure.scheduledUtc } : {}),
+        ...(c.arrival.scheduledUtc ? { scheduledArrivalUtc: c.arrival.scheduledUtc } : {}),
+        ...(c.departure.estimatedLocal ? { estimatedDepartureDate: ymd(c.departure.estimatedLocal), estimatedDepartureTime: hhmm(c.departure.estimatedLocal) } : {}),
+        ...(c.departure.estimatedUtc ? { estimatedDepartureUtc: c.departure.estimatedUtc } : {}),
+        ...(c.arrival.estimatedLocal ? { estimatedArrivalDate: ymd(c.arrival.estimatedLocal), estimatedArrivalTime: hhmm(c.arrival.estimatedLocal) } : {}),
+        ...(c.arrival.estimatedUtc ? { estimatedArrivalUtc: c.arrival.estimatedUtc } : {}),
+        ...(c.departure.actualLocal ? { actualDepartureDate: ymd(c.departure.actualLocal), actualDepartureTime: hhmm(c.departure.actualLocal) } : {}),
+        ...(c.departure.actualUtc ? { actualDepartureUtc: c.departure.actualUtc } : {}),
+        ...(c.arrival.actualLocal ? { actualArrivalDate: ymd(c.arrival.actualLocal), actualArrivalTime: hhmm(c.arrival.actualLocal) } : {}),
+        ...(c.arrival.actualUtc ? { actualArrivalUtc: c.arrival.actualUtc } : {}),
+        ...(c.departure.terminal ? { departureTerminal: c.departure.terminal } : {}),
+        ...(c.departure.gate ? { departureGate: c.departure.gate } : {}),
+        ...(c.arrival.terminal ? { arrivalTerminal: c.arrival.terminal } : {}),
+        ...(c.arrival.gate ? { arrivalGate: c.arrival.gate } : {}),
+        ...(c.arrival.baggage ? { arrivalBaggage: c.arrival.baggage } : {}),
+        ...(c.aircraft.model ? { vehicleModel: c.aircraft.model } : {}),
+        ...(c.aircraft.registration ? { tailNumber: c.aircraft.registration } : {}),
+        ...(c.durationMinutes ? { duration: c.durationMinutes } : {}),
+        ...(opStatus ? { operationalStatus: opStatus } : {}),
+        ...(c.status === 'cancelled' ? { customFields: [{ key: 'canceled', value: 'TRUE' }] } : {}),
+    };
+};
 
 /** The candidate as the older status shape the Live panel reads. */
 export const candidateToStatus = (c: FlightCandidate): FlightStatusResponse => {

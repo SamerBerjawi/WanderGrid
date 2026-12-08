@@ -65,6 +65,13 @@ const legKm = (t: Trip['transports'] extends (infer T)[] | undefined ? T : never
     return calculateDistance(originLat, originLng, destLat, destLng);
 };
 
+const isInactiveTransport = (t: any): boolean =>
+    t?.bookingStatus === 'cancelled' ||
+    t?.bookingStatus === 'refunded' ||
+    t?.bookingStatus === 'missed' ||
+    t?.bookingStatus === 'planned' ||
+    t?.operationalStatus === 'cancelled';
+
 /**
  * Every leg that has happened by `today`: those on trips (not cancelled, hidden bundles included) and
  * flights that belong to no trip, with a flight that appears twice counted once.
@@ -73,6 +80,7 @@ export const legsOf = (trips: Trip[], flights: any[], today: string): Leg[] => {
     const legs: Leg[] = [];
     const seen = new Set<string>();
     const push = (t: any, trip: Trip | undefined, i: number) => {
+        if (isInactiveTransport(t)) return;
         const date = (t.departureDate || trip?.startDate || '').slice(0, 10);
         if (!date || date > today || !t.origin || !t.destination) return;
         const dedupe = `${t.id || ''}|${t.origin}|${t.destination}|${date}|${t.identifier || ''}`;
@@ -273,15 +281,65 @@ export const recentTrips = (trips: Trip[], today: string): Trip[] =>
         .filter(t => t.startDate <= today && (t.endDate || t.startDate) < today)
         .sort((a, b) => (b.endDate || b.startDate).localeCompare(a.endDate || a.startDate));
 
-/** The first flight on a trip under way, flying today. */
-export const flightToday = (trips: Trip[], today: string) => {
-    const active = realTrips(trips).find(t => t.startDate <= today && (t.endDate || t.startDate) >= today);
-    const flight = (active?.transports || [])
-        .filter(t => isFlightLeg(t) && t.departureDate === today)
-        .sort((a, b) => (a.departureTime || '00:00').localeCompare(b.departureTime || '00:00'))[0];
-    if (!flight) return null;
+/** The first active flight flying today (from an ongoing trip or independent log). */
+export const flightToday = (trips: Trip[], today: string, flights: any[] = []) => {
+    const candidates: Array<{ t: any; tripId: string }> = [];
+    realTrips(trips)
+        .filter(t => t.startDate <= today && (t.endDate || t.startDate) >= today)
+        .forEach(trip => {
+            (trip.transports || []).forEach(tr => candidates.push({ t: tr, tripId: trip.id }));
+        });
+    (flights || []).forEach(f => {
+        const ownerTrip = f.tripId && f.tripId !== 'unassigned' ? trips.find(tr => tr.id === f.tripId) : undefined;
+        if (ownerTrip && ownerTrip.status === 'Cancelled') return;
+        candidates.push({ t: { ...f, mode: f.mode || 'Flight' }, tripId: ownerTrip?.id || f.tripId || 'unassigned' });
+    });
+
+    const picked = candidates
+        .filter(({ t }) => isFlightLeg(t) && !isInactiveTransport(t) && t.departureDate === today)
+        .sort((a, b) => (a.t.departureTime || '00:00').localeCompare(b.t.departureTime || '00:00'))[0];
+    if (!picked) return null;
+    const { t: flight, tripId } = picked;
     const code = flight.providerCode && flight.identifier ? `${flight.providerCode}${flight.identifier}` : flight.identifier;
-    return { code: code || 'Flight', origin: flight.origin, destination: flight.destination, time: flight.departureTime, tripId: active!.id };
+    return {
+        code: code || 'Flight',
+        provider: flight.provider as string | undefined,
+        logoUrl: flight.logoUrl as string | undefined,
+        origin: flight.origin,
+        destination: flight.destination,
+        time: flight.departureTime,
+        tripId,
+        flightId: flight.id as string | undefined,
+        liveStatus: flight.operationalStatus as string | undefined,
+        delayMinutes: typeof flight.delayMinutes === 'number' ? flight.delayMinutes : undefined,
+        departureGate: flight.departureGate as string | undefined,
+        departureTerminal: flight.departureTerminal as string | undefined,
+    };
+};
+
+/** Count today or upcoming flights currently disrupted (delayed, diverted, cancelled, missed). */
+export const activeDisruptedFlightsCount = (trips: Trip[], flights: any[], today: string): number => {
+    const seen = new Set<string>();
+    let count = 0;
+    const inspect = (f: any) => {
+        if (!isFlightLeg(f)) return;
+        const date = (f.departureDate || '').slice(0, 10);
+        if (date && date < today) return;
+        const key = f.id || `${f.origin}|${f.destination}|${date}|${f.identifier || ''}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const disrupted =
+            f.operationalStatus === 'delayed' ||
+            f.operationalStatus === 'cancelled' ||
+            f.operationalStatus === 'diverted' ||
+            (typeof f.delayMinutes === 'number' && f.delayMinutes >= 15) ||
+            f.bookingStatus === 'cancelled' ||
+            f.bookingStatus === 'missed';
+        if (disrupted) count += 1;
+    };
+    realTrips(trips).forEach(t => (t.transports || []).forEach(inspect));
+    (flights || []).forEach(inspect);
+    return count;
 };
 
 export const tripsPlace = (trip: Trip, max = 2): string => {

@@ -87,6 +87,15 @@ const utc = (s) => (s ? new Date(s).toISOString() : null);
 const minutesBetween = (a, b) => (a && b ? Math.round((Date.parse(b) - Date.parse(a)) / 60000) : null);
 const toKnots = (mph) => Math.round(mph * 0.868976);
 
+function instanceIdFor(flightIata, dep, arr) {
+    const num = String(flightIata || '').replace(/[\s-]+/g, '').toUpperCase();
+    const org = String(dep?.iata || '').trim().toUpperCase();
+    const dst = String(arr?.iata || '').trim().toUpperCase();
+    const date = dep?.scheduledLocal ? dep.scheduledLocal.slice(0, 10) : '';
+    const hhmm = dep?.scheduledLocal ? dep.scheduledLocal.slice(11, 16).replace(':', '') : '';
+    return [num, org, dst, date, hhmm].filter(Boolean).join('|');
+}
+
 function emptyEnd() {
     return { iata: '', icao: '', name: '', city: '', country: '', timezone: '', terminal: '', gate: '', baggage: '', scheduledLocal: null, scheduledUtc: null, estimatedLocal: null, estimatedUtc: null, actualLocal: null, actualUtc: null, delay: 0 };
 }
@@ -130,11 +139,15 @@ function normalizeFlightStats(payload, fallback = {}) {
     else if (note.landed || sch.isLanded) status = 'landed';
     else if (note.hasDepartedRunway || note.hasDepartedGate) status = status === 'diverted' ? status : 'active';
 
+    const flightIata = `${d.resultHeader?.carrier?.fs || fallback.carrier || ''}${d.resultHeader?.flightNumber || fallback.number || ''}`;
     return {
         source: 'flightstats',
         sourceLabel: 'FlightStats',
         confidence: 'schedule',
-        flightIata: `${d.resultHeader?.carrier?.fs || fallback.carrier || ''}${d.resultHeader?.flightNumber || fallback.number || ''}`,
+        restricted: true,
+        restrictions: { allowClaimsUse: false, allowExport: false },
+        flightIata,
+        flightInstanceId: instanceIdFor(flightIata, dep, arr),
         airline: { name: d.resultHeader?.carrier?.name || d.ticketHeader?.carrier?.name || '', iata: d.resultHeader?.carrier?.fs || fallback.carrier || '', icao: '' },
         status,
         statusText: d.status?.statusDescription || d.status?.status || '',
@@ -203,11 +216,13 @@ function normalizeAeroDataBox(item, parsed) {
     };
     const dep = side(item.departure);
     const arr = side(item.arrival);
+    const flightIata = String(item.number || parsed.iata).replace(/\s/g, '');
     return {
         source: 'aerodatabox',
         sourceLabel: 'AeroDataBox',
         confidence: 'schedule',
-        flightIata: String(item.number || parsed.iata).replace(/\s/g, ''),
+        flightIata,
+        flightInstanceId: instanceIdFor(flightIata, dep, arr),
         airline: { name: item.airline?.name || '', iata: item.airline?.iata || parsed.carrier, icao: item.airline?.icao || '' },
         status: ADB_STATUS[item.status] || 'unknown',
         statusText: item.status || '',
@@ -267,11 +282,13 @@ function normalizeAviationStack(item, parsed, date) {
     const dep = side(item.departure);
     const arr = side(item.arrival);
     const mins = dep.scheduledLocal && arr.scheduledLocal ? Math.round((Date.parse(`${arr.scheduledLocal}:00Z`) - Date.parse(`${dep.scheduledLocal}:00Z`)) / 60000) : null;
+    const avsFlightIata = item.flight?.iata || parsed.iata;
     return {
         source: 'aviationstack',
         sourceLabel: 'AviationStack',
         confidence: 'schedule',
-        flightIata: item.flight?.iata || parsed.iata,
+        flightIata: avsFlightIata,
+        flightInstanceId: instanceIdFor(avsFlightIata, dep, arr),
         airline: { name: item.airline?.name || '', iata: item.airline?.iata || parsed.carrier, icao: item.airline?.icao || '' },
         status: AVS_STATUS[item.flight_status] || 'unknown',
         statusText: item.flight_status || '',
@@ -355,12 +372,20 @@ async function lookupAdsbdb(parsed, date, ctx) {
 
 const PRIORITY = ['flightstats', 'aerodatabox', 'aviationstack', 'adsbdb'];
 
-/** Two candidates are the same leg when they leave the same airport for the same one within a few hours. */
+/** Two candidates are the same leg when they operate the same flight number, depart and land at the same airports, and leave within 90 minutes. */
 function sameLeg(a, b) {
     if (a.departure.iata !== b.departure.iata || a.arrival.iata !== b.arrival.iata) return false;
+    const pa = parseFlightNumber(a.flightIata);
+    const pb = parseFlightNumber(b.flightIata);
+    if (pa && pb && pa.number !== pb.number) return false;
     const ta = a.departure.scheduledUtc ? Date.parse(a.departure.scheduledUtc) : null;
     const tb = b.departure.scheduledUtc ? Date.parse(b.departure.scheduledUtc) : null;
-    return ta == null || tb == null || Math.abs(ta - tb) < 6 * 3600 * 1000;
+    if (ta != null && tb != null) {
+        return Math.abs(ta - tb) <= 90 * 60 * 1000;
+    }
+    const da = a.departure.scheduledLocal ? a.departure.scheduledLocal.slice(0, 10) : null;
+    const db = b.departure.scheduledLocal ? b.departure.scheduledLocal.slice(0, 10) : null;
+    return !da || !db || da === db;
 }
 
 /** Fills what the better answer left empty from the other: a gate here, an aircraft there. */
@@ -386,7 +411,7 @@ async function resolveFlight(flight, date, opts = {}) {
 
     const ctx = { now: opts.now ?? Date.now(), timeoutMs: opts.timeoutMs ?? 6000, fetchImpl: opts.fetchImpl ?? globalThis.fetch, aerodatabox: opts.aerodatabox, aviationstackKey: opts.aviationstackKey };
     const sources = [
-        ['flightstats', opts.flightstats !== false, lookupFlightStats],
+        ['flightstats', opts.flightstats === true, lookupFlightStats],
         ['aerodatabox', Boolean(ctx.aerodatabox?.key), lookupAeroDataBox],
         ['aviationstack', Boolean(ctx.aviationstackKey), lookupAviationStack],
     ];

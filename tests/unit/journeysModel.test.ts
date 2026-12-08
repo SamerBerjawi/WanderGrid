@@ -56,12 +56,12 @@ describe('journey detection', () => {
         expect(ids(found[0])).toEqual(['1', '2']);
     });
 
-    it('groups a trip\'s flights under the trip, and a shared confirmation code as one booking', () => {
+    it('groups a trip\'s flights under the trip, and a shared confirmation code within booking window as one booking', () => {
         const trip = tripOf('t1', 'Lisbon');
         const t1 = record(flight('1', 'AMS', 'LIS', '2027-01-01', '10:00', '2027-01-01', '12:00'), trip);
         const t2 = record(flight('2', 'LIS', 'AMS', '2027-01-08', '10:00', '2027-01-08', '14:00'), trip);
         const p1 = record(flight('3', 'MAD', 'ROM', '2027-02-01', '10:00', '2027-02-01', '12:00', { confirmationCode: 'ABC123' }));
-        const p2 = record(flight('4', 'LHR', 'JFK', '2027-04-01', '10:00', '2027-04-01', '14:00', { confirmationCode: 'abc123' }));
+        const p2 = record(flight('4', 'LHR', 'JFK', '2027-02-10', '10:00', '2027-02-10', '14:00', { confirmationCode: 'abc123' }));
         const found = journeys([t1, t2, p1, p2]);
         expect(found.find(g => g.source === 'trip')?.trip.name).toBe('Lisbon');
         expect(found.find(g => g.source === 'booking') && ids(found.find(g => g.source === 'booking')!)).toEqual(['3', '4']);
@@ -235,6 +235,35 @@ describe('estimateMinutes', () => {
         near(estimateMinutes(5847, 0.8), 430);  // JFK-AMS eastbound, ~7h10
         near(estimateMinutes(10881, 0.2), 840); // SIN-LHR
     });
+    it('splits a shared PNR across >45 days or disjoint passengers and projects filtered groups cleanly (FLT-06 / FLT-07)', async () => {
+        const { projectGroupedJourneys } = await import('../../utils/journeysModel');
+        const far1 = record(flight('30', 'MAD', 'ROM', '2027-01-01', '10:00', '2027-01-01', '12:00', { confirmationCode: 'SHARED' }));
+        const far2 = record(flight('31', 'LHR', 'JFK', '2027-06-01', '10:00', '2027-06-01', '14:00', { confirmationCode: 'SHARED' }));
+        expect(journeys([far1, far2])).toHaveLength(0);
+
+        const a = record(flight('40', 'AMS', 'FRA', '2027-08-01', '08:00', '2027-08-01', '09:20'));
+        const b = record(flight('41', 'FRA', 'NRT', '2027-08-01', '11:30', '2027-08-02', '07:00'));
+        const canonical = groupJourneys([a, b]);
+        const projected = projectGroupedJourneys(canonical, new Set(['41']));
+        expect(projected.units).toHaveLength(1);
+        expect(projected.units[0].kind).toBe('journey');
+        if (projected.units[0].kind === 'journey') {
+            expect(projected.hiddenSegmentsByGroup[projected.units[0].group.id]).toBe(1);
+        }
+    });
+
+    it('never marks a delayed flight Landed solely because scheduled arrival passed (FLT-03)', () => {
+        const delayed = flight('50', 'CDG', 'LHR', '2027-04-01', '10:00', '2027-04-01', '10:25', {
+            operationalStatus: 'en_route',
+            estimatedArrivalDate: '2027-04-01',
+            estimatedArrivalTime: '12:00',
+        });
+        const checkAt = Date.parse('2027-04-01T10:30:00Z');
+        const st = journeyStatus(delayed, checkAt);
+        expect(st.state).toBe('travelling');
+        expect(st.label).not.toBe('Landed');
+    });
+
     it('is zero without a distance and longer westbound than eastbound', () => {
         expect(estimateMinutes(0)).toBe(0);
         expect(estimateMinutes(6000, -1)).toBeGreaterThan(estimateMinutes(6000, 1));

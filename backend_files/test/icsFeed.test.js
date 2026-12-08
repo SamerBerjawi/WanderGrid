@@ -226,3 +226,28 @@ test('a trip names the leave linked to it', async () => {
     const out = buildFeed([t], { leave: true }, c);
     assert.match(out, /Leave: Annual leave/);
 });
+
+test('flight-level bookingStatus, live delay notes, and redactPrivate work cleanly', async () => {
+    const { buildFeed, parseFeedOptions } = await load();
+    const cxl = flight({ id: 'fcxl', bookingStatus: 'cancelled' });
+    const plan = flight({ id: 'fplan', bookingStatus: 'planned' });
+    const delayed = flight({ id: 'fdel', operationalStatus: 'delayed', delayMinutes: 45, tailNumber: 'PH-BKA' });
+    const t = trip({ transports: [cxl, plan, delayed] });
+
+    const out = buildFeed([t], {}, ctx);
+    const evs = events(out);
+    const evCxl = evs.find(e => prop(e, 'UID').startsWith('fcxl@'));
+    const evPlan = evs.find(e => prop(e, 'UID').startsWith('fplan@'));
+    const evDel = evs.find(e => prop(e, 'UID').startsWith('fdel@'));
+    assert.equal(prop(evCxl, 'STATUS'), 'CANCELLED');
+    assert.equal(prop(evPlan, 'STATUS'), 'TENTATIVE');
+    assert.match(evDel, /Status: Delayed \(\+45m\)/);
+    assert.match(evDel, /Confirmation: ABC123/);
+
+    const opts = parseFeedOptions('redactPrivate=1&cost=1');
+    assert.equal(opts.redactPrivate, true);
+    const redacted = buildFeed([t], opts, ctx);
+    assert.doesNotMatch(redacted, /Confirmation: ABC123/);
+    assert.doesNotMatch(redacted, /Seat: 12A/);
+    assert.doesNotMatch(redacted, /PH-BKA/);
+});

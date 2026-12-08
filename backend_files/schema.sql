@@ -134,6 +134,72 @@ CREATE TABLE IF NOT EXISTS catalog_links (
   checked_at TEXT NOT NULL, PRIMARY KEY (place_id, provider)
 );
 
+CREATE TABLE IF NOT EXISTS flight_monitors (
+  instance_id TEXT PRIMARY KEY CHECK (instance_id <> ''),
+  flight_number TEXT NOT NULL,
+  departure_date TEXT NOT NULL,
+  origin TEXT,
+  destination TEXT,
+  status TEXT NOT NULL DEFAULT 'active',
+  priority INTEGER NOT NULL DEFAULT 50,
+  next_check_at TEXT,
+  last_checked_at TEXT,
+  last_success_at TEXT,
+  lease_until TEXT,
+  lease_owner TEXT,
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  last_provider TEXT,
+  last_snapshot JSONB,
+  event_fingerprint TEXT,
+  subscriber_refs JSONB NOT NULL DEFAULT '[]'::jsonb,
+  paused BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS flight_events (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  instance_id TEXT NOT NULL,
+  flight_id TEXT,
+  trip_id TEXT,
+  user_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  title TEXT NOT NULL,
+  detail TEXT,
+  old_value JSONB,
+  new_value JSONB,
+  source TEXT,
+  occurrence_key TEXT NOT NULL,
+  read_at TEXT,
+  dismissed_at TEXT,
+  resolved_at TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS aviation_provider_usage (
+  provider_id TEXT NOT NULL CHECK (provider_id <> ''),
+  period_type TEXT NOT NULL CHECK (period_type IN ('day', 'month')),
+  period_key TEXT NOT NULL CHECK (period_key <> ''),
+  calls INTEGER NOT NULL DEFAULT 0,
+  cost_units INTEGER NOT NULL DEFAULT 0,
+  errors INTEGER NOT NULL DEFAULT 0,
+  last_called_at TEXT, PRIMARY KEY (provider_id, period_type, period_key)
+);
+
+CREATE TABLE IF NOT EXISTS aviation_enrichment_jobs (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  status TEXT NOT NULL,
+  dry_run BOOLEAN NOT NULL DEFAULT FALSE,
+  config JSONB NOT NULL DEFAULT '{}'::jsonb,
+  progress JSONB NOT NULL DEFAULT '{}'::jsonb,
+  results JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_by TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
 -- Indexes
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users ((LOWER(data->>'email'))) WHERE (data->>'email' IS NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_users_calendar_token ON users ((data->>'calendarToken')) WHERE (data->>'calendarToken' IS NOT NULL);
@@ -152,6 +218,9 @@ CREATE INDEX IF NOT EXISTS idx_global_airports_iata ON global_airports (iata);
 CREATE INDEX IF NOT EXISTS idx_global_carriers_iata ON global_carriers (iata);
 CREATE INDEX IF NOT EXISTS idx_geocoding_cache_created_at ON geocoding_cache (created_at);
 CREATE INDEX IF NOT EXISTS idx_cached_routes_route_key ON cached_routes (route_key);
+CREATE INDEX IF NOT EXISTS idx_flight_monitors_next_check ON flight_monitors (status, paused, next_check_at);
+CREATE INDEX IF NOT EXISTS idx_flight_events_user_created ON flight_events (user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_flight_events_instance ON flight_events (instance_id, occurrence_key);
 
 -- Dropped on existing databases (never used by a query)
 DROP INDEX IF EXISTS idx_trips_data;

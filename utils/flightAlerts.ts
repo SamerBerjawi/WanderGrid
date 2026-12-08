@@ -29,6 +29,10 @@ export interface FlightAlert {
     title: string;
     detail: string;
     at: number;
+    availableMinutes?: number;
+    thresholdMinutes?: number;
+    basis?: 'heuristic' | 'mct';
+    dataSource?: string;
 }
 
 /** A delay smaller than this is not worth an alert, and a change smaller than STEP is not a new one. */
@@ -64,15 +68,53 @@ export const diffAlerts = (flight: Transport, prev: FlightSnapshot | undefined, 
 };
 
 /**
- * Whether the plane for the next leg will still be there. `etaMs` is the live arrival of the first leg and
- * `nextDepartureMs` the second one's departure; both in epoch ms.
+ * Whether the plane for the next leg will still be there (`FLT-15`). `etaMs` is the live/expected arrival
+ * of the first leg and `nextDepartureMs` the second leg's expected/scheduled departure; both in epoch ms.
+ * Requires a genuine airport connection, non-cancelled legs, and an onward flight not already departed.
  */
-export const connectionAlert = (first: Transport, second: Transport, etaMs: number, nextDepartureMs: number, now = Date.now(), safe = SAFE_CONNECTION): FlightAlert | null => {
+export const connectionAlert = (
+    first: Transport,
+    second: Transport,
+    etaMs: number,
+    nextDepartureMs: number,
+    now = Date.now(),
+    safe = SAFE_CONNECTION,
+    meta?: { basis?: 'heuristic' | 'mct'; dataSource?: string }
+): FlightAlert | null => {
     if (!Number.isFinite(etaMs) || !Number.isFinite(nextDepartureMs)) return null;
+    if (!first.destination || !second.origin || first.destination.trim().toUpperCase() !== second.origin.trim().toUpperCase()) return null;
+    if (first.operationalStatus === 'cancelled' || second.operationalStatus === 'cancelled') return null;
+    if (nextDepartureMs + 15 * 60_000 < now) return null; // Expired once onward leg already left
     const minutes = Math.round((nextDepartureMs - etaMs) / 60000);
     if (minutes >= safe) return null;
     const place = second.origin;
+    const basis = meta?.basis || 'heuristic';
+    const thresholdNote = basis === 'mct' ? `MCT ${safe}m` : `heuristic ${safe}m`;
     return minutes <= 0
-        ? { id: `${second.id}:connection:missed`, flightId: second.id, kind: 'connection', severity: 'bad', title: `You may miss ${second.identifier || 'your connection'}`, detail: `${label(first)} lands after ${label(second)} leaves from ${place}`, at: now }
-        : { id: `${second.id}:connection:${minutes}`, flightId: second.id, kind: 'connection', severity: minutes < 30 ? 'bad' : 'warn', title: `Tight connection in ${place}: ${minutes} min`, detail: `${label(first)} then ${label(second)}`, at: now };
+        ? {
+            id: `${second.id}:connection:missed`,
+            flightId: second.id,
+            kind: 'connection',
+            severity: 'bad',
+            title: `Connection at risk for ${second.identifier || 'next flight'}`,
+            detail: `${label(first)} expected after ${label(second)} departs ${place} (${thresholdNote})`,
+            at: now,
+            availableMinutes: minutes,
+            thresholdMinutes: safe,
+            basis,
+            dataSource: meta?.dataSource,
+        }
+        : {
+            id: `${second.id}:connection:${minutes}`,
+            flightId: second.id,
+            kind: 'connection',
+            severity: minutes < 30 ? 'bad' : 'warn',
+            title: `Tight connection in ${place}: ${minutes} min`,
+            detail: `${label(first)} then ${label(second)} (${thresholdNote})`,
+            at: now,
+            availableMinutes: minutes,
+            thresholdMinutes: safe,
+            basis,
+            dataSource: meta?.dataSource,
+        };
 };

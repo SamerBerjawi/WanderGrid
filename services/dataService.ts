@@ -1536,7 +1536,20 @@ class DataService {
    * Apply several trip/flight changes atomically (one server transaction), e.g. bundling flights
    * into a trip. Either everything is saved or nothing is, so flights can't be lost half-way.
    */
-  async applyBatch(changes: { newTrips?: Trip[]; upsertTrips?: Trip[]; deleteTrips?: string[]; upsertFlights?: any[]; deleteFlights?: string[]; upsertLeave?: LeaveEntry[]; deleteLeave?: string[] }, options: { skipGeocoding?: boolean } = {}): Promise<void> {
+  async applyBatch(
+    changes: {
+      newTrips?: Trip[];
+      upsertTrips?: Trip[];
+      deleteTrips?: string[];
+      upsertFlights?: any[];
+      deleteFlights?: string[];
+      upsertLeave?: LeaveEntry[];
+      deleteLeave?: string[];
+      idempotencyKey?: string;
+      guardDeleteEmptyTripIds?: string[];
+    },
+    options: { skipGeocoding?: boolean } = {}
+  ): Promise<void> {
     const newTrips = await Promise.all((changes.newTrips || []).map(t => this.prepareNewTrip(t)));
     // `skipGeocoding`: the caller changed text only and the stored coordinates must stay as they are.
     const updatedTrips = options.skipGeocoding ? (changes.upsertTrips || []) : await Promise.all((changes.upsertTrips || []).map(t => this.processGeocoding(t)));
@@ -1547,6 +1560,8 @@ class DataService {
       deleteFlights: changes.deleteFlights || [],
       upsertLeave: (changes.upsertLeave || []).map(e => this.rebaseVersion('leave', e)),
       deleteLeave: changes.deleteLeave || [],
+      ...(changes.idempotencyKey ? { idempotencyKey: changes.idempotencyKey } : {}),
+      ...(changes.guardDeleteEmptyTripIds?.length ? { guardDeleteEmptyTripIds: changes.guardDeleteEmptyTripIds } : {}),
     };
     if (this._useApi || import.meta.env.PROD) {
       const result = await this.fetch<any>('/batch', { method: 'POST', body: JSON.stringify(payload) });

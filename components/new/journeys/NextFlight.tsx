@@ -1,11 +1,14 @@
 import React, { useMemo } from 'react';
 import type { Carrier } from '../../../types';
 import { useLiveFlight } from '../../../hooks/useLiveFlight';
-import { Airport, ArrowRight, DoorOpen, Suitcase } from '../../ui/hugeicons';
-import { CarrierCell, StatusPill } from './JourneyParts';
+import { Airport, Airplane, ArrowRight, DoorOpen, Suitcase } from '../../ui/hugeicons';
+import { RpCarrierLogo } from '../CarrierLogos';
+import { StatusPill } from './JourneyParts';
 import { formatDate } from '../../../utils/formatters';
 import { daysToDeparture, formatMinutes, isIndependent, isLiveWindow, journeyStatus, placeCode, type JourneyRecord } from '../../../utils/journeysModel';
 import { getFlightDepartureUtcDate } from '../../../utils/flightData';
+import { compareDepartureMs, getFlightDepartureUtcMs } from '../../../utils/flightTime';
+import { useNow } from '../../../hooks/useNow';
 import { cn } from '../../../utils/cn';
 import { isFlightLeg } from '../../../utils/legMode';
 
@@ -32,27 +35,28 @@ export const NextFlight: React.FC<{
     showTrip?: boolean;
     className?: string;
 }> = ({ records, onOpen, brandfetchApiKey, carriers, showTrip = true, className }) => {
+    const now = useNow(30_000);
     const next = useMemo(() => {
-        const now = Date.now();
         return records
-            .filter(r => isFlightLeg(r.flight) && journeyStatus(r.flight, now).state !== 'done' && journeyStatus(r.flight, now).state !== 'cancelled')
-            .sort((a, b) => getFlightDepartureUtcDate(a.flight).getTime() - getFlightDepartureUtcDate(b.flight).getTime())[0] ?? null;
-    }, [records]);
-    const soon = Boolean(next && isLiveWindow(next.flight, 24));
+            .filter(r => isFlightLeg(r.flight) && getFlightDepartureUtcMs(r.flight) != null && journeyStatus(r.flight, now).state !== 'done' && journeyStatus(r.flight, now).state !== 'cancelled')
+            .sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), true))[0] ?? null;
+    }, [records, now]);
+    const soon = Boolean(next && isLiveWindow(next.flight, 24, now));
     const { data } = useLiveFlight(next?.flight ?? null, soon);
     if (!next) return null;
     const t = next.flight;
-    const status = journeyStatus(t);
+    const status = journeyStatus(t, now);
     const terminal = data?.departure.terminal;
     const door = data?.departure.gate;
-    const days = daysToDeparture(t);
+    const days = daysToDeparture(t, now);
     const body = (
         <>
             <span className="flex min-w-0 items-center gap-3">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rp-ink text-rp-on-ink"><span className="rp-tabular text-xs font-semibold">{status.state === 'travelling' ? 'Now' : days <= 0 ? 'Today' : days}</span></span>
                 <span className="flex min-w-0 flex-col">
                     <span className="flex items-center gap-2 text-sm font-semibold text-rp-ink">
-                        <span className="text-rp-muted font-normal">Next flight {countdown(getFlightDepartureUtcDate(t).getTime())}</span>
+                        <RpCarrierLogo provider={t.provider} identifier={t.identifier} src={t.logoUrl} brandfetchApiKey={brandfetchApiKey} carriers={carriers} fallback={Airplane} iconClassName="text-rp-rust" size="sm" className="size-6 rounded-md" />
+                        <span className="truncate">{t.identifier ? `${t.identifier} · ` : ''}<span className="text-rp-muted font-normal">Next flight {countdown(getFlightDepartureUtcDate(t).getTime())}</span></span>
                     </span>
                     <span className="rp-tabular flex items-center gap-1.5 text-base font-semibold text-rp-ink">{placeCode(t.origin)} <ArrowRight size={14} className="text-rp-rust" aria-hidden /> {placeCode(t.destination)}
                         <span className="text-xs font-normal text-rp-muted">{formatDate(t.departureDate, 'short')} · {t.departureTime}</span>

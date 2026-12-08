@@ -13,6 +13,7 @@ import { cn } from '../../../utils/cn';
 import { keyInfo, countKeys, type KeyField } from '../../../utils/settingsModel';
 import { card, FIELD, CANCEL_BTN, PaneHeader, StatusChip } from './SettingsParts';
 import { StravaAppSheet, stravaAppState } from './StravaAppSheet';
+import { AviationProvidersSheet } from './AviationProvidersSheet';
 
 // Trip Studio destination packs (docs/TRIP_STUDIO.md); the sheet loads when opened.
 const StudioPacksSheet = lazy(() => import('../studio/StudioPacksSheet'));
@@ -223,6 +224,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
     const [testing, setTesting] = useState<string | null>(null);
     const [stravaOpen, setStravaOpen] = useState(false);
     const [packsOpen, setPacksOpen] = useState(false);
+    const [aviationOpen, setAviationOpen] = useState(false);
     if (!settings) return null;
     const strava = stravaAppState(settings);
 
@@ -281,14 +283,23 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
                 },
                 {
                     title: 'Travel intelligence',
-                    rows: [{
-                        id: 'studio-packs',
-                        icon: Compass,
-                        label: 'Destination packs',
-                        detail: 'Trip Studio',
-                        onSelect: () => setPacksOpen(true),
-                    }],
-                    footer: isAdmin ? 'Sourced places, seasons and climate for Trip Studio. Packs are files on this server; nothing is fetched while planning. Live details from Tripadvisor and Google Maps (keys above) and Wikipedia are fetched only when a member asks on a place.' : 'Only admins install packs.',
+                    rows: [
+                        {
+                            id: 'aviation-intelligence',
+                            icon: Airplane,
+                            label: 'Aviation intelligence & monitors',
+                            detail: 'Sources & quotas',
+                            onSelect: () => setAviationOpen(true),
+                        },
+                        {
+                            id: 'studio-packs',
+                            icon: Compass,
+                            label: 'Destination packs',
+                            detail: 'Trip Studio',
+                            onSelect: () => setPacksOpen(true),
+                        },
+                    ],
+                    footer: isAdmin ? 'Manage aviation source policies, quota caps, and background flight monitors alongside Trip Studio packs.' : 'Only admins change integration keys and policies.',
                 },
                 {
                     title: 'Free services',
@@ -332,6 +343,7 @@ export const IntegrationsPane: React.FC<{ data: SettingsData }> = ({ data }) => 
             ) : null}
 
             {packsOpen ? <Suspense fallback={null}><StudioPacksSheet open={packsOpen} onClose={() => setPacksOpen(false)} isAdmin={isAdmin} /></Suspense> : null}
+            <AviationProvidersSheet open={aviationOpen} isAdmin={isAdmin} onClose={() => setAviationOpen(false)} />
             {isAdmin ? <StravaAppSheet open={stravaOpen} settings={settings} onClose={() => setStravaOpen(false)} onSave={data.save} /> : null}
             <KeySheet
                 service={open}

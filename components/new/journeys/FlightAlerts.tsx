@@ -23,7 +23,8 @@ export const FlightAlerts: React.FC<{
     canNotify: boolean;
     onToggleNotify: () => void;
     watching: number;
-}> = ({ alerts, onDismiss, notify, canNotify, onToggleNotify, watching }) => {
+    browserOnly?: boolean;
+}> = ({ alerts, onDismiss, notify, canNotify, onToggleNotify, watching, browserOnly = true }) => {
     const [all, setAll] = useState(false);
     const moreId = useId();
     if (alerts.length === 0 && !(canNotify && watching > 0)) return null;
@@ -45,10 +46,13 @@ export const FlightAlerts: React.FC<{
             })}
             {alerts.length > 3 ? <RpMoreButton count={alerts.length - 3} noun="alerts" expanded={all} onToggle={() => setAll(a => !a)} controls={moreId} /> : null}
             {canNotify && watching > 0 ? (
-                <button type="button" aria-pressed={notify} onClick={onToggleNotify} className="inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-rp-surface px-4 text-sm font-medium text-rp-ink outline-none rp-shadow-rest hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted">
-                    {notify ? <Bell size={16} className="text-rp-ochre" aria-hidden /> : <BellOff size={16} className="text-rp-muted" aria-hidden />}
-                    {notify ? 'Notifications on' : 'Notify me of changes'}
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" aria-pressed={notify} onClick={onToggleNotify} className="inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-rp-surface px-4 text-sm font-medium text-rp-ink outline-none rp-shadow-rest hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted">
+                        {notify ? <Bell size={16} className="text-rp-ochre" aria-hidden /> : <BellOff size={16} className="text-rp-muted" aria-hidden />}
+                        {notify ? 'Notifications on' : 'Notify me of changes'}
+                    </button>
+                    {browserOnly ? <span className="text-xs text-rp-muted">Browser-only · checks while this tab is open</span> : null}
+                </div>
             ) : null}
         </section>
     );

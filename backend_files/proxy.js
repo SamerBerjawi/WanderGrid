@@ -251,11 +251,14 @@ module.exports = function registerProxyRoutes(app, {
       const flight = String(req.query.flight || '').trim();
       const date = String(req.query.date || '').trim();
       try {
+          const settings = typeof readWorkspaceSettings === 'function' ? await readWorkspaceSettings() : {};
           const adbKey = await workspaceSecret('aeroDataBoxApiKey') || '';
           const mode = String(await workspaceSecret('aeroDataBoxEndpoint') || process.env.INTEGRATIONS_AERO_DATA_BOX_ENDPOINT || 'rapidapi').toLowerCase();
           const cfg = AERODATABOX_ENDPOINTS[mode] || AERODATABOX_ENDPOINTS.rapidapi;
+          const fsPolicyEnabled = settings?.aviationPolicy?.providers?.flightstats_legacy?.enabled === true
+              || String(process.env.FLIGHT_LOOKUP_FLIGHTSTATS || 'off').toLowerCase() === 'on';
           const result = await resolveFlight(flight, date, {
-              flightstats: String(process.env.FLIGHT_LOOKUP_FLIGHTSTATS || 'on').toLowerCase() !== 'off',
+              flightstats: fsPolicyEnabled,
               aerodatabox: adbKey ? { key: adbKey, baseUrl: cfg.baseUrl, authHeader: cfg.authHeader, host: mode === 'rapidapi' ? 'aerodatabox.p.rapidapi.com' : '' } : null,
               aviationstackKey: await workspaceSecret('aviationStackApiKey') || '',
           });

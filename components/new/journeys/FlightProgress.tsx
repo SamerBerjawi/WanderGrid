@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import type { Transport } from '../../../types';
 import type { FlightCandidate } from '../../../services/flightLookup';
 import { Airplane } from '../../ui/hugeicons';
 import { formatMinutes, journeyStatus, liveProgress, placeCode } from '../../../utils/journeysModel';
-import { getFlightDepartureUtcDate } from '../../../utils/flightData';
+import { getFlightDepartureUtcMs } from '../../../utils/flightTime';
+import { useNow } from '../../../hooks/useNow';
 import { cn } from '../../../utils/cn';
 
 /**
@@ -12,8 +13,7 @@ import { cn } from '../../../utils/cn';
  * is; without it, the bar follows the schedule's clock. Re-reads the clock every 30 seconds.
  */
 export const FlightProgress: React.FC<{ flight: Transport; candidate?: FlightCandidate | null; tone?: 'default' | 'onInk'; className?: string }> = ({ flight, candidate, tone = 'default', className }) => {
-    const [now, setNow] = useState(() => Date.now());
-    useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(id); }, []);
+    const now = useNow(30_000);
     const status = journeyStatus(flight, now);
     const lp = liveProgress(flight, candidate ? {
         position: candidate.live && !candidate.live.onGround ? { lat: candidate.live.lat, lng: candidate.live.lng } : null,
@@ -21,8 +21,9 @@ export const FlightProgress: React.FC<{ flight: Transport; candidate?: FlightCan
         arrivalUtc: candidate.arrival.actualUtc || candidate.arrival.estimatedUtc,
     } : undefined, now);
     const landed = candidate?.status === 'landed' || status.state === 'done';
+    const depUtc = getFlightDepartureUtcMs(flight);
     const toGo = status.state === 'scheduled' && !candidate?.live
-        ? Math.round((getFlightDepartureUtcDate(flight).getTime() - now) / 60000)
+        ? Math.round(((depUtc ?? now) - now) / 60000)
         : Math.round(((lp.etaMs ?? now) - now) / 60000);
     const text = landed ? 'Arrived' : status.state === 'scheduled' && !candidate?.live ? `Departs in ${formatMinutes(Math.max(0, toGo))}` : `Lands in ${formatMinutes(Math.max(0, toGo))}`;
     const onInk = tone === 'onInk';

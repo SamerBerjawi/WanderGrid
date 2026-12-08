@@ -49,9 +49,15 @@ describe('connectionAlert', () => {
     it('warns under an hour, calls under half an hour bad, and says when it is missed', () => {
         expect(connectionAlert(f, second, dep - 45 * 60000, dep)).toMatchObject({ severity: 'warn', title: 'Tight connection in JFK: 45 min' });
         expect(connectionAlert(f, second, dep - 20 * 60000, dep)?.severity).toBe('bad');
-        expect(connectionAlert(f, second, dep + 5 * 60000, dep)?.title).toContain('may miss DL12');
+        expect(connectionAlert(f, second, dep + 5 * 60000, dep)?.title).toContain('Connection at risk for DL12');
     });
-    it('ignores times it cannot read', () => {
+    it('ignores times it cannot read, non-connecting airports, cancelled legs, and departed onward legs (FLT-15)', () => {
         expect(connectionAlert(f, second, NaN, dep)).toBeNull();
+        const nonConnecting = { ...second, origin: 'EWR' };
+        expect(connectionAlert(f, nonConnecting, dep - 30 * 60000, dep, dep - 120 * 60000)).toBeNull();
+        const cancelledFirst = { ...f, operationalStatus: 'cancelled' as const };
+        expect(connectionAlert(cancelledFirst, second, dep - 30 * 60000, dep, dep - 120 * 60000)).toBeNull();
+        // Expired onward flight (already left 20 minutes ago)
+        expect(connectionAlert(f, second, dep - 20 * 60000, dep, dep + 20 * 60000)).toBeNull();
     });
 });

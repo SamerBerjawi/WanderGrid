@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Transport, TransportMode, Trip, User, WorkspaceSettings } from '../types';
 import { dataService } from '../services/mockDb';
 import { syncPitStopsToVisited } from '../services/pitStopSync';
-import { getFlightDepartureUtcDate } from '../utils/flightData';
+import { compareDepartureMs, getFlightDepartureUtcMs } from '../utils/flightTime';
 import { isIndependent, type JourneyRecord } from '../utils/journeysModel';
 
 /**
@@ -58,7 +58,7 @@ export const useRoadTripLog = () => {
                     .map(({ tripId, tripName, ...rest }) => rest as Transport);
                 const none = unassignedTrip(alone);
                 alone.forEach(tr => out.push({ flight: tr, trip: none }));
-                out.sort((a, b) => getFlightDepartureUtcDate(b.flight).getTime() - getFlightDepartureUtcDate(a.flight).getTime());
+                out.sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), false));
                 setRecords(out);
                 setLoaded(true);
             })
@@ -76,9 +76,9 @@ export const useRoadTripLog = () => {
         const q = searchQuery.trim().toLowerCase();
         return records.filter(({ flight: f, trip }) => {
             if (q && !`${f.provider} ${f.identifier} ${f.origin} ${f.destination} ${f.mode} ${trip.name} ${f.confirmationCode}`.toLowerCase().includes(q)) return false;
-            const dep = getFlightDepartureUtcDate(f);
-            if (timeFilter === 'upcoming' && dep < t0) return false;
-            if (timeFilter === 'past' && dep >= t0) return false;
+            const depMsVal = getFlightDepartureUtcMs(f);
+            if (timeFilter === 'upcoming' && (depMsVal == null || depMsVal < t0.getTime())) return false;
+            if (timeFilter === 'past' && (depMsVal == null || depMsVal >= t0.getTime())) return false;
             if (yearFilter !== 'all' && (f.departureDate || '').slice(0, 4) !== yearFilter) return false;
             return true;
         });
@@ -197,7 +197,7 @@ export const useRoadTripLog = () => {
     /** Makes a trip of journeys, named for where the first leg goes. Gives back the trip and a function that undoes it. */
     const createTripFromJourneys = async (list: RoadRecord[]): Promise<{ tripId: string; name: string; undo: () => Promise<void> }> => {
         if (list.length === 0) throw new Error('Choose at least one journey.');
-        const sorted = [...list].sort((a, b) => getFlightDepartureUtcDate(a.flight).getTime() - getFlightDepartureUtcDate(b.flight).getTime());
+        const sorted = [...list].sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), true));
         const home = sorted[0].flight.origin.trim().toLowerCase();
         const away = sorted.find(r => r.flight.destination.trim().toLowerCase() !== home)?.flight.destination || sorted[0].flight.destination;
         const city = away.split(/[,(]/)[0].trim() || away;

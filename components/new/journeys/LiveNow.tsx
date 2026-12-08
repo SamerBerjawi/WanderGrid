@@ -6,6 +6,8 @@ import { FlightProgress } from './FlightProgress';
 import { formatDate } from '../../../utils/formatters';
 import { isIndependent, isLiveWindow, journeyStatus, type JourneyRecord } from '../../../utils/journeysModel';
 import { getFlightDepartureUtcDate } from '../../../utils/flightData';
+import { compareDepartureMs, getFlightDepartureUtcMs } from '../../../utils/flightTime';
+import { useNow } from '../../../hooks/useNow';
 import { Airport, DoorOpen, Suitcase } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { isFlightLeg } from '../../../utils/legMode';
@@ -16,15 +18,15 @@ import { isFlightLeg } from '../../../utils/legMode';
  * and terminal when the flight data has them. Tap it to open the flight. Nothing shows when no flight is close.
  */
 export const LiveNow: React.FC<{ items: JourneyRecord[]; onOpen: (r: JourneyRecord) => void; brandfetchApiKey?: string; carriers?: Carrier[] }> = ({ items, onOpen, brandfetchApiKey, carriers }) => {
+    const now = useNow(30_000);
     const rec = useMemo(() => {
-        const now = Date.now();
-        const near = items.filter(r => isFlightLeg(r.flight) && isLiveWindow(r.flight, 3, now) && journeyStatus(r.flight, now).state !== 'done');
-        return near.sort((a, b) => getFlightDepartureUtcDate(a.flight).getTime() - getFlightDepartureUtcDate(b.flight).getTime())[0] ?? null;
-    }, [items]);
+        const near = items.filter(r => isFlightLeg(r.flight) && getFlightDepartureUtcMs(r.flight) != null && isLiveWindow(r.flight, 3, now) && journeyStatus(r.flight, now).state !== 'done');
+        return near.sort((a, b) => compareDepartureMs(getFlightDepartureUtcMs(a.flight), getFlightDepartureUtcMs(b.flight), true))[0] ?? null;
+    }, [items, now]);
     const { data, candidate } = useLiveFlight(rec?.flight ?? null, Boolean(rec));
     if (!rec) return null;
     const t = rec.flight;
-    const status = journeyStatus(t);
+    const status = journeyStatus(t, now);
     const terminal = data?.departure.terminal;
     const door = data?.departure.gate;
     const gate = terminal || door ? (

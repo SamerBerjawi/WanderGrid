@@ -1,12 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { Carrier, Transport } from '../../../types';
-import { programLabel, type WalletCard } from '../../../utils/loyalty';
+import { maskLoyaltyNumber, programLabel, type WalletCard } from '../../../utils/loyalty';
 import CardFlip from '../../kokonutui/card-flip';
 import { CarrierCell, DelayChip, STATUS_LOOK, StatusPill } from './JourneyParts';
 import { modeLook } from '../trips/transportModes';
 import { formatDate, formatCurrency } from '../../../utils/formatters';
 import { formatMinutes, journeyMinutes, journeyStatus, placeCode, placeName } from '../../../utils/journeysModel';
-import { Airport, BookingTicket, DoorOpen, Seat, type Icon } from '../../ui/hugeicons';
+import { getFlightArrivalUtcMs, getFlightDepartureUtcMs } from '../../../utils/flightTime';
+import { Airport, BookingTicket, DoorOpen, Eye, EyeSlash, Seat, type Icon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 
 /**
@@ -30,7 +31,10 @@ const gate = (terminal?: string, g?: string): React.ReactNode => (terminal || g 
     </span>
 ) : undefined);
 
-export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; carriers?: Carrier[]; wallet?: WalletCard[]; className?: string }> = ({ t, brandfetchApiKey, carriers, wallet, className }) => {
+const utcHm = (ms: number | null) => (ms != null && Number.isFinite(ms) ? `${new Date(ms).toISOString().slice(11, 16)}Z` : undefined);
+
+export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; carriers?: Carrier[]; wallet?: WalletCard[]; showUtc?: boolean; className?: string }> = ({ t, brandfetchApiKey, carriers, wallet, showUtc = false, className }) => {
+    const [revealNumbers, setRevealNumbers] = useState(false);
     const look = modeLook(t.mode);
     const status = journeyStatus(t);
     const fill = STATUS_LOOK[status.state];
@@ -38,6 +42,10 @@ export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; c
     // Airport codes are big; the names of land and sea places are set smaller so they fit.
     const big = t.mode === 'Flight';
     const crossesDay = Boolean(t.arrivalDate && t.departureDate && t.arrivalDate > t.departureDate);
+    const depDisplay = showUtc ? (utcHm(getFlightDepartureUtcMs(t)) || t.departureTime) : t.departureTime;
+    const arrDisplay = showUtc
+        ? (utcHm(getFlightArrivalUtcMs(t)) || t.arrivalTime)
+        : (t.arrivalTime ? `${t.arrivalTime}${crossesDay ? ' +1' : ''}` : undefined);
 
     const front = (
         <div className={cn('flex h-full flex-col gap-2 p-4', fill.fillText)}>
@@ -65,9 +73,9 @@ export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; c
             </div>
             <div className="-mx-4 border-t border-dashed border-current opacity-30" aria-hidden />
             <dl className="grid grid-cols-4 gap-2">
-                <Field label="Date" value={formatDate(t.departureDate, 'short')} onFill />
-                <Field label="Departs" value={t.departureTime} onFill />
-                <Field label="Arrives" value={t.arrivalTime ? `${t.arrivalTime}${crossesDay ? ' +1' : ''}` : undefined} onFill />
+                <Field label="Date" value={t.departureDate ? formatDate(t.departureDate, 'short') : 'Undated'} onFill />
+                <Field label={showUtc ? 'Dep UTC' : 'Departs'} value={depDisplay} onFill />
+                <Field label={showUtc ? 'Arr UTC' : 'Arrives'} value={arrDisplay} onFill />
                 <Field label="Length" value={minutes ? formatMinutes(minutes) : undefined} onFill />
             </dl>
         </div>
@@ -101,15 +109,28 @@ export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; c
             ) : null}
             {miles.length ? (
                 <dl className="mt-auto grid gap-1.5 border-t border-dashed border-rp-line pt-2.5" aria-label="Frequent flyer numbers">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-2xs font-medium text-rp-muted">Frequent flyer</span>
+                        <button
+                            type="button"
+                            onClick={e => { e.stopPropagation(); setRevealNumbers(r => !r); }}
+                            aria-label={revealNumbers ? 'Mask loyalty numbers' : 'Reveal loyalty numbers'}
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                        >
+                            {revealNumbers ? <EyeSlash size={11} aria-hidden /> : <Eye size={11} aria-hidden />}
+                            {revealNumbers ? 'Hide' : 'Show'}
+                        </button>
+                    </div>
                     {miles.slice(0, 3).map(m => (
                         <div key={m.key} className="flex items-baseline justify-between gap-3 text-xs">
                             <dt className="min-w-0 truncate text-rp-muted">{miles.length > 1 ? `${m.who} · ` : ''}{m.label}{m.tier ? ` · ${m.tier}` : ''}</dt>
-                            <dd className="rp-tabular shrink-0 font-mono font-medium tracking-wide text-rp-ink">{m.number}</dd>
+                            <dd className="rp-tabular shrink-0 font-mono font-medium tracking-wide text-rp-ink">{revealNumbers ? m.number : maskLoyaltyNumber(m.number)}</dd>
                         </div>
                     ))}
                     {miles.length > 3 ? <p className="text-2xs text-rp-muted">and {miles.length - 3} more</p> : null}
                 </dl>
             ) : null}
+            <p className="mt-auto pt-1 text-center text-2xs text-rp-muted">Itinerary card · not an airline boarding pass</p>
         </div>
     );
 
@@ -118,7 +139,7 @@ export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; c
             <CardFlip
                 front={front}
                 back={back}
-                label={`Boarding pass, ${t.origin} to ${t.destination}`}
+                label={`Itinerary card, ${t.origin} to ${t.destination}`}
                 className="aspect-[16/10] w-full max-w-[23rem] rounded-rp-tile"
                 faceClassName={cn('rounded-rp-tile border-0 rp-shadow-raised', fill.fill, status.state === 'done' && 'border border-rp-line')}
                 backFaceClassName="border border-rp-line bg-rp-surface text-rp-ink"

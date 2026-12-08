@@ -133,6 +133,15 @@ export interface Transport {
   journeyKey?: string;
   /** New pages: the route actually flown, saved from the live transponder track: [longitude, latitude] pairs, about 80 points. */
   track?: [number, number][];
+  /** Track validation & provenance summary (DATA-07). */
+  trackMetadata?: {
+    source: string;
+    coverageRatio: number;
+    isPartial: boolean;
+    segmentCount: number;
+    actualDistanceKm?: number | null;
+    importedAt?: string;
+  };
   cost?: number;
   
   // Car Rental Specifics
@@ -163,7 +172,7 @@ export interface Transport {
   // Helper for flight tracking
   providerCode?: string; // IATA code for airline (e.g. AA)
   /** New pages: set when the leg was filled in from a live-data lookup (AeroDataBox), so its row shows the antenna. */
-  liveDataSource?: 'aerodatabox';
+  liveDataSource?: 'aerodatabox' | string;
 
   // AirTrail Explicit Fields
   departureTerminal?: string;
@@ -180,7 +189,97 @@ export interface Transport {
   // Associated Trip (for flattened/query contexts)
   tripId?: string;
   tripName?: string;
+
+  // Flights 2.0 Additive Operational, Timing, Identity, Provenance & Grouping Fields
+  operationalStatus?: FlightOperationalStatus;
+  bookingStatus?: FlightBookingStatus;
+  divertedTo?: string;
+  actualDepartureDate?: string;
+  actualArrivalDate?: string;
+  actualDepartureUtc?: string;
+  actualArrivalUtc?: string;
+  estimatedDepartureDate?: string;
+  estimatedDepartureTime?: string;
+  estimatedDepartureUtc?: string;
+  estimatedArrivalDate?: string;
+  estimatedArrivalTime?: string;
+  estimatedArrivalUtc?: string;
+  scheduledDepartureUtc?: string;
+  scheduledArrivalUtc?: string;
+  departureTimezone?: string;
+  arrivalTimezone?: string;
+  arrivalBaggage?: string;
+  operatingCarrier?: string;
+  operatingCarrierCode?: string;
+  operatingFlightNumber?: string;
+  marketingCarrierCode?: string;
+  marketingFlightNumber?: string;
+  flightInstanceId?: string;
+  providerIds?: Record<string, string>;
+  completionBasis?: FlightCompletionBasis;
+  statusObservedAt?: string;
+  statusFreshness?: FlightStatusFreshness;
+  fieldProvenance?: Record<string, FlightFieldProvenance>;
+  airborneMinutes?: number;
+  actualBlockMinutes?: number;
+  userConfirmedFlown?: boolean;
+  originalCurrency?: string;
+  fxRateDate?: string;
+  fareScope?: 'segment' | 'journey' | 'booking' | 'per_passenger';
+  ticketCostGroupId?: string;
+  refundAmount?: number;
+  taxesFees?: number;
+  bookingGroupId?: string;
+  rejectedJourneyPairs?: string[];
+
+  // Flights 2.0 Personal Logbook & Attachment Metadata (UX-06)
+  tags?: string[];
+  favorite?: boolean;
+  rating?: number;
+  airlineRating?: number;
+  aircraftRating?: number;
+  diaryNote?: string;
+  attachments?: Array<{ id: string; name: string; mime?: string; url?: string; addedAt: string }>;
 }
+
+export type FlightFieldConfidence =
+  | 'verified_observed'
+  | 'provider_reported'
+  | 'inferred'
+  | 'calculated'
+  | 'user_confirmed'
+  | 'user_entered'
+  | 'legacy_unverified'
+  | 'unknown';
+
+export interface FlightFieldProvenance {
+  source: string;
+  providerRecordId?: string;
+  observedAt?: string;
+  fetchedAt?: string;
+  eventTimestamp?: string;
+  eventKind?: 'gate_out' | 'wheels_off' | 'wheels_on' | 'gate_in' | 'schedule' | 'estimate' | 'manual';
+  confidence: FlightFieldConfidence;
+  locked?: boolean;
+  conflict?: { value: unknown; source: string; observedAt?: string };
+}
+
+export type FlightOperationalStatus =
+  | 'scheduled'
+  | 'boarding'
+  | 'delayed'
+  | 'departed'
+  | 'en_route'
+  | 'landed'
+  | 'arrived'
+  | 'diverted'
+  | 'returned'
+  | 'cancelled'
+  | 'unknown';
+
+export type FlightBookingStatus = 'planned' | 'booked' | 'cancelled' | 'refunded' | 'missed' | 'rebooked';
+export type FlightCompletionBasis = 'verified' | 'estimated' | 'inferred' | 'user_confirmed' | 'unknown';
+export type FlightStatusFreshness = 'live' | 'recent' | 'stale' | 'offline' | 'manual';
 
 export interface Accommodation {
   id: string;

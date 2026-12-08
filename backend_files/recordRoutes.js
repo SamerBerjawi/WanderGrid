@@ -11,8 +11,19 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
   // Applies a multi-record change (e.g. bundling flights into a trip, moving a flight) in ONE
   // transaction, so a failure part-way can never leave flights deleted but not re-saved.
   const BATCH_KEYS = { upsertTrips: 'trips', deleteTrips: 'trips', upsertFlights: 'flights', deleteFlights: 'flights', upsertLeave: 'leave', deleteLeave: 'leave' };
+  const batchIdempotency = new Map();
+  const BATCH_IDEM_TTL_MS = 5 * 60 * 1000;
   app.post('/api/batch', async (req, res) => {
       const body = req.body || {};
+      const idempotencyKey = typeof body.idempotencyKey === 'string' && body.idempotencyKey.trim()
+          ? `${req.user?.id || 'anon'}:${body.idempotencyKey.trim()}`
+          : '';
+      if (idempotencyKey) {
+          const prev = batchIdempotency.get(idempotencyKey);
+          if (prev && Date.now() - prev.ts < BATCH_IDEM_TTL_MS) {
+              return res.json({ ...prev.response, idempotent: true });
+          }
+      }
       for (const key of Object.keys(BATCH_KEYS)) {
           const list = body[key];
           if (list === undefined) continue;
@@ -22,6 +33,9 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
               : item && typeof item === 'object' && typeof item.id === 'string' && item.id);
           if (!valid) return res.status(400).json({ error: `${key} must be an array of ${isDelete ? 'ids' : 'records with an id'}` });
       }
+      const guardDeleteEmptyTripIds = Array.isArray(body.guardDeleteEmptyTripIds)
+          ? new Set(body.guardDeleteEmptyTripIds.filter(id => typeof id === 'string' && id))
+          : new Set();
       const adoption = body.flightAdoption;
       if (adoption !== undefined && adoption !== 'create' && adoption !== 'edit') {
           return res.status(400).json({ error: 'Invalid flight adoption mode' });
@@ -32,6 +46,7 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
           !body.deleteFlights.every(id => trip.transports.some(t => t?.id === id)))) {
           return res.status(400).json({ error: 'Adopted flights must be included on the saved trip' });
       }
+      const movedOutIds = new Set(Array.isArray(body.upsertFlights) ? body.upsertFlights.map(f => f && f.id).filter(Boolean) : []);
       const versions = {};
       let savedTrip;
       try {
@@ -51,6 +66,20 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
                       throw new HttpError(409, 'This trip changed. Reload it before moving flights.');
                   }
               }
+              for (const tid of guardDeleteEmptyTripIds) {
+                  if (!(body.deleteTrips || []).includes(tid)) continue;
+                  const { rows } = await client.query('SELECT data FROM trips WHERE id = $1 FOR UPDATE', [tid]);
+                  const existingTrip = rows[0]?.data;
+                  if (existingTrip) {
+                      const remainingTransports = (existingTrip.transports || []).filter(t => t && !movedOutIds.has(t.id));
+                      const hasStays = Array.isArray(existingTrip.accommodations) && existingTrip.accommodations.length > 0;
+                      const hasActivities = Array.isArray(existingTrip.activities) && existingTrip.activities.length > 0;
+                      const hasNotes = typeof existingTrip.notes === 'string' && existingTrip.notes.trim().length > 0;
+                      if (remainingTransports.length > 0 || hasStays || hasActivities || hasNotes) {
+                          throw new HttpError(409, 'This trip gained other items or notes; remove only its flights instead.');
+                      }
+                  }
+              }
               if (body.upsertTrips) {
                   const saved = await guardedBulkUpsert(client, 'trips', body.upsertTrips, req.user);
                   versions.trips = versionMap(saved);
@@ -62,7 +91,15 @@ module.exports = function registerRecordRoutes(app, { store, requireAdmin, share
               for (const id of body.deleteFlights || []) await guardedDelete(client, 'flights', id, req.user);
               for (const id of body.deleteLeave || []) await guardedDelete(client, 'leave', id, req.user);
           });
-          res.json({ success: true, versions, savedTrip });
+          const payload = { success: true, versions, savedTrip };
+          if (idempotencyKey) {
+              if (batchIdempotency.size >= 200) {
+                  const firstKey = batchIdempotency.keys().next().value;
+                  if (firstKey) batchIdempotency.delete(firstKey);
+              }
+              batchIdempotency.set(idempotencyKey, { ts: Date.now(), response: payload });
+          }
+          res.json(payload);
       } catch (err) {
           if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
           sendError(res, err, 500, 'Failed to apply changes');
