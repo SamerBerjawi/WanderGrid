@@ -12,6 +12,22 @@ _Nothing open._
 
 ## Decided
 
+### D-29 Offline trips are versioned, checksummed bundles in per-trip localStorage records
+- **Context:** WG-15 (L02). Saved trips were bare snapshots: no format version, no integrity check, no places or
+  answers, no record of what the map covered, and nothing removed on sign-out.
+- **Options:** A) move to IndexedDB now; B) keep one localStorage record per trip and account (one `setItem` is
+  atomic, reads are synchronous for the offline first paint) and make it a versioned bundle; C) the service worker
+  cache for everything.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. Format 3 holds the trip, its places (linked
+  from its items, plus the member's saved places in its area), the member's answers for the trip, the map coverage
+  (box, zooms, tiles wanted and kept, tile template) and what could not be fetched, with an FNV-1a checksum over the
+  content. Format 2 copies migrate on first read; a copy that fails its checksum is listed as damaged and never
+  opened. Each save step writes the whole bundle at once and only for the same save and account, so a failed or
+  interrupted refresh leaves the previous copy; "Finish map" resumes tiles. "Check offline" reads the copy back and
+  looks its tiles up in the service worker's `openfreemap-tiles` cache. The first save asks for persistent storage;
+  the sheet shows the answer, usage and quota. Explicit sign-out removes the account's bundles and Travel mode
+  answers (an expired session keeps them for the same account). IndexedDB comes with ticket files (C-06).
+
 ### D-28 Live trip mode is Travel mode on the trip-local day, with answers as WG-04 visits
 - **Context:** WG-14 (L01, L05). Travellers need today's items, the next commitment and their tickets fast, and a way
   to say what they did without the clock deciding for them or the trip's bookings changing.

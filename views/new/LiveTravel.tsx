@@ -146,7 +146,11 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
     const [saving, setSaving] = useState(false);
     const [pickedDay, setPickedDay] = useState<string>();
     const [now, setNow] = useState(() => new Date());
-    const [visits, setVisits] = useState<VisitRecord[]>(() => liveVisits.read(memberId, tripId));
+    // The device copy of the answers, else the ones kept in the offline bundle (WG-15).
+    const [visits, setVisits] = useState<VisitRecord[]>(() => {
+        const kept = liveVisits.read(memberId, tripId);
+        return kept.length ? kept : getPack(memberId, tripId)?.visits ?? [];
+    });
     const [answering, setAnswering] = useState(false);
     const { has } = useOfflinePacks(memberId);
     const pack = has(tripId) ? getPack(memberId, tripId) : null;
@@ -332,6 +336,20 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
                             ) : <p className="text-sm text-rp-muted">No booking references saved from this day on.</p>}
                             <p className="text-xs text-rp-muted">From the trip's own bookings. Ticket files such as boarding passes are not kept yet.</p>
                         </section>
+                        {pack?.placesKept?.length ? (
+                            <section aria-labelledby="travel-places" className={cn(panel, 'flex flex-col gap-2')}>
+                                <h2 id="travel-places" className="flex items-center gap-2 font-semibold"><MapPin size={18} aria-hidden /> Places kept for this trip</h2>
+                                <ul className="divide-y divide-rp-line">
+                                    {pack.placesKept.map(pl => (
+                                        <li key={pl.id} className="flex flex-col py-2">
+                                            <span className="font-medium">{pl.name}{pl.saved ? <span className={cn(badge, 'ml-2 bg-rp-inset text-rp-muted')}>Saved</span> : null}</span>
+                                            <span className="text-sm text-rp-muted">{[pl.category, pl.locality].filter(Boolean).join(' · ')}</span>
+                                            {pl.note ? <span className="text-sm">{pl.note}</span> : null}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </section>
+                        ) : null}
                         <nav aria-label="More for this trip" className={cn(panel, 'flex flex-wrap gap-2')}>
                             <button type="button" className={button} disabled={!online} onClick={() => openTripTab('plan')}><Compass size={16} aria-hidden /> Nearby on the trip map</button>
                             <button type="button" className={button} disabled={!online} onClick={() => openTripTab('costs')}><Receipt size={16} aria-hidden /> Expenses</button>
