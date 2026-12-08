@@ -397,3 +397,26 @@ A saved draft can be duplicated (`duplicateDraft` in `utils/studioDraft.ts`) to 
 owner-only draft with the same pack, brief, destinations, choices, pins and own times, a new id and a "(copy)" name, and
 no `tripId`, so **Make a trip** from it makes a new trip. Trips keep their own **Duplicate**; a copy drops
 `plan.source.externalId`, so the original stays the one a re-import or a draft's re-commit updates.
+
+## 13. Building packs in the app (WG-29, D-34)
+
+An admin can build a draft pack from open sources instead of writing `curated.json` by hand. The rules live in
+`backend_files/tripStudio/packRulesCore.mjs`, the fetchers in `packSources.js`, and the result goes through the same
+`packBuildCore.mjs` as the bundled packs. Every rule-made value carries `basis: "rule"` and the rule id below.
+
+| Step | Source | Rule (id) |
+| --- | --- | --- |
+| Destinations | The Wikivoyage country or region article, sections "Cities" and "Other destinations" | Linked articles in order, inside the pack's countries, with coordinates, at most 12 (`dest:voyage-cities`, `dest:voyage-other`). Fewer than three listed: the largest towns by population (`dest:voyage-population`) |
+| Candidate places | The destination's Wikivoyage See and Do listings that carry a Wikidata id, then Wikidata items within 8 km with at least two sitelinks | A known class (museum, castle, church, park, viewpoint and so on, table `PLACE_CLASSES`), within 8 km, in at least two Wikipedias unless Wikivoyage lists it |
+| Ranking | Wikidata, Wikivoyage, OpenStreetMap | Notability 0-100: Wikipedia editions (up to 50), Wikivoyage listing 15, heritage designation 10, website 8, opening hours 5, image 5, description 7. Top 10 per destination (`place:voyage-listing`, `place:wikidata-nearby`) |
+| Priority | Ranking | First two in 20+ Wikipedias: iconic (`priority:top-2-well-known`); a heritage site in 6 or fewer Wikipedias: hidden gem, with that reason (`priority:heritage-few-links`); first six: highlight (`priority:top-6`); the rest standard |
+| Category, setting, duration | Wikidata class | Fixed tables (`duration:museum` 60/90/180 min, `duration:monument` 15/30/60 min, and so on) |
+| Nights | Number of places kept | One night per four places, 1 to 4 (`nights:places-per-night-4`); a day-trip-only stop 0/0/1 (`nights:day-trip`) |
+| Day trips | Distance | A destination 20 to 90 km from up to three larger ones is a day trip from them; with four or more places it is also a base |
+| Summary | Wikidata's English description (CC0) | Wikidata had none: a plain rule-made line, credited to the rules |
+| Opening hours | OpenStreetMap (Overpass), by Wikidata tag | As in the bundled packs; a failing mirror is skipped for two minutes |
+| Climate | Open-Meteo historical API, 1991-2020 | Monthly normals as in the bundled packs. Open-Meteo's hourly limit stops the step; the rest is read on the next build |
+| Prices, crowds, festival dates | None | Left empty; the admin can add a season window with its source in review |
+
+The fetchers pace requests per host (Wikidata 0.2 s, its query service 1 s, Overpass 2 s, Open-Meteo 15 s) and send a
+User-Agent that names the app. Tests use a made-up country (`backend_files/test/fixtures/packWorld.js`).

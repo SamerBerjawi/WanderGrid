@@ -81,8 +81,9 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         const list = [wikidataSource(r, fields)];
         if (image && r.image) list.push({ id: 'commons', fields: ['image'], ref: `File:${r.image}`, url: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.image.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
         if (rule) {
-            list[0].fields.push('summary');
-            list.push({ id: 'wandergrid-rules', fields: ['categories', 'duration', 'priority', 'hiddenGem', 'stay', 'setting'] });
+            // The summary is Wikidata's description, unless Wikidata had none and a rule wrote a plain one.
+            if (rule !== 'summary') list[0].fields.push('summary');
+            list.push({ id: 'wandergrid-rules', fields: [...(rule === 'summary' ? ['summary'] : []), 'categories', 'duration', 'priority', 'hiddenGem', 'stay', 'setting'] });
         } else list.push({ id: 'wandergrid-editorial', fields: ['summary', 'categories', 'duration', 'priority', 'hiddenGem', 'setting', 'booking', 'suitability.notes'] });
         return list;
     };
@@ -110,7 +111,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             wikidata: r.qid,
             website: r.web || null,
             links: linksOf(r),
-            sources: sourcesFor(r, { rule: byRule(d) }),
+            sources: sourcesFor(r, { rule: byRule(d) && (d.summaryBy === 'rule' ? 'summary' : true) }),
             ...picksOf('destinations', d.id),
         };
     });
@@ -171,7 +172,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             image: imageOf(r),
             wikidata: r.qid,
             links: linksOf(r),
-            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
+            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && (a.summaryBy === 'rule' ? 'summary' : true) }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
             ...picksOf('places', a.id),
             ...extra,
         };

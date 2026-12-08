@@ -604,7 +604,7 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 **Why:** packs were built offline from a hand-written `curated.json` and snapshots fetched by hand. The user asked for the app to build them itself from the sources it already uses, including region packs across several countries. Compared with AdventureLog (live Google Places topped up with Overpass, scored per request, nothing stored): WG-06 Discover already plays that role; packs add a stable, reviewed set with durations, nights, day trips, climate and seasons that the planner needs.
 
 - [x] PR 1: one builder core (`tripStudio/packBuildCore.mjs`) for the command line and the server; destinations may carry their own country and time zone (region packs); estimates may carry `basis: "rule"` with a rule id; the bundled packs rebuild byte-identical.
-- [ ] PR 2: selection rules (`packRulesCore.mjs`: destinations from Wikivoyage "Cities"/"Other destinations" or Wikidata population, places from Wikivoyage See/Do listings with Wikidata ids plus nearby Wikidata items, ranked by language links and OSM notability; categories, durations, nights, priority, day trips by fixed tables) and source fetchers (`packSources.js`) tested on made-up recorded answers.
+- [x] PR 2: selection rules (`packRulesCore.mjs`: destinations from Wikivoyage "Cities"/"Other destinations" or Wikidata population, places from Wikivoyage See/Do listings with Wikidata ids plus nearby Wikidata items, ranked by language links and OSM notability; categories, durations, nights, priority, day trips by fixed tables) and source fetchers (`packSources.js`) tested on made-up recorded answers.
 - [ ] PR 3: build job (one at a time, progress, cancel, Open-Meteo spaced), admin-only `studio_pack_drafts` table (in backups), draft API (build, read, edit overlay, rebuild, publish through the existing installer, delete).
 - [ ] PR 4: admin screens: Build a pack (country or Wikivoyage region), review with map (switch off, add by Wikidata id, edit nights/durations/priority/summary, add a season window), publish, rebuild with a list of changes; "Estimated by rule" labels.
 - [ ] PR 5: Discover ranking with an OSM notability score (Wikidata/Wikipedia link, website, hours, photos, distance) and a 2-minute cooldown for a failing Overpass mirror.
@@ -1481,7 +1481,8 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - WG-29 state: (new) → APPROVED → IN_PROGRESS; D-34
 - Also: Samer's PRs #200, #192 and #198 merged at his request after merging main and bumping versions; #198's e2e build ran out of memory, fixed by giving the e2e production build a 4 GB heap
 - PR 1 (`feat/wg-29-pack-core`): `packBuildCore.mjs` (`buildPack`), `build_pack.mjs` now a wrapper, per-destination country and time zone, `basis: "rule"` + `rule` id in the validator, "Estimated by rule" in the place sheet; Japan and Lebanon rebuild byte-identical (test)
-- Next action: merge PR 1 once CI is green; then PR 2 (rules and fetchers)
+- PR 2 (`feat/wg-29-pack-rules`, contains PR 1): `packRulesCore.mjs` (Wikivoyage parsing, Wikidata facts, class tables, notability score, `applyRules`, `snapshotRows`, `climateNormals`) and `packSources.js` (paced fetchers for Wikivoyage, Wikidata, the query service, Commons, Overpass with mirror cooldown, Open-Meteo; `gatherDraft`); a made-up country builds into a valid pack; TRIP_STUDIO.md §13 lists every rule
+- Next action: merge PR 1, then PR 2, once CI is green; then PR 3 (job, drafts, API)
 
 ### Entry template (copy for each transition or material checkpoint)
 
