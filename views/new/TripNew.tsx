@@ -42,6 +42,7 @@ import { RoutePlanner } from '../../components/new/trip/RoutePlanner';
 import { WeatherChip } from '../../components/new/WeatherChip';
 import { ExpensesPanel } from '../../components/new/trip/ExpensesPanel';
 import { BookingsPanel, CostsPanel, GearPanel, ItineraryPanel, NotesPanel, type EditStep } from '../../components/new/trip/TripPanels';
+import { TripVisitPrompts } from '../../components/new/places/TripVisitPrompts';
 import { Airplane, ArrowLeft, ArrowRight, Backpack, Compass, Bed, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
 import { studioDraftIdOf } from '../../utils/studioTrip';
 import { cn } from '../../utils/cn';
@@ -475,7 +476,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                 </div>
 
                 <section aria-label={tabItems.find(t => t.id === tab)?.title}>
-                    {tab === 'itinerary' ? <ItineraryPanel trip={trip} brandfetchApiKey={data.brandfetchApiKey} onEdit={edit} /> : null}
+                    {tab === 'itinerary' ? <><TripVisitPrompts trip={trip} /><ItineraryPanel trip={trip} brandfetchApiKey={data.brandfetchApiKey} onEdit={edit} /></> : null}
                     {tab === 'canvas' ? <TripCanvas trip={trip} brandfetchApiKey={data.brandfetchApiKey} onEdit={edit} onMoveActivity={moveActivity} onMoveTransport={moveTransport} onMoveStay={moveStay} /> : null}
                     {tab === 'map' ? (
                         <RoutePlanner

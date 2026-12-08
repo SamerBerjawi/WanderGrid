@@ -12,6 +12,52 @@ _Nothing open._
 
 ## Decided
 
+### D-18 Visits and collections: store what happened, work out the rest
+- **Context:** roadmap WG-04. Trips say what was planned; nothing said what a member actually did at a place, and
+  lists of places existed only as Studio draft trays and the country/city wishlist.
+- **Options:** A) owner-only visit records only for what happened (visited, skipped, canceled), with "planned" and
+  "Did you go?" worked out from trip items linked to a place; B) also store unconfirmed visits created when a trip
+  date passes; C) mark trip items done in the trip itself.
+- **Recommendation:** A. A date passing is not evidence, so nothing is written without the member's answer (R-D05);
+  B fills the store with guesses that need cleaning, C puts personal facts into a shared trip.
+- **Decision (2026-12-07):** A, approved by the owner with the WG-04 plan ("approve for visits and collections").
+  Implementation (slice 4a): `visits` owner-only collection (`backend_files/places/visitCore.mjs`: outcome, date with
+  day/month/year precision, optional time and IANA timezone, optional trip item link, per-visit rating, source); at
+  most one visit per member per trip item (409 names the existing one). `collections` owner-only
+  (`collectionCore.mjs`): manual ordered lists, or smart collections holding a versioned rule (`v: 1`, fields
+  category, tag, country, state, month, rating, near) worked out when read over the member's own places, so they
+  never hold a place twice and follow merges. Collections are personal for now (sharing is a later package).
+
+### D-17 Places: one shared identity, personal saved places
+- **Context:** roadmap WG-03. Trip items, Studio places, Atlas entries and map pins each kept their own name and
+  coordinates, so one real place appeared many times with nothing joining them.
+- **Options:** A) a household-wide place identity with provider ids, and each member's notes, tags and rating in a
+  separate owner-only record; B) personal places only (no sharing); C) the Studio catalog as the place store.
+- **Recommendation:** A. Places are facts about the world that the household shares; what someone thinks of a place
+  is theirs (like activities, D-09). C mixes curated pack data with household data and is replaced on reinstall.
+- **Decision (2026-12-07):** A, approved by the owner with the WG-03 plan ("approve WG-03. yes to all").
+  Implementation (slice 3a): `places` table with real `lat`/`lon` columns and a B-tree (D-16), `place_refs` with one
+  live place per provider id (only ids are stored, per D-14), `saved_places` owner-only collection (admins not
+  exempt), optional `placeId` on trip accommodations, activities and locations (their own snapshot stays). Matching
+  rules in `backend_files/places/placeCore.mjs`: an exact provider id is `same`; otherwise within 300 m, name and
+  alias similarity, category and locality decide `same` / `maybe` / `different`. Nothing merges on its own; a merge
+  is explicit, keeps the merged place (`mergedInto`) so links resolve, and is undone with unmerge.
+
+### D-16 Spatial queries: plain PostgreSQL or PostGIS
+- **Context:** roadmap WG-02. Places, discovery, route corridors and the regional Atlas will need location queries
+  on the server; there are none today. Measured in [SPATIAL_EVALUATION.md](SPATIAL_EVALUATION.md) with
+  `tools/spatial-bench` (10k–1M synthetic places, every answer checked against a brute-force reference).
+- **Options:** A) plain PostgreSQL: `lat`/`lon` columns, a B-tree `(lat, lon)` index and one shared spherical module;
+  B) H3 cell columns; C) `cube` + `earthdistance`; D) PostGIS now; E) PostGIS only for boundaries.
+- **Recommendation:** A now, with PostGIS deferred until a trigger: a corridor search over 300 ms at p95 on the NAS,
+  a places table past 100k rows, or boundaries needing more than ~100 MB of server memory. A was the fastest for
+  every point query (PostGIS adds ~2 ms of planning per query) and needs no image change; PostGIS was 10–25 times
+  faster for route corridors, which stay fast enough with A at household scale (8–18 ms at 10k places). H3 and
+  earthdistance were never the best choice. D would change the database image of every install and stop the API
+  tests from running on pg-mem.
+- **Decision (2026-12-07):** A, chosen by the owner. Places use plain columns and a B-tree; PostGIS gets its own
+  migration sub-plan only when a trigger above is met. The owner waived a NAS repeat of the benchmark.
+
 
 ### D-02 What is a member allowed to see?
 - **Context:** the server treats flights and atlas entries as a shared household log (everyone reads all), trips

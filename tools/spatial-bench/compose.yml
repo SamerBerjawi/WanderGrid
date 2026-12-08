@@ -1,0 +1,35 @@
+# WG-02 spatial benchmark on any Docker host (for example the NAS). Three throwaway containers on their own network:
+# two empty databases and a Node runner. Nothing here connects to WanderGrid's database or volumes.
+#
+#   docker compose -f tools/spatial-bench/compose.yml up --abort-on-container-exit
+#   docker compose -f tools/spatial-bench/compose.yml down -v
+#
+# Results land in tools/spatial-bench/results/. Set BENCH_ENV to describe the machine, BENCH_SIZES to shorten the run.
+name: wg-spatial-bench
+services:
+  stock:
+    image: postgres:15-alpine
+    environment: { POSTGRES_USER: bench, POSTGRES_PASSWORD: bench, POSTGRES_DB: bench }
+    cpus: 2
+    mem_limit: 4g
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "bench", "-d", "bench"], interval: 2s, retries: 60 }
+  postgis:
+    image: postgis/postgis:15-3.4-alpine
+    environment: { POSTGRES_USER: bench, POSTGRES_PASSWORD: bench, POSTGRES_DB: bench }
+    cpus: 2
+    mem_limit: 4g
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "bench", "-d", "bench"], interval: 2s, retries: 60 }
+  runner:
+    image: node:20-alpine
+    working_dir: /bench
+    volumes: [".:/bench"]
+    depends_on:
+      stock: { condition: service_healthy }
+      postgis: { condition: service_healthy }
+    environment:
+      BENCH_ENV: ${BENCH_ENV:-NAS (describe CPU and RAM here)}
+      BENCH_SIZES: ${BENCH_SIZES:-10000,100000,1000000}
+    command: >
+      sh -c "sleep 5 && npm install --no-audit --no-fund --omit=dev &&
+      node run.mjs --stock postgres://bench:bench@stock:5432/bench --postgis postgres://bench:bench@postgis:5432/bench
+      --sizes $$BENCH_SIZES --env \"$$BENCH_ENV\" --out results/nas-$$(date +%F).json"

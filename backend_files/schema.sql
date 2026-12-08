@@ -53,6 +53,21 @@ CREATE TABLE IF NOT EXISTS studio_drafts (
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+CREATE TABLE IF NOT EXISTS saved_places (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
+CREATE TABLE IF NOT EXISTS visits (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
+CREATE TABLE IF NOT EXISTS collections (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY CHECK (key <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
@@ -200,6 +215,20 @@ CREATE TABLE IF NOT EXISTS aviation_enrichment_jobs (
   updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS places (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  lat DOUBLE PRECISION NOT NULL,
+  lon DOUBLE PRECISION NOT NULL,
+  merged_into TEXT,
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
+CREATE TABLE IF NOT EXISTS place_refs (
+  provider TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  place_id TEXT NOT NULL, PRIMARY KEY (provider, external_id)
+);
+
 -- Indexes
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users ((LOWER(data->>'email'))) WHERE (data->>'email' IS NOT NULL);
 CREATE INDEX IF NOT EXISTS idx_users_calendar_token ON users ((data->>'calendarToken')) WHERE (data->>'calendarToken' IS NOT NULL);
@@ -209,6 +238,11 @@ CREATE INDEX IF NOT EXISTS idx_leave_member ON leave ((data->>'memberId'));
 CREATE INDEX IF NOT EXISTS idx_trips_end_date ON trips ((data->>'endDate'));
 CREATE INDEX IF NOT EXISTS idx_trips_privacy ON trips ((data->>'privacy'));
 CREATE INDEX IF NOT EXISTS idx_studio_drafts_owner ON studio_drafts ((data->>'ownerId'));
+CREATE INDEX IF NOT EXISTS idx_places_lat_lon ON places (lat, lon);
+CREATE INDEX IF NOT EXISTS idx_place_refs_place ON place_refs (place_id);
+CREATE INDEX IF NOT EXISTS idx_saved_places_owner ON saved_places ((data->>'ownerId'));
+CREATE INDEX IF NOT EXISTS idx_visits_owner_place ON visits ((data->>'ownerId'), (data->>'placeId'));
+CREATE INDEX IF NOT EXISTS idx_collections_owner ON collections ((data->>'ownerId'));
 CREATE INDEX IF NOT EXISTS idx_catalog_entities_pack_kind ON catalog_entities (pack_id, kind);
 CREATE INDEX IF NOT EXISTS idx_catalog_entities_destination ON catalog_entities (destination_id);
 CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'));

@@ -38,3 +38,14 @@ describe('multi-stop day trips', () => {
         expect(on.segments[2]).toMatchObject({ origin: 'Getaria', destination: 'San Sebastian' });
     });
 });
+
+describe('stops keep their place links (WG-03)', () => {
+    it('a re-saved route keeps a stop linked to a saved place', () => {
+        let s = newDayTrip({ name: 'Harbourtown', lat: 10, lng: 20 }, '2026-06-02');
+        s = chainDayTrip({ ...s, segments: s.segments.map((g, i) => (i === 0 ? { ...g, destination: 'Hilltop', destLat: 10.2, destLng: 20.1 } : g)) });
+        const first = compileRoute(trip, [s]);
+        const linked = { ...trip, transports: first.transports, locations: first.locations.map(l => ({ ...l, placeId: 'place-aaaaaaaa-0001' })) };
+        const again = compileRoute(linked, loadRoute(linked));
+        expect(again.locations.map(l => [l.name, l.placeId])).toEqual([['Hilltop', 'place-aaaaaaaa-0001']]);
+    });
+});

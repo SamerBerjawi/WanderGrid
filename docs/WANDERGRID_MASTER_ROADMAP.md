@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** Proposed / awaiting execution approval  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged 2026-12-07 as #169–#171, awaiting sign-off); WG-04 IN_REVIEW (slices 4a–4c built 2026-12-07, local branches, awaiting push and sign-off)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -105,6 +105,20 @@ The December 7 review was static repository inspection, not a running-app audit.
 
 **Repository references:** [README](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/README.md), [Domain rules](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/DOMAIN_RULES.md), [Trip Studio](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/TRIP_STUDIO.md), [Interchange](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/TRIP_INTERCHANGE.md), [Decisions](https://github.com/SamerBerjawi/WanderGrid/blob/abe3cfe66dfe8c689deb173ff0080478504584eb/docs/DECISIONS.md).
 
+### WG-00 re-verified baseline (2026-12-07)
+
+Read-only check by Claude (Opus 5.5) on GitHub `main` at `06df290` (PR #164), 6 commits ahead of the drafting snapshot `8822e99`. Tests were run on a clean clone of that commit; the user's NAS deployment was not inspected.
+
+| Area | Finding | Evidence |
+|---|---|---|
+| GitHub `main` | `06df290`. Since `abe3cfe`: local commits `0ba2a28` (Live Travel Mode), `9296c01` (shared travel dates), `8822e99` (this roadmap), then PRs #159–#164. No open PRs. CI on `main` green (test, backend-postgres, build-and-push) | `git log`, GitHub API |
+| User's local checkout | Branch `feat/map-2-0` = `8822e99` plus ~2.6k lines of **uncommitted** Map 2.0 work (20 modified files, 9 new) and a second living plan `docs/MAP_2_0_ROADMAP.md` (Gemini; its Phase 0–1 DONE, Phase 2 IN PROGRESS). Local `main` is 6 commits behind GitHub. Two old stashes. Left untouched | `git status`, `git stash list` |
+| Trip Studio | Phases 1–3 done, phase 4 built (D-14; Tripadvisor key still a placeholder, Viator left out), open sources/Read more/Editor's picks (D-15), draft duplicate; packs `jp` and `lb`; phase 5 (optional AI) not started; optional image cache deferred. Open product question in the Studio thread: which region pack next (Basque Country recommended) | `docs/TRIP_STUDIO.md` §6, D-13–D-15 |
+| Existing audits | Principal-architect audit F-01–F-18 done (`docs/AUDIT_STATUS.md`); deliberate leaves only. `docs/SMOKE_TEST.md` (Docker/live upstream) still not run | `docs/AUDIT_STATUS.md` |
+| Regression baseline | `npx tsc --noEmit` 0 errors (after `tests/e2e` deps installed); `npm run lint:tokens` 214 files clean; `npm test` 839/839; `cd backend_files && npm test` 388 pass, 1 skipped, 0 fail (pg-mem); `npx vite build` ok; Playwright e2e 70/70 (desktop + mobile, pg-mem). Run on Node 22 (CI uses 20); root `xlsx` installed as 0.18.5 because the sheetjs CDN is blocked in the agent sandbox. Not run: real PostgreSQL locally (CI covers it), Docker, NAS, live upstreams, NAS/phone performance | commands above |
+
+**Interfaces inventory (summary).** Records are `(id TEXT, data JSONB)` collections behind generic versioned REST (`version`, 409 on stale) and `/api/batch`; access rules in `OWNERSHIP`/`requireRole`; additive schema via `initDb()` + numbered migrations (0001–0006). Identities today: trip `id`, `LocationEntry.id` (route stops, per trip), `Activity.id`, `Transport.id`, `Accommodation.id`, `VisitedItem.id` (country/city, `ownerId`), `SportActivity.id` (`strava-<id>`, `apple-…`), Studio `catalog_entities` ids (pack-scoped, stable across pack versions) and `catalog_links` (provider ids per pack place), `studio_drafts.id`, interchange `external_id` + per-record fingerprints. There is **no** cross-trip place identity: a stop or activity carries a name + `GeoCoordinates` snapshot only; Atlas cities and Studio places are separate registries. Visits exist only as Atlas country/city rows (no POI visit). Activities are owner-only (D-09). There is **no attachment or file storage** of any kind (booking imports and activity files are parsed and discarded). Offline packs are localStorage trip snapshots plus service-worker map prefetch. `useWanderSync` is a 5 s read cache, not a write queue. Undo exists per flow (import, booking import, Atlas merge, deletes), not as a shared contract. Duplicated status logic was consolidated by the audit (`utils/tripsModel.ts`).
+
 ### Trip Studio sequencing and overlap
 
 The reviewed design contract described Studio Phase 1 (catalog/drafts) and Phase 2 (deterministic planner) as done, Phase 3 commit/reopen implemented on the documented branch with other Phase 3 items outstanding, Phase 4 commercial enrichment not started, and Phase 5 optional AI not started. Verify actual branch/deployment status. The README may lag the implementation.
@@ -149,6 +163,36 @@ Baseline status describes implementation coverage, NOT package progress. `Existi
 | A13 | PostGIS evaluation | Evaluate | WG-02 | Benchmark and document decision; adoption only if justified |
 | A14 | Contextual help center | Partial | WG-28 | Searchable help, contextual links and onboarding |
 
+### WG-00 reclassification (2026-12-07)
+
+Original baseline column above is kept as drafted. Changes found by WG-00 (all other IDs: classification confirmed):
+
+| ID | Was | Now | Evidence and remaining gap |
+|---|---|---|---|
+| T03 | Partial | Partial (larger) | PR #164 `utils/tripShift.ts` + `TripSheets.tsx`: "Move the plan N days too" shifts legs, stays, activities, stops, plan days and **linked leave** on a start-date change. Gap vs WG-10: booked/timed items and leave move without locks, preview, conflict list or undo (see R-D16) |
+| L01 | Partial | Partial (larger) | `0ba2a28`: `views/new/LiveTravel.tsx`, `utils/liveTravel.ts` (trip-local next item by time zone, current stay), e2e `live-travel.spec.ts`. Gap: visit confirm/skip, tickets, essentials |
+| L02 | Existing | Existing | `services/offlinePack.ts`, `utils/offlinePack.ts`: localStorage snapshots per member, refresh/staleness; Live Travel reads them. Gap as drafted (IndexedDB, documents, POIs) |
+| P04 | Partial | Partial (small) | Only `normalizeGoogleMapsLocation` in `services/geocoding.ts` (name from `/place/` or `?q=`); no coordinates/DMS/Plus Code/CSV/KML parsing, short links not resolved |
+| P05 | Partial | Partial (larger) | Beyond geocoding: Studio provider registry (Tripadvisor, Google Places, Wikipedia; D-14) and open-source registry (Wikivoyage, Open-Meteo, FCDO/US advisories, Nager.Date, OSM via Overpass, Commons, Transitous; D-15), server-side with credits and TTLs. WG-06 must extend these registries, not add a third |
+| M05 | Existing | Existing | `services/activityImport.ts`, `services/zipReader.ts`, `utils/activityFiles.ts`, D-09–D-12. Original files are not retained (no storage exists) |
+| M07 | Partial | New (for subnational) | Atlas "regions" are continents (`utils/atlasModel.ts` `regionOf`); ISO 3166-2 appears only in holiday calendars |
+| A14 | Partial | Partial | `IosInstallHelp.tsx`, `ItineraryAiGuide.tsx`, `PWAInstallBanner.tsx`, Settings > Data hints; no help index or search |
+| A01 | Partial | Partial | Only the calendar feed token and public trip share tokens; no OpenAPI, no scoped API credentials |
+| A09 | Partial | New | No module registry or per-module visibility; CLAUDE.md states "there are no feature flags" (see R-D13) |
+| A07 | Partial | Partial | JSON interchange only; `services/zipReader.ts` reads ZIPs (activity imports) but nothing writes them |
+
+**Map 2.0 merged (PR #166, `af6dd02`, 2026-12-07, after WG-00).** 17k lines on `/map`, from the Gemini plan `docs/MAP_2_0_ROADMAP.md` (its phases 0–7; handover `docs/MAP_2_0_HANDOVER.md`). Effect on this roadmap's features:
+
+| ID | Effect | Evidence |
+|---|---|---|
+| P06 | Partial (larger) | `utils/mapDiscovery.ts`, `MapDiscoverySheet.tsx`: Studio pack places by map viewport, radius (5/25/150 km) and route corridor, client-side, straight-line, "add to trip" as a candidate activity. Gaps vs WG-07: saved/own places, routed detours, server queries. Its corridor distance is planar in degrees, so it is inexact near 180° and at high latitude (WG-02's spherical module fixes that when WG-07 touches it) |
+| P01 | Unchanged | `canonicalPlaceKey` in `utils/mapPoints.ts` is a map-only key (`name@lat,lng`), not a stored identity. Map notes/areas (`utils/mapAnnotations.ts`) are per-user localStorage bookmarks, not places |
+| M04 | Unchanged (annual only) | `utils/mapRecap.ts`: deterministic yearly travel recaps on the map; no daily recap, visits or media |
+| A07 | Partial (map only) | `utils/mapExports.ts`: map GeoJSON/KML/GPX export with redaction; not trip archives |
+| Exclusion check | Recorded, not expanded | Opt-in public map snapshot links (`map_shares`, `/m/:token`, `backend_files/sharedMap.js`) already shipped; this roadmap excludes "public travel stories" and will not build on them |
+
+R-D15 is resolved by the merge: B-01 closes (the local checkout is back on a clean `main`). Map 2.0 stays the owner of `/map`; places, visits and discovery from this roadmap feed it.
+
 ## 5. Master execution tracker (authoritative)
 
 **Agent maintenance:** Update the row's status, date and evidence link/short reference on each transition; add detail to the execution log (§10). The detailed checkboxes in §7 track package substeps. Do not mark the checkbox next to a package acceptance criterion until actually verified. A `DONE` package must have evidence and user sign-off. Counts are derived from tracker rows; don't maintain a competing hand-written progress count. All initial statuses are BACKLOG; no code has been authorized by this document.
@@ -157,11 +201,11 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 
 | Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
 |---|---:|---|---|---|---|---|---|---|
-| WG-00 | 0 | — | Baseline audit & architecture review | None | M | BACKLOG | — | — |
+| WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
-| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | BACKLOG | — | — |
-| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | BACKLOG | — | — |
-| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | BACKLOG | — | — |
+| WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
+| WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
+| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 23:07 UTC; 4a `feat/wg-04a-visits`, 4b `feat/wg-04b-visits-ui`, 4c `feat/wg-04c-collections-ui` (stacked, local, not pushed); D-18, UI decisions 361–362 |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
@@ -261,15 +305,25 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Goal:** Agree a verified starting point and shared design contracts. This is a review-first package, not permission to implement all subsequent features or fix every discovered issue.
 
-- [ ] Verify current HEAD, deployed version if supplied, active branches/PRs, ongoing audits and Trip Studio status; reclassify all 31 feature gaps with code/test references.
-- [ ] Inventory trip, itinerary, place, Atlas, activity, leave, member, ownership, schema/migration, routing, media, storage and synchronization interfaces. Identify duplicated data models and risky coupling.
-- [ ] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner.
-- [ ] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly.
-- [ ] Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
-- [ ] Identify migration risks, package boundaries, parallel opportunities, and choices requiring user approval; update §3–5 and §9 with evidence.
-- [ ] Present a baseline review and proposed next package for explicit approval; no unrequested application changes.
+- [x] Verify current HEAD, deployed version if supplied, active branches/PRs, ongoing audits and Trip Studio status; reclassify all 31 feature gaps with code/test references. _(2026-12-07: §3 re-verified baseline, §4 reclassification; deployed NAS version not supplied)_
+- [x] Inventory trip, itinerary, place, Atlas, activity, leave, member, ownership, schema/migration, routing, media, storage and synchronization interfaces. Identify duplicated data models and risky coupling. _(2026-12-07: §3 interfaces inventory; risky overlap = Map 2.0 workstream, R-D15)_
+- [x] Agree the minimum Studio baseline and resolve overlaps between existing Studio phases and this program; preserve pending audit scope and the deterministic planner. _(R-D01 accepted with the WG-00 sign-off, 2026-12-07)_
+- [x] Establish regression baseline (fresh install/upgrade where feasible, core flows, tests, mobile/NAS performance) and record failures or unavailable environments honestly. _(Automated suites green at `06df290`, see §3. Not done, recorded as B-03: Docker fresh install/upgrade, `docs/SMOKE_TEST.md`, NAS/phone performance)_
+- [x] _(C-01–C-07 below, accepted as the working contracts with the WG-00 sign-off 2026-12-07; each is refined and implemented only inside its approved package)_ Specify shared contracts for stable identities, member access, reservation locks, proposal/undo, versioned operations, attachment/media storage and provider provenance. Define attachment handling: IDs, owner, associated entity, type/size, checksum, storage and deletion, export permission, download authorization, backups; validate file types, safe paths and limits. Agree contracts now; implement only in approved packages.
+- [x] Identify migration risks, package boundaries, parallel opportunities, and choices requiring user approval; update §3–5 and §9 with evidence. _(2026-12-07)_
+- [x] Present a baseline review and proposed next package for explicit approval; no unrequested application changes. _(2026-12-07, project thread; no application files changed)_
 
 **Acceptance:** User agrees the baseline and architectural direction, known blockers are documented, dependency gates are actionable. Any unresolved existing defects that block work are explicitly listed, not waved away.
+
+**Proposed shared contracts (WG-00 draft, 2026-12-07; agree now, implement only inside approved packages):**
+
+- **C-01 Identity.** Every new entity gets an opaque, never-reused string id (`<kind>-<uuid>`), never derived from a name. External identities are `{ provider, externalId, retrieved }` pairs held beside it (pattern of `catalog_links` and interchange `external_id`). Trip items keep their readable snapshot (name, coordinates) and gain an optional `placeId`; a missing or removed place never breaks the item.
+- **C-02 Member access.** Reuse `OWNERSHIP` policies: personal data (visits, journal, saved places' notes, location history, attachments) is owner-only like activities (D-09), admins not exempt; trip-bound data follows trip participants; shared reference data (catalog, canonical place facts) is read by members and written by admins/jobs. No new rule outside `records.js`/`server.js`.
+- **C-03 Reservation locks.** An item is fixed when `plan.bookingStatus` is `booked`/`paid`, or it has a booking reference, number or clock time, or the user locked it (`plan.locked`). Automated changes (shift, replan, AI) never move a fixed item or approved leave; they list it as a conflict for the user to resolve.
+- **C-04 Proposal and undo.** One structured proposal shape `{ id, target ids + base versions, operations, before/after, reasons, conflicts, expiresAt }`, validated deterministically, applied through `/api/batch` with version checks, recorded so undo reverts only fields still equal to the applied value (later edits survive). Built in WG-10, reused by WG-17/WG-27.
+- **C-05 Versioned operations.** Every queued or replayed write carries a client operation id; the server stores applied ids for a retention window so a retry is a no-op. Built in WG-16.
+- **C-06 Attachments and media.** Table `attachments (id, owner_id, entity_kind, entity_id, media_type, bytes, sha256, storage_key, created_at)`; files stored under a configured volume path by `storage_key` (never a user-supplied path), size/type allow-lists, sniffed content type, download only through an authorized route, deleted with their entity or explicitly, excluded from backups and exports unless chosen (R-D06). First built by whichever of WG-09/WG-21 is approved first.
+- **C-07 Provider provenance.** Every outside fact carries `{ source, sourceId, retrieved, licence, credit, persist: none|id-only|ttl|stored }`, extending the D-13/D-14/D-15 registries; unknown stays null.
 
 ### Phase 1 — Platform foundations
 
@@ -290,14 +344,36 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Reuse:** PostgreSQL, bounded Studio queries, existing H3 exploration and route tools. This is an evaluation, not automatic adoption of PostGIS.
 
-- [ ] Define expected datasets and representative workloads, including 10k, 100k and 1m synthetic or appropriately licensed POIs where practical.
-- [ ] Compare existing PostgreSQL/indexes and H3/bounding-box approaches against PostGIS geography/geometry indexes, using radius search, viewport search, polyline corridor, nearest-neighbor and administrative containment queries.
-- [ ] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements.
-- [ ] Evaluate antimeridian, poles, coordinate ordering, geometry validity, distance units and large polygon handling.
-- [ ] Record an architectural decision: retain existing approach, introduce a bounded spatial extension, or defer migration until a measurable trigger. Preserve current pack design unless a justified change is approved.
-- [ ] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production.
+- [x] Define expected datasets and representative workloads, including 10k, 100k and 1m synthetic or appropriately licensed POIs where practical. _(2026-12-07: Q1–Q6 at 10k/100k/1M, `tools/spatial-bench/generate.mjs`)_
+- [x] Compare existing PostgreSQL/indexes and H3/bounding-box approaches against PostGIS geography/geometry indexes, using radius search, viewport search, polyline corridor, nearest-neighbor and administrative containment queries. _(A, A2, B, C vs D, D2, D3)_
+- [x] Measure correctness, p50/p95 latency, storage, import cost, memory, CPU and deployment/backup implications on representative hardware. Label synthetic data and environment limits; do not fabricate measurements. _(Done in the agent sandbox, labelled; correctness exact everywhere. CPU per query not captured; NAS repeat waived by the user 2026-12-07: "I'm ok to skip it")_
+- [x] Evaluate antimeridian, poles, coordinate ordering, geometry validity, distance units and large polygon handling. _(180° and polar queries exact in every approach; 0 invalid boundary polygons; spherical metres throughout; spheroid difference noted; PostGIS `&&` imprecision found and documented)_
+- [x] Record an architectural decision: retain existing approach, introduce a bounded spatial extension, or defer migration until a measurable trigger. Preserve current pack design unless a justified change is approved. _(D-16 decided 2026-12-07: plain PostgreSQL, PostGIS deferred to triggers; user's choice on the decision card)_
+- [x] If adoption is chosen, propose a separate explicit migration sub-plan with compatibility, fresh install, backup/restore and rollback tests; do not automatically migrate production. _(Not applicable: adoption not chosen; triggers for a later sub-plan are in D-16)_
 
 **Acceptance:** Reproducible benchmark or documented blocker, clear recommendation and user-approved spatial contract for subsequent packages.
+
+**Investigation and plan (2026-12-07; approved 2026-12-07 with decisions (1)–(3) all yes):**
+
+*Current state.* Postgres 15 (`postgres:15-alpine` in `docker-compose.yml` and the CI `backend-postgres` job); API tests and the e2e suite run on pg-mem, which has no PostGIS. There is no server-side spatial query today: `catalog_entities` has plain `lat`/`lon` columns with no spatial index (indexes are `pack_id, kind` and `destination_id`), and Studio filters a pack's few hundred places in memory (`packs/jp.json` 349 KB, `lb.json` 186 KB). Trip stops, activities and Atlas rows keep coordinates inside JSONB. Activities store an encoded track, a `bbox` and up to 40,000 H3 res-10 cells (`records.js`), computed in the browser (`h3-js` is a frontend dependency only). Distance is computed by at least five separate haversine helpers (`services/placeSearch.ts` `distanceKm`, `utils/activityTrack.ts` `haversineM`, `backend_files/routeProxy.js` `haversineKm`, `services/maritimeRouting.ts`, `utils/journeysModel.ts`).
+
+*Workloads* (from WG-03/05/06/07/11/13/23): Q1 radius search (places within 0.5–25 km of a hotel); Q2 viewport (map bounding box, including one crossing 180°); Q3 route corridor (places within 1–5 km of a 5–1,500 km road polyline); Q4 k-nearest (10 closest); Q5 duplicate candidates (same-name place within 300 m, WG-03 matching); Q6 containment (which admin-1 region holds a point, WG-23). Sizes: 10k, 100k, 1M places.
+
+*Options compared.* A) plain Postgres: B-tree on `(lat, lon)` or a generated bounding-box filter, exact haversine in SQL; B) H3: indexed cell column (res 7 and 9), `gridDisk` for radius, polygon cover for corridors, exact distance after; C) the stock `cube` + `earthdistance` contrib extensions (ship with the current image, GiST); D) PostGIS `geography` with GiST (needs the `postgis/postgis:15` image, a deployment change). Q6 is compared only between JS point-in-polygon on bbox-filtered rows and PostGIS, since A–C have no polygons.
+
+*Measures.* Correctness against a brute-force haversine reference (results must match exactly for exact methods; recall stated for approximations), p50/p95 latency warm and cold, index and table size, import time, memory, plus edge cases: antimeridian (Fiji), near-pole points, lon/lat order, invalid and multi-part polygons, distance units. Every figure is labelled with its environment; nothing is estimated.
+
+*Data.* Synthetic places clustered around real city centres (made-up names, no personal data), generated by a seeded script. Admin-1 polygons for Belgium, Japan, France and the US from geoBoundaries (CC BY 4.0), downloaded at run time and never committed. Optional: a regional Overture Places extract as a realism check, also not committed.
+
+*Environment.* The agent sandbox (16 cores, 15 GB RAM, Docker available) runs the full matrix; labelled as not representative. A one-command Docker run (`docker compose -f tools/spatial-bench/compose.yml up`) lets the user repeat it on the NAS in separate throwaway containers that never touch the WanderGrid database.
+
+*Deliverables (files).* `tools/spatial-bench/` (seeded generator, query runner, compose file for postgres:15 and postgis:15, README); `docs/SPATIAL_EVALUATION.md` (method, raw results, recommendation); decision D-16 in `docs/DECISIONS.md` and R-D03 here. No change to the app, its schema, `package.json` dependencies, CI or deployment. The bench uses `pg` and `h3-js`, both already in the repository.
+
+*Working hypothesis (to test, not a result).* At household scale A or C will be fast enough for Q1/Q2/Q4/Q5, H3 is attractive because activities already use it, and PostGIS earns its cost mainly for Q3 corridors over long routes and Q6 regions. Possible outcomes: keep plain Postgres (+ a shared distance helper), adopt H3/cube as a bounded index, PostGIS only for boundaries, or full PostGIS; any adoption gets its own migration sub-plan (fresh install, upgrade with data, backup/restore, rollback, pg-mem test impact).
+
+*Decisions needed.* (1) Approve committing the bench tool under `tools/spatial-bench/` (recommended; the alternative keeps it outside the repo and only the results are committed). (2) Whether the user will run the NAS repeat (optional; results stand without it, labelled). (3) Synthetic data plus geoBoundaries only (recommended), or also a regional Overture extract.
+
+*Acceptance for this package.* `node tools/spatial-bench/run.mjs` (or the compose command) reproduces the tables from a seed; exact methods match the reference on every query; results and limitations in `docs/SPATIAL_EVALUATION.md`; D-16/R-D03 recorded with the user's choice; existing checks still pass (`npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`).
 
 ### Phase 2 — Places and Visits Foundation
 
@@ -318,26 +394,88 @@ These are conceptual names, not mandatory table/class names. Reuse existing stru
 
 **Reuse:** Atlas city registry, geocoder, merge tools, catalog packs and trip locations. Design the smallest compatible canonical identity layer; no replacement of the Atlas or WanderEngine.
 
-- [ ] Define canonical identity, provider IDs, aliases, coordinates, category, provenance, ownership, visibility and safe snapshot rules. Avoid identity collisions between same-name places and near-duplicate branches.
-- [ ] Define match confidence using exact provider IDs, name/alias, geography, category and locality. Flag ambiguous candidates for review rather than merging silently.
-- [ ] Create/add/link saved POIs from existing trip activities, stops and Studio results; provide list/map/search/filter/detail and merge/unmerge or safe merge recovery.
-- [ ] Migrate existing records additively and idempotently; keep IDs, historical dates and readable snapshots; account for unresolved references and catalogs that are updated/uninstalled.
-- [ ] Update existing place picker and Atlas integration; retain current city/country workflows, duplicate handling, and user-cleared flags.
+- [x] Define canonical identity, provider IDs, aliases, coordinates, category, provenance, ownership, visibility and safe snapshot rules. Avoid identity collisions between same-name places and near-duplicate branches. *(3a: D-17; `placeCore.mjs`, `places/routes.js`; tests `placeCore.test.js`, `api/places.test.js`)*
+- [x] Define match confidence using exact provider IDs, name/alias, geography, category and locality. Flag ambiguous candidates for review rather than merging silently. *(3a: `comparePlaces`/`findMatches`, `POST /api/places/match` is preview-only; merge is explicit and undoable)*
+- [x] Create/add/link saved POIs from existing trip activities, stops and Studio results; provide list/map/search/filter/detail and merge/unmerge or safe merge recovery. *(3b: stays and activities link in the trip editor; route stops get the link with 3c; Studio and Map Discover save; Atlas Places tab; merge with Undo, Unmerge)*
+- [x] Migrate existing records additively and idempotently; keep IDs, historical dates and readable snapshots; account for unresolved references and catalogs that are updated/uninstalled. *(3c: reviewed backfill only adds `placeId`, writes nothing before Save, never proposes linked items or saved Studio places again; snapshots untouched; pack removal leaves places (API test); a link to a missing or merged place shows "Linked place (merged or not found)")*
+- [x] Update existing place picker and Atlas integration; retain current city/country workflows, duplicate handling, and user-cleared flags. *(Places tab added beside Countries/Cities/Layovers/Wishlist, which are unchanged (e2e 76 pass); the geocoder place field is reused inside the new picker; Atlas city records stay `visited` rows as planned)*
 - [ ] Validate access control, reference deletion behavior, backups, import/export compatibility and performance for realistic POI counts.
 
 **Acceptance:** One location can be referenced by multiple trips without duplication; same-name distinct POIs are not merged; updating/removing a pack or provider cannot erase user data; previous trips remain readable.
+
+**Investigation and plan (2026-12-07; approved 2026-12-07 with decisions (1)–(4) as recommended: shared identity + personal saved layer, Places tab in Atlas, reviewed backfill in 3c, three slices with a check-in after each):**
+
+*Where places live today (GitHub `main` `af6dd02`).* No place has an identity beyond one record. Trip route stops (`LocationEntry`: `id` per trip, name, `coordinates`), activities (`Activity`: `location` text + optional `coordinates`), stays (`Accommodation`: `name`, `address`, no coordinates) and legs (`Transport`: `origin`/`destination` text, optional coordinates) each hold their own name and coordinate snapshot. Atlas cities are `visited` rows keyed by `cityKey(name)` (`services/cityRegistry.ts`), with `utils/atlasSources.ts` tracing a city back to the trip fields it came from. Studio places are pack-scoped `catalog_entities` ids with provider ids in `catalog_links` (Tripadvisor, Google); drafts hold catalog ids plus name copies. Geocoder results carry a synthetic `lat:lng:label` id (`services/placeSearch.ts`). Map 2.0 uses `name@lat,lng` keys and localStorage notes. So the same museum saved from Studio into two trips is two unrelated activities.
+
+*Proposed design (follows C-01, C-02, C-07 and D-16).*
+- Tables (additive, `initDb()` + `schema.sql`; no change to existing rows): `places` (`id` `place-<uuid>`, `name`, `aliases` text[], `lat`/`lon` with a B-tree `(lat, lon)`, `category`, `country_code`, `locality`, `merged_into`, `created_by`, `version`, `data` JSONB for the rest); `place_refs` (`place_id`, `provider`, `external_id`, `retrieved`, unique on `(provider, external_id)`) for Studio catalog ids (`studio:<pack>:<id>`), Wikidata, OSM, Google and Tripadvisor ids (only ids, as their terms allow); `saved_places` (`id`, `owner_id`, `place_id`, `note`, `tags`, `rating`, `version`), owner-only like activities (D-09).
+- Identity is shared across the household (one museum is one place for everyone); everything personal (notes, tags, ratings, "saved") is in `saved_places`, which only its owner reads. Members create places; the creator or an admin edits shared facts; nobody deletes a place another record points to (it can be merged).
+- Trip items gain an optional `placeId` on `Activity`, `LocationEntry` and `Accommodation` (validated in `RECORD_RULES`). Their name and coordinates stay as the readable snapshot, so a trip still reads correctly if the place is merged, edited or its pack removed.
+- Matching (pure, unit-tested, in a new shared core `backend_files/places/placeCore.mjs` + `.d.mts`, like `packCore`): an exact provider id wins; otherwise candidates within 300 m (the WG-02 Q5 query) scored on normalised name/aliases, category and locality → `same` / `maybe` / `different`. Only `same` links without asking, and only inside a user action; `maybe` is shown for review; nothing merges silently. Two same-name places 300 m apart with different categories stay two places.
+- The spherical maths moves from `tools/spatial-bench/geo.mjs` into `backend_files/geo/geoCore.mjs` (+ `.d.mts`), used by the server, the app and local mode. Existing haversine copies are replaced only in files WG-03 touches.
+- Merge keeps the merged row with `merged_into` so old references resolve; unmerge clears it. Both go through `/api/batch` with versions and undo (C-04 pattern, small).
+- API: `GET/POST/PUT /api/places`, `GET /api/places/near?lat&lon&r`, `POST /api/places/match` (preview only), `POST /api/places/merge`; `GET/POST/PUT/DELETE /api/saved-places`. Local mode stores the same records in localStorage through the same core.
+- Backup and restore include `places`, `place_refs` and `saved_places`; the interchange format is unchanged in WG-03 (a `placeId` is dropped on export, matched again on import later).
+- UI: a **Places** tab on the Atlas page (list, map, search, filters, detail with "used in" trips and Studio drafts), "Save place" on a trip activity/stop/stay, on a Studio place sheet and on a Map 2.0 Discover result, and "Link to a saved place" in the trip item editor. Phone: the same tab with a list/map switch and a bottom sheet. Uses `RpSheet`, `RpChip`, `RpEmpty` and the Atlas map; no new navigation entry.
+
+*Slices (each its own PR, each with tests and its own approval check-in).* **3a** schema, cores, API, backup, local mode, API tests (authorisation, idempotent save, merge/unmerge, pack removal keeps places). **3b** UI: Places tab, save/link flows from trip, Studio and Map, e2e on desktop and phone. **3c** backfill suggestions: scan the member's own trips and Studio drafts, propose places grouped by match confidence, the member accepts in bulk or one by one; nothing is written before they accept; re-running proposes nothing already linked.
+
+*Out of scope here.* Visits, collections and ratings over time (WG-04), link/CSV/KML capture (WG-05), outside discovery providers (WG-06), changing Atlas cities (they stay `visited` rows; a city can be linked to a place later), Map 2.0 annotations (stay local notes).
+
+*Risks.* A new identity layer touches many editors: mitigated by keeping snapshots authoritative for display and `placeId` optional. Household sharing of place facts: a member can see that a place exists, not who saved it or why (personal data stays in `saved_places`). Performance: fine at the WG-02 scale (≤ 100k places, B-tree).
+
+*Tests and acceptance.* Unit: `placeCore` matching (same-name pairs, aliases, 180°, missing coordinates), merge/unmerge, `geoCore` (ported tests). API: ownership of `saved_places` (admins not exempt), shared `places` write rules, idempotent saves, merge with references, pack uninstall leaves places and trips intact, backup/restore round trip, pg-mem and real Postgres in CI. e2e: save from a trip and from Studio, see one place used by two trips, phone layout. Checks: `npx tsc --noEmit`, `npm run lint:tokens`, `npm test`, backend `npm test`, `npx vite build`, e2e.
+
+*Decisions needed.* (1) Shared household identity with a personal saved layer (recommended) or a fully personal library per member. (2) UI as a Places tab in Atlas (recommended) or a new top-level page. (3) Backfill by reviewed suggestions in slice 3c (recommended) or only places saved from now on. (4) Build in slices 3a → 3b → 3c with a check-in after each (recommended) or one PR.
+
+*Slice 3a progress (2026-12-07, branch `feat/wg-03a-places`, local, not pushed).* Built: `backend_files/geo/geoCore.mjs` (+ `.d.mts`), `backend_files/places/placeCore.mjs` (+ `.d.mts`), `backend_files/places/routes.js`; tables `places` (real `lat`/`lon`/`merged_into` columns, B-tree `(lat, lon)`, record in `data`), `place_refs` (primary key `(provider, external_id)`), `saved_places` collection (owner-only, admins not exempt); `placeId` on trip accommodations/activities/locations in `RECORD_RULES`; routes `GET /api/places[?ids=]`, `GET /api/places/:id`, `GET /api/places/near`, `POST /api/places/match`, `POST/PUT /api/places`, `POST /api/places/merge`, `POST /api/places/unmerge`, `GET/POST/PUT/DELETE /api/saved-places`; backup/restore/wipe (restore rebuilds the provider-id index, bad places rejected before the job starts); app client `services/places.ts` and dev local mode `services/placesLocal.ts` on the same core; D-17 logged.
+Refinements against the plan (approved by the user 2026-12-07 21:39 UTC, "yes for all decisions"): (a) merge and unmerge are their own transactional endpoints with version checks instead of `/api/batch`; undo is unmerge; (b) `places` keeps name, aliases, category, country and locality in `data` (only position and `merged_into` are columns), `place_refs` has no `retrieved` column (nothing fetches yet), `saved_places` is a standard `(id, data)` collection; (c) only the creator or an admin may edit or merge a place. Not done in 3a: the dev local-mode backup file does not include places (it does not include Studio drafts either); no UI yet (3b); no backfill (3c).
+Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 221 files clean; `npm test` 115 files / 916 tests passed; `cd backend_files && npm test` 421 tests, 420 pass, 1 skipped (real-Postgres only), 0 fail on pg-mem, and 421/421 on a local `postgres:15-alpine` (`TEST_DATABASE_URL`); `npx vite build` OK. e2e not run (no UI change in 3a).
+
+*Slice 3b progress (2026-12-07, local branch `feat/wg-03b-places-ui`, stacked on 3a, not pushed).* Built: Atlas **Places** tab (`components/new/places/PlacesPanel.tsx`, map pins via `AtlasMap` `pinsLabel`), place sheet (`PlaceSheet.tsx`: my rating/note/tags, trips that use it, shared details edit, duplicates with Merge + Undo toast, Unmerge), place picker (`PlacePickerSheet.tsx`: saved places by name and position with match badges, place search for new ones, duplicate check before saving, "Add to my places"), `PlaceLinkField.tsx` in the trip editor's Stays and Activities steps, `SaveStudioPlace.tsx` on the Studio place sheet and Map Discover (keeps the pack id and Wikidata id), `hooks/usePlaces.ts`; `placeId` on `Accommodation`, `Activity`, `LocationEntry` types; UI decision 359. Route stops (`LocationEntry`) are not linkable from the UI yet (their editor is the route planner): left for 3c with the backfill.
+Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 227 files clean; `npm test` 916 passed; backend 420 pass, 1 skipped; `npx vite build` OK; e2e `npx playwright test` 74 passed (new `golden/places.spec.ts`, desktop + phone); axe (wcag2a/aa) on the Places tab with the place sheet open: phone light/dark no violations, desktop only the existing top-nav link contrast findings (not from this slice). Screenshots checked on desktop and phone.
+
+*Slice 3c progress (2026-12-07, local branch `feat/wg-03c-places-backfill`, stacked on 3b, not pushed).* Built: `utils/placeBackfill.ts` (pure: `backfillItems` collects the member's own trip activities and route stops with a position and their Studio draft places, skipping anything linked or already saved; `backfillProposals` groups the same place across trips/drafts and matches each group against saved places as link / review / new; `applyLinks` sets `placeId` only on chosen items); `components/new/places/BackfillSheet.tsx` (review sheet, UI decision 360); route stops keep their `placeId` when the route is edited (`compileRoute`); entry points on the Places tab. Stops are linked through the review (the route planner has no per-stop editor). Export to the trip interchange leaves `placeId` out (explicit field lists, checked in `exportTrip`); a re-import changes only `IMPORT_FIELDS`, so links survive it.
+Checks (2026-12-07): `npx tsc --noEmit` clean; `npm run lint:tokens` 228 files clean; `npm test` 116 files / 921 tests passed (new `placeBackfill.test.ts`, route-stop link test); backend 420 pass, 1 skipped; `npx vite build` OK; e2e 76 passed (new backfill test, desktop + phone); axe on the open review sheet: phone none, desktop only the existing top-nav link contrast.
+Remaining for WG-03 item 6: no load test of the screens with thousands of places (server queries use the D-16 B-tree; the Places tab renders the whole list without paging, fine at household scale, revisit past ~2,000 places).
 
 #### WG-04 — Visits & smart collections (P02, P03)
 
 **Reuse:** Atlas wishlist, visit dates, source tracking and Studio draft collection. Preserve existing inferred country/city history without promoting it to falsely confirmed POI visits.
 
-- [ ] Create member-scoped visit records with confirmed/unconfirmed distinction, date/time and timezone precision, optional itinerary/place links, ratings and notes. Support repeats and independent visits; distinguish actual from planned, skipped/canceled states.
-- [ ] Provide quick confirm/edit/remove flows, visit timeline and per-place personal history; preserve attribution for historical/inferred data and manual overrides.
-- [ ] Add named manual collections and smart collections with versioned, validated filter criteria (categories, tags, country, visited state, season, distance and other available fields). Dynamic membership must not create duplicates.
-- [ ] Integrate save/collection actions into Studio, Atlas and itinerary; allow collections to supply candidate places to the planner, not become separate trip records.
-- [ ] Test cross-member access, repeat visits, cancellations, deleted/merged places, import/migration and recalculation. Date passing alone cannot confirm a new POI visit.
+- [x] Create member-scoped visit records with confirmed/unconfirmed distinction, date/time and timezone precision, optional itinerary/place links, ratings and notes. Support repeats and independent visits; distinguish actual from planned, skipped/canceled states. *(4a: `visitCore.mjs`, owner-only `visits`, D-18; unconfirmed and planned are derived from linked trip items, not stored)*
+- [x] Provide quick confirm/edit/remove flows, visit timeline and per-place personal history; preserve attribution for historical/inferred data and manual overrides. *(4b: "Did you go?" on the Visits view, place sheet and trip page; Add/Edit visit with Undo on remove; `source` manual/trip on each visit; Atlas country/city history untouched)*
+- [x] Add named manual collections and smart collections with versioned, validated filter criteria (categories, tags, country, visited state, season, distance and other available fields). Dynamic membership must not create duplicates. *(4a/4c: `collectionCore.mjs`, rule `v: 1`; "season" is the month(s) a place was visited, since places carry no season data; membership computed on read)*
+- [x] Integrate save/collection actions into Studio, Atlas and itinerary; allow collections to supply candidate places to the planner, not become separate trip records. *(4c: Atlas Places tab and place sheet; trip item linking "From a collection"; Studio "Add from a collection" adds pack places to the draft as Saved)*
+- [x] Test cross-member access, repeat visits, cancellations, deleted/merged places, import/migration and recalculation. Date passing alone cannot confirm a new POI visit. *(`visitCore.test.js`, `api/visits.test.js`, `visitsLocal.test.ts`, `collectionStudio.test.ts`, e2e `visits.spec.ts` + `collections.spec.ts`; places cannot be deleted (WG-03), merges followed both ways; backup/restore round trip; interchange format unchanged)*
 
 **Acceptance:** A user can save one place, put it into manual/dynamic collections, visit twice on different trips, rate each visit, and retain correct results after edits or catalog updates.
+
+**Investigation and plan (2026-12-07, GitHub `main` `8037f7a`; approved 2026-12-07 23:07 UTC with decisions (1)–(4) as recommended, slices built one after another without a check-in between them, each with its own tests):**
+
+*What exists today.* No record says "I was at this place". Evidence of travel is spread over: Atlas `visited` rows (country/city level, one `visitDate`, inferred from trips or entered by hand, `excluded` flag for cleared countries); trip activities, stays and stops (planned items with a date and `plan.bookingStatus`, now optionally linked by `placeId` after WG-03, but no done/skipped state); `saved_places` (one personal note, tags and a single rating per place, WG-03); Studio drafts (a per-draft "collection tray" of pack places with states, and "Been here" by visited cities within 20 km); the Atlas wishlist, which is a country/city residence status, not a list of places. The Places tab filters only by category, "mine" and name.
+
+*Proposed design (follows C-01, C-02, R-D05, D-16, D-17).*
+- **Visits** (`visits`, a standard owner-only `(id, data)` collection like `saved_places`, admins not exempt): `id` `visit-<uuid>`, `placeId` (required), `outcome` `visited` | `skipped` | `canceled`, `date` with `precision` `day` | `month` | `year` (optional `time` and the place's IANA `timezone` when precision is a day), optional `tripId` + `itemId` (the linked activity/stop/stay), `rating` 1–5, `note`, `source` `manual` | `trip` (provenance). Several visits per place are normal (repeats); one per member per trip item (re-confirming updates it instead of adding a copy).
+- **Planned and unconfirmed are derived, never stored.** A trip item linked to a place is "planned" before its date and "Did you go?" after it, computed when shown. Only the member's own action writes a visit, so a date passing can never confirm a POI visit, and Atlas country/city history stays as it is (it is not promoted to POI visits; it is shown as "inferred from trips" where useful).
+- **Collections** (`collections`, owner-only): `id` `collection-<uuid>`, `name`, `kind` `manual` | `smart`. Manual: an ordered `placeIds` list (deduplicated on save). Smart: a versioned rule `{ v: 1, match: 'all' | 'any', conditions: [...] }` with fields category, my tags, country, my state (saved / visited / not visited yet / skipped), visited in month(s), my rating at least N, within N km of a place or point. Rules are validated (unknown field or version rejected) and evaluated by a pure shared core `backend_files/places/collectionCore.mjs` (+ `.d.mts`, server, app, local mode); membership is computed when read, never stored, so it cannot duplicate and follows edits, merges and catalog updates.
+- **Merged places:** a visit or collection entry pointing at a merged place counts for the place it was merged into (via `mergedInto`); unmerge gives it back. Places still cannot be deleted (WG-03), so nothing dangles.
+- **API:** generic collection routes for `visits` and `collections` (versioned writes, `RECORD_RULES` validation, `OWNERSHIP` owner-only), plus `GET /api/collections/:id/places` (resolved membership). Backup/restore/wipe include both; local mode stores them through the same cores. No change to existing tables or rows; no migration beyond adding the two collections.
+- **UI:** place sheet gains "My visits" (add, edit, remove, rate each visit; "Did you go?" for past linked trip items with Yes / Skipped / Not this time). Places tab gains a **Visits** view (timeline by year, filter by outcome) and a **Collections** view (list, manual add/remove/reorder, smart rule editor with a live count). "Add to collection" on the place sheet and in the place picker. Trip page: on a past linked activity, a small "Did you go?" action. Studio: "Add from a collection" in the draft tray adds the collection's places that this pack knows (places with a `studio:<pack>:` provider id); others are listed as not in this pack. Collections never become trips. Phone: same views with sheets. Reuses `RpSheet`, `RpChip`, `RpEmpty`, the Atlas map.
+
+*Slices (each its own PR with tests and a check-in).* **4a** cores (`visitCore` checks inside `placeCore` or its own file, `collectionCore`), collections in `RECORD_RULES`/`OWNERSHIP`, routes, backup/restore, local mode, unit + API tests. **4b** visits UI (place sheet history, "Did you go?", Visits timeline, trip page action), e2e desktop + phone. **4c** collections UI (manual and smart, rule editor, save-to-collection actions, Studio "Add from a collection"), e2e.
+
+*Out of scope.* Sharing collections with the household or by link, automatic visit detection from GPS or Dawarich (WG-20), journal entries and photos on visits (WG-18), regional Atlas (WG-23), changing the Atlas wishlist (stays country/city), live-trip check-ins (WG-14).
+
+*Risks.* Rule language growth: kept to a fixed, versioned field list. Two ratings (overall on the saved place, per visit): the place sheet shows both clearly; the overall one stays the member's choice, not an average. Timezones: day precision stores a local date plus the place's timezone, never a UTC timestamp.
+
+*Tests and acceptance.* Unit: rule validation and evaluation (each field, all/any, distance across 180°, merged places, empty rule), visit checks, "Did you go?" derivation (past vs future, already answered, date alone never confirms). API: owner-only for visits and collections (another member and an admin get 404/403), repeat visits, one visit per trip item, canceled/skipped, merge/unmerge with visits and manual collections, backup round trip, pg-mem and real Postgres. e2e: save a place, add it to a manual and a smart collection, record two visits on two trips with different ratings, edit a place and see smart membership follow, phone layout. Checks as WG-03 (tsc, token lint, unit, backend, build, e2e, axe on new screens).
+
+*Decisions needed.* (1) Store only what happened (visited/skipped/canceled) and derive "planned" and "Did you go?" from linked trip items (recommended), or also store unconfirmed visit records. (2) Collections personal to each member for now (recommended), or shareable with the household in this package. (3) Smart rule fields v1 as listed above (recommended), or a shorter list. (4) Build in slices 4a → 4b → 4c with a check-in after each (recommended), or one PR.
+
+*Build (2026-12-07, approved 23:07 UTC; local stacked branches, not pushed).* **4a** `feat/wg-04a-visits` (`34b299e`): `backend_files/places/visitCore.mjs` and `collectionCore.mjs` (+ `.d.mts`), owner-only `visits` and `collections` collections (records.js rules and OWNERSHIP, one visit per member per trip item with a 409 that names the existing visit, also on edit), `GET /api/collections/:id/places`, schema/indexes, backup/restore/wipe, dev local mode, D-18. **4b** `feat/wg-04b-visits-ui` (`48bf1be`): `usePlaces` loads visits, collections and the merged places they point at; Visits view, `VisitSheet`, `VisitPrompt`, place sheet "My visits", `TripVisitPrompts` on the trip Itinerary tab; UI decision 361. **4c** `feat/wg-04c-collections-ui`: Collections view, `CollectionSheet` (list editor and rule editor with live count), place sheet "My collections", picker "From a collection", Studio `AddFromCollectionSheet` + `utils/collectionStudio.ts`; UI decision 362.
+Refinements against the plan: none in scope. "Season" in the smart rules is the month a place was visited (places carry no season data); the place picker shows collections only when linking a trip item, not when saving a new place; Studio "Add from a collection" has unit tests but no e2e (the e2e suite installs no Studio pack).
+Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 files clean; `npm test` 118 files / 925 passed; backend 435 tests, 434 pass, 1 skipped on pg-mem and 435/435 on a local `postgres:15-alpine`; `npx vite build` OK; e2e 86 passed (new `visits.spec.ts`, `collections.spec.ts`, desktop + phone); axe (wcag2a/aa) on the Visits view, place sheet, visit sheet, smart collection sheet and trip page, light and dark: phone none on the new screens (the trip page's existing header text contrast only), desktop only the existing top-nav link contrast.
 
 #### WG-05 — Universal place capture (P04)
 
@@ -707,9 +845,9 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 
 | ID | Decision / question | Proposed direction | Status | Affected packages |
 |---|---|---|---|---|
-| R-D01 | Studio and audit baseline | Verify and stabilize core phases, coordinate overlap rather than duplicate | PROPOSED | WG-00/06/10/17/27 |
+| R-D01 | Studio and audit baseline | Accepted 2026-12-07 (WG-00 sign-off). Verified 2026-12-07: Studio phases 1–3 done, 4 built, audits closed. Proposed baseline = `main` at `06df290`; no Studio work is a prerequisite. Studio phase 5 (AI) is folded into WG-27; new region packs (e.g. Basque Country) stay Studio work outside this roadmap; Studio's provider registries are WG-06's starting point | DECIDED 2026-12-07 | WG-00/06/10/17/27 |
 | R-D02 | Canonical place storage and migration | Add stable reference layer, retain readable snapshots and existing Atlas history | PROPOSED | WG-03/04/05 |
-| R-D03 | Spatial database | Benchmark current PostgreSQL/H3 vs PostGIS; adoption conditional | OPEN | WG-02/03/06/07/23 |
+| R-D03 | Spatial database | Measured 2026-12-07 (`docs/SPATIAL_EVALUATION.md`). Proposed: plain PostgreSQL (`lat`/`lon` + B-tree, one shared spherical module), PostGIS deferred until a trigger (corridor p95 > 300 ms on the NAS, > 100k places, or boundaries > ~100 MB of memory). See D-16 | DECIDED 2026-12-07 (D-16) | WG-02/03/06/07/23 |
 | R-D04 | Provider licensing and caching | Open/free first, source-specific provenance and storage policies | PROPOSED | WG-06/07/11/12/13 |
 | R-D05 | Reservations and actual visits | Locks by default for fixed bookings; confirmed visits explicit | PROPOSED | WG-04/10/14/17 |
 | R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
@@ -721,6 +859,9 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D12 | Archive/export | Extend existing interchange; privacy-aware media and PDF templates | PROPOSED | WG-25/26 |
 | R-D13 | Module settings | Lightweight registry; not a public plugin system | PROPOSED | WG-01 and later modules |
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
+| R-D15 | Map 2.0 workstream overlap (resolved 2026-12-07: merged as #166, see §4) | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
+| R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
+| R-D17 | Where roadmap tracking lives | Tracking-only edits go in small docs PRs (first: branch `docs/wg-00-baseline`); package tracking travels on the package's own branch | DECIDED 2026-12-07 (user: "yes to all") | All |
 
 ### Blocker register
 
@@ -728,7 +869,9 @@ No implementation blockers have been verified at initial drafting; the static re
 
 | Blocker ID | Package | Description | Owner / required decision | Next action | Status |
 |---|---|---|---|---|---|
-| — | — | No verified blockers recorded yet | — | Begin WG-00 read-only inspection | — |
+| B-01 | WG-03 and later place/map work | Local checkout carried uncommitted Map 2.0 work on `feat/map-2-0` | User / Map 2.0 owner (R-D15) | Resolved 2026-12-07: merged as #166; local checkout on clean `main` | CLOSED |
+| B-02 | WG-09, WG-14, WG-15, WG-18, WG-19, WG-21, WG-25, WG-26 | No attachment/file storage exists; these depend on C-06 | User agrees C-06 (R-D06) | Agree C-06 at WG-00 sign-off; first implementation inside the first approved dependent package | OPEN |
+| B-03 | WG-00 regression item | Docker fresh install/upgrade, `SMOKE_TEST.md` and NAS/phone performance not runnable from the agent sandbox | User (NAS access) | Run `SMOKE_TEST.md` on the NAS image when convenient, or accept CI + pg-mem baseline | OPEN |
 
 ## 10. Execution log and handoff
 
@@ -741,6 +884,141 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - **Scope:** All 31 selected IDs retained; 29 packages, WG-00 plus 28 delivery packages. Phase sequencing, decisions, estimates and proposed acceptance details require validation.
 - **Status:** All packages BACKLOG. No implementation authorized by this document; no application code, schema, repository, PR or deployment changes made during drafting.
 - **Next action:** Execute the read-only discovery portion of WG-00, present findings and obtain approval before application code changes or any implementation.
+
+### 2026-12-07 — WG-00 — baseline review presented
+- State: BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5), project thread "Run the WanderGrid master roadmap"; read-only on GitHub `main` `06df290`; roadmap edit on `docs/wg-00-baseline` (not pushed)
+- Approval evidence: user's execution prompt of 2026-12-07 authorises the read-only WG-00 investigation and roadmap updates; no implementation approval
+- Dependencies verified: none required
+- Current-state findings and existing functionality: §3 "WG-00 re-verified baseline", §4 "WG-00 reclassification"
+- Decisions / scope changes: proposed R-D01 update, new R-D15–R-D17, contracts C-01–C-07; no scope change
+- Completed checklist items: WG-00 items 1, 2, 6, 7
+- Files/components changed: `docs/WANDERGRID_MASTER_ROADMAP.md` only
+- Tests and actual results: `npx tsc --noEmit` 0 errors; `npm run lint:tokens` clean (214 files); `npm test` 839/839; backend `npm test` 388 pass / 1 skipped / 0 fail; `npx vite build` ok; `tests/e2e` Playwright 70/70. Node 22, pg-mem
+- UI verification / migration / security evidence as applicable: none (read-only)
+- Limitations or blockers: B-01–B-03; NAS deployment version not checked; local `main` 6 commits behind GitHub
+- Review/PR/commit references: none pushed
+- Next action and decision required: user signs off WG-00 (baseline, R-D01, R-D15–R-D17, C-01–C-07) and picks the next package to plan. Recommended: WG-02 (critical path to WG-03; benchmark/decision only, no app code)
+
+### 2026-12-07 — WG-00 signed off; WG-02 planned
+- State: WG-00 READY → DONE; WG-02 BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5); GitHub `main` `06df290`; roadmap branch `docs/wg-00-baseline` (not pushed)
+- Approval evidence: user tapped "WG-02 spatial evaluation" on the card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). No implementation approval for WG-02 yet
+- Dependencies verified: WG-00 DONE
+- Current-state findings: §7 WG-02 "Investigation and plan"
+- Decisions / scope changes: R-D01 decided; R-D15–R-D17 still open; WG-02 decisions (1)–(3) asked
+- Files/components changed: roadmap only
+- Tests: none new (read-only); baseline from the WG-00 entry stands
+- Next action and decision required: user approves the WG-02 plan (and decisions 1–3) before any file outside the roadmap is added
+
+### 2026-12-07 — WG-02 — approved
+- State: READY → APPROVED → IN_PROGRESS
+- Approval evidence: user in the project thread, 2026-12-07 20:15 UTC: "approve WG-02. yes to all" (answers the plan's decisions: (1) bench tool committed under `tools/spatial-bench/`, (2) the user will repeat the run on the NAS, (3) synthetic data plus geoBoundaries; and R-D17: push the roadmap branch as a docs PR)
+- Scope: exactly the §7 WG-02 plan; no app, schema, dependency, CI or deployment change
+- Next action: build the bench on branch `feat/wg-02-spatial-bench`, run the matrix, record results
+
+### 2026-12-07 — WG-02 — results, IN_REVIEW
+- State: IN_PROGRESS → IN_REVIEW
+- Agent / branch / HEAD: Claude (Opus 5.5); branch `feat/wg-02-spatial-bench` from `docs/wg-00-baseline` (local, not pushed)
+- Files changed: `tools/spatial-bench/` (new: `geo.mjs`, `generate.mjs`, `reference.mjs`, `approaches.mjs`, `regions.mjs`, `run.mjs`, `summarize.mjs`, `local.sh`, `compose.yml`, `geo.test.mjs`, `package.json`, `README.md`, `results/sandbox-2026-12-07.json`), `docs/SPATIAL_EVALUATION.md` (new), `docs/DECISIONS.md` (D-16 Open), this roadmap. No app, schema, app dependency, CI or deployment change
+- Results: every approach exact on every query at 10k/100k/1M (including 180° and poles); plain Postgres fastest for point queries; PostGIS 10–25× faster for corridors; H3 and earthdistance never best; full-resolution boundaries ~310 MB heap in JS vs 71 MB in PostGIS. Details in `docs/SPATIAL_EVALUATION.md`
+- Tests and actual results: `sh tools/spatial-bench/local.sh --sizes 10000,100000,1000000` completed (≈16 min); `docker compose -f tools/spatial-bench/compose.yml up` checked at 10k in the sandbox; `node --test geo.test.mjs` 9/9; repo checks unchanged: `npx tsc --noEmit` 0 errors, `npm run lint:tokens` clean, `npm test` 839/839, backend `npm test` 388 pass / 1 skipped
+- Limitations: sandbox, not the NAS; synthetic data; great-circle routes instead of roads; CPU per query not captured; spherical distances only
+- Next action and decision required: user decides D-16 (recommended A: plain Postgres, PostGIS deferred to triggers), runs the NAS repeat (README), and authorises pushing `feat/wg-02-spatial-bench` as a PR. DONE only after that sign-off
+
+### 2026-12-07 — WG-02 — D-16 decided
+- State: IN_REVIEW (unchanged)
+- Approval evidence: user chose "Plain Postgres, PostGIS later" on the card "Decide how WanderGrid answers location queries (D-16)?" (2026-12-07 21:02 UTC)
+- Spatial contract for later packages: `lat`/`lon` columns + B-tree `(lat, lon)`, one shared spherical module (server, app, local mode); PostGIS only via its own sub-plan when a D-16 trigger is met
+- Remaining for DONE: NAS repeat (or the user's waiver), the user's go to push `feat/wg-02-spatial-bench` as a PR, and sign-off
+
+### 2026-12-07 — WG-02 — NAS repeat waived
+- Approval evidence: user, 2026-12-07 21:05 UTC: "I'm ok to skip it"
+- All WG-02 checklist items now checked; acceptance met on sandbox evidence (labelled). Awaiting the user's sign-off for DONE and a go to push `feat/wg-02-spatial-bench` as a PR
+
+### 2026-12-07 — WG-02 — DONE
+- State: IN_REVIEW → DONE
+- Approval evidence: user, 2026-12-07 21:07 UTC, "yes go ahead" to "push the benchmark branch, open its PR and mark WG-02 DONE?"
+- Merge status: branch `feat/wg-02-spatial-bench` pushed as a PR to `main`, stacked on the docs PR #165; not merged
+- Next eligible packages: WG-03 (needs WG-00 + WG-02, both DONE) and WG-01, WG-09, WG-10 (need WG-00). Recommended next: WG-03 Canonical Places Library; plan only, no implementation without approval
+
+### 2026-12-07 — WG-03 — planned; Map 2.0 reconciled
+- State: WG-03 BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5); `docs/wg-03-plan` (stacked on #167, `main` `af6dd02` merged in)
+- Findings: Map 2.0 merged as #166 after WG-00; reconciled in §4 (P06 larger, A07 map export, M04 annual recap only, public map links recorded as existing and excluded from expansion); B-01 closed
+- Plan: §7 WG-03 "Investigation and plan"; decisions (1)–(4) asked
+- Files changed: roadmap only
+- Next action: user approves WG-03 (and decisions 1–4) before any code
+
+### 2026-12-07 — WG-03 — approved
+- State: READY → APPROVED → IN_PROGRESS
+- Approval evidence: user in the project thread, 2026-12-07 21:13 UTC: "approve WG-03. yes to all"
+- Scope: the §7 WG-03 plan, slice by slice; slice 3a (schema, cores, API, backup, local mode, tests) first on `feat/wg-03a-places`; check-in with the user before 3b
+- Next action: implement slice 3a
+
+### 2026-12-07 — WG-03 — slice 3a built (check-in)
+- State: IN_PROGRESS (slice 3a complete locally; 3b not started)
+- Agent / branch / HEAD: Claude / `feat/wg-03a-places` (local, not pushed)
+- Approval evidence: "approve WG-03. yes to all" (2026-12-07 21:13 UTC)
+- Decisions / scope changes: D-17 recorded; refinements (a)–(c) in §7 WG-03 "Slice 3a progress" for the user to confirm
+- Completed checklist items: WG-03 items 1 and 2
+- Files/components changed: backend_files/geo/*, backend_files/places/*, dbSchema.js, schema.sql, records.js, server.js, jobs.js, test helpers and tests; services/places.ts, services/placesLocal.ts, tests/unit/placesLocal.test.ts; docs/DECISIONS.md
+- Tests and actual results: see §7 WG-03 "Checks"
+- Limitations or blockers: local-mode backup lacks places (pre-existing pattern); no UI until 3b
+- Review/PR/commit references: local commit only; push and PR need the user's go
+- Next action and decision required: user reviews 3a and the refinements, allows push/PR, then 3b (UI)
+
+### 2026-12-07 — WG-03 — 3a refinements approved, branch pushed
+- Approval evidence: user, 2026-12-07 21:39 UTC: "yes for all decisions" (refinements (a)–(c), push + PR for 3a, then 3b)
+- Review/PR/commit references: `feat/wg-03a-places` pushed; PR opened (stacked on #168, base `main`); not merged
+- Next action: slice 3b (Places tab, save/link flows); merging #165/#167/#168 only on the user's explicit go
+
+### 2026-12-07 — WG-03 — slice 3b built (check-in)
+- State: IN_PROGRESS (3a PR #169 open; 3b local on `feat/wg-03b-places-ui`, stacked, not pushed)
+- Merges: #165, #167, #168 squash-merged on the user's card choice (2026-12-07 21:41 UTC, "Merge 165, 167, 168 now")
+- Completed checklist items: WG-03 item 3
+- Tests: see §7 WG-03 "Slice 3b progress"
+- Next action: user reviews 3b and allows push + PR, then 3c (reviewed backfill suggestions + stop linking)
+- 2026-12-07 22:11 UTC: user "yes and continue with 3c": 3b pushed and PR opened; 3c started
+
+### 2026-12-07 — WG-03 — slice 3c built (check-in)
+- State: IN_PROGRESS (3a PR #169, 3b PR #170 open; 3c local on `feat/wg-03c-places-backfill`, not pushed)
+- Approval evidence: user, 2026-12-07 22:11 UTC: "yes and continue with 3c"
+- Completed checklist items: WG-03 items 4 and 5 (items 1-5 done; item 6 partly: access, backups, import/export verified, no UI load test)
+- Tests: see §7 WG-03 "Slice 3c progress"
+- Next action: user allows push + PR for 3c; then WG-03 can move to IN_REVIEW for sign-off
+- 2026-12-07 22:47 UTC: user "yes": 3c pushed and PR opened
+
+### 2026-12-07 — WG-03 — merged, IN_REVIEW
+- State: IN_PROGRESS → IN_REVIEW
+- Approval evidence: user, 2026-12-07, "merge them and proceed" (merge #169, #170, #171)
+- Review/PR/commit references: squash-merged in order: #169 → `1bb00be`, #170 → `d255040`, #171 → `8037f7a`; each branch brought up to date with `main` first and its tree checked identical to the CI-tested head (CI green on all three before merge)
+- Completed checklist items: 1–5; item 6 partly (access control, reference behaviour, backups and import/export verified by tests; no load test of the screens with thousands of places)
+- Next action and decision required: user signs off WG-03 as DONE (accepting the item 6 gap, recorded as a follow-up), or asks for the load test first
+
+### 2026-12-07 — WG-04 — planned
+- State: BACKLOG → READY
+- Agent / branch / HEAD: Claude (Opus 5.5); roadmap branch `docs/wg-04-plan` from `main` `8037f7a`
+- Dependencies verified: WG-03 merged (IN_REVIEW, awaiting sign-off)
+- Findings and plan: §7 WG-04 "Investigation and plan"; decisions (1)–(4) asked
+- Files changed: roadmap only
+- Next action: user approves WG-04 (and decisions 1–4) before any code
+
+### 2026-12-07 — WG-04 — approved
+- State: READY → APPROVED → IN_PROGRESS
+- Approval evidence: user in the project thread, 2026-12-07 23:07 UTC: "approve for visits and collections, for the build proceed with all automatically while maintaining their own tests" (decisions (1)–(4) as recommended; the user waived the check-in between slices)
+- Scope: the §7 WG-04 plan; slices 4a, 4b, 4c, each on its own branch with its own tests; pushing and merging still need the user's go
+- Next action: implement 4a
+
+### 2026-12-07 — WG-04 — slices 4a–4c built, IN_REVIEW
+- State: IN_PROGRESS → IN_REVIEW
+- Agent / branch / HEAD: Claude (Opus 5.5); `feat/wg-04a-visits` → `feat/wg-04b-visits-ui` → `feat/wg-04c-collections-ui` (stacked on `docs/wg-04-plan`, all local, not pushed; bundles in project files `wg-04/`)
+- Approval evidence: "approve for visits and collections, for the build proceed with all automatically while maintaining their own tests" (2026-12-07 23:07 UTC)
+- Decisions: D-18 recorded; UI decisions 361, 362
+- Completed checklist items: WG-04 items 1–5
+- Tests and actual results: §7 WG-04 "Checks"
+- Limitations: Studio "Add from a collection" has no e2e; collections are personal only (sharing deferred by decision 2)
+- Next action and decision required: user allows pushing the four branches and opening their PRs (roadmap docs, 4a, 4b, 4c), then signs off WG-04 (and WG-03, still IN_REVIEW)
 
 ### Entry template (copy for each transition or material checkpoint)
 

@@ -8,8 +8,9 @@ import { RpPageToolbar } from '../../components/new/PageToolbar';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
 import {
-    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Copy, Database, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
+    ArrowLeft, BookmarkSimple, CalendarBlank, Check, Copy, Database, List, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
 } from '../../components/ui/hugeicons';
+import { addCandidates } from '../../utils/collectionStudio';
 import {
     CommonsImage, MonthPicker, PlaceTile, SeasonChip, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
 } from '../../components/new/studio/StudioParts';
@@ -28,6 +29,7 @@ const StudioMap = lazy(() => import('../../components/new/studio/StudioMap'));
 const PlaceSheet = lazy(() => import('../../components/new/studio/PlaceSheet'));
 const StudioPacksSheet = lazy(() => import('../../components/new/studio/StudioPacksSheet'));
 const StudioPlanner = lazy(() => import('../../components/new/studio/StudioPlanner'));
+const AddFromCollectionSheet = lazy(() => import('../../components/new/studio/AddFromCollectionSheet'));
 
 /**
  * Trip Studio (docs/TRIP_STUDIO.md, D-13), phase 1: explore the destinations and places of an installed pack for a
@@ -74,6 +76,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
     const [packsOpen, setPacksOpen] = useState(false);
     const [draftsOpen, setDraftsOpen] = useState(false);
     const [trayOpen, setTrayOpen] = useState(false);
+    const [fromCollectionOpen, setFromCollectionOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [saveState, setSaveState] = useState<SaveState>('idle');
@@ -224,6 +227,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
     const tools: DockTool[] = [
         { id: 'search', label: 'Search places', icon: MagnifyingGlass as any, action: () => setSearchOpen(o => !o) },
         { id: 'drafts', label: 'Your drafts', icon: BookmarkSimple as any, action: () => setDraftsOpen(true) },
+        ...(activePackId ? [{ id: 'collections', label: 'Add from a collection', icon: List as any, action: () => setFromCollectionOpen(true) }] : []),
         ...(mobile ? [{ id: 'tray', label: 'This draft', icon: Check as any, action: () => setTrayOpen(true) }] : []),
         ...(draft?.destinations.length ? [{ id: 'plan', label: 'Plan the days', icon: Path as any, action: () => openPlanner(!planning) }] : []),
         { id: 'packs', label: 'Destination packs', icon: Database as any, action: () => setPacksOpen(true), dividerBefore: true },
@@ -343,6 +347,18 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
             </div>
 
             {mobile ? <RpSheet open={trayOpen} onClose={() => setTrayOpen(false)} title="This draft">{panel}</RpSheet> : null}
+
+            {fromCollectionOpen ? (
+                <Suspense fallback={null}>
+                    <AddFromCollectionSheet
+                        open
+                        onClose={() => setFromCollectionOpen(false)}
+                        packId={activePackId}
+                        packTitle={activePack?.manifest?.title}
+                        onAdd={cards => { const { draft: next, added } = addCandidates(ensureDraft(), cards); if (added) change(next); return added; }}
+                    />
+                </Suspense>
+            ) : null}
 
             <RpSheet open={draftsOpen} onClose={() => setDraftsOpen(false)} title="Your drafts" subtitle="Only you can see your drafts">
                 <div className="flex flex-col gap-2">

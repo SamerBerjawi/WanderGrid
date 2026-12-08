@@ -282,6 +282,8 @@ export type FlightCompletionBasis = 'verified' | 'estimated' | 'inferred' | 'use
 export type FlightStatusFreshness = 'live' | 'recent' | 'stale' | 'offline' | 'manual';
 
 export interface Accommodation {
+    /** A shared place (WG-03, /api/places). The item's own name and coordinates stay as the readable snapshot. */
+    placeId?: string;
   id: string;
   name: string;
   address: string;
@@ -321,6 +323,8 @@ export type ActivityType =
   | string;
 
 export interface Activity {
+    /** A shared place (WG-03, /api/places). The item's own name and coordinates stay as the readable snapshot. */
+    placeId?: string;
   id: string;
   date: string;
   time: string;
@@ -341,6 +345,8 @@ export interface Activity {
 }
 
 export interface LocationEntry {
+    /** A shared place (WG-03, /api/places). The item's own name and coordinates stay as the readable snapshot. */
+    placeId?: string;
     id: string;
     name: string;
     startDate: string;
