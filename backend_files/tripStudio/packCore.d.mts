@@ -137,3 +137,4 @@ export function sourcesUsedBy(place: Place, seasons: Season[], packSources: Pack
 export function packFromCatalog(manifest: PackManifest, records: { destinations?: Destination[]; places?: Place[]; seasons?: Season[]; climate?: Climate[] }): PackDocument;
 /** Plain-text credits for a pack file: sources with licences, then each image's author and licence. */
 export function packCredits(doc: PackDocument): string;
+export declare function validMonthDay(s: string): boolean;
