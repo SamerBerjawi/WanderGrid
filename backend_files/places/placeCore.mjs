@@ -8,6 +8,7 @@
 // for the person to decide. See docs/WANDERGRID_MASTER_ROADMAP.md, WG-03.
 import { haversineM, isValidLatLon } from '../geo/geoCore.mjs';
 import { captureProblem } from './captureCore.mjs';
+import { designationsProblem } from './heritageCore.mjs';
 
 export const PLACE_ID = /^place-[0-9a-z][0-9a-z-]{5,80}$/;
 export const SAVED_PLACE_ID = /^saved-[0-9a-z][0-9a-z-]{5,80}$/;
@@ -187,6 +188,8 @@ export const placeProblem = (r) => {
     if (r.mergedInto !== undefined && r.mergedInto !== null && (typeof r.mergedInto !== 'string' || !PLACE_ID.test(r.mergedInto) || r.mergedInto === r.id)) return 'mergedInto must be another place id';
     // How the place first came in (WG-05): a pasted link, coordinates, a Plus Code, a searched name or a file.
     if (r.capture !== undefined && r.capture !== null) { const p = captureProblem(r.capture); if (p) return p; }
+    // Heritage designations read from Wikidata (WG-30).
+    { const p = designationsProblem(r.designations, r.designationsRead); if (p) return p; }
     if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
     return null;
 };
@@ -225,6 +228,8 @@ export const mergePlaces = (target, source) => {
     const addedAliases = uniqueNames(namesOf(source), namesOf(target)).slice(0, Math.max(0, LIMITS.aliases - (target.aliases || []).length));
     const filled = {};
     for (const field of ['category', 'countryCode', 'locality']) if (!target[field] && source[field]) filled[field] = source[field];
+    // Designations travel with the Wikidata id they were read for.
+    if (!target.designations?.length && source.designations?.length) { filled.designations = source.designations; filled.designationsRead = source.designationsRead; }
     const merged = [...(Array.isArray(target.merged) ? target.merged : []), { id: source.id, addedAliases, addedRefs, filled: Object.keys(filled) }];
     return {
         target: { ...target, ...filled, aliases: [...(target.aliases || []), ...addedAliases], refs: [...refsOf(target), ...addedRefs].slice(0, LIMITS.refs), merged },
@@ -239,7 +244,7 @@ export const unmergePlaces = (target, source) => {
     const dropAliases = new Set(entry.addedAliases.map(foldName));
     const dropRefs = new Set(entry.addedRefs.map(refKey));
     const next = { ...target, aliases: (target.aliases || []).filter(a => !dropAliases.has(foldName(a))), refs: refsOf(target).filter(r => !dropRefs.has(refKey(r))), merged: target.merged.filter(m => m !== entry) };
-    for (const field of entry.filled) if (next[field] === source[field]) delete next[field];
+    for (const field of entry.filled) if (JSON.stringify(next[field]) === JSON.stringify(source[field])) delete next[field];
     if (!next.merged.length) delete next.merged;
     const { mergedInto, ...rest } = source;
     return { target: next, source: rest };

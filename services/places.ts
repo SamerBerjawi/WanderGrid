@@ -77,6 +77,11 @@ export const places = {
         if (!useServer()) return (await local()).localSavePlace(place);
         return api(`/places/${encodeURIComponent(place.id)}`, json('PUT', place));
     },
+    /** Reads heritage designations from Wikidata for these places (WG-30, server only). Returns the places as stored now. */
+    async heritage(ids: string[], force = false): Promise<{ read: number; skipped: number; places: PlaceRecord[] }> {
+        if (!useServer()) throw new PlacesApiError('Checking heritage needs the server.', 400);
+        return api('/places/heritage', json('POST', { ids, ...(force ? { force } : {}) }));
+    },
     /** Merges `source` into `target`; undo with `unmerge`. */
     async merge(target: PlaceRecord, source: PlaceRecord): Promise<{ target: PlaceRecord; source: PlaceRecord }> {
         if (!useServer()) return (await local()).localMerge(target.id, source.id, 'merge');

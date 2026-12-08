@@ -12,6 +12,17 @@ _Nothing open._
 
 ## Decided
 
+### D-35 Closing the roadmap gaps: heritage from Wikidata, files in a mounted folder (C-06)
+- **Context:** WG-30 (added 2026-12-08 at the owner's request, "let's close the remaining gaps for now"). Open gaps:
+  no heritage data for the heritage stamp (WG-24) and no attachment storage (C-06, R-D06, B-02) for booking files
+  (WG-09), ticket files (WG-14/15), journal photos (WG-18) and workout originals (WG-21).
+- **Heritage decision (under the standing authorization):** a place with a Wikidata id gets the designations Wikidata
+  lists for it (P1435, not deprecated, no end time), with the day they were read, only when a member asks (the
+  Achievements sheet asks for the places they went to; only Wikidata ids are sent). World Heritage is Q9259. Nothing is
+  inferred from names or pack text. Stamps: Heritage hunter and World Heritage, counted from "went" visits.
+- **Storage decision (2026-12-08, the owner, decision card):** files are stored in a folder on the server (a mounted
+  volume), outside the database and outside backups unless chosen, as C-06 says.
+
 ### D-34 Destination packs can be built in the app from open sources, by written rules the admin reviews
 - **Context:** WG-29 (added 2026-12-08 at the owner's request). Packs were built offline from a hand-written
   `curated.json` and snapshots fetched by hand; the owner wants the app to build them itself, including region packs

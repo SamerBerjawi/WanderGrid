@@ -870,7 +870,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             />
             <FindNamesSheet open={findingNames} onClose={() => setFindingNames(false)} data={data} />
             <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} data={data} />
-            <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} />
+            <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} heritage={achievements.heritage} />
             <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places}
                 onDiscover={p => { setPlaceId(null); setDiscover({ center: { lat: p.lat, lon: p.lon, label: p.name, placeId: p.id } }); }} />
             <DiscoverSheet open={discover !== null} onClose={() => setDiscover(null)} data={places} center={discover?.center ?? null} />

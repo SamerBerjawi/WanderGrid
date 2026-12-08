@@ -232,6 +232,7 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-29 | 3 | — (added 2026-12-08) | Build Trip Studio packs in the app | Trip Studio phases 1-4 (merged), WG-06 Discover | L | IN_REVIEW | 2026-12-08 | Added and approved by the user (2026-12-08 20:46 UTC, "let's go with your recommendation"); D-34; plan: Claude Doc "Trip Studio: build a pack in the app (plan)"; five PRs: #203 `7326462`, #204 `5cdbb6e`, #205 `2a68250`, #206, #207; awaiting the user's sign-off (never DONE without it) |
+| WG-30 | 6 | — (added 2026-12-08) | Close the remaining gaps: heritage data, attachment storage (C-06) | WG-24, WG-09, WG-14, WG-15, WG-18, WG-21 (merged) | L | IN_PROGRESS | 2026-12-08 | Added at the user's request (2026-12-08 21:52 UTC, "let's close the remaining gaps for now"); D-35; storage = mounted folder (the user's card); PR 1 `feat/wg-30-heritage` |
 
 Effort is relative, not a time estimate: S = small, M = moderate, L = large, XL = major architectural/engineering work. Re-estimate after inspection. External integrations are optional at runtime; dependencies on their interfaces are not requirements to install those services or have live credentials.
 
@@ -612,6 +613,16 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 **Acceptance:** an admin builds, reviews and publishes a pack for a country or a multi-country region without files or the command line; every pick and estimate names its rule or source; facts no source gives (prices, crowds, festival dates) stay empty unless the admin adds them with a source; edits survive a rebuild; the bundled packs still rebuild byte-identical; tests use made-up data only.
 
 **Decisions (the user, 2026-12-08):** summaries from Wikidata's description, rewritable in review (A); tracked here as WG-29 (A); region packs in scope (B); five PRs merged one by one under the standing authorization (A, with the Discover PR added on the user's go).
+
+#### WG-30 — Close the remaining gaps (added 2026-12-08)
+
+**Why:** the user asked to close the gaps left open by the finished packages before testing: no heritage data for the heritage stamp (WG-24) and no file storage (C-06, R-D06, B-02).
+
+- [x] PR 1: heritage designations on places from Wikidata P1435 (`places/heritageCore.mjs`, `POST /api/places/heritage`, read on request, only Wikidata ids sent, 30-day reuse, carried by merges), stamps Heritage hunter and World Heritage, "Check on Wikidata" in the Achievements sheet (UI decision 379).
+- [ ] PR 2: attachment storage (C-06): `attachments` table, files in `ATTACHMENTS_DIR` (a mounted folder) by `storage_key`, size and type allow-lists, sniffed type, checksum, owner-only download, deleted with their entity, not in backups unless chosen.
+- [ ] PR 3: use it: booking originals on import (WG-09), workout originals (WG-21), ticket files in Travel mode and offline copies (WG-14/15), journal photos (WG-18).
+
+**Acceptance:** heritage stamps count only designations Wikidata lists for places the member went to; files are private to their owner (and the trip's travellers where the entity is shared), bounded, checksum-backed, downloadable only through authorized routes, deleted with their entity, and kept out of backups unless chosen.
 
 ### Phase 4 — Advanced trip planning
 
@@ -1489,6 +1500,13 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - PR 5 (`feat/wg-29-discover-score`, contains PR 4): `osmNotability` in `discoveryCore.mjs` (Wikidata 8, Wikipedia 6, website 4, hours 3, photo 3, cap 18) added to the score with its reason in words; `overpassMirrors.js` (two-minute rest for a failing mirror) in Discover and the Studio open sources; Discover status `resting` (no request, no quota spent); D-34 note; tests in `discoveryCore.test.js`, `api/discovery.test.js`, `tripStudioOpenSources.test.js`
 - WG-29 state: IN_PROGRESS → IN_REVIEW (all five PRs built and merged under the standing authorization; acceptance criteria met in tests with made-up data; not yet checked against the live sources from the user's server)
 - Next action: the user's review and sign-off; a first real build (for example Basque Country) on the user's server
+
+### 2026-12-08 — WG-30 — added; PR 1 built
+
+- New package at the user's request ("let's close the remaining gaps for now"); storage chosen on a decision card: a mounted folder on the server (C-06 as written); D-35
+- WG-30 state: (new) → IN_PROGRESS
+- PR 1 (`feat/wg-30-heritage`): `heritageCore.mjs` (P1435 reader: not deprecated, no end time; designation check in `placeProblem`; merges carry designations), `places/heritage.js` (`POST /api/places/heritage`, token scope places:write, OpenAPI), `heritageToCheck` and two stamps in `utils/achievements.ts`, "Check on Wikidata" in the Achievements sheet; tests: `api/heritage.test.js` (3), unit (2 more), OpenAPI route exercised
+- Next action: PR 2 (attachment storage)
 
 ### Entry template (copy for each transition or material checkpoint)
 

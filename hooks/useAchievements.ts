@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SportActivitySummary, Transport, Trip } from '../types';
 import { dataService } from '../services/mockDb';
 import { dataService as liveData } from '../services/dataService';
@@ -8,7 +8,7 @@ import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
 import { loadContinents } from '../services/countryContinents';
 import { normalizeCountryCode } from '../services/countryRegistry';
 import { legsOf } from '../utils/dashboardModel';
-import { buildEvidenceStamps, buildStamps, type Stamp } from '../utils/achievements';
+import { buildEvidenceStamps, buildStamps, heritageToCheck, type Stamp } from '../utils/achievements';
 import { todayISO } from '../utils/tripsModel';
 import { useModules } from './useModules';
 
@@ -31,7 +31,9 @@ const visitsAndPlaces = async (): Promise<{ visits: VisitRecord[]; places: Place
  * the member's confirmed visits and, when Moves is on for them, their own workouts; if those cannot be read the
  * stamps from them are left out rather than shown as zero.
  */
-export const useAchievements = (open: boolean, countryCodes: string[]): { stamps: Stamp[]; loading: boolean; failed: boolean } => {
+export interface HeritageCheck { pending: number; checking: boolean; available: boolean; run: () => Promise<number> }
+
+export const useAchievements = (open: boolean, countryCodes: string[]): { stamps: Stamp[]; loading: boolean; failed: boolean; heritage: HeritageCheck } => {
     const [trips, setTrips] = useState<Trip[] | null>(null);
     const [flights, setFlights] = useState<Transport[]>([]);
     const [continents, setContinents] = useState<Map<string, string>>(new Map());
@@ -60,6 +62,25 @@ export const useAchievements = (open: boolean, countryCodes: string[]): { stamps
         return () => { live = false; };
     }, [open, movesOn]);
 
+    // WG-30: heritage designations are read from Wikidata only when the member asks, for places they went to.
+    const [checking, setChecking] = useState(false);
+    const toCheck = useMemo(() => (evidence ? heritageToCheck(evidence.visits, evidence.places, todayISO()) : []), [evidence]);
+    const checkHeritage = useCallback(async (): Promise<number> => {
+        if (!toCheck.length) return 0;
+        setChecking(true);
+        try {
+            let read = 0;
+            const fresh = new Map<string, PlaceRecord>();
+            for (let i = 0; i < toCheck.length; i += 100) {
+                const r = await placesApi.heritage(toCheck.slice(i, i + 100));
+                read += r.read;
+                for (const p of r.places) fresh.set(p.id, p);
+            }
+            setEvidence(e => (e ? { ...e, places: e.places.map(p => fresh.get(p.id) || p) } : e));
+            return read;
+        } finally { setChecking(false); }
+    }, [toCheck]);
+
     const key = countryCodes.join('|');
     const stamps = useMemo(() => {
         if (!trips) return [];
@@ -78,5 +99,5 @@ export const useAchievements = (open: boolean, countryCodes: string[]): { stamps
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [trips, flights, continents, key, evidence, activities, movesOn, memberId]);
 
-    return { stamps, loading: open && !trips && !failed, failed };
+    return { stamps, loading: open && !trips && !failed, failed, heritage: { pending: toCheck.length, checking, available: !placesApi.isLocal(), run: checkHeritage } };
 };

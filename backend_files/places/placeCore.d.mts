@@ -1,3 +1,5 @@
+import type { Designation } from './heritageCore.mjs';
+export type { Designation } from './heritageCore.mjs';
 export declare const PLACE_ID: RegExp;
 export declare const SAVED_PLACE_ID: RegExp;
 export type PlaceCategory = 'sight' | 'museum' | 'nature' | 'food' | 'drink' | 'shop' | 'stay' | 'transport' | 'venue' | 'city' | 'other';
@@ -9,7 +11,7 @@ export declare const LIMITS: Readonly<{ name: number; aliases: number; refs: num
 
 export interface PlaceCapture { kind: 'link' | 'coordinates' | 'pluscode' | 'name' | 'csv' | 'kml' | 'discovery'; at: string; file?: string }
 export interface PlaceRef { provider: PlaceProvider; externalId: string }
-export interface MergeEntry { id: string; addedAliases: string[]; addedRefs: PlaceRef[]; filled: Array<'category' | 'countryCode' | 'locality'> }
+export interface MergeEntry { id: string; addedAliases: string[]; addedRefs: PlaceRef[]; filled: Array<'category' | 'countryCode' | 'locality' | 'designations' | 'designationsRead'> }
 /** A shared, household-wide place identity. */
 export interface PlaceRecord {
     id: string;
@@ -25,6 +27,9 @@ export interface PlaceRecord {
     merged?: MergeEntry[];
     /** How the place first came in (WG-05). */
     capture?: PlaceCapture;
+    /** Heritage designations read from Wikidata (WG-30), and the day they were read. */
+    designations?: Designation[];
+    designationsRead?: string | null;
     createdBy?: string;
     version?: number;
     updatedAt?: string;

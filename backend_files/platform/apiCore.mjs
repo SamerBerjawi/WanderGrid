@@ -47,6 +47,7 @@ export const SCOPE_RULES = Object.freeze([
     rule('POST', '/api/discover/area', 'places:read'),
     rule('POST', '/api/places', 'places:write'),
     rule('PUT', '/api/places/:id', 'places:write'),
+    rule('POST', '/api/places/heritage', 'places:write'),
     rule('GET', '/api/saved-places', 'places:read'),
     rule('POST', '/api/saved-places', 'places:write'),
     rule('PUT', '/api/saved-places/:id', 'places:write'),
