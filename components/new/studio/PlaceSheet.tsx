@@ -104,7 +104,7 @@ export const PlaceSheet: React.FC<{
                     <section className="flex flex-col gap-2">
                         <h3 className="text-xs font-medium text-rp-muted">Practical</h3>
                         <dl className="rounded-rp-inset bg-rp-inset/60 px-3">
-                            <Fact label="Time to allow" value={formatDuration(p.duration)} note={p.duration?.basis === 'editorial' ? 'Editor estimate' : undefined} />
+                            <Fact label="Time to allow" value={formatDuration(p.duration)} note={p.duration?.basis === 'editorial' ? 'Editor estimate' : p.duration?.basis === 'rule' ? 'Estimated by rule' : undefined} />
                             <Fact label="Setting" value={p.setting ? SETTING_LABEL[p.setting] : null} />
                             <Fact label="Booking" value={p.booking ? BOOKING_LABEL[p.booking] : null} />
                             <Fact label="Opening hours" value={p.openingHours?.osm ?? null} note={p.openingHours ? 'OpenStreetMap; check before you go' : 'Check the official site'} />

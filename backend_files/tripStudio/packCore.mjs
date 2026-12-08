@@ -157,10 +157,15 @@ const checkLatLon = (r, path, errors, warnings) => {
     if (!isNum(r.lat) || !isNum(r.lon) || Math.abs(r.lat) > 90 || Math.abs(r.lon) > 180) errors.push(`${path}: impossible coordinates`);
 };
 
+/** How an estimate was reached: an editor's judgement, a source, or a named rule of the pack builder (WG-29). */
+export const RANGE_BASES = ['editorial', 'sourced', 'rule'];
+
 const checkRange = (r, path, errors, { unit, max }) => {
     if (r === undefined || r === null) return;
     if (!isObj(r) || ![r.min, r.typical, r.max].every(isNum) || r.min < 0 || r.min > r.typical || r.typical > r.max || r.max > max) errors.push(`${path}: must be { min <= typical <= max } ${unit}`);
-    if (isObj(r) && r.basis !== undefined && !['editorial', 'sourced'].includes(r.basis)) errors.push(`${path}.basis: must be editorial or sourced`);
+    if (isObj(r) && r.basis !== undefined && !RANGE_BASES.includes(r.basis)) errors.push(`${path}.basis: must be ${RANGE_BASES.join(', ')}`);
+    // A rule-made estimate (WG-29 pack builder) names its rule, so the app can say how it was reached.
+    if (isObj(r) && r.basis === 'rule' && r.rule !== undefined && !/^[a-z0-9:-]{1,60}$/.test(String(r.rule))) errors.push(`${path}.rule: a rule id`);
 };
 
 const checkWindow = (w, path, errors) => {
@@ -306,6 +311,7 @@ export const validatePack = (doc, { byteLength } = {}) => {
         if (!PRIORITIES.includes(r.priority)) errors.push(`${p}.priority: ${PRIORITIES.join(', ')}`);
         if (r.priority === 'hidden-gem' && (!isObj(r.hiddenGem) || !isStr(r.hiddenGem.reason, 400))) errors.push(`${p}.hiddenGem.reason: a hidden gem needs its reason (absence of reviews is not one)`);
         if (r.hiddenGem) text(r.hiddenGem.reason, `${p}.hiddenGem.reason`, errors, { max: 400 });
+        if (isObj(r.hiddenGem) && r.hiddenGem.basis !== undefined && !RANGE_BASES.includes(r.hiddenGem.basis)) errors.push(`${p}.hiddenGem.basis: must be ${RANGE_BASES.join(', ')}`);
         if (r.booking !== undefined && r.booking !== null && !BOOKING.includes(r.booking)) errors.push(`${p}.booking: ${BOOKING.join(', ')} or null`);
         checkRange(r.duration, `${p}.duration`, errors, { unit: 'minutes', max: 24 * 60 * 3 });
         checkLatLon(r, p, errors, warnings);

@@ -53,7 +53,8 @@ The removed Gemini trip AI (`/api/ai/generate`) stays removed. Nothing here call
    copies of catalog records beyond a name snapshot, and never member birthdates or health details.
 5. **Unknown is a value.** Every optional fact is `null`/absent = unknown, never `false`. Suitability flags are
    `yes | no | unknown` with a basis. Editorial estimates (stay lengths, visit durations, priorities, hidden gems) carry
-   `basis: "editorial"` and are shown as estimates.
+   `basis: "editorial"` and are shown as estimates. Estimates made by the in-app pack builder's rules (WG-29, D-34)
+   carry `basis: "rule"` and the rule's id (`"rule": "duration:museum"`), and are shown as "Estimated by rule".
 6. **Provenance per field group.** Each record lists its sources (`sources: [{ id, fields[], ref, revision, retrieved }]`)
    pointing at the pack's source registry (name, URL, licence, attribution text). The pack's manifest carries the
    licence summary that an export must keep (CC BY-SA for Wikivoyage-derived text, CC BY for Commons images that require
