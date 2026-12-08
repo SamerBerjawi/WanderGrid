@@ -12,6 +12,8 @@ import { RP_FIELD } from '../fields';
 import ParticleButton from '../../kokonutui/particle-button';
 import { DownloadSimple, Lock, PencilSimple, Plus, Trash } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
+import { AttachmentList } from '../AttachmentList';
+import { attachmentsAvailable } from '../../../services/attachments';
 
 /**
  * The trip's journal (WG-18, D-30): the member's own daily entries, by day. Private to the author (never part of trip
@@ -132,7 +134,10 @@ const EntrySheet: React.FC<{ trip: Trip; entry: JournalEntry | null; date: strin
                         </div>
                     </RpSection>
                 ) : null}
-                <p className="flex items-start gap-2 text-xs text-rp-muted"><Lock size={14} className="mt-0.5 shrink-0" aria-hidden />Your journal is not part of the trip: people on the trip and share links never see it. Photos are not attached yet.</p>
+                {entry ? (
+                    <AttachmentList kind="journal" entityId={entry.id} title="Photos" thumbnails emptyText="No photos yet. Add a few from the day." />
+                ) : attachmentsAvailable() ? <p className="text-xs text-rp-muted">Save the entry, then open it again to add photos.</p> : null}
+                <p className="flex items-start gap-2 text-xs text-rp-muted"><Lock size={14} className="mt-0.5 shrink-0" aria-hidden />Your journal is not part of the trip: people on the trip and share links never see it, nor its photos.</p>
             </div>
         </RpSheet>
     );

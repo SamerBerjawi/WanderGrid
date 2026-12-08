@@ -14,6 +14,7 @@ import { RpField, RP_FIELD } from '../fields';
 import { TripMenu, type TripMenuItem } from './TripMenu';
 import { CarrierCell } from '../journeys/JourneyParts';
 import { cn } from '../../../utils/cn';
+import { attachments, checkFile } from '../../../services/attachments';
 import { RpDatePicker } from '../DateFields';
 
 /**
@@ -38,6 +39,9 @@ interface BookingReceipt {
     already: number;
     skipped: number;
     incompleteFlights: string[];
+    /** Original files kept with the trip (WG-30), and those that could not be. */
+    filesKept?: number;
+    filesNotKept?: string[];
 }
 
 const BTN = 'inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
@@ -166,8 +170,13 @@ export const BookingImportSheet: React.FC<{
     const [excluded, setExcluded] = useState<Set<number>>(new Set());
     const [independent, setIndependent] = useState<Transport[]>([]);
     const [error, setError] = useState('');
+    // The files the bookings came from, kept with the trip when the server has file storage (WG-30, C-06).
+    const [originals, setOriginals] = useState<File[]>([]);
+    const [keepFiles, setKeepFiles] = useState(true);
+    const [filesOn, setFilesOn] = useState(false);
+    useEffect(() => { if (open) attachments.status().then(st => setFilesOn(st.enabled)).catch(() => setFilesOn(false)); }, [open]);
 
-    const reset = () => { setReceipt(null); setStep(0); setText(''); setPastedHtml(''); setFileName(''); setFileBody(''); setBookings([]); setCancelled(0); setSubject(undefined); setTarget(NEW); setChoice(AUTO); setManual(false); setLookups({}); setName(''); setExcluded(new Set()); setError(''); };
+    const reset = () => { setReceipt(null); setStep(0); setText(''); setPastedHtml(''); setFileName(''); setFileBody(''); setBookings([]); setCancelled(0); setSubject(undefined); setTarget(NEW); setChoice(AUTO); setManual(false); setLookups({}); setName(''); setExcluded(new Set()); setError(''); setOriginals([]); setKeepFiles(true); };
     const close = () => { reset(); onClose(); };
 
     // Independent flights in the log: a booked flight that is already there moves into the trip.
@@ -198,6 +207,7 @@ export const BookingImportSheet: React.FC<{
                     parts.push(text);
                 } else parts.push(await readText(file));
             }
+            setOriginals(files);
             setFileName(files.map(f => f.name).join(', '));
             setFileBody(parts.join(PASS_SEPARATOR));
         } catch (e) {
@@ -287,6 +297,21 @@ export const BookingImportSheet: React.FC<{
         };
     };
 
+    /** Sends the original files to the trip; a file that fails is named in the summary, the bookings stay saved. */
+    const keepOriginals = async (tripId: string) => {
+        let kept = 0;
+        const notKept: string[] = [];
+        for (const f of originals) {
+            try {
+                const problem = await checkFile('trip', f);
+                if (problem) { notKept.push(problem); continue; }
+                await attachments.upload('trip', tripId, f, { label: subject || undefined });
+                kept++;
+            } catch (e) { notKept.push(`${f.name}: ${errorMessage(e, 'not kept')}`); }
+        }
+        return { kept, notKept };
+    };
+
     const run = async () => {
         if (!picked.length) throw new Error('Nothing to add.');
         try {
@@ -300,7 +325,8 @@ export const BookingImportSheet: React.FC<{
             }
             const adopted = independent.filter(f => changes.adoptedIds.includes(f.id));
             onImported({ trip: changes.trip, previous: chosenTrip ?? null, adopted, added: changes.added });
-            setReceipt(summarize(changes));
+            const kept = filesOn && keepFiles && fileBody ? await keepOriginals(changes.trip.id) : { kept: 0, notKept: [] };
+            setReceipt({ ...summarize(changes), filesKept: kept.kept, filesNotKept: kept.notKept });
         } catch (e) {
             setError(errorMessage(e, "The booking didn't save. Try again."));
             throw e;
@@ -357,6 +383,8 @@ export const BookingImportSheet: React.FC<{
                                 {receipt.adopted > 0 && <li>{receipt.adopted} moved from the flight log.</li>}
                                 {receipt.already > 0 && <li>{receipt.already} already in the trip.</li>}
                                 {receipt.skipped > 0 && <li>{receipt.skipped} left out.</li>}
+                                {receipt.filesKept ? <li>{receipt.filesKept === 1 ? 'The original file was kept' : `${receipt.filesKept} original files were kept`} with the trip (Bookings).</li> : null}
+                                {(receipt.filesNotKept || []).map((why, i) => <li key={`nk${i}`}>Not kept: {why}</li>)}
                             </ul>
                         </RpSection>
                         {receipt.incompleteFlights.length > 0 && (
@@ -479,6 +507,15 @@ export const BookingImportSheet: React.FC<{
                                 );
                             })}
                         </ul>
+                        {filesOn && originals.length ? (
+                            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-rp-ink">
+                                <input type="checkbox" checked={keepFiles} onChange={e => setKeepFiles(e.target.checked)} className="size-5 shrink-0 accent-rp-ink" />
+                                <span className="flex flex-col">
+                                    <span>Keep {originals.length === 1 ? 'the original file' : `the ${originals.length} original files`} with the trip</span>
+                                    <span className="text-xs text-rp-muted">Only you can open them, under Bookings.</span>
+                                </span>
+                            </label>
+                        ) : null}
                         {!manual && bookings.some(b => b.source === 'text') ? (
                             <p className="text-xs text-rp-muted">This email has no booking data, so it was read as text. Check the times before adding.</p>
                         ) : null}

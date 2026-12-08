@@ -8,13 +8,15 @@ import { placesAlong, plannedRoutesFollowed, tripLink, tripsForWorkout, workoutG
 import { formatDate } from '../../../utils/formatters';
 import { errorMessage, toast } from '../../../services/toast';
 import { DownloadSimple, Path, Suitcase, X } from '../../ui/hugeicons';
+import { AttachmentList } from '../AttachmentList';
+import { attachmentsAvailable } from '../../../services/attachments';
 import { cn } from '../../../utils/cn';
 
 /**
  * WG-21 (D-32): the workout's trip and route, on the activity card. Trips whose dates hold the workout are offered;
  * the member links one and picks which of that day's places the route passed, if any (that records nothing as a
  * visit). A planned route the workout covered is offered as "followed" (the WG-12 link). "Download GPX" gives
- * WanderGrid's own copy of the route; the original file is not kept.
+ * WanderGrid's own copy of the route; the original file is kept when the member adds it (WG-30, C-06).
  */
 
 const PILL = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50';
@@ -159,9 +161,13 @@ export const ActivityTrip: React.FC<{
                 ) : null}
                 <p className={cn('text-xs', skin.muted)}>
                     {gpx ? `WanderGrid's copy of the route${activity.streams ? ', with times, heights and heart rate where recorded' : ', without times'}. ` : ''}
-                    Original files are not kept, so they cannot be downloaded here; your source (Strava, Apple Health or the device) still has them.
+                    {attachmentsAvailable() ? 'Add the original file below to keep it here.' : 'Original files are not kept here; your source (Strava, Apple Health or the device) still has them.'}
                 </p>
             </div>
+            {mine ? (
+                <AttachmentList kind="activity" entityId={activity.id} title="Original files"
+                    emptyText="No original kept. Add the FIT, GPX or TCX file this workout was recorded in." />
+            ) : null}
         </section>
     );
 };

@@ -45,7 +45,11 @@ test('link a recorded hike to its trip, a place and its planned route and downlo
 
   const [file] = await Promise.all([page.waitForEvent('download'), box.getByRole('button', { name: 'Download GPX' }).click()]);
   expect(file.suggestedFilename()).toBe(`Made-up-ridge-walk-${Y}-07-02.gpx`);
-  await expect(box).toContainText('Original files are not kept');
+  await expect(box).toContainText('Add the original file below to keep it here.');
+  const files = page.getByTestId('attachments-activity');
+  await files.locator('input[type=file]').setInputFiles({ name: 'ridge.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from('<?xml version="1.0"?>\n<gpx version="1.1" creator="made-up"><trk><name>Made-up ridge</name></trk></gpx>') });
+  await expect(files.getByRole('list', { name: 'Original files' })).toContainText('ridge.gpx');
+  await expect(files).toContainText('GPX file');
 
   // Nothing became a visit; the planned route points at the workout.
   expect(((await (await request.get('/api/visits', { headers })).json()) as any[]).length).toBe(0);

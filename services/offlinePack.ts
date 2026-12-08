@@ -4,6 +4,7 @@ import {
     PACK_VERSION, boxOf, inBox, linkedPlaceIds, migratePack, packChanged, packChecksum, packIntact, packTrip, tilesFor, tileUrl,
     type OfflinePlace, type PackCoverage, type PackMeta, type PackSnapshot,
 } from '../utils/offlinePack';
+import { dropTripFiles, keepTripFiles, purgeOfflineFiles } from './offlineFiles';
 import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
 
 /**
@@ -188,6 +189,9 @@ export const savePack = async (memberId: string, trip: Trip, options: { warm?: b
     askPersistence();
     const same = () => { const current = getPack(memberId, trip.id); return current?.savedAt === meta.savedAt ? current : null; };
     const extra = await gatherExtras(trip).catch(() => ({ placesKept: undefined, visits: undefined, failures: ['places', 'answers'] }));
+    // Ticket files go to a cache of this account's own (WG-30); a failure is reported like the others.
+    const files = await keepTripFiles(memberId, trip.id).catch(() => ({ failed: true }));
+    if (files.failed) extra.failures = [...(extra.failures || []), 'files'];
     let current = same();
     if (current) {
         meta = store(memberId, current.trip, current.tiles, {
@@ -237,12 +241,13 @@ export const removePack = (memberId: string, tripId: string): void => {
     if (!isPackMember(memberId)) return;
     localStorage.removeItem(packPrefix(memberId) + tripId);
     localStorage.removeItem(legacyPrefix(memberId) + tripId);
+    void dropTripFiles(memberId, tripId).catch(() => { /* nothing kept */ });
     window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
 };
 
 /**
  * Removes everything this account keeps on the device for offline use (trip bundles of both formats, both
- * workspaces, and the Travel mode answers). Called when the member signs out. Map tiles are shared, public data
+ * workspaces, the Travel mode answers and the ticket files). Called when the member signs out. Map tiles are shared, public data
  * and stay in the service worker's cache.
  */
 export const purgeOffline = (memberId: string): number => {
@@ -254,6 +259,7 @@ export const purgeOffline = (memberId: string): number => {
         if (key && /^wandergrid_(offline_v[23]|live_visits_v1):(server|local):/.test(key) && key.includes(who)) doomed.push(key);
     }
     doomed.forEach(k => localStorage.removeItem(k));
+    void purgeOfflineFiles(memberId).catch(() => { /* no file cache */ });
     if (doomed.length) window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
     return doomed.length;
 };

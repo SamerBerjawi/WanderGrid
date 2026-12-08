@@ -32,7 +32,7 @@ const PackRow: React.FC<{ memberId: string; p: PackMeta; online: boolean; canUpd
     const snap = p.damaged ? null : getPack(memberId, p.tripId);
     const health = packHealth(p);
     const cov = p.coverage;
-    const missing = health.failures.filter(f => f !== 'map').map(f => (f === 'places' ? 'saved places' : 'your visit answers'));
+    const missing = health.failures.filter(f => f !== 'map').map(f => (f === 'places' ? 'saved places' : f === 'files' ? 'ticket files' : 'your visit answers'));
     const resume = async () => {
         setProgress('Fetching map tiles…');
         try {

@@ -50,6 +50,7 @@ import { TripVisitPrompts } from '../../components/new/places/TripVisitPrompts';
 import { Airplane, ArrowLeft, ArrowRight, Backpack, BookOpen, Compass, Bed, Calendar, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
 import { TripJournal } from '../../components/new/trip/TripJournal';
 import { journalAvailable } from '../../services/journal';
+import { AttachmentList } from '../../components/new/AttachmentList';
 import { studioDraftIdOf } from '../../utils/studioTrip';
 import { cn } from '../../utils/cn';
 
@@ -517,7 +518,13 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                             }}
                         />
                     ) : null}
-                    {tab === 'bookings' ? <BookingsPanel trip={trip} brandfetchApiKey={data.brandfetchApiKey} members={members} onEdit={edit} onBookCandidate={bookCandidate} /> : null}
+                    {tab === 'bookings' ? (
+                        <>
+                            <BookingsPanel trip={trip} brandfetchApiKey={data.brandfetchApiKey} members={members} onEdit={edit} onBookCandidate={bookCandidate} />
+                            <AttachmentList kind="trip" entityId={trip.id} title="Tickets and booking files" className="mt-4"
+                                emptyText="Keep confirmations, tickets and Wallet passes here. Imported bookings keep their files too." />
+                        </>
+                    ) : null}
                     {tab === 'costs' ? (
                         <>
                             <CostsPanel trip={trip} members={travellers.length} users={data.users} onSaveBudget={target => attempt(async () => { await data.patch(trip.id, { targetBudget: target }); })} />
