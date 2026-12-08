@@ -1,4 +1,6 @@
-import type { Transport, Trip } from '../types';
+import type { Transport, Trip, VisitedItem } from '../types';
+import { canonicalCountryName, normalizeCountryCode } from '../services/countryRegistry';
+import type { ClassifiedEvidence } from './atlasVisitEngine';
 import { getCoordinatesSync } from '../services/geocoding';
 import { addDays, realTrips, type Leg } from './dashboardModel';
 import { carrierLabel, journeyKm, journeyStatus, placeCode } from './journeysModel';
@@ -159,3 +161,59 @@ export const nextUp = (stamps: Stamp[], limit = 3): Stamp[] =>
 
 /** Roman numerals for levels: I to X. */
 export const levelName = (level: number): string => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][level] || String(level);
+
+export interface PassportStamp {
+    code: string;
+    name: string;
+    firstKnownDate?: string;
+    undated: boolean;
+    visitCount: number;
+    evidenceLabel?: string;
+}
+
+/**
+ * Generates deterministic digital passport stamps from confirmed country visits and evidence (`A20-051`, `AT-35`).
+ * Stamps link to the earliest confirmed known visit date; undated records stay explicitly `undated: true`.
+ */
+export const buildPassportStamps = (
+    visitedCountries: VisitedItem[],
+    evidence: ClassifiedEvidence[] = [],
+): PassportStamp[] => {
+    const out: PassportStamp[] = [];
+    for (const c of visitedCountries) {
+        if (c.excluded) continue;
+        const code = normalizeCountryCode(c.code);
+        const candidates: Array<{ date: string; label?: string }> = [];
+        if (c.visitDate && /^\d{4}/.test(c.visitDate)) {
+            candidates.push({ date: c.visitDate.slice(0, 10), label: 'Recorded visit' });
+        }
+        for (const ev of c.visitEvents || []) {
+            if (ev.confirmation !== 'confirmed' || ev.kind === 'transit' || ev.kind === 'passed_through') continue;
+            if (ev.precision !== 'unknown' && ev.startDate && /^\d{4}/.test(ev.startDate)) {
+                candidates.push({ date: ev.startDate.slice(0, 10), label: ev.note || 'Visit episode' });
+            }
+        }
+        for (const link of evidence) {
+            if (link.classification !== 'confirmed_visit') continue;
+            if (link.countryCode && normalizeCountryCode(link.countryCode) === code && link.evidence.date) {
+                candidates.push({ date: link.evidence.date.slice(0, 10), label: link.evidence.label });
+            }
+        }
+        candidates.sort((a, b) => a.date.localeCompare(b.date));
+        const earliest = candidates[0];
+        const visitEventsCount = (c.visitEvents || []).filter(e => !e.id.startsWith('reg_') && e.confirmation === 'confirmed' && e.kind !== 'transit').length;
+        out.push({
+            code,
+            name: canonicalCountryName(code, c.name),
+            firstKnownDate: earliest?.date,
+            undated: !earliest,
+            visitCount: Math.max(visitEventsCount, 1),
+            evidenceLabel: earliest?.label,
+        });
+    }
+    return out.sort((a, b) => {
+        if (a.undated && !b.undated) return 1;
+        if (!a.undated && b.undated) return -1;
+        return (b.firstKnownDate || '').localeCompare(a.firstKnownDate || '') || a.name.localeCompare(b.name);
+    });
+};

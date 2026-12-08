@@ -22,6 +22,9 @@ import { AddCountrySheet, CitySheet, ScanSheet, type CountryTarget } from '../..
 import { CountryProfileSheet } from '../../components/new/atlas/CountryProfileSheet';
 import { BucketListView } from '../../components/new/atlas/BucketListView';
 import { CollectionsExplorer } from '../../components/new/atlas/CollectionsExplorer';
+import { TravelPassportView } from '../../components/new/atlas/TravelPassportView';
+import { HistoricalAtlasPanel } from '../../components/new/atlas/HistoricalAtlasPanel';
+import { InsightsFamilyView } from '../../components/new/atlas/InsightsFamilyView';
 import { AchievementsSheet } from '../../components/new/atlas/AchievementsSheet';
 import { useAchievements } from '../../hooks/useAchievements';
 import { MergeDrawer } from '../../components/new/atlas/MergeDrawer';
@@ -784,75 +787,56 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                     ) : null}
 
                     {tab === 'passport' ? (
-                        <section aria-label="Travel Passport" className="space-y-4">
-                            <div className="rounded-rp-card bg-at-passport-bg text-at-passport-ink p-6 rp-shadow-rest border border-at-gold/30 space-y-4">
-                                <div className="flex flex-wrap items-start justify-between gap-4">
-                                    <div>
-                                        <p className="text-xs font-semibold uppercase tracking-widest text-at-gold">
-                                            Personal Travel Log · Not an Official Document
-                                        </p>
-                                        <h2 className="mt-1 text-2xl font-semibold tracking-tight">WanderGrid Travel Passport</h2>
-                                        <p className="text-sm opacity-80">
-                                            {data.coverage.visitedCount} of {data.coverage.eligibleCount} ({data.coverage.percentage}%) under {data.coverage.standardLabel}
-                                        </p>
-                                    </div>
-                                    <button
-                                        type="button"
-                                        onClick={() => setAchievementsOpen(true)}
-                                        className={cn(PILL, 'bg-at-gold text-rp-ink hover:opacity-90')}
-                                    >
-                                        <Trophy size={15} /> Open stamps ({achievements.stamps.filter(s => s.level > 0).length}/{achievements.stamps.length})
-                                    </button>
-                                </div>
-                                <div className="flex flex-wrap gap-2 pt-2 border-t border-white/10">
-                                    {data.visitedCountries.slice(0, 18).map(c => (
-                                        <button
-                                            key={c.id}
-                                            type="button"
-                                            onClick={() => openItem(c)}
-                                            className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-medium hover:bg-white/20"
-                                        >
-                                            <FlagArt code={c.code} tone={toneOf(c)} />
-                                            <span>{c.name}</span>
-                                        </button>
-                                    ))}
-                                    {data.visitedCountries.length === 0 ? (
-                                        <p className="text-sm opacity-75">Log confirmed visits to collect geographical stamps and country seals.</p>
-                                    ) : null}
-                                </div>
-                            </div>
+                        <section aria-label="Travel Passport and Historical Atlas" className="space-y-6">
+                            <TravelPassportView
+                                data={data}
+                                stamps={achievements.stamps}
+                                onOpenCountry={openItem}
+                                onOpenAchievements={() => setAchievementsOpen(true)}
+                            />
+                            <HistoricalAtlasPanel
+                                data={data}
+                                onOpenCountryCode={(code, name) => openCountry(code, name)}
+                            />
                         </section>
                     ) : null}
 
                     {tab === 'insights' ? (
-                        <section aria-label="Insights and Data Quality" className="grid gap-4 md:grid-cols-2">
-                            <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-3">
-                                <h2 className="text-base font-semibold text-rp-ink">Data Quality &amp; Reconciliation</h2>
-                                <p className="text-sm text-rp-muted">
-                                    Review trips, deduplicate countries/cities, name unresolved places, and backfill Places Library records.
-                                </p>
-                                <div className="flex flex-wrap gap-2 pt-1">
-                                    <button type="button" onClick={() => setScanOpen(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}>
-                                        <Sparkle size={15} /> Scan travel history
-                                    </button>
-                                    <button type="button" onClick={() => setMergeOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                                        <Stack size={15} /> Review merges ({data.cleanup.count})
-                                    </button>
-                                    <button type="button" onClick={() => setFindingNames(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                                        <MagnifyingGlass size={15} /> Unknown cities ({data.unknownCities.length})
-                                    </button>
-                                    <button type="button" onClick={() => { setPlacesWanted(true); setBackfillOpen(true); }} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                                        <MapPin size={15} /> Backfill Places
-                                    </button>
+                        <section aria-label="Insights, Family Explorer and Data Quality" className="space-y-6">
+                            <InsightsFamilyView
+                                data={data}
+                                onOpenCountryCode={(code, name) => openCountry(code, name)}
+                                onOpenQualityCenter={() => setScanOpen(true)}
+                            />
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-3">
+                                    <h3 className="text-base font-semibold text-rp-ink">Data Quality &amp; Reconciliation</h3>
+                                    <p className="text-sm text-rp-muted">
+                                        Review trips, deduplicate countries/cities, name unresolved places, and backfill Places Library records.
+                                    </p>
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                        <button type="button" onClick={() => setScanOpen(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}>
+                                            <Sparkle size={15} /> Scan travel history
+                                        </button>
+                                        <button type="button" onClick={() => setMergeOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <Stack size={15} /> Review merges ({data.cleanup.count})
+                                        </button>
+                                        <button type="button" onClick={() => setFindingNames(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <MagnifyingGlass size={15} /> Unknown cities ({data.unknownCities.length})
+                                        </button>
+                                        <button type="button" onClick={() => { setPlacesWanted(true); setBackfillOpen(true); }} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <MapPin size={15} /> Backfill Places
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
-                            <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-2">
-                                <h2 className="text-base font-semibold text-rp-ink">Evidence Summary</h2>
-                                <p className="text-sm text-rp-muted">
-                                    {data.derivedEvidence.filter(e => e.classification === 'confirmed_visit').length} confirmed trip/stay/transport links ·{' '}
-                                    {data.derivedEvidence.filter(e => e.classification === 'transit').length} transit connections ·{' '}
-                                    {upcomingItems.length} upcoming records excluded from totals.
-                                </p>
+                                <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-2">
+                                    <h3 className="text-base font-semibold text-rp-ink">Evidence Summary</h3>
+                                    <p className="text-sm text-rp-muted">
+                                        {data.derivedEvidence.filter(e => e.classification === 'confirmed_visit').length} confirmed trip/stay/transport links ·{' '}
+                                        {data.derivedEvidence.filter(e => e.classification === 'transit').length} transit connections ·{' '}
+                                        {upcomingItems.length} upcoming records excluded from totals.
+                                    </p>
+                                </div>
                             </div>
                         </section>
                     ) : null}
