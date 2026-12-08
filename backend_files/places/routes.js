@@ -260,3 +260,4 @@ module.exports = function registerPlaceRoutes(app, { pool, sendError, withTransa
 module.exports.restorePlaces = restorePlaces;
 module.exports.rebuildPlaceRefs = rebuildPlaceRefs;
 module.exports.placesProblem = placesProblem;
+module.exports.placesNear = placesNear;

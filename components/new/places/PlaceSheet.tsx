@@ -6,7 +6,7 @@ import type { PlacesData } from '../../../hooks/usePlaces';
 import { errorMessage, toast } from '../../../services/toast';
 import { RpChip, RpSection, RpSheet } from '../ui';
 import { RP_FIELD, RpField } from '../fields';
-import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, CalendarCheck, Funnel, List, MapPin, PencilSimple, Plus, Star, Suitcase } from '../../ui/hugeicons';
+import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, CalendarCheck, Compass, Funnel, List, MapPin, PencilSimple, Plus, Star, Suitcase } from '../../ui/hugeicons';
 import type { VisitRecord } from '../../../backend_files/places/visitCore.mjs';
 import { formatDate } from '../../../utils/formatters';
 import { captureText } from './placeUi';
@@ -36,7 +36,7 @@ const refLink = (r: PlaceRef): { label: string; href?: string } => {
  * One place (WG-03): the member's own note, tags and rating; which trips use it; its shared details and provider
  * ids; and possible duplicates to merge (with Undo) or earlier merges to undo.
  */
-export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => void; data: PlacesData }> = ({ place, onClose, data }) => {
+export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => void; data: PlacesData; onDiscover?: (place: PlaceRecord) => void }> = ({ place, onClose, data, onDiscover }) => {
     const mine = place ? data.savedByPlace.get(place.id) : undefined;
     const [note, setNote] = useState('');
     const [tags, setTags] = useState('');
@@ -92,6 +92,11 @@ export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => vo
             subtitle={[whereOf(place), place.category ? CATEGORY_LABEL[place.category] : ''].filter(Boolean).join(' · ') || undefined}
             footer={
                 <>
+                    {onDiscover ? (
+                        <button type="button" className={cn(PILL, 'mr-auto bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => onDiscover(place)}>
+                            <Compass size={16} aria-hidden /> Nearby
+                        </button>
+                    ) : null}
                     {mine ? (
                         <button type="button" className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')} disabled={busy} onClick={() => void run(() => data.forget(place.id), "Couldn't remove it.")}>
                             Remove from my places

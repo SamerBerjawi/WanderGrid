@@ -2,7 +2,7 @@
 // Workspace settings and the third-party secrets stored in them (SEC-010): GET/PUT /api/settings and the secret
 // lookup the proxies use. Moved out of server.js unchanged (decision D-07).
 module.exports = function registerSettingsRoutes(app, {
-  requireAdmin, sendError, withTransaction, readWorkspaceSettings,
+  requireAdmin, sendError, withTransaction, readWorkspaceSettings, modulesProblem = async () => null,
 }) {
   // Settings (Singleton)
   // --- Workspace settings & third-party secrets (SEC-010) ---
@@ -82,7 +82,7 @@ module.exports = function registerSettingsRoutes(app, {
 
   app.put('/api/settings', requireAdmin, async (req, res) => {
       try {
-          const tokenError = settingsError(req.body);
+          const tokenError = settingsError(req.body) || await modulesProblem(req.body);
           if (tokenError) return res.status(400).json({ error: tokenError });
           const incoming = dropObsoleteSettings({ ...(req.body || {}) });
           delete incoming.configuredKeys;
@@ -112,7 +112,7 @@ module.exports = function registerSettingsRoutes(app, {
   // Settings page) editing different fields can't silently undo each other (REL-005).
   app.patch('/api/settings', requireAdmin, async (req, res) => {
       try {
-          const tokenError = settingsError(req.body);
+          const tokenError = settingsError(req.body) || await modulesProblem(req.body);
           if (tokenError) return res.status(400).json({ error: tokenError });
           const changes = dropObsoleteSettings({ ...(req.body || {}) });
           delete changes.configuredKeys;

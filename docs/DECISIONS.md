@@ -12,6 +12,101 @@ _Nothing open._
 
 ## Decided
 
+### D-24 Reservation extraction: measure, extend the parser, KItinerary not adopted (for now)
+- **Context:** WG-09 (T02). The rule-based parser (`utils/bookingParser.ts`: schema.org markup, then text) had no
+  measured accuracy, dropped cancelled schema bookings silently, imported cancellation emails as bookings, read only
+  English month names, and had no way in for Wallet passes or boarding-pass barcodes. The roadmap asked to compare
+  KDE KItinerary (R-D09).
+- **Options:** A) keep the TypeScript parser, add a made-up corpus with expected results and extend the parser where
+  it misses; B) run KItinerary's extractor as a sidecar (`kitinerary-extractor`, LGPL-2.0-or-later, C++/Qt/KF6,
+  packaged by Linux distributions and as a nightly Flatpak) and map its JSON-LD output; C) both, with KItinerary
+  optional.
+- **Decision (2026-12-08, under the owner's standing authorization):** A now; B stays open as an optional adapter.
+  Corpus `tests/fixtures/bookings/corpus.ts` (16 cases: schema email for flight, hotel, train, ferry, car hire, event,
+  cancelled; text flights in English, French and German; hotels in English and Spanish; PDF-style train; a
+  cancellation email; a mixed flight + hotel email; an IATA BCBP barcode). Baseline 9/16 cases exact (10/16 bookings,
+  4 wrong extras); after this package 16/16 (16/16, 0 extras). Added: French, German, Spanish, Dutch and Italian
+  month names and "14." / "15 de mayo de" dates; check-in/out labels in those languages; trains written as
+  "station time" lines; IATA BCBP (Resolution 792) boarding-pass text, passenger name not kept; Apple Wallet `.pkpass`
+  (pass.json: boarding passes by barcode then fields, event tickets; voided = cancelled); cancellations counted
+  (`ParseResult.cancelled`) and never imported, with the sheet saying so. KItinerary was not run here (its hosts are
+  not reachable from the build container and it needs a Qt runtime); adopting it needs a measured run on this corpus
+  and a sidecar image, which is a deployment change for the owner. Attachment retention waits for the shared
+  attachment contract (R-D06). Image barcodes (photos of QR/Aztec codes) are not decoded.
+
+### D-23 Map-first planning inside the trip page
+- **Context:** WG-08 (T01). Planning a day from the map meant switching between the Itinerary, the Canvas, the
+  Route planner and the Map page, none of which let you put a place on a day from a map. The roadmap forbids a
+  second itinerary model.
+- **Options:** A) a new **Map** tab on the trip page: the day's own records (stays, legs, activities) beside an
+  interactive MapLibre map, with two-way selection, and every change written as an ordinary trip activity through the
+  page's existing save and undo; B) make the Map page (all trips) editable; C) extend the Route planner.
+- **Decision (2026-12-08, under the owner's standing authorization):** A. `utils/tripPlanMap.ts` derives days and
+  items from `buildDays` (no new data); `components/new/trip/TripPlanMap.tsx` draws numbered pins in the day's order,
+  a dashed line through the day, legs as lines, and lists the same items. Changes: move an activity to another day
+  (a select per row, the keyboard way to drag), pin a place on the map (or at its middle) as an idea, put a saved place
+  within 50 km of the trip on the day (linked by `placeId`), or discover around the selected item (D-21/D-22 sheet,
+  starting on this trip and day). Booked or paid items never move here (WG-10 owns changes to bookings); edits use the
+  trip page's patch and undo, so Itinerary, Canvas, Route and Bookings show them at once. Not taken: B (cross-trip
+  editing, unclear target trip), C (the Route planner edits legs, not days).
+
+### D-22 Discovery in a map view and along a route, with routed detours
+- **Context:** WG-07 (P06). Members want places near a hotel, inside the map they are looking at and along a road
+  route, with the real cost of the detour rather than a straight line, and the find should land on a trip day.
+  Map 2.0's discovery sheet already filtered pack places by view, radius and corridor in the browser, with planar
+  distance in degrees (wrong near 180° and far north) and no detours.
+- **Options:** A) extend D-21's server route to areas (point, box, route line with a buffer), shortlist by spherical
+  distance and route only the first few results through the existing route store (cached, queued, upstream fair use);
+  B) route every candidate (cost grows with results, hits public routers hard); C) a client-only corridor over packs.
+- **Decision (2026-12-08, under the owner's standing authorization):** A. `POST /api/discover/area` (scope
+  `places:read`) takes `{ kind: 'point' | 'box' | 'route' }`; lines in GeoJSON order, at most 3,000 km and 2,000 points
+  (thinned), buffer 100 m to 25 km (2 km default), boxes at most 300 km across and may cross 180°. Library and pack rows
+  are narrowed by lat/lon boxes along the line, then decided by `geoCore` great-circle distance. Live sources: a map view
+  up to 10 km across asks around its centre; a route up to 300 km asks Overpass with a linestring `around` (buffer ≤ 2 km,
+  ≤ 100 points), and Wikipedia is not asked along routes; skipped sources say why. With a profile (`car` for road legs,
+  `foot` for "Walking times" near a point), the first 8 results get a routed answer from `routeStore.resolveMany`:
+  detour = route(a → place → b) − route(a → b), where a and b are points on the route max(5 km, 3 × offset) before and
+  after the place; misses come back `pending` and the app asks again every 3 s (at most 10 times). No route, an
+  upstream failure or "not in the first 8" stay distinct from a real number; nothing is estimated. Rail, sea and
+  flight legs get straight-line distance only. Adding a result to a trip saves the place first and adds a candidate
+  activity with its `placeId` on the chosen day (once per trip). Not taken: B (cost and fair use), C (no live sources,
+  no detours).
+
+### D-21 Discover nearby: several sources, merged, never invented
+- **Context:** WG-06 (P05). Members want places worth seeing around a point from more than the installed packs,
+  without a paid API, without AI, and without the app inventing popularity, ratings or hours. Studio already has two
+  registries of outside sources (D-14 keyed, D-15 open) used on a single pack place.
+- **Options:** A) one server route that asks the places library and packs always, and OpenStreetMap (Overpass) and
+  Wikipedia (geosearch) on request, merges by ids and the place matcher, and stores nothing from them until a member
+  saves a result; B) import regional OSM/Overture extracts into the database; C) Geoapify/OpenTripMap (keys, terms).
+- **Decision (2026-12-08, under the owner's standing authorization):** A. `backend_files/discovery/discoveryCore.mjs`
+  holds the source registry (licence, credit, what a saved place keeps, cache hours, daily quota), the requests and
+  readers, and the merge: two results are one place when they share a Wikidata/OSM/pack id or the WG-03 matcher calls
+  them the same; each result lists every source, its facts as that source's, and `why` in words. A tier (iconic,
+  highlight, hidden gem, listed) comes only from a pack's editors; nothing else is rated. Live answers live in memory
+  for 24 h; quotas 500/day (Overpass) and 2,000/day (Wikipedia); a failing source is reported and the rest shown.
+  Saving makes a library place with name, position, category, ids (OSM, Wikidata, pack) and `capture.kind =
+  'discovery'`, after asking the matcher; the OSM credit is shown wherever OSM results are. Packs are unchanged and
+  keep working with no network. Options not taken: B (benchmark first, D-16 triggers; a later step), C (keys and
+  terms not agreed). Live radius ≤ 5 km (Wikipedia ≤ 10 km by its API), library/packs ≤ 50 km.
+
+### D-20 API platform: personal scoped tokens and optional modules
+- **Context:** WG-01 (A01, A09). Scripts and later integrations (Dawarich, WG-20) need to call WanderGrid without a
+  browser session, and the owner wants optional parts of the app to be switchable without losing data. The only
+  existing credentials were the calendar feed token and public share links.
+- **Options (credentials):** A) personal tokens bound to a member, hashed, scoped to an allowlist of routes;
+  B) workspace-wide service keys; C) OAuth clients. **(modules):** A) a small registry in code plus a workspace
+  setting, enforced on the server for changes only; B) per-member feature flags; C) a plugin system.
+- **Decision (2026-12-08, under the owner's standing authorization to build the remaining packages):** credentials A,
+  modules A. Tokens `wgt_` + 32 random bytes, SHA-256 at rest (`api_tokens`), shown once, 7–365 days, revocable,
+  last use recorded at most once a minute, never in backups. A token passes the normal session checks as its member
+  (current role, record policies) and then `SCOPE_RULES`: an explicit list of routes per scope; everything else 403,
+  admin or not. `/api/v1` is the documented prefix (rewritten to `/api`); OpenAPI 3.1 is generated from the same list.
+  Modules: Moves, Trip Studio, Map in `MODULES`; `settings.modules.disabled` (admin); changes to an off module's
+  routes are refused for everyone, reads stay, nothing is deleted; members may hide modules from their own menu in
+  their browser. Options not taken: workspace keys (not bound to anyone's permissions), OAuth (no third-party clients
+  yet), feature flags or plugins (out of scope; CLAUDE.md keeps "no feature flags"). See [API.md](API.md).
+
 ### D-19 Place capture: read only what is shared, expand short links on the server
 - **Context:** roadmap WG-05. Members want to add places from a shared map link, coordinates, Plus Codes, a list of
   names or a file (CSV, KML/KMZ). Short links (maps.app.goo.gl, maps.apple) hold nothing until they are followed,

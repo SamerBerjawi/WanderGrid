@@ -3,7 +3,8 @@
 **Project:** WanderGrid (`https://github.com/SamerBerjawi/WanderGrid`)  
 **Target:** Flights page and shared aviation domain services, with controlled cross-feature integrations  
 **Agent:** Gemini CLI / coding agent acting as senior full-stack engineer, aviation data engineer, product designer, security reviewer and QA lead  
-**Status:** NOT STARTED — reconcile with the actual checkout before changing code  
+**Status:** Merged in PR #176 at `012f985`. See the handover for the December 8 follow-up and verified limits.
+
 **Baseline:** `main` at `06df29045018a1a3c8e116ea25ac6ea60e70eb1e` (source audit, December 7, 2026; no runtime validation)  
 **Companion roadmaps:** Map 2.0 (`docs/MAP_2_0_ROADMAP.md` if present), Trip Studio master specification, wider WanderGrid development roadmap. Locate actual filenames in the repository; do not assume all have been committed.
 
@@ -34,7 +35,7 @@ Read this file in full and the repository's current `CLAUDE.md`, `AGENTS.md`, `d
 5. Each phase boundary: record changed files, migration/compatibility impact, actual test commands and outcomes, security review, performance and provider usage evidence where relevant, and open issues. Keep commits reviewable according to repository conventions; no push or PR unless requested or preauthorized.
 6. In subsequent sessions read this file, inspect git diff/log, reconcile status and resume at the next incomplete task. Record changes in baseline and coordinate merge conflicts with Map/Studio. Do not repeat completed work. If time/quota runs out, leave a runnable, tested checkpoint and precise handoff.
 
-### Phase tracker (maintain in place)
+### Original phase plan
 
 | Phase | Scope | Status | Evidence / notes |
 |---|---|---|---|
@@ -47,7 +48,7 @@ Read this file in full and the repository's current `CLAUDE.md`, `AGENTS.md`, `d
 | 6 | Map 2.0, shared services and Trip Studio integration | TODO | Stable contracts required |
 | 7 | End-to-end hardening, optimization, independent review | TODO | |
 
-Maintain individual task status in each heading or a task ledger at the end. Include commit/file/test references and evidence. All tasks below are initially TODO unless verified otherwise.
+Maintain individual task status in each heading or a task ledger at the end. Include commit/file/test references and evidence. The task ledger below records the implementation results. The handover records follow-up findings.
 
 ## 2. Repository orientation and known existing capabilities
 

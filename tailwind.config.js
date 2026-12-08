@@ -99,6 +99,24 @@ export default {
           upcoming: 'rgb(var(--at-upcoming) / <alpha-value>)',
           transit: 'rgb(var(--at-transit) / <alpha-value>)',
         },
+        // Flights 2.1 semantic aviation palette (components/new/new.css, scoped to .rp-root)
+        av: {
+          passport: 'rgb(var(--av-passport) / <alpha-value>)',
+          'passport-mid': 'rgb(var(--av-passport-mid) / <alpha-value>)',
+          'passport-accent': 'rgb(var(--av-passport-accent) / <alpha-value>)',
+          'passport-gold': 'rgb(var(--av-passport-gold) / <alpha-value>)',
+          delay: 'rgb(var(--av-delay) / <alpha-value>)',
+          'delay-deep': 'rgb(var(--av-delay-deep) / <alpha-value>)',
+          'delay-amber': 'rgb(var(--av-delay-amber) / <alpha-value>)',
+          'delay-bar': 'rgb(var(--av-delay-bar) / <alpha-value>)',
+          'aircraft-sky': 'rgb(var(--av-aircraft-sky) / <alpha-value>)',
+          'aircraft-blueprint': 'rgb(var(--av-aircraft-blueprint) / <alpha-value>)',
+          'aircraft-bar': 'rgb(var(--av-aircraft-bar) / <alpha-value>)',
+          signage: 'rgb(var(--av-signage) / <alpha-value>)',
+          'signage-ink': 'rgb(var(--av-signage-ink) / <alpha-value>)',
+          early: 'rgb(var(--av-early) / <alpha-value>)',
+          late: 'rgb(var(--av-late) / <alpha-value>)',
+        },
         // Blue shades are variable-driven (--blue-* in styles.css)
         blue: {
           50: 'rgb(var(--blue-50) / <alpha-value>)',
@@ -147,8 +165,8 @@ export default {
       },
       borderRadius: {
         // New pages: page cards, deal/trip cards and modals, inset panels
-        'rp-card': '28px',
         'rp-sheet': '28px',
+        'rp-card': '28px',
         'rp-tile': '22px',
         'rp-inset': '16px',
         'xl': '12px',

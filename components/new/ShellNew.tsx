@@ -10,6 +10,7 @@ import type { User } from '../../types';
 import { RpSheet } from './ui';
 import { cn } from '../../utils/cn';
 import { PATHS, resolveRoute } from '../../utils/routes';
+import { mobileTabs } from '../../utils/modules';
 import './new.css';
 import { CarrierLogoProvider } from './CarrierLogos';
 
@@ -38,8 +39,6 @@ export const SHELL_NAV: ShellNavItem[] = [
     { path: '/map', label: 'Map', icon: MapTrifold },
 ];
 
-const MOBILE_TABS = ['/dashboard', '/map', '/trips', '/flights'];
-
 export interface ShellNewProps {
     currentPath: string;
     onNavigate: (path: string) => void;
@@ -52,6 +51,8 @@ export interface ShellNewProps {
     fullBleed?: boolean;
     /** Hide the brand pill on phones (the page puts its own toolbar in that spot). */
     hideBrandOnMobile?: boolean;
+    /** Menu entries to leave out: optional modules turned off or hidden (WG-01, utils/modules.ts). */
+    hiddenPaths?: string[];
     children: ReactNode;
 }
 
@@ -131,9 +132,11 @@ const AccountButton: React.FC<{ user: User | null; onNavigate: (p: string) => vo
     );
 };
 
-export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, user, isDark, onThemeChange, onLogout, localMode, fullBleed, hideBrandOnMobile, children }) => {
+export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, user, isDark, onThemeChange, onLogout, localMode, fullBleed, hideBrandOnMobile, hiddenPaths = [], children }) => {
     const [sheet, setSheet] = useState<'more' | null>(null);
-    const navItems = Object.fromEntries(SHELL_NAV.map(i => [i.path, { name: i.label, shortName: i.shortLabel, icon: i.icon }]));
+    const nav = SHELL_NAV.filter(i => !hiddenPaths.includes(i.path));
+    const MOBILE_TABS = mobileTabs(nav.map(i => i.path));
+    const navItems = Object.fromEntries(nav.map(i => [i.path, { name: i.label, shortName: i.shortLabel, icon: i.icon }]));
     const go = (path: string) => { setSheet(null); onNavigate(path); };
 
     return (
@@ -199,7 +202,7 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
 
             <RpSheet modal open={sheet === 'more'} onClose={() => setSheet(null)} title="More">
                 <div className="flex flex-col gap-1">
-                    {SHELL_NAV.filter(i => !MOBILE_TABS.includes(i.path)).map(i => (
+                    {nav.filter(i => !MOBILE_TABS.includes(i.path)).map(i => (
                         <button key={i.path} type="button" onClick={() => go(i.path)} className="flex min-h-12 items-center gap-3 rounded-rp-inset px-3 text-base text-rp-ink hover:bg-rp-inset">
                             <i.icon size={20} /> {i.label}
                         </button>

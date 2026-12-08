@@ -1,6 +1,7 @@
 import type { Transport } from '../types';
 import type { JourneyRecord } from './journeysModel';
 import { placeCode } from './journeysModel';
+import { readFlightTrack } from './flightTrack';
 
 /**
  * Deterministic Aviation Document & Importer Utilities (`DOC-01`, `DOC-02`):
@@ -323,40 +324,50 @@ export function parseMyFlightradar24Csv(csvText: string): Partial<Transport>[] {
 /* ------------------------------------------------------------------ */
 
 export function exportFlightsTrackGeoJson(records: JourneyRecord[]): string {
-    const features = records
-        .filter(r => r.flight.track && r.flight.track.length >= 2)
-        .map(r => {
-            const f = r.flight;
-            return {
-                type: 'Feature',
-                properties: {
-                    flightNumber: f.identifier || '',
-                    origin: placeCode(f.origin, f.mode),
-                    destination: placeCode(f.destination, f.mode),
-                    departureDate: f.departureDate,
-                    trackBasis: f.trackMetadata && !f.trackMetadata.isPartial ? 'verified_full' : 'partial_or_recorded',
-                    source: f.trackMetadata?.source || f.liveDataSource || 'recorded',
-                    actualDistanceKm: f.trackMetadata?.actualDistanceKm ?? null,
-                },
-                geometry: {
-                    type: 'LineString',
-                    coordinates: f.track,
-                },
-            };
-        });
+    const features = records.flatMap(({ flight: f }) => {
+        const segments = readFlightTrack(f);
+        const lines = segments.filter(segment => segment.length >= 2)
+            .map(segment => segment.map(({ lng, lat, altitudeM }) => altitudeM == null ? [lng, lat] : [lng, lat, altitudeM]));
+        if (!lines.length) return [];
+        const full = segments.length === 1 && f.trackMetadata && !f.trackMetadata.isPartial;
+        return [{
+            type: 'Feature',
+            properties: {
+                flightNumber: f.identifier || '',
+                origin: placeCode(f.origin, f.mode),
+                destination: placeCode(f.destination, f.mode),
+                departureDate: f.departureDate,
+                trackBasis: full ? 'verified_full' : 'partial_or_recorded',
+                source: f.trackMetadata?.source || f.liveDataSource || 'recorded',
+                actualDistanceKm: full ? f.trackMetadata?.actualDistanceKm ?? null : null,
+            },
+            geometry: lines.length === 1
+                ? { type: 'LineString', coordinates: lines[0] }
+                : { type: 'MultiLineString', coordinates: lines },
+        }];
+    });
     return JSON.stringify({ type: 'FeatureCollection', features }, null, 2);
 }
 
 export function exportFlightsTrackGpx(records: JourneyRecord[]): string {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const trks = records
-        .filter(r => r.flight.track && r.flight.track.length >= 2)
-        .map(r => {
-            const f = r.flight;
-            const title = esc(`${f.identifier || 'Flight'} ${placeCode(f.origin, f.mode)}-${placeCode(f.destination, f.mode)} ${f.departureDate}`);
-            const pts = f.track!.map(([lng, lat]) => `      <trkpt lat="${lat}" lon="${lng}" />`).join('\n');
-            return `  <trk>\n    <name>${title}</name>\n    <trkseg>\n${pts}\n    </trkseg>\n  </trk>`;
-        })
-        .join('\n');
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="WanderGrid Aviation">\n${trks}\n</gpx>`;
+    const trks = records.flatMap(({ flight: f }) => {
+        const segments = readFlightTrack(f);
+        if (!segments.some(segment => segment.length >= 2)) return [];
+        const title = esc(`${f.identifier || 'Flight'} ${placeCode(f.origin, f.mode)}-${placeCode(f.destination, f.mode)} ${f.departureDate}`);
+        const lines = segments.map(segment => {
+            const points = segment.map(({ lat, lng, altitudeM, timestampMs }) => {
+                const time = timestampMs === undefined ? undefined : new Date(timestampMs);
+                const elevation = altitudeM == null ? '' : `<ele>${altitudeM}</ele>`;
+                const timestamp = time && Number.isFinite(time.getTime()) ? `<time>${time.toISOString()}</time>` : '';
+                return elevation || timestamp
+                    ? `      <trkpt lat="${lat}" lon="${lng}">${elevation}${timestamp}</trkpt>`
+                    : `      <trkpt lat="${lat}" lon="${lng}" />`;
+            }).join('\n');
+            return `    <trkseg>\n${points}\n    </trkseg>`;
+        }).join('\n');
+        return [`  <trk>\n    <name>${title}</name>\n${lines}\n  </trk>`];
+    })
+    .join('\n');
+    return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="WanderGrid Aviation" xmlns="http://www.topografix.com/GPX/1/1">\n${trks}\n</gpx>`;
 }

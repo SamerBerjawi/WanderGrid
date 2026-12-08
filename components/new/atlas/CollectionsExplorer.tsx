@@ -129,7 +129,7 @@ export const CollectionsExplorer: React.FC<CollectionsExplorerProps> = ({
                         <Globe size={13} className="inline mr-1" /> Curated Sets ({CURATED_COLLECTIONS.length})
                     </RpChip>
                     <RpChip selected={section === 'smart'} onClick={() => setSection('smart')}>
-                        <Sparkle size={13} className="inline mr-1" /> Smart Collections ({smartRules.length})
+                        <Sparkle size={13} className="inline mr-1" /> Country/City Smart Sets ({smartRules.length})
                     </RpChip>
                     <RpChip selected={section === 'library'} onClick={() => setSection('library')}>
                         <Compass size={13} className="inline mr-1" /> Places Lists ({places.collections.length})
@@ -317,7 +317,7 @@ export const CollectionsExplorer: React.FC<CollectionsExplorerProps> = ({
                                         <div>
                                             <h3 className="text-base font-semibold text-rp-ink">{activeSmart.rule.name}</h3>
                                             <p className="text-xs text-rp-muted">
-                                                Deterministic {activeSmart.rule.logic} rule · Unique identities (transit excluded unless requested)
+                                                Browser-local rules for countries &amp; cities ({activeSmart.rule.logic}) · Unique identities (transit excluded unless requested)
                                             </p>
                                         </div>
                                         <span className="text-sm font-semibold text-at-emerald rp-tabular">
@@ -364,7 +364,7 @@ export const CollectionsExplorer: React.FC<CollectionsExplorerProps> = ({
                         <p className="text-sm text-rp-muted">Loading Places Library collections...</p>
                     ) : places.collections.length === 0 ? (
                         <RpEmpty title="No Places Library collections yet">
-                            Open Cities &amp; Places → Saved Places to create curated lists of restaurants, sights, and stays that sync across your workspace.
+                            Open the Places tab → Collections to create curated lists of restaurants, sights, and stays that sync across your workspace.
                         </RpEmpty>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

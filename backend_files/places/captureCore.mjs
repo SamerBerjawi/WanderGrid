@@ -11,7 +11,7 @@
 //    a resolver may visit are listed here so both sides agree.
 import { isValidLatLon, wrapLon } from '../geo/geoCore.mjs';
 
-export const CAPTURE_KINDS = Object.freeze(['link', 'coordinates', 'pluscode', 'name', 'csv', 'kml']);
+export const CAPTURE_KINDS = Object.freeze(['link', 'coordinates', 'pluscode', 'name', 'csv', 'kml', 'discovery']);
 export const CAPTURE_LIMITS = Object.freeze({
     lines: 200,           // pasted lines (and names searched in one batch)
     text: 200_000,        // pasted characters

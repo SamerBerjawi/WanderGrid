@@ -41,6 +41,9 @@ export interface MapDiscoverySheetProps {
     onSavedIdsChange?: (ids: string[]) => void;
     onOpenStudio?: (draftId?: string) => void;
     onSaveTripActivity?: (nextTrip: Trip) => Promise<void>;
+    /** WG-07: open the all-sources Discover sheet for the map view or the selected route (its label, when one is selected). */
+    onDiscoverArea?: (kind: 'box' | 'route') => void;
+    selectedRoute?: string | null;
 }
 
 const DISCOVERY_CATS: CategoryId[] = [
@@ -71,6 +74,8 @@ export const MapDiscoverySheet: React.FC<MapDiscoverySheetProps> = ({
     onSavedIdsChange,
     onOpenStudio,
     onSaveTripActivity,
+    onDiscoverArea,
+    selectedRoute = null,
 }) => {
     const [packs, setPacks] = useState<StudioPackRow[]>([]);
     const [packId, setPackId] = useState<string>('');
@@ -306,6 +311,22 @@ export const MapDiscoverySheet: React.FC<MapDiscoverySheetProps> = ({
             }
         >
             <div className="flex flex-col gap-4 py-2">
+                {onDiscoverArea && !selectedPlace ? (
+                    /* WG-07: every source (your places, packs, OpenStreetMap, Wikipedia) in the view or along the route, with routed detours */
+                    <div className="flex flex-col gap-2 rounded-rp-inset bg-rp-inset/60 p-3">
+                        <p className="text-xs text-rp-muted">Search your places, packs, OpenStreetMap and Wikipedia{selectedRoute ? ', or along the selected route with real detours on roads' : ''}.</p>
+                        <div className="flex flex-wrap gap-2">
+                            <button type="button" onClick={() => onDiscoverArea('box')} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-ink px-4 text-sm font-medium text-rp-on-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted">
+                                <Compass size={16} aria-hidden /> Discover in this map view
+                            </button>
+                            {selectedRoute ? (
+                                <button type="button" onClick={() => onDiscoverArea('route')} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-surface px-4 text-sm font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">
+                                    <Path size={16} aria-hidden /> Along {selectedRoute}
+                                </button>
+                            ) : null}
+                        </div>
+                    </div>
+                ) : null}
                 {/* Pack selector & status banner */}
                 {packError ? (
                     <div className="flex items-start gap-2 rounded-rp-tile border border-rp-line bg-rp-inset p-3 text-xs text-rp-rust">

@@ -34,12 +34,13 @@ module.exports = function registerAviationRoutes(app, {
     sendError,
     readWorkspaceSettings,
     withTransaction,
+    withNextVersion,
     invalidateSecretsCache,
     workspaceSecret,
     memoryAirports,
+    policyEngine = createPolicyEngine({ pool }),
     checkCooldownMs = 30_000,
 }) {
-    const policyEngine = createPolicyEngine({ pool });
     let monitorInterval = null;
     const manualCheckTimestamps = new Map();
     const recordManualCheck = (id, nowMs) => {
@@ -172,7 +173,7 @@ module.exports = function registerAviationRoutes(app, {
     });
 
     app.patch('/api/aviation/monitors/:instanceId', async (req, res) => {
-        const instanceId = decodeURIComponent(String(req.params.instanceId || ''));
+        const instanceId = String(req.params.instanceId || '');
         if (!instanceId || instanceId.length > 160) {
             return res.status(400).json({ error: 'Invalid monitor instanceId' });
         }
@@ -181,7 +182,8 @@ module.exports = function registerAviationRoutes(app, {
             if (rows.length === 0) return res.status(404).json({ error: 'Monitor not found' });
             if (!userCanAccessMonitor(rows[0], req.user)) return res.status(403).json({ error: 'Forbidden' });
 
-            const paused = Boolean(req.body?.paused);
+            const paused = req.body?.paused;
+            if (typeof paused !== 'boolean') return res.status(400).json({ error: 'paused must be a boolean' });
             const isoNow = new Date().toISOString();
             const updated = await pool.query(
                 `UPDATE flight_monitors SET paused = $1, updated_at = $2 WHERE instance_id = $3 RETURNING *`,
@@ -194,42 +196,38 @@ module.exports = function registerAviationRoutes(app, {
     });
 
     app.post('/api/aviation/monitors/:instanceId/check', async (req, res) => {
-        const instanceId = decodeURIComponent(String(req.params.instanceId || ''));
+        const instanceId = String(req.params.instanceId || '');
         if (!instanceId || instanceId.length > 160) {
             return res.status(400).json({ error: 'Invalid monitor instanceId' });
-        }
-        const now = Date.now();
-        const prevCheck = manualCheckTimestamps.get(instanceId);
-        if (checkCooldownMs > 0 && prevCheck && now - prevCheck < checkCooldownMs) {
-            const retryAfterSeconds = Math.max(1, Math.ceil((checkCooldownMs - (now - prevCheck)) / 1000));
-            res.set('Retry-After', String(retryAfterSeconds));
-            return res.status(429).json({ error: 'Check requested too recently', retryAfterSeconds });
         }
         try {
             const { rows } = await pool.query('SELECT * FROM flight_monitors WHERE instance_id = $1', [instanceId]);
             if (rows.length === 0) return res.status(404).json({ error: 'Monitor not found' });
             if (!userCanAccessMonitor(rows[0], req.user)) return res.status(403).json({ error: 'Forbidden' });
 
+            const now = Date.now();
+            const prevCheck = manualCheckTimestamps.get(instanceId);
+            if (checkCooldownMs > 0 && prevCheck && now - prevCheck < checkCooldownMs) {
+                const retryAfterSeconds = Math.max(1, Math.ceil((checkCooldownMs - (now - prevCheck)) / 1000));
+                res.set('Retry-After', String(retryAfterSeconds));
+                return res.status(429).json({ error: 'Check requested too recently', retryAfterSeconds });
+            }
             recordManualCheck(instanceId, now);
-            const isoNow = new Date(now).toISOString();
-            await pool.query(
-                `UPDATE flight_monitors
-                 SET next_check_at = $1, lease_until = NULL, paused = FALSE, status = 'active'
-                 WHERE instance_id = $2`,
-                [isoNow, instanceId]
-            );
             const settings = await readWorkspaceSettings();
             const aerodatabox = await getAdbConfig();
             const aviationstackKey = await workspaceSecret('aviationStackApiKey') || '';
             const stats = await runMonitorCycle({
                 pool,
+                withTransaction,
+                withNextVersion,
                 workerId: `manual-${req.user?.id || 'user'}`,
                 now,
                 policyEngine,
                 settings,
                 aerodatabox,
                 aviationstackKey,
-                limit: 5,
+                limit: 1,
+                instanceId,
             });
             res.json({ ok: true, stats });
         } catch (err) {
@@ -334,6 +332,8 @@ module.exports = function registerAviationRoutes(app, {
                 const aviationstackKey = await workspaceSecret('aviationStackApiKey') || '';
                 await runMonitorCycle({
                     pool,
+                    withTransaction,
+                    withNextVersion,
                     workerId: `bg-${process.pid}`,
                     now,
                     policyEngine,

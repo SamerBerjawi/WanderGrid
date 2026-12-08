@@ -9,6 +9,7 @@ import {
     toLngLat,
 } from '../../../utils/mapPoints';
 import { collectWaypointPoints, computeShortestBounds, sampleTrackPoints } from '../../../utils/mapBounds';
+import { readFlightTrack } from '../../../utils/flightTrack';
 
 /**
  * Turns trips (with resolved transport coordinates, from useExpeditionMapData) into what the map
@@ -312,7 +313,10 @@ export const buildMapModel = (
             const corridorId = oId < dId ? `${oId}<->${dId}` : `${dId}<->${oId}`;
             const rawTrack = validTrackOf(t.track);
             const trackUnverified = Boolean(t.trackMetadata && (t.trackMetadata.source === 'unverified' || t.trackMetadata.coverageRatio <= 0));
-            const trackAllowed = preferRecordedTracks && !trackUnverified;
+            // This map's recorded path is a single line. Use its estimate for disconnected observations.
+            const hasTrackGaps = (t.trackMetadata?.segmentCount ?? 0) > 1
+                || Boolean(t.trackTelemetry?.length && readFlightTrack(t).length !== 1);
+            const trackAllowed = preferRecordedTracks && !trackUnverified && !hasTrackGaps;
             const track = trackAllowed ? rawTrack : undefined;
             const wpSig = waypointsSignature(t.waypoints);
             const isPartialTrack = Boolean(
@@ -331,7 +335,7 @@ export const buildMapModel = (
 
             const hasExplicitDistance = typeof t.distance === 'number' && Number.isFinite(t.distance) && t.distance > 0;
             const hasFullTrackDistance =
-                !hasExplicitDistance &&
+                !hasExplicitDistance && !hasTrackGaps &&
                 t.trackMetadata &&
                 !t.trackMetadata.isPartial &&
                 t.trackMetadata.coverageRatio >= 0.85 &&

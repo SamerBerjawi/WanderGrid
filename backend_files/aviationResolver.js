@@ -283,7 +283,11 @@ async function resolveFlightWithPolicy(flight, date, deps = {}) {
     const parsed = parseFlightNumber(flight);
     const keyPart = parsed ? parsed.iata : String(flight || '').trim().toUpperCase();
     const policyEngine = deps.policyEngine || createPolicyEngine({ pool: deps.pool });
-    const settings = deps.settings || {};
+    const settings = {
+        ...deps.settings,
+        ...(deps.aerodatabox?.key ? { aeroDataBoxApiKey: deps.aerodatabox.key } : {}),
+        ...(deps.aviationstackKey ? { aviationStackApiKey: deps.aviationstackKey } : {}),
+    };
     const env = deps.env || process.env;
     const now = deps.now ?? Date.now();
 
@@ -298,7 +302,7 @@ async function resolveFlightWithPolicy(flight, date, deps = {}) {
     const adbCfg = adbGate.allowed ? deps.aerodatabox : null;
     const asKey = asGate.allowed ? deps.aviationstackKey : '';
 
-    const inflightKey = `${keyPart}|${date}|fs=${flightstatsOn ? 1 : 0}|adb=${adbCfg?.key ? 1 : 0}|as=${asKey ? 1 : 0}`;
+    const inflightKey = `${keyPart}|${date}|fs=${flightstatsOn ? 1 : 0}|adb=${adbCfg?.key ? 1 : 0}|as=${asKey ? 1 : 0}|adsbdb=${adsbdbGate.allowed ? 1 : 0}`;
     if (inFlightRequests.has(inflightKey)) {
         return inFlightRequests.get(inflightKey);
     }
@@ -311,6 +315,7 @@ async function resolveFlightWithPolicy(flight, date, deps = {}) {
             flightstats: flightstatsOn,
             aerodatabox: adbCfg,
             aviationstackKey: asKey,
+            adsbdb: adsbdbGate.allowed,
         });
 
         for (const attempt of res.attempts || []) {

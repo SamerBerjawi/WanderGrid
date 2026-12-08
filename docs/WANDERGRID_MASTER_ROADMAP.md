@@ -203,15 +203,15 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | Package | Phase | Selected IDs | Title | Hard dependencies / gate | Effort | Status | Updated | Evidence |
 |---|---:|---|---|---|---|---|---|---|
 | WG-00 | 0 | — | Baseline audit & architecture review | None | M | DONE | 2026-12-07 | §3 re-verified baseline; signed off by the user on the decision card "Sign off WG-00 and pick which package I plan next?" (2026-12-07 20:02 UTC). R-D15–R-D17 remain open decisions |
-| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
+| WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization of 2026-12-08 10:53 UTC; D-20, UI decision 364, `docs/API.md`; merged as #182 `ec22fb7` after green CI; checks in §7 WG-01; awaiting sign-off |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-07 23:07 UTC; merged 2026-12-08 as #172 (roadmap) `85ab0aa`, #173 (4a) `800efcb`, #174 (4b) `7e5f7f8`, #175 (4c) `05fb158`; D-18, UI decisions 361–362; awaiting sign-off |
-| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); built as 5a `3aa432a`, 5b `5d008fc`, 5c (stacked branches, pushed, no PRs yet); checks in §7 WG-05 |
-| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
-| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
-| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
-| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | BACKLOG | — | — |
+| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); merged 2026-12-08 as #177 (roadmap) `c843bb1`, #178 (5a) `3ee91d9`, #179 (5b) `2daf11a`, #180 (5c) `a5b2747`; checks in §7 WG-05; awaiting sign-off |
+| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; merged as PR #183 (`f8a6392`); checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
+| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; merged as PR #184 (`8bcc62f`); checks in §7 WG-07; awaiting sign-off |
+| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; merged as PR #185 (`d84d8ca`); checks in §7 WG-08; awaiting sign-off |
+| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; branch `feat/wg-09-bookings`, one PR; corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
@@ -332,14 +332,28 @@ Each package has a stable ID matching §5. Checkboxes track completion of the st
 
 **Reuse:** REST, JWT sessions, existing ownership checks, versioned writes, workspace/integration settings and calendar tokens. A calendar token is not a general API token.
 
-- [ ] Define a versioned API contract covering existing endpoints and new domains incrementally; preserve compatibility for current clients.
-- [ ] Add scoped, user-bound API credentials with least privilege, one-time token display, hashed-at-rest secrets, expiration, revocation and last-used metadata. Example scopes: `trips:read/write`, `places:read/write`, `visits:read`, `activities:read`, `media:read`, `exports:read`; add scopes only when their resource exists.
-- [ ] Enforce scopes AND existing workspace/member/record access rules on the server. Test denied cross-user, cross-workspace, disabled/expired/revoked and insufficient-scope requests; no secrets in logs or URLs.
-- [ ] Add an OpenAPI specification with documented auth/errors/pagination/versioning, and protected or explicitly enabled interactive docs; validate spec against actual responses.
-- [ ] Implement a small internal module registry for optional features, dependencies, availability, configuration and navigation visibility. Separate workspace-level availability from personal UI preference. Enforce disabled actions server-side where relevant; keep data readable/exportable under approved policy and never delete data on disable.
-- [ ] Add Settings UI, accessibility and management documentation. Preserve core Trips/Atlas/leave/flight navigation; no plugin marketplace or MCP in scope.
+- [x] Define a versioned API contract covering existing endpoints and new domains incrementally; preserve compatibility for current clients. _(`/api/v1` rewritten onto `/api`, header `WanderGrid-API-Version: 1`; the app keeps `/api`)_
+- [x] Add scoped, user-bound API credentials with least privilege, one-time token display, hashed-at-rest secrets, expiration, revocation and last-used metadata. Example scopes: `trips:read/write`, `places:read/write`, `visits:read`, `activities:read`, `media:read`, `exports:read`; add scopes only when their resource exists. _(8 scopes; `media`/`exports` left out: no such resources yet)_
+- [x] Enforce scopes AND existing workspace/member/record access rules on the server. Test denied cross-user, cross-workspace, disabled/expired/revoked and insufficient-scope requests; no secrets in logs or URLs. _(cross-workspace: one workspace per install, so N/A; "disabled" = deleted member, tokens deleted with them)_
+- [x] Add an OpenAPI specification with documented auth/errors/pagination/versioning, and protected or explicitly enabled interactive docs; validate spec against actual responses. _(protected JSON, no interactive explorer on the server)_
+- [x] Implement a small internal module registry for optional features, dependencies, availability, configuration and navigation visibility. Separate workspace-level availability from personal UI preference. Enforce disabled actions server-side where relevant; keep data readable/exportable under approved policy and never delete data on disable.
+- [x] Add Settings UI, accessibility and management documentation. Preserve core Trips/Atlas/leave/flight navigation; no plugin marketplace or MCP in scope.
 
 **Acceptance:** A scoped token cannot perform actions the issuing user cannot perform, revocation works, documentation matches reality, and toggling a module preserves its data and doesn't break dependent modules.
+
+**Investigation and plan (2026-12-08, `main` `a5b2747`; approved under the user's standing authorization of 2026-12-08 10:53 UTC to plan, build, review, push and merge each remaining package without check-ins):**
+
+*What existed.* Sessions are JWTs checked against the user row (`tokenVersion`); record access is decided by `OWNERSHIP` policies in `records.js` and per-route checks; the only other credentials are the calendar feed token and public share links. No API prefix or description, no switches (CLAUDE.md: "no feature flags"). Workspace settings are one JSON row, admin-written.
+
+*Design (D-20).* **Tokens:** `wgt_` + 32 random bytes, SHA-256 in a new `api_tokens` table (`id`, `user_id`, `token_hash` unique, `data`), shown once; 7/30/90/365 days (90 default); revoke keeps the row 30 days; last use written at most once a minute; ≤ 20 active per member; deleted with the member; not in backups; wiped with the workspace. `authenticateToken` takes `wgt_` values, loads the member (current role), then a scope guard allows only routes listed in `SCOPE_RULES` (`backend_files/platform/apiCore.mjs`, shared with the app), each with its scope; anything else 403 even for admins, so admin routes, settings, backups, bulk imports, merges and token management are session-only. Record policies run unchanged after that. **Contract:** `/api/v1/*` rewritten to `/api/*` before anything else; OpenAPI 3.1 generated from `SCOPE_RULES` (`platform/openapi.js`) at `GET /api/v1/openapi.json`, for members and tokens only. **Modules:** `MODULES` = Moves (`/api/activities`, `/api/strava`), Trip Studio (`/api/studio`), Map (`/api/map/shares`), each with `requires` and allowed writes (disconnect Strava, Strava webhook acknowledgement, take a map link down); workspace `modules.disabled` (validated, dependency order enforced); a guard refuses writes to an off module for everyone; reads, exports and data stay; Strava polling pauses. Personal "show in my menu" per member in the browser. **UI:** Settings > Features and Settings > API (UI decision 364); off modules leave the menus and cross-links, and their page explains. **Docs:** `docs/API.md`, D-20, CLAUDE.md.
+
+*Choices made under the standing authorization (would otherwise have been asked):* (1) personal tokens only, no workspace keys or OAuth; (2) token lifetime capped at one year, no "never expires"; (3) password change does not revoke tokens (as with most personal access tokens; said in the UI); (4) personal menu preference stays in the browser, like the theme; (5) no interactive API explorer on the server (no new dependency).
+
+**Build (2026-12-08):** files `backend_files/platform/apiCore.mjs` (+ `.d.mts`), `platform/apiTokens.js`, `platform/modules.js`, `platform/openapi.js`; `server.js` (v1 rewrite, token branch, guards, routes), `dbSchema.js`/`schema.sql` (`api_tokens`), `settings.js` (modules validation), `auth.js` (tokens go with the member), `jobs.js` (wipe), `strava.js` (pause when Moves is off); app `utils/modules.ts`, `hooks/useModules.ts`, `services/apiTokens.ts`, `components/new/settings/FeaturesPane.tsx`, `ApiPane.tsx`, `components/new/ModuleOffNew.tsx`, `ShellNew.tsx` (`hiddenPaths`, phone tabs refill), `App.tsx`, `views/new/SettingsNew.tsx`, `types.ts`.
+
+**Checks (2026-12-08, on `feat/wg-01-api-platform`):** `npx tsc --noEmit` clean; `npm run lint:tokens` 251 files clean; `npx vitest run` 140 files / 1,049 tests pass (new `tests/unit/modules.test.ts` 5); backend `npm test` 509 pass + 1 skipped on pg-mem, 510/510 on PostgreSQL 15 (new `test/apiCore.test.js` 5, `test/api/apiPlatform.test.js` 12: one-time display and hashing, validation, /api and /api/v1, scope denial, admin tokens refused off-list, cross-user writes refused, revoked/expired/unknown/malformed/deleted-member tokens, current role, last use throttled, 20-token cap, not in backups, OpenAPI = token routes with every operation exercised and every response validated against the document, modules off/on with data kept); e2e 98/98 (new `golden/api-platform.spec.ts`, desktop + mobile: Moves off and on, token made, used, revoked). axe (WCAG 2 A/AA) on Features, API, the new-token sheet and a turned-off page, light and dark, desktop and phone: no violations from these screens; the dark desktop top-tab contrast findings (6) are the same on `main` before this change.
+
+**Acceptance status:** a token cannot exceed its member (record policies + current role, tested), revocation is immediate (tested), the document matches the responses (tested on every operation), and turning a module off keeps its data and refuses only its changes; no current module requires another, the dependency rule is tested with a test registry. Limitations: no interactive explorer; the personal menu choice does not follow the member to other browsers; rate limit is the app's shared one.
 
 #### WG-02 — Geospatial architecture evaluation (A13)
 
@@ -529,26 +543,58 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 **Reuse:** `services/placeSearch.ts`, geocoding chain, WanderEngine, catalog packs and source registry. Keep installed packs as an offline, deterministic knowledge source. Do not build an independent competing planner.
 
-- [ ] Define normalized POI and enrichment interfaces, provider capability registry, query contexts, error/availability states, source-level IDs and per-field provenance (retrieved date, source, license, confidence, permitted persistence).
-- [ ] Reuse current Open-Meteo/Photon/Nominatim search as applicable; extend discovery and curated knowledge through Wikivoyage, Wikidata, OSM and regional Overture extracts first. Evaluate optional Geoapify/OpenTripMap and existing Studio commercial-provider plans under approved terms; don't register or purchase services without permission.
-- [ ] Choose providers on measurable coverage, relevance, latency, license, cost, cacheability and usefulness for hidden gems; use regionally diverse test cases. Hosted TREK API is not assumed to be available to third-party apps.
-- [ ] Implement backend-mediated queries, quotas, TTLs, caching where permitted, retry/backoff, fallback, partial results and attribution. Honor OSM/ODbL and other source-specific terms and separation where needed; no unlicensed content copying or prohibited bulk caching.
-- [ ] Match results against canonical identities; preserve editorial tags and explain ranking. Distinguish iconic/highlight/standard/hidden gem and actual experience concepts from ordinary POIs; unknown remains unknown. Do not manufacture popularity, opening hours, ratings or prices.
-- [ ] Connect search/enrichment to Studio and Places Library. External data enriches the existing catalog without modifying the deterministic pack contract or requiring live APIs for installed packs.
-- [ ] Test provider outages, quota exhaustion, duplicates, language/region ambiguity, attribution, stale data and pack-only mode. Benchmark before importing global-scale datasets; regional packs/on-demand extracts first.
+- [x] Define normalized POI and enrichment interfaces, provider capability registry, query contexts, error/availability states, source-level IDs and per-field provenance (retrieved date, source, license, confidence, permitted persistence).
+- [~] Reuse current Open-Meteo/Photon/Nominatim search as applicable; extend discovery and curated knowledge through Wikivoyage, Wikidata, OSM and regional Overture extracts first. Evaluate optional Geoapify/OpenTripMap and existing Studio commercial-provider plans under approved terms; don't register or purchase services without permission.
+- [~] Choose providers on measurable coverage, relevance, latency, license, cost, cacheability and usefulness for hidden gems; use regionally diverse test cases. Hosted TREK API is not assumed to be available to third-party apps.
+- [x] Implement backend-mediated queries, quotas, TTLs, caching where permitted, retry/backoff, fallback, partial results and attribution. Honor OSM/ODbL and other source-specific terms and separation where needed; no unlicensed content copying or prohibited bulk caching.
+- [x] Match results against canonical identities; preserve editorial tags and explain ranking. Distinguish iconic/highlight/standard/hidden gem and actual experience concepts from ordinary POIs; unknown remains unknown. Do not manufacture popularity, opening hours, ratings or prices.
+- [x] Connect search/enrichment to Studio and Places Library. External data enriches the existing catalog without modifying the deterministic pack contract or requiring live APIs for installed packs.
+- [x] Test provider outages, quota exhaustion, duplicates, language/region ambiguity, attribution, stale data and pack-only mode. Benchmark before importing global-scale datasets; regional packs/on-demand extracts first.
 
 **Acceptance:** A destination can produce useful multi-source results, save/merge them with canonical IDs, explain provenance and remain usable if one or all live providers fail. No mandatory paid API or AI.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08, on WG-01's branch; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Three separate places of outside data: the app's geocoding chain (`services/placeSearch.ts`: Photon, Nominatim, Open-Meteo; names to positions, not discovery); Studio's keyed providers (D-14: Tripadvisor, Google, Wikipedia summary, live per pack place) and open sources (D-15: Wikivoyage, OSM tags by Wikidata id, Commons, …, per destination). Packs carry editorial priorities (iconic/highlight/standard/hidden gem with a reason). Map 2.0's discovery sheet filters pack places client-side. Nothing answered "what is worth seeing around here" across sources, and nothing joined outside results to the places library.
+
+*Design (D-21).* One server route `GET /api/discover` (`backend_files/discovery/`): library places (WG-03 `placesNear`) and pack places (catalog bbox) always; OpenStreetMap via Overpass (named tourism/historic/leisure/natural POIs, places of worship only with a Wikidata id) and Wikipedia geosearch (titles, positions, Wikidata ids) only with `live=`. A registry states each source's licence, credit, what a saved place keeps, cache hours and daily quota. The merge groups by shared ids or the WG-03 matcher, lists every source, keeps facts as the source's own, and explains the rank in words; tiers only from pack editors. Saving asks the matcher, then makes a library place with ids and `capture.kind = 'discovery'`. Token scope `places:read`; OpenAPI entry. UI: Discover nearby sheet from the Places tab, a place, and a Studio destination.
+
+*Choices made under the standing authorization:* (1) OSM and Wikipedia as the first live sources (free, open licences, no key); Geoapify/OpenTripMap/Overture not added (keys, terms, or a bulk import); (2) live only on a button press, like D-14; (3) no import of regional extracts in this package (benchmark first, D-16 triggers); (4) nothing from live sources stored until a member saves, and then only name, position, category and ids.
+
+**Build (2026-12-08):** `backend_files/discovery/discoveryCore.mjs` (+ `.d.mts`), `discovery/discovery.js`; `places/routes.js` exports `placesNear`; `captureCore.mjs` capture kind `discovery`; `server.js` route; `platform/apiCore.mjs` + `openapi.js` (`GET /api/discover`, `places:read`); app `services/discovery.ts`, `utils/discovery.ts`, `components/new/places/DiscoverSheet.tsx`, `StudioDiscover.tsx`, `PlacesPanel.tsx`, `PlaceSheet.tsx`, `placeUi.ts`, `views/new/AtlasNew.tsx`, `views/new/StudioNew.tsx`.
+
+**Checks:** see the execution log entry "WG-06 — planned, built, IN_REVIEW".
+
+**Acceptance status:** multi-source results around any point (library + packs offline; OSM + Wikipedia on request), merged with canonical ids, provenance and reasons per result, usable when one or all live sources fail (tested with a fake network, and in e2e where outside hosts are blocked). Not done in this package: Wikivoyage/Wikidata as discovery sources (Wikivoyage stays the destination guide), regional Overture/OSM extracts and a provider benchmark on real regions (the container cannot reach the live services; first real answers will be seen on the NAS), Geoapify/OpenTripMap (need keys and agreed terms).
 
 #### WG-07 — Nearby & route corridor discovery (P06)
 
 **Reuse:** WG-06, spatial decision, existing road/rail/walking routing, map components. The existing flight corridor aggregation is not a tourist-POI corridor engine.
 
-- [ ] Support point/radius, current map viewport and route geometry/corridor queries; filter by category, tags, saved/visited state and practical suitability where data exists.
-- [ ] Use geographic distance or buffer to shortlist candidates; compute actual routed detour time/distance where supported, clearly distinguishing estimates and unavailable results. Cap expensive requests and cache appropriately.
-- [ ] Present results with place source, distance/detour, visit duration, confidence and one-action save/add-to-day. Consider opening hours/season only when verified or explicitly estimated.
-- [ ] Test long routes, antimeridian, dense cities, sparse destinations, duplicate results and missing routes. Ensure fair-use and rate limits.
+- [~] Support point/radius, current map viewport and route geometry/corridor queries; filter by category, tags, saved/visited state and practical suitability where data exists.
+- [x] Use geographic distance or buffer to shortlist candidates; compute actual routed detour time/distance where supported, clearly distinguishing estimates and unavailable results. Cap expensive requests and cache appropriately.
+- [~] Present results with place source, distance/detour, visit duration, confidence and one-action save/add-to-day. Consider opening hours/season only when verified or explicitly estimated.
+- [~] Test long routes, antimeridian, dense cities, sparse destinations, duplicate results and missing routes. Ensure fair-use and rate limits.
 
 **Acceptance:** Users can discover places near a hotel, inside a map area and along a road route; actual detours are distinguished from straight-line proximity, and additions reuse existing trip records.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* WG-06's `GET /api/discover` (point + radius, four sources). Map 2.0's discovery sheet (`MapDiscoverySheet.tsx`, `utils/mapDiscovery.ts`) filtered pack places in the browser by viewport, radius and "along selected route", with planar distance in degrees and no detours; its corridor used `collectRoutePoints`, an unordered point cloud meant for bounds. The route store (`routeStore.js`) resolves road/rail/sea legs once, stores them in `cached_routes`, queues misses and answers `pending`; Trip Studio's planner already reads it with `resolveMany`.
+
+*Design (D-22).* `POST /api/discover/area` with point, box or route areas; spherical shortlist (geoCore); live OSM along short routes with a linestring `around`; routed detours for the first 8 results from the route store, `pending` polled by the app; the Discover sheet gains map-view and route modes, Walking times, Not visited yet, route order and "add to a trip day"; the Map page opens it for the view or the selected route. The old client corridor now measures on the sphere (`pointLineM`).
+
+*Choices made under the standing authorization:* (1) detours only for the first 8 results and only for road legs (car), walking times only near a point (fair use of public routers; the store caches for 180 days); (2) detour measured on a local stretch of the route (max(5 km, 3 × offset) either side), not the whole trip, so one detour is one short pair of routes; (3) Wikipedia is not asked along routes (its API is point-only), OSM only for routes ≤ 300 km and buffers ≤ 2 km; (4) an addition is a candidate activity linked by `placeId`, never a booked item; (5) the Studio pack sheet stays as it is (its own filters), with the all-sources search added on top.
+
+**Build (2026-12-08):** `backend_files/discovery/discoveryCore.mjs` (+ `.d.mts`: `readArea`, `lineBoxes`, `lineLocate`, `pointAlong`, `detourAnchors`, `readDetour`, `readRouted`, `overpassLineQuery`, `boxContains`, `AREA_LIMITS`), `discovery/discovery.js` (`discoverArea`, POST route; GET now runs through it), `server.js` (route store passed in), `platform/apiCore.mjs` + `openapi.js` (`POST /api/discover/area`, `DiscoveryAreaQuery`); app `services/discovery.ts` (`discoverArea`), `utils/discovery.ts` (`viewToBox`, `detourText`, `routedText`, `tripDays`, `addResultToTrip`), `components/new/places/DiscoverSheet.tsx`, `components/new/map/MapAreaDiscover.tsx`, `MapDiscoverySheet.tsx`, `utils/mapDiscovery.ts` (`routeLineOf`, `routeDetourProfile`, spherical corridor), `views/new/MapNew.tsx`.
+
+**Checks:** see the execution log entry "WG-07 — planned, built, IN_REVIEW".
+
+**Acceptance status:** places near a hotel (with routed walking times), inside a map view and along a road route, from library, packs and (on request, within limits) OpenStreetMap and Wikipedia; routed detours shown apart from straight-line distance, with "pending", "no route" and "not available" kept distinct; additions are linked candidate activities on an existing trip. Not done: tag and "practical suitability" filters beyond category and visited state (no such data in the sources yet); confidence per result beyond sources and reasons; opening hours are shown only as OSM's raw text (no season logic); dense-city and sparse-destination behaviour measured only with made-up data (the container cannot reach Overpass or the routers, so real answers will first be seen on the NAS); detours for rail and sea legs.
 
 ### Phase 4 — Advanced trip planning
 
@@ -556,26 +602,60 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 
 **Reuse:** TripNew, TripMapPanel, TripCanvas, RoutePlanner, StudioMap and existing trip editor.
 
-- [ ] Compare existing map/itinerary interactions and select a coherent view within the current trip or Studio workflow; no competing itinerary data model.
-- [ ] Desktop: coordinated itinerary/day panel, map and discovery/detail panel, with responsive/resizable layout where useful. Mobile: map plus accessible bottom sheet, not a squeezed desktop grid.
-- [ ] Implement two-way selection, day filtering, visible routes, map-based place creation, contextual nearby/corridor discovery, drag/drop or keyboard alternatives, and add saved places to an itinerary day.
-- [ ] Display route estimates, locks, unscheduled items and proposal/conflict states through existing components. Reuse Canvas/Route Planner; navigation and edits remain consistent across views.
-- [ ] Test editing from both views, unsaved changes, mobile/touch, keyboard, large itineraries, map loading and provider failures.
+- [x] Compare existing map/itinerary interactions and select a coherent view within the current trip or Studio workflow; no competing itinerary data model.
+- [~] Desktop: coordinated itinerary/day panel, map and discovery/detail panel, with responsive/resizable layout where useful. Mobile: map plus accessible bottom sheet, not a squeezed desktop grid.
+- [~] Implement two-way selection, day filtering, visible routes, map-based place creation, contextual nearby/corridor discovery, drag/drop or keyboard alternatives, and add saved places to an itinerary day.
+- [~] Display route estimates, locks, unscheduled items and proposal/conflict states through existing components. Reuse Canvas/Route Planner; navigation and edits remain consistent across views.
+- [~] Test editing from both views, unsaved changes, mobile/touch, keyboard, large itineraries, map loading and provider failures.
 
 **Acceptance:** Planning a day from the map requires no redundant re-entry; edits appear consistently in ordinary itinerary, Canvas, routes and bookings.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* The trip page has Itinerary (day list), Canvas (day grid with drag between days, D: decision §8), Route (RoutePlanner: legs and stops) and a still header map (TripHeroMap, not interactive). The Map page shows all trips and, since WG-07, discovery in a view or along a route, but cannot put a place on a trip day. Nothing let a member plan a day while looking at a map.
+
+*Design (D-23).* A new trip tab **Map** (`TripPlanMap.tsx`): the day's items from `buildDays` beside a MapLibre map (the StudioMap pattern: app basemap, fallback style when tiles fail, cooperative gestures on touch). Two-way selection (row → map eases; pin → row selected and scrolled). Day chips incl. Ideas. Changes are trip activities through the page's `patch` + Undo: move to a day (select per row), pin a place (click or map middle), saved places near the trip, Discover around the selection (preset to this trip and day). Locks: booked/paid items cannot move here. Legs show stored duration/distance; "Plan this route" opens Route.
+
+*Choices made under the standing authorization:* (1) inside the trip page, not the global Map page (one trip, no target ambiguity); (2) a day select per row as the keyboard alternative to dragging (drag stays on Canvas); (3) no resizable split (fixed list column) and a sheet-like panel on phones rather than a draggable bottom sheet (accessible, no gesture conflicts with the map); (4) pinned places get no reverse-geocoded name (the member names them; no outside call); (5) booked items are read-only here until WG-10's proposal framework.
+
+**Build (2026-12-08):** `utils/tripPlanMap.ts`, `components/new/trip/TripPlanMap.tsx`, `views/new/TripNew.tsx` (tab), `components/new/places/DiscoverSheet.tsx` (`addDefaults`, `onSaveTrip`).
+
+**Checks:** see the execution log entry "WG-08 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a day can be planned from the map without re-entry (pin, saved place, discovery result, move between days), and the changes are the trip's own activities, so Itinerary, Canvas, Route and Bookings show them (e2e checks the itinerary). Not done: dragging pins on the map, a resizable layout, conflict states beyond booked locks and "idea, not booked" (WG-10), routed estimates between activities of a day (legs show their stored estimates only), a performance check on very large itineraries, and Studio drafts (they keep StudioPlanner and StudioMap).
 
 #### WG-09 — Reservation extraction enhancement (T02)
 
 **Reuse:** Existing deterministic booking parser, `.eml`/HTML/text/PDF import, review, trip matching and undo. Do not replace working extraction by default.
 
-- [ ] Build an anonymized test corpus of flights, hotels, trains, ferries, car rentals, events and mixed confirmations, including ambiguous/canceled bookings and multiple languages as relevant.
-- [ ] Measure the current parser against known expected results; evaluate [KDE KItinerary](https://github.com/KDE/kitinerary) extraction coverage, accuracy, CLI/sidecar/container cost, licensing and security. Decide whether an optional adapter is justified.
-- [ ] Extend supported inputs to wallet passes and additional ticket formats/barcodes where technically feasible. Preserve existing `.eml`/PDF workflows; identify scanned PDFs or unsupported inputs honestly. No mailbox auto-access or AI requirement.
-- [ ] Normalize extracted reservations to existing trip entities; preserve unknown fields, review competing results and trip matches, deduplicate re-imports, and keep booked vs candidate distinction.
+- [x] Build an anonymized test corpus of flights, hotels, trains, ferries, car rentals, events and mixed confirmations, including ambiguous/canceled bookings and multiple languages as relevant.
+- [~] Measure the current parser against known expected results; evaluate [KDE KItinerary](https://github.com/KDE/kitinerary) extraction coverage, accuracy, CLI/sidecar/container cost, licensing and security. Decide whether an optional adapter is justified.
+- [~] Extend supported inputs to wallet passes and additional ticket formats/barcodes where technically feasible. Preserve existing `.eml`/PDF workflows; identify scanned PDFs or unsupported inputs honestly. No mailbox auto-access or AI requirement.
+- [~] Normalize extracted reservations to existing trip entities; preserve unknown fields, review competing results and trip matches, deduplicate re-imports, and keep booked vs candidate distinction.
 - [ ] Implement optional original attachment retention using the shared contract; private storage, size/type checks, safe parsing, scoped download, deletion and redacted logs.
-- [ ] Test false positives, malformed PDFs/archives, ambiguous dates, timezone, cancellation, duplicate imports and partial extraction.
+- [~] Test false positives, malformed PDFs/archives, ambiguous dates, timezone, cancellation, duplicate imports and partial extraction.
 
 **Acceptance:** An uploaded supported booking becomes a reviewed, correct trip item without duplicate entry; existing tests do not regress. KItinerary is adopted only if the comparison justifies it or an alternative is approved.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* `utils/bookingParser.ts` (schema.org JSON-LD and microdata first, then text readers for flights, trains and stays), `utils/bookingImport.ts` (trip matching, "already in this trip", adopting flights from the log), `BookingImportSheet.tsx` (paste, `.eml`/`.html`/`.txt`/`.mht`/`.pdf` via pdf.js, review, undo). Scanned PDFs already said "has no text to read". No corpus or accuracy figure; schema cancellations dropped silently; cancellation emails read as bookings; English month names only.
+
+*Design (D-24).* A made-up corpus with expected results measured by `tests/unit/bookingCorpus.test.ts` (prints the table), then parser changes driven by its misses; IATA BCBP barcodes; Apple Wallet passes; cancellations counted and shown. KItinerary assessed on paper (licence, runtime, packaging) and left as an optional adapter.
+
+*Choices made under the standing authorization:* (1) no KItinerary sidecar now (Qt runtime, a new container in the owner's deployment, not runnable here to measure); (2) passenger names in barcodes and passes are never kept; (3) a cancellation email never changes the trip by itself: it is reported and the member removes the item (an automatic delete is a destructive step); (4) no original-file retention until the shared attachment contract exists (R-D06); (5) no image barcode decoding (would need a decoder library; the text of a barcode, as scanner apps and Wallet give it, is read).
+
+**Measurement (2026-12-08, `npx vitest run tests/unit/bookingCorpus.test.ts`):** before: 9/16 cases exact, 10/16 bookings found, 4 wrong extras (misses: schema cancellation not counted; German date read as 20 April from "April 2026"; Spanish hotel; train written as station/time lines; cancellation email imported; mixed email took the heading "Hotel" as the name and the previous flight's time; BCBP). After: 16/16 cases, 16/16 bookings, 0 extras; existing parser tests unchanged and passing.
+
+**Build (2026-12-08):** `utils/bookingParser.ts` (months, dates, stay labels, station-line trains, `readBcbp`, `isCancellation`, `cancelled`, Wallet entry, `bookingKey` exported), `utils/walletPass.ts`, `components/new/trips/BookingImportSheet.tsx` (`.pkpass`, per-file parsing with de-duplication, cancellation messages), `tests/fixtures/bookings/corpus.ts`.
+
+**Checks:** see the execution log entry "WG-09 — planned, built, IN_REVIEW".
+
+**Acceptance status:** supported bookings (email, PDF text, Wallet pass, barcode text) become reviewed trip items; re-imports are still recognised as "already in this trip" (unchanged `planItems`); existing tests pass; KItinerary not adopted, with the reason recorded. Not done: original attachment retention (waits for R-D06), image barcode decoding, a measured KItinerary run, real anonymised samples from the owner's mailbox (the corpus is made up in the shapes real ones take), time zones beyond the local times the sources write.
 
 #### WG-10 — Intelligent date shifting & proposal framework (T03)
 
@@ -907,11 +987,11 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
 | R-D07 | Offline storage and replay | Durable account-isolated IndexedDB, idempotency and conflicts | PROPOSED | WG-15/16/18 |
 | R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo | PROPOSED | WG-10/17/27 |
-| R-D09 | KItinerary | Compare with existing parser; optional adoption only if useful | OPEN | WG-09 |
+| R-D09 | KItinerary | Decided 2026-12-08 as D-24: not adopted now; the TypeScript parser is measured on a corpus (16/16) and extended; KItinerary stays an optional sidecar adapter, to be measured on the same corpus before any adoption | DECIDED | WG-09 |
 | R-D10 | Integrations | Immich/Dawarich optional, opt-in and member-scoped | PROPOSED | WG-19/20/22 |
-| R-D11 | External API | Scoped hashed credentials plus existing permission checks | PROPOSED | WG-01/19/20/27 |
+| R-D11 | External API | Decided 2026-12-08 as D-20: personal scoped hashed tokens on an explicit route list, plus the existing permission checks; `/api/v1`; OpenAPI generated from the same list | DECIDED | WG-01/19/20/27 |
 | R-D12 | Archive/export | Extend existing interchange; privacy-aware media and PDF templates | PROPOSED | WG-25/26 |
-| R-D13 | Module settings | Lightweight registry; not a public plugin system | PROPOSED | WG-01 and later modules |
+| R-D13 | Module settings | Decided 2026-12-08 as D-20: `MODULES` registry (Moves, Trip Studio, Map), admin switch per workspace enforced on writes, personal menu preference; not a plugin system | DECIDED | WG-01 and later modules |
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
 | R-D15 | Map 2.0 workstream overlap (resolved 2026-12-07: merged as #166, see §4) | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
 | R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
@@ -1096,6 +1176,51 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - WG-13 EV road trips, WG-16 offline editing and sync, WG-17 dynamic replanning, WG-19 Immich, WG-22 daily recaps, WG-23 Regional Atlas, WG-25 trip archives, WG-26 Travel Book, WG-27 AI approval and undo, WG-28 help center: BACKLOG → SKIPPED (new status in §2). Plan texts kept for reference
 - Knock-on: WG-24 (achievements) depended on WG-23; it will be re-scoped without regional coverage when it is planned. WG-18 (journal) only mentioned WG-16 as optional. No other remaining package depends on a skipped one
 - WG-05 PRs opened on the user's "yes do that": #178 (5a), #179 (5b), #180 (5c), stacked on #177 (roadmap)
+
+### 2026-12-08 — WG-01 — planned, built, IN_REVIEW
+- State: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW
+- Approval evidence: the user's standing authorization (2026-12-08 10:53 UTC): "yes merge them, and then proceed with the next WGs. I will be away from my PC, so I want you to work continuously, build each WG, review it, commit and push, merge once ready, and move to the next one." No deploy, no destructive migration (the change only adds a table)
+- Decisions: D-20 (R-D11, R-D13 decided); UI decision 364; five choices listed in §7 WG-01 "Choices made under the standing authorization"
+- Completed checklist items: WG-01 items 1–6
+- Tests and actual results: §7 WG-01 "Checks"
+- Review/PR/commit references: branch `feat/wg-01-api-platform`, one PR into `main`
+- Next action: merge once CI is green; then WG-06; WG-01 sign-off by the user
+
+### 2026-12-08 — WG-01 merged; WG-06 — planned, built, IN_REVIEW
+- WG-01: CI green on PR #182 (test, backend-postgres, e2e, build-and-push); squash-merged as `ec22fb7` under the standing authorization
+- WG-06 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-21; UI decision 365; four choices listed in §7 WG-06
+- Completed checklist items: WG-06 items 1, 4, 5, 6, 7; items 2 and 3 partly (see §7)
+- Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest (new `tests/unit/discovery.test.ts` 4); backend (new `test/discoveryCore.test.js` 6, `test/api/discovery.test.js` 5: offline answer with no network, OSM merged with a pack place, Wikipedia outage reported, saved places marked, cache and daily quota, query checks, token scope; `apiPlatform` OpenAPI test covers `/discover`); e2e new `golden/discover.spec.ts` (desktop + mobile); axe on the sheet light/dark, desktop/phone: no new findings. Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-06-discovery`
+- Next action: merge once CI is green; then WG-07 (nearby and route corridors), which builds on this route
+
+### 2026-12-08 — WG-06 merged; WG-07 — planned, built, IN_REVIEW
+- WG-06: CI green on PR #183 (test, backend-postgres, e2e, build-and-push); squash-merged as `f8a6392` under the standing authorization
+- WG-07 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-22; UI decision 366; five choices listed in §7 WG-07
+- Completed checklist items: WG-07 item 2; items 1, 3, 4 partly (see §7)
+- Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest (`tests/unit/discovery.test.ts` +3, `tests/unit/mapDiscovery.test.ts` +2: map view to box over 180°, detour and walking texts, trip days, linked candidate added once, spherical corridor over 180°, route line); backend (`test/discoveryCore.test.js` +4: area checks, line locate/boxes over 180° and at 78° N, detour anchors and unknown detours, Overpass linestring; `test/api/discovery.test.js` +5: map view inside/outside and live sources waiting for a small view, route buffer with OSM along the line and an answer outside dropped, long route places-and-packs only and over-limit refused, route over 180°, routed detours pending/ok/none and walking routes via a stub route store, no route store = unavailable; `apiPlatform` OpenAPI test covers `POST /discover/area`); e2e `golden/discover.spec.ts` +2 (add to a trip day once, desktop + mobile; map page world view asks to zoom in). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-07-corridors`
+- Next action: merge once CI is green; then WG-08 (map-first planning workspace)
+
+### 2026-12-08 — WG-07 merged; WG-08 — planned, built, IN_REVIEW
+- WG-07: CI green on PR #184 (test, backend-postgres, e2e, build-and-push); squash-merged as `8bcc62f` under the standing authorization
+- WG-08 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-23; UI decision 367; five choices listed in §7 WG-08
+- Completed checklist items: WG-08 item 1; items 2 to 5 partly (see §7)
+- Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest new `tests/unit/tripPlanMap.test.ts` 4 (days incl. ideas, day order and pin numbers, leg estimates, booked items locked, pin as idea, saved places near the trip); e2e new `golden/plan-map.spec.ts` (desktop + mobile: select, booked stays, move by select, pin at map middle, saved place linked, shows in Itinerary). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-08-plan-map`, PR #185, merged as `d84d8ca`
+- Next action: merge once CI is green; then WG-09 (reservation extraction)
+
+### 2026-12-08 — WG-08 merged; WG-09 — planned, built, IN_REVIEW
+- WG-08: CI green on PR #185; squash-merged under the standing authorization (commit in the row)
+- WG-09 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-24 (R-D09 decided); UI decision 368; five choices listed in §7 WG-09
+- Completed checklist items: WG-09 item 1; items 2, 3, 4 and 6 partly; item 5 not started (R-D06)
+- Tests and actual results: corpus 9/16 → 16/16 (see §7 WG-09); vitest new `tests/unit/bookingCorpus.test.ts` (17), `tests/unit/walletPass.test.ts` (9: BCBP two legs, year roll-over, no passenger name, Wallet flight by barcode, train by fields, event, voided, store card, cancellation vs policy, broken pass); existing `bookingParser`, `bookingText`, `bookingImport` tests pass unchanged; e2e new `golden/wallet-pass.spec.ts` (desktop + mobile: .pkpass upload adds the flight; cancellation email adds nothing). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-09-bookings`
+- Next action: merge once CI is green; then WG-10 (date shifting and proposals)
 
 ### Entry template (copy for each transition or material checkpoint)
 

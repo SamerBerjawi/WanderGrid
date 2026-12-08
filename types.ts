@@ -232,6 +232,27 @@ export interface Transport {
   bookingGroupId?: string;
   rejectedJourneyPairs?: string[];
 
+  // Flights 2.1 Additive Telemetry, Planned Path, Detailed OOOI & Aircraft Reference
+  trackTelemetry?: Array<{
+    lat: number;
+    lng: number;
+    timestampMs?: number;
+    altitudeM?: number | null;
+    speedKmh?: number | null;
+    headingDeg?: number | null;
+    source?: string;
+    /** Starts a separate observed segment after a gap. */
+    segmentStart?: boolean;
+  }>;
+  plannedRoutePath?: [number, number][];
+  scheduledTakeoffTime?: string;
+  actualTakeoffTime?: string;
+  scheduledLandingTime?: string;
+  actualLandingTime?: string;
+  taxiOutMinutes?: number;
+  taxiInMinutes?: number;
+  aircraftReferenceDate?: string;
+
   // Flights 2.0 Personal Logbook & Attachment Metadata (UX-06)
   tags?: string[];
   favorite?: boolean;
@@ -710,6 +731,8 @@ export interface Carrier {
 export type ServerHeldKey = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret' | 'tripadvisorApiKey' | 'googlePlacesApiKey';
 
 export interface WorkspaceSettings {
+    /** Optional modules turned off for the whole workspace (WG-01, D-20; ids from backend_files/platform/apiCore.mjs). */
+    modules?: { disabled?: string[] };
     orgName: string;
     currency: string;
     dateFormat: string;

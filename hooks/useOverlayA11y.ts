@@ -12,6 +12,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
+const openOverlays: Array<RefObject<HTMLElement | null>> = [];
 let scrollLocks = 0;
 let savedOverflow = '';
 const lockScroll = () => {
@@ -38,15 +39,17 @@ export const useOverlayA11y = (open: boolean, containerRef: RefObject<HTMLElemen
         if (!open) return;
         const returnTo = document.activeElement as HTMLElement | null;
         if (lock) lockScroll();
+        openOverlays.push(containerRef);
 
         const focusables = () => Array.from(containerRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(el => el.offsetParent !== null || el === document.activeElement);
         const raf = requestAnimationFrame(() => {
             const box = containerRef.current;
-            if (!box || box.contains(document.activeElement)) return;
+            if (openOverlays.at(-1) !== containerRef || !box || box.contains(document.activeElement)) return;
             (box.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? box).focus({ preventScroll: true });
         });
 
         const onKey = (e: KeyboardEvent) => {
+            if (openOverlays.at(-1) !== containerRef) return;
             if (e.key === 'Escape' && !e.defaultPrevented) {
                 e.stopPropagation();
                 e.preventDefault();
@@ -64,13 +67,15 @@ export const useOverlayA11y = (open: boolean, containerRef: RefObject<HTMLElemen
             if (e.shiftKey && (active === first || active === box || !box.contains(active))) { e.preventDefault(); last.focus(); }
             else if (!e.shiftKey && (active === last || !box.contains(active))) { e.preventDefault(); first.focus(); }
         };
-        // Capture, so Escape reaches the topmost overlay first and a sheet underneath does not also close.
+        // Only the most recently opened overlay owns keyboard events.
         window.addEventListener('keydown', onKey, true);
         return () => {
             cancelAnimationFrame(raf);
             window.removeEventListener('keydown', onKey, true);
+            const wasTopmost = openOverlays.at(-1) === containerRef;
+            openOverlays.splice(openOverlays.lastIndexOf(containerRef), 1);
             if (lock) unlockScroll();
-            if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+            if (wasTopmost && returnTo?.isConnected) returnTo.focus({ preventScroll: true });
         };
     }, [open, trap, lock, containerRef]);
 };
