@@ -88,6 +88,11 @@ CREATE TABLE IF NOT EXISTS studio_pack_drafts (
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
 );
 
+CREATE TABLE IF NOT EXISTS attachments (
+  id TEXT PRIMARY KEY CHECK (id <> ''),
+  data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')
+);
+
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY CHECK (key <> ''),
   data JSONB NOT NULL CHECK (jsonb_typeof(data) = 'object')

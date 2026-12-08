@@ -13,12 +13,17 @@ services:
       - PUBLIC_URL=${PUBLIC_URL:-}
       - INTEGRATIONS_MAPBOX_TOKEN=${INTEGRATIONS_MAPBOX_TOKEN:-}
       - MAP_AREAS_DIR=/app/areas
+      # Attached files (tickets, booking PDFs, workout originals, journal photos). Leave the volume out to turn files off.
+      - ATTACHMENTS_DIR=/app/attachments
       # Optional builder of new city areas (the city-areas-builder service below, profile "city-areas").
       - CITY_AREAS_BUILDER_URL=${CITY_AREAS_BUILDER_URL:-}
       - CITY_AREAS_BUILDER_TOKEN=${CITY_AREAS_BUILDER_TOKEN:-}
     volumes:
       # City areas for the 3D city map, built with tools/city-areas (read-only; a NAS folder works).
       - ${MAP_AREAS_HOST_DIR:-./areas}:/app/areas:ro
+      # Attached files, private to each member; not in the database or its backups: back this folder up too.
+      # The app runs as uid 1000, which needs write access to it.
+      - ${ATTACHMENTS_HOST_DIR:-./attachments}:/app/attachments
     depends_on:
       db:
         condition: service_healthy
