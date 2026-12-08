@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Accommodation, Activity, EntitlementType, GeoCoordinates, LeaveEntry, Transport, Trip, TripAllocation, TripClassification, TripCompanion, User } from '../types';
+import type { Accommodation, Activity, ChangeRecord, EntitlementType, GeoCoordinates, LeaveEntry, Transport, Trip, TripAllocation, TripClassification, TripCompanion, User } from '../types';
 import { linkedEntryFor } from '../utils/leavePlan';
-import { moveLeave } from '../utils/leaveEntry';
-import { daysBetween, shiftActivity, shiftStay, shiftTransport, shiftTripPlan } from '../utils/tripShift';
+import { applyProposal, undoChange, type Proposal } from '../utils/proposal';
 import { errorMessage, toast } from '../services/toast';
 import { dataService } from '../services/mockDb';
 import { syncPitStopsToVisited } from '../services/pitStopSync';
@@ -44,11 +43,6 @@ export interface TripDraft {
     activities?: Partial<Activity>[];
     /** Flights taken from the independent flight list onto this trip; they leave that list when the trip is saved. */
     adoptedFlightIds?: string[];
-    /**
-     * When the start date changes, move everything dated on the trip by the same number of days: legs, stays,
-     * activities, stops, the plan's days and the linked leave (utils/tripShift.ts). Off keeps their dates.
-     */
-    shiftPlan?: boolean;
 }
 
 const uid = () => crypto.randomUUID();
@@ -69,7 +63,7 @@ export const leaveMemberOf = (participants: string[]): string | undefined => {
  *  - "No leave" removes that entry;
  *  - entries whose dates matched the trip's old dates move with the trip; entries with dates of their own stay put.
  */
-export const leaveChangesFor = (trip: Trip, before: Trip | undefined, draft: Pick<TripDraft, 'entitlementId' | 'allocations' | 'participants' | 'shiftPlan'>, leave: LeaveEntry[], users: User[]): { upsert: LeaveEntry[]; remove: string[] } => {
+export const leaveChangesFor = (trip: Trip, before: Trip | undefined, draft: Pick<TripDraft, 'entitlementId' | 'allocations' | 'participants'>, leave: LeaveEntry[], users: User[]): { upsert: LeaveEntry[]; remove: string[] } => {
     const upsert: LeaveEntry[] = [];
     const remove: string[] = [];
     const linked = leave.filter(e => e.tripId === trip.id);
@@ -78,15 +72,14 @@ export const leaveChangesFor = (trip: Trip, before: Trip | undefined, draft: Pic
     const whoId = leaveMemberOf(draft.participants);
     const typeId = draft.allocations?.[0]?.entitlementId || draft.entitlementId || undefined;
     const split = draft.allocations?.length ? draft.allocations : undefined;
-    // "Move the plan too": every linked entry moves by the same days, its own dates included (approvals are asked again).
-    const shift = draft.shiftPlan && before ? daysBetween(before.startDate, trip.startDate) : 0;
     linked.forEach(e => {
         let next = e;
-        // Leave over the trip's old dates takes its new dates; with "move the plan too", leave with dates of its own
-        // moves by the same days.
-        if (moved && before && e.startDate === before.startDate && (e.endDate || e.startDate) === (before.endDate || before.startDate)) {
-            next = { ...next, startDate: trip.startDate, endDate: end, ...(e.excludedDates?.length && shift ? { excludedDates: moveLeave(e, shift).excludedDates } : {}) };
-        } else if (shift) next = moveLeave(e, shift, users.find(u => u.id === e.memberId));
+        // Leave over the trip's old dates takes its new dates, unless it is approved: approved leave never moves by
+        // itself (C-03); the Move dates preview that follows a date change offers it. Leave with dates of its own
+        // stays here and is offered there too.
+        if (moved && before && e.state !== 'approved' && e.startDate === before.startDate && (e.endDate || e.startDate) === (before.endDate || before.startDate)) {
+            next = { ...next, startDate: trip.startDate, endDate: end };
+        }
         if (e.memberId === whoId) {
             if (!typeId) { remove.push(e.id); return; }
             next = { ...next, entitlementId: typeId, allocations: split };
@@ -116,12 +109,6 @@ const saveDraftTrip = (trip: Trip, draft: TripDraft, creating: boolean) => {
     }
     if (adopted.length) throw new Error('Reopen the trip form to save these flights.');
     return creating ? dataService.addTrip(trip) : dataService.updateTrip(trip);
-};
-
-/** True when `item` was already on the trip (same id) with the same value of `field`. */
-const unchanged = <T extends { id: string }>(before: T[] | undefined, item: T, field: keyof T): boolean => {
-    const old = before?.find(o => o.id === item.id);
-    return Boolean(old && old[field] === item[field]);
 };
 
 const toTransport = (t: Partial<Transport>, fallbackDate: string): Transport => ({
@@ -254,7 +241,11 @@ export const useTripsData = () => {
         try {
             const current = await dataService.getLeave();
             const { upsert, remove } = leaveChangesFor(saved, before, draft, current, usersRef.current);
-            if (upsert.length || remove.length) await dataService.applyBatch({ upsertLeave: upsert, deleteLeave: remove });
+            if (upsert.length || remove.length) {
+                await dataService.applyBatch({ upsertLeave: upsert, deleteLeave: remove });
+                // The Move dates preview that may follow reads this list.
+                setLeave(await dataService.getLeave());
+            }
         } catch (e) {
             toast.error(errorMessage(e, "The trip was saved, but its leave wasn't. Set it on the Calendar."));
         }
@@ -308,10 +299,9 @@ export const useTripsData = () => {
         const start = draft.startDate;
         const end = draft.endDate || draft.startDate;
         const destinationChanged = trip.location.trim() !== destination || Boolean(draft.coordinates && draft.coordinates !== trip.coordinates);
-        // "Move the plan too": everything dated on the trip moves by the change of start date.
-        const shift = draft.shiftPlan ? daysBetween(trip.startDate, start) : 0;
-        const moved = shiftTripPlan(trip, shift);
-        const stops = moved.locations || [];
+        // Only the trip's own dates change here; moving what is planned on it is a separate, previewed step (WG-10,
+        // utils/tripShift.ts planShift) that the trip pages offer after the save.
+        const stops = trip.locations || [];
         // A changed destination replaces the first stop (and is geocoded on save); later stops stay.
         const locations = destinationChanged
             ? [...(destination ? [{ id: uid(), name: destination, startDate: start, endDate: end, coordinates: draft.coordinates }] : []), ...stops.slice(1)]
@@ -333,16 +323,9 @@ export const useTripsData = () => {
             privacy: draft.privacy ?? trip.privacy,
             coordinates: draft.coordinates ?? trip.coordinates,
             locations,
-            plan: moved.plan,
-            excludedDates: moved.excludedDates,
-            // Only items that were already on the trip with their old date move: one added or re-dated in this same
-            // edit already has the date the person chose.
-            transports: (draft.transports ? draft.transports.map(t => toTransport(t, start)) : trip.transports)
-                ?.map(t => (unchanged(trip.transports, t, 'departureDate') ? shiftTransport(t, shift) : t)),
-            accommodations: (draft.stays ? draft.stays.map(a => toStay(a, destination, start, end)) : trip.accommodations)
-                ?.map(a => (unchanged(trip.accommodations, a, 'checkInDate') ? shiftStay(a, shift) : a)),
-            activities: (draft.activities ? draft.activities.map(a => toActivity(a, start)) : trip.activities)
-                ?.map(a => (unchanged(trip.activities, a, 'date') ? shiftActivity(a, shift) : a)),
+            transports: draft.transports ? draft.transports.map(t => toTransport(t, start)) : trip.transports,
+            accommodations: draft.stays ? draft.stays.map(a => toStay(a, destination, start, end)) : trip.accommodations,
+            activities: draft.activities ? draft.activities.map(a => toActivity(a, start)) : trip.activities,
         };
         const next = withIntent(drafted, trip);
         replace(next);
@@ -396,6 +379,35 @@ export const useTripsData = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [load]);
 
+    /**
+     * WG-10: applies a previewed proposal (utils/proposal.ts) to the trip and its leave in one atomic, version-checked
+     * save. It is refused when any field it changes was edited since the preview; the trip keeps it in its history.
+     */
+    const applyChange = useCallback(async (proposal: Proposal): Promise<ChangeRecord> => {
+        const current = tripsRef.current.find(t => t.id === proposal.tripId);
+        if (!current) throw new Error('This trip is no longer here.');
+        const out = applyProposal(proposal, { trip: current, leave: await dataService.getLeave() }, Date.now(), sessionUserId());
+        await guarded(() => dataService.applyBatch({ upsertTrips: [out.trip], upsertLeave: out.leave, idempotencyKey: `change:${proposal.id}` }, { skipGeocoding: true }));
+        replace(out.trip);
+        if (out.leave.length) setLeave(prev => prev.map(e => out.leave.find(x => x.id === e.id) || e));
+        void load();
+        return out.record;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load]);
+
+    /** Undoes an applied change, keeping any field edited since (utils/proposal.ts undoChange). Returns how many fields were kept. */
+    const undoTripChange = useCallback(async (tripId: string, recordId: string): Promise<{ reverted: number; kept: number }> => {
+        const current = tripsRef.current.find(t => t.id === tripId);
+        if (!current) throw new Error('This trip is no longer here.');
+        const out = undoChange(recordId, { trip: current, leave: await dataService.getLeave() }, Date.now());
+        await guarded(() => dataService.applyBatch({ upsertTrips: [out.trip], upsertLeave: out.leave, idempotencyKey: `undo:${recordId}` }, { skipGeocoding: true }));
+        replace(out.trip);
+        if (out.leave.length) setLeave(prev => prev.map(e => out.leave.find(x => x.id === e.id) || e));
+        void load();
+        return { reverted: out.reverted.length, kept: out.kept.length };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [load]);
+
     /** Puts a trip in a column by changing its status. Returns the status it had, for undo. */
     const setStatus = useCallback(async (id: string, status: Trip['status']): Promise<Trip['status'] | undefined> => {
         const current = tripsRef.current.find(t => t.id === id);
@@ -433,7 +445,7 @@ export const useTripsData = () => {
         return leave.find(e => e.tripId === trip.id && e.memberId === who);
     }, [leave]);
 
-    return { trips, users, savedCompanions, entitlements, leave, linkedLeaveOf, brandfetchApiKey, loading, error, reload: load, today, active, archived, cancelled, columns, years, stats, create, update, patch, duplicate, setStatus, moveTo, setArchived, remove };
+    return { trips, users, savedCompanions, entitlements, leave, linkedLeaveOf, brandfetchApiKey, loading, error, reload: load, today, active, archived, cancelled, columns, years, stats, create, update, patch, duplicate, applyChange, undoTripChange, setStatus, moveTo, setArchived, remove };
 };
 
 export type TripsData = ReturnType<typeof useTripsData>;

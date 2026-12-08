@@ -12,6 +12,28 @@ _Nothing open._
 
 ## Decided
 
+### D-25 Date shifting as a previewed proposal; one proposal contract (C-03, C-04)
+- **Context:** WG-10 (T03). PR #164 made the trip form move every dated item with a start-date change, booked legs,
+  stays and approved leave included, with no preview, no conflict list and no undo (R-D16). The roadmap wants one
+  reusable proposal contract for this and for later replanning (R-D08).
+- **Options:** A) keep the form's shifter and add locks to it; B) take shifting out of the form and make it a
+  previewed proposal (`utils/proposal.ts`) applied in one version-checked batch; C) a server-side proposal service.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. A proposal is `{ id, source, tripId,
+  baseVersion, createdAt, expiresAt (30 min), summary, reasons, operations, conflicts }`; an operation is one field of
+  the trip or of a leave entry (`record`, `recordId`, a path of field names, list positions and `{ id }` steps,
+  `before`, `after`, `label`). Applying refuses an expired proposal, a blocking conflict, a missing item, or any field
+  no longer equal to its `before` (a newer trip version alone is fine); it saves trip + leave in one `/api/batch` call
+  that the server version-checks, and appends a `ChangeRecord` to `trip.plan.history` (10 newest: the audit history).
+  Undo reverts only fields still equal to the applied value; fields edited since keep their newer value and are
+  counted. Fixed (C-03): `plan.locked` (new optional field), booked/paid, a booking reference, a service number, or a
+  clock time, unless the plan marks the item unbooked/candidate or its time tentative/unscheduled; approved leave is
+  fixed. The trip form now changes only the trip's own dates (non-approved leave over the old dates still follows, as
+  before #164) and the Trips and trip pages then open the Move dates preview; the trip page menu has Move dates.
+  Checks report only what the move makes worse: items outside the dates, nights with no stay or two stays, legs out of
+  order or arriving after the next leaves, a clock change (time-zone offsets) on a moved leg, items in the past,
+  other weekdays (opening hours are not stored on trip items, so not checked), another month (season). No server or
+  schema change: everything is in the trip's JSONB. Bookings with providers are never changed; the sheet says so.
+
 ### D-24 Reservation extraction: measure, extend the parser, KItinerary not adopted (for now)
 - **Context:** WG-09 (T02). The rule-based parser (`utils/bookingParser.ts`: schema.org markup, then text) had no
   measured accuracy, dropped cancelled schema bookings silently, imported cancellation emails as bookings, read only

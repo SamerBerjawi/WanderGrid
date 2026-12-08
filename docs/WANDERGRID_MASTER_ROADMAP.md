@@ -170,7 +170,7 @@ Original baseline column above is kept as drafted. Changes found by WG-00 (all o
 
 | ID | Was | Now | Evidence and remaining gap |
 |---|---|---|---|
-| T03 | Partial | Partial (larger) | PR #164 `utils/tripShift.ts` + `TripSheets.tsx`: "Move the plan N days too" shifts legs, stays, activities, stops, plan days and **linked leave** on a start-date change. Gap vs WG-10: booked/timed items and leave move without locks, preview, conflict list or undo (see R-D16) |
+| T03 | Partial | Partial (larger) | PR #164 `utils/tripShift.ts` + `TripSheets.tsx`: "Move the plan N days too" shifts legs, stays, activities, stops, plan days and **linked leave** on a start-date change. Gap vs WG-10: booked/timed items and leave move without locks, preview, conflict list or undo (see R-D16; closed by WG-10, D-25) |
 | L01 | Partial | Partial (larger) | `0ba2a28`: `views/new/LiveTravel.tsx`, `utils/liveTravel.ts` (trip-local next item by time zone, current stay), e2e `live-travel.spec.ts`. Gap: visit confirm/skip, tickets, essentials |
 | L02 | Existing | Existing | `services/offlinePack.ts`, `utils/offlinePack.ts`: localStorage snapshots per member, refresh/staleness; Live Travel reads them. Gap as drafted (IndexedDB, documents, POIs) |
 | P04 | Partial | Partial (small) | Only `normalizeGoogleMapsLocation` in `services/geocoding.ts` (name from `/place/` or `?q=`); no coordinates/DMS/Plus Code/CSV/KML parsing, short links not resolved |
@@ -211,8 +211,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; merged as PR #183 (`f8a6392`); checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; merged as PR #184 (`8bcc62f`); checks in §7 WG-07; awaiting sign-off |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; merged as PR #185 (`d84d8ca`); checks in §7 WG-08; awaiting sign-off |
-| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; branch `feat/wg-09-bookings`, one PR; corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
-| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
+| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; merged as PR #186 (`10ad4e9`); corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
+| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; branch `feat/wg-10-date-shift`, one PR; R-D08 and R-D16 decided; awaiting sign-off |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
@@ -661,13 +661,29 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** Canvas item dragging, `shiftDate`, trip leave rules, Studio locks and interchange diff/undo.
 
-- [ ] Define a shared structured change proposal (target IDs, base versions, actions, before/after, reason, conflicts, validation and expiry). Reuse existing preview, batch and undo where suitable; expand batch coverage only as needed.
-- [ ] Allow whole-trip shifting by relative dates; preserve durations and relative order for flexible items. Fixed/paid/timed reservations remain unchanged until the user resolves them. Do not imply external bookings were actually changed.
-- [ ] Preview shifted and unchanged items, outside-trip bookings, accommodation gaps, transport sequence, opening hours, season, leave implications and timezone/DST effects. Require explicit user confirmation.
-- [ ] Atomic version-checked commit, audit history and safe undo that cannot erase intervening edits. No automatic changes to approved leave or real bookings.
-- [ ] Test zero-day shift, forward/backward shifts, overnight legs, multi-timezone/DST/leap dates, fixed reservation conflicts, stale proposals, rollback and concurrent edits.
+- [x] Define a shared structured change proposal (target IDs, base versions, actions, before/after, reason, conflicts, validation and expiry). Reuse existing preview, batch and undo where suitable; expand batch coverage only as needed.
+- [x] Allow whole-trip shifting by relative dates; preserve durations and relative order for flexible items. Fixed/paid/timed reservations remain unchanged until the user resolves them. Do not imply external bookings were actually changed.
+- [~] Preview shifted and unchanged items, outside-trip bookings, accommodation gaps, transport sequence, opening hours, season, leave implications and timezone/DST effects. Require explicit user confirmation.
+- [x] Atomic version-checked commit, audit history and safe undo that cannot erase intervening edits. No automatic changes to approved leave or real bookings.
+- [~] Test zero-day shift, forward/backward shifts, overnight legs, multi-timezone/DST/leap dates, fixed reservation conflicts, stale proposals, rollback and concurrent edits.
 
 **Acceptance:** Flexible itinerary changes are previewed and applied safely, booked items stay protected, and undo is conflict-aware. The proposal contract is usable by WG-17 and WG-27.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* PR #164's `utils/tripShift.ts` (`shiftTrip`, `shiftTransport` dropping flown-day fields, `shiftStay`, `shiftActivity`, `shiftTripPlan`) called from the trip form's save (`hooks/useTripsData.ts` update) behind the toggle "Move the plan N days later too"; `leaveChangesFor` moved linked leave (approved leave re-asked). No locks, preview, conflicts or undo (R-D16). `/api/batch` already saves trips + leave atomically with per-record version checks (REL-005); the client's Undo toast exists; there was no per-trip change history.
+
+*Design (D-25).* `utils/proposal.ts`: the C-04 contract (field-level operations with before/after on the trip or a leave entry, base version, expiry, reasons, conflicts), `validateProposal`, `applyProposal` (adds a `ChangeRecord` to `trip.plan.history`, newest 10), `undoChange` (version-aware: only fields still holding the applied value revert). `utils/tripShift.ts` `planShift`: C-03 `fixedReason`, items with move/keep, leave, and checks before vs after. `ShiftDatesSheet.tsx`: preview, per-item ticks, checks, recent changes with undo. The form no longer shifts; the Trips and trip pages open the preview after a start-date change; the trip page menu has Move dates. `useTripsData` `applyChange` / `undoTripChange` save through one `/api/batch` call.
+
+*Choices made under the standing authorization:* (1) shifting left the form rather than getting locks inside it, so there is one shifter (R-D16); (2) C-03 applied as written, including clock times, with explicit unbooked/tentative plan marks winning, and every fixed row tickable; (3) history kept on the trip (`plan.history`, 10 newest) rather than a new audit table, so it commits atomically with the change and needs no migration; (4) opening hours not checked, since trip items carry none, and the sheet says so instead of guessing; (5) proposal expiry 30 minutes; a newer trip version alone does not block, a changed field does.
+
+**Build (2026-12-08):** `utils/proposal.ts`, `utils/tripShift.ts` (`fixedReason`, `planShift`, `legMinutes`, `zoneOffset`, `editedKeys`, `afterDateChange`), `types.ts` (`ItemPlan.locked`, `TripPlan.history`, `ProposalOperation`, `ChangeRecord`), `hooks/useTripsData.ts` (form update no longer shifts; approved leave no longer follows the trip by itself; `applyChange`, `undoTripChange`), `components/new/trip/ShiftDatesSheet.tsx`, `components/new/trips/TripSheets.tsx` (note instead of toggle), `views/new/TripNew.tsx`, `views/new/TripsNew.tsx`.
+
+**Checks:** see the execution log entry "WG-10 — planned, built, IN_REVIEW".
+
+**Acceptance status:** flexible items are previewed and moved on confirmation; fixed items and approved leave stay unless ticked, with the note that bookings with providers are unchanged; apply is one version-checked batch, refused when a previewed field changed; undo keeps later edits; the contract has no shift-specific fields, so WG-17/WG-27 can produce proposals for it. Not done: opening-hours checks (no hours on trip items), a server-side proposal endpoint (proposals are built and validated in the app; the server checks versions), dragging items with the same contract on Canvas, multi-trip shifts, and e2e of the trip-form path (unit-tested).
 
 #### WG-11 — City Walk Builder (T04)
 
@@ -986,7 +1002,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D05 | Reservations and actual visits | Locks by default for fixed bookings; confirmed visits explicit | PROPOSED | WG-04/10/14/17 |
 | R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
 | R-D07 | Offline storage and replay | Durable account-isolated IndexedDB, idempotency and conflicts | PROPOSED | WG-15/16/18 |
-| R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo | PROPOSED | WG-10/17/27 |
+| R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo (D-25, `utils/proposal.ts`) | DECIDED | WG-10/17/27 |
 | R-D09 | KItinerary | Decided 2026-12-08 as D-24: not adopted now; the TypeScript parser is measured on a corpus (16/16) and extended; KItinerary stays an optional sidecar adapter, to be measured on the same corpus before any adoption | DECIDED | WG-09 |
 | R-D10 | Integrations | Immich/Dawarich optional, opt-in and member-scoped | PROPOSED | WG-19/20/22 |
 | R-D11 | External API | Decided 2026-12-08 as D-20: personal scoped hashed tokens on an explicit route list, plus the existing permission checks; `/api/v1`; OpenAPI generated from the same list | DECIDED | WG-01/19/20/27 |
@@ -994,7 +1010,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D13 | Module settings | Decided 2026-12-08 as D-20: `MODULES` registry (Moves, Trip Studio, Map), admin switch per workspace enforced on writes, personal menu preference; not a plugin system | DECIDED | WG-01 and later modules |
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
 | R-D15 | Map 2.0 workstream overlap (resolved 2026-12-07: merged as #166, see §4) | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
-| R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
+| R-D16 | Whole-trip shift from PR #164 | Decided (D-25): the trip form no longer moves items; shifting is the WG-10 Move dates proposal with C-03 locks, preview and version-aware undo, one shifter | DECIDED | WG-10 |
 | R-D17 | Where roadmap tracking lives | Tracking-only edits go in small docs PRs (first: branch `docs/wg-00-baseline`); package tracking travels on the package's own branch | DECIDED 2026-12-07 (user: "yes to all") | All |
 
 ### Blocker register
@@ -1214,13 +1230,22 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Next action: merge once CI is green; then WG-09 (reservation extraction)
 
 ### 2026-12-08 — WG-08 merged; WG-09 — planned, built, IN_REVIEW
-- WG-08: CI green on PR #185; squash-merged under the standing authorization (commit in the row)
+- WG-08: CI green on PR #185; squash-merged as `d84d8ca` under the standing authorization
 - WG-09 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
 - Decisions: D-24 (R-D09 decided); UI decision 368; five choices listed in §7 WG-09
 - Completed checklist items: WG-09 item 1; items 2, 3, 4 and 6 partly; item 5 not started (R-D06)
 - Tests and actual results: corpus 9/16 → 16/16 (see §7 WG-09); vitest new `tests/unit/bookingCorpus.test.ts` (17), `tests/unit/walletPass.test.ts` (9: BCBP two legs, year roll-over, no passenger name, Wallet flight by barcode, train by fields, event, voided, store card, cancellation vs policy, broken pass); existing `bookingParser`, `bookingText`, `bookingImport` tests pass unchanged; e2e new `golden/wallet-pass.spec.ts` (desktop + mobile: .pkpass upload adds the flight; cancellation email adds nothing). Full-suite figures are in the PR description
-- Review/PR/commit references: branch `feat/wg-09-bookings`
+- Review/PR/commit references: branch `feat/wg-09-bookings`, PR #186, merged as `10ad4e9`
 - Next action: merge once CI is green; then WG-10 (date shifting and proposals)
+
+### 2026-12-08 — WG-09 merged; WG-10 — planned, built, IN_REVIEW
+- WG-09: CI green on PR #186 (test, backend-postgres, e2e, build-and-push); squash-merged as `10ad4e9` under the standing authorization
+- WG-10 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-25 (R-D08 and R-D16 decided); UI decision 369; five choices listed in §7 WG-10
+- Completed checklist items: WG-10 items 1, 2 and 4; items 3 and 5 partly (opening hours not checked; trip-form path not in e2e)
+- Tests and actual results: vitest new `tests/unit/tripShiftPlan.test.ts` (16: C-03 reasons, zero-day, forward with fixed/approved kept and outside/gap/season checks, backward with ticked fixed items and re-asked leave, items-only after a form save, legs out of order, DST clock change on an overnight leg (EU 28 Mar 2027), leap day and year end, past, apply with history and leave, expired/changed/missing refused, undo keeps a later edit, undo restores dropped flown-day fields, path read/write, history cap, form-save preset); `tests/unit/leaveEntry.test.ts` (approved leave no longer follows the form); e2e new `golden/move-dates.spec.ts` (desktop + mobile: preview, booked stay unticked, gap check, nothing saved before confirm, move, Undo restores). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-10-date-shift`
+- Next action: merge once CI is green; then WG-11 (City Walk Builder)
 
 ### Entry template (copy for each transition or material checkpoint)
 

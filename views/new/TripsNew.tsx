@@ -28,6 +28,8 @@ import type { TripImportResult } from '../../components/new/trips/TripImportShee
 import { ItineraryAiGuide } from '../../components/new/trips/ItineraryAiGuide';
 // The importer carries the file checks (zod); it loads when first opened.
 const TripImportSheet = lazy(() => import('../../components/new/trips/TripImportSheet'));
+const ShiftDatesSheet = lazy(() => import('../../components/new/trip/ShiftDatesSheet'));
+import { afterDateChange, type ShiftPreset } from '../../utils/tripShift';
 import { dataService } from '../../services/mockDb';
 import { Archive, ArrowDown, ArrowUpRight, CalendarBlank, Compass, DownloadSimple, Envelope, Kanban, List, MagnifyingGlass, MapPin, MapTrifold, Plus, Receipt, Stack, Suitcase, Tag, UploadSimple, XCircle } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
@@ -96,6 +98,8 @@ const Count: React.FC<{ n: number }> = ({ n }) => <span className="rp-tabular te
 export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpenStudio }) => {
     const data = useTripsData();
     const undo = useUndoToast();
+    // WG-10: after the trip form moves a trip's start, the preview of moving what is planned on it.
+    const [shifting, setShifting] = useState<{ tripId: string; preset: ShiftPreset } | null>(null);
     const mobile = useIsMobile();
     const [view, setView] = useState<View>(readView);
     const [stage, setStage] = useState<TripBucket>(readStage);
@@ -459,7 +463,12 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
                 linkedLeaveOf={data.linkedLeaveOf}
                 onClose={() => setSheet(null)}
                 onSave={async (draft: TripDraft, trip?: Trip) => {
-                    if (trip) { await data.update(trip, draft); return; }
+                    if (trip) {
+                        const saved = await data.update(trip, draft);
+                        const preset = afterDateChange(trip, saved);
+                        if (preset) setShifting({ tripId: saved.id, preset });
+                        return;
+                    }
                     const saved = await data.create(draft);
                     const entryId = linkLeave.current;
                     linkLeave.current = null;
@@ -472,6 +481,23 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
                 onDelete={setDeleting}
                 onOpenTrip={openTrip}
             />
+            {shifting ? (
+                <Suspense fallback={null}>
+                    <ShiftDatesSheet
+                        trip={data.trips.find(t => t.id === shifting.tripId) || null}
+                        preset={shifting.preset}
+                        leave={data.leave}
+                        users={data.users}
+                        onClose={() => setShifting(null)}
+                        onApply={async proposal => {
+                            const record = await data.applyChange(proposal);
+                            undo.show(record.summary, () => attempt(async () => { await data.undoTripChange(proposal.tripId, record.id); }), { duration: 10000 });
+                            return record;
+                        }}
+                        onUndo={id => data.undoTripChange(shifting.tripId, id)}
+                    />
+                </Suspense>
+            ) : null}
             <TripDetailsModal
                 trip={detailsTrip}
                 origin={detailsOrigin}

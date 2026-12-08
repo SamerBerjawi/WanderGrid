@@ -68,12 +68,9 @@ describe('the trip form keeps its leave in step', () => {
         expect(upsert.find(e => e.memberId === 'u2')).toBeUndefined();
     });
 
-    it('with "move the plan too", leave with its own dates moves by the same days and is asked again', () => {
+    it('never moves approved leave by itself: the Move dates preview offers it', () => {
         const moved = { ...base, startDate: '2026-05-11', endDate: '2026-05-15' };
-        const own = entry('u2', { startDate: '2026-05-05', endDate: '2026-05-06', state: 'approved' });
-        const approvals = [user('u1'), user('u2', { leaveApproval: true })];
-        const { upsert } = leaveChangesFor(moved, base, { entitlementId: 'annual', participants: ['u1', 'u2'], shiftPlan: true }, [entry('u1'), own], approvals);
-        expect(upsert.find(e => e.memberId === 'u1')).toMatchObject({ startDate: '2026-05-11', endDate: '2026-05-15' });
-        expect(upsert.find(e => e.memberId === 'u2')).toMatchObject({ startDate: '2026-05-12', endDate: '2026-05-13', state: 'requested' });
+        const { upsert } = leaveChangesFor(moved, base, { entitlementId: 'annual', participants: ['u1', 'u2'] }, [entry('u1', { state: 'approved' })], users);
+        expect(upsert.find(e => e.memberId === 'u1')).toMatchObject({ startDate: '2026-05-04', endDate: '2026-05-08', state: 'approved' });
     });
 });
