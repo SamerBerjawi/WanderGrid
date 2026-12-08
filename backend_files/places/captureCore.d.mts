@@ -70,7 +70,7 @@ export interface FileRead { items: CaptureItem[]; skipped: number; error?: strin
 export declare const parsePlaceCsv: (input: unknown) => FileRead;
 export declare const parseKml: (input: unknown) => FileRead;
 
-export declare const dedupeCaptureItems: <T extends Pick<CaptureItem, 'name' | 'address' | 'lat' | 'lon' | 'refs' | 'error'>>(
+export declare const dedupeCaptureItems: <T extends Pick<CaptureItem, 'name' | 'address' | 'lat' | 'lon' | 'refs' | 'error' | 'needsResolve'>>(
     items: T[],
     options?: { fold?: (s: unknown) => string; distanceM?: (aLat: number, aLon: number, bLat: number, bLon: number) => number },
 ) => T[];

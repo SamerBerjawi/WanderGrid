@@ -641,9 +641,11 @@ export const dedupeCaptureItems = (items, { fold = (s) => String(s ?? '').toLowe
     for (const item of items) {
         const refs = (item.refs || []).map(r => `${r.provider}:${r.externalId}`);
         if (refs.some(k => seenRefs.has(k))) continue;
-        const twin = !item.error && out.find(o => !o.error && fold(o.name) === fold(item.name) && (
+        // Same name and within 25 m (also two unnamed positions), or, without positions, the same name and address.
+        // Two different short links are never twins: what they hold is not known yet.
+        const twin = !item.error && !item.needsResolve && out.find(o => !o.error && !o.needsResolve && fold(o.name) === fold(item.name) && (
             o.lat === undefined && item.lat === undefined
-                ? fold(o.address) === fold(item.address)
+                ? !!fold(item.name) && fold(o.address) === fold(item.address)
                 : o.lat !== undefined && item.lat !== undefined && distanceM && distanceM(o.lat, o.lon, item.lat, item.lon) <= 25
         ));
         if (twin) continue;
