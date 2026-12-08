@@ -76,14 +76,20 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
     // A place picked and estimated by the pack builder's rules (WG-29) says so: its summary is Wikidata's description and its
     // estimates come from named rules, never from an editor.
     const byRule = (a) => a.basis === 'rule';
+    // `rule` is the rule-made entry itself (or false): its summary is Wikidata's unless a rule or the admin wrote it,
+    // and fields the admin changed in review (`manual`) are credited to the editorial overlay instead of the rules.
     const sourcesFor = (r, { coords = true, image = true, rule = false } = {}) => {
         const fields = ['name', 'localName', 'website', 'heritage', ...(coords && r.lat !== null ? ['lat', 'lon'] : [])];
         const list = [wikidataSource(r, fields)];
         if (image && r.image) list.push({ id: 'commons', fields: ['image'], ref: `File:${r.image}`, url: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.image.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
         if (rule) {
-            // The summary is Wikidata's description, unless Wikidata had none and a rule wrote a plain one.
-            if (rule !== 'summary') list[0].fields.push('summary');
-            list.push({ id: 'wandergrid-rules', fields: [...(rule === 'summary' ? ['summary'] : []), 'categories', 'duration', 'priority', 'hiddenGem', 'stay', 'setting'] });
+            const manual = rule.manual || {};
+            if (!rule.summaryBy) list[0].fields.push('summary');
+            const ruled = ['categories', 'duration', 'priority', 'hiddenGem', 'stay', 'setting']
+                .filter(f => !((f === 'duration' && manual.duration) || (f === 'stay' && manual.nights) || ((f === 'priority' || f === 'hiddenGem') && manual.priority)));
+            list.push({ id: 'wandergrid-rules', fields: [...(rule.summaryBy === 'rule' ? ['summary'] : []), ...ruled] });
+            const edited = [...(rule.summaryBy === 'admin' ? ['summary'] : []), ...(manual.name ? ['name'] : []), ...(manual.duration ? ['duration'] : []), ...(manual.nights ? ['stay'] : []), ...(manual.priority ? ['priority', 'hiddenGem'] : [])];
+            if (edited.length) list.push({ id: 'wandergrid-editorial', fields: edited });
         } else list.push({ id: 'wandergrid-editorial', fields: ['summary', 'categories', 'duration', 'priority', 'hiddenGem', 'setting', 'booking', 'suitability.notes'] });
         return list;
     };
@@ -103,7 +109,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             lat: r.lat,
             lon: r.lon,
             kind: d.kind,
-            stay: range(d.nights, 'nights', byRule(d) ? d.rules?.nights || 'nights' : null),
+            stay: range(d.nights, 'nights', byRule(d) && !d.manual?.nights ? d.rules?.nights || 'nights' : null),
             dayTripFrom: (d.dayTripFrom || []).map(x => pid(x)),
             tags: d.tags,
             summary: d.summary,
@@ -111,7 +117,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             wikidata: r.qid,
             website: r.web || null,
             links: linksOf(r),
-            sources: sourcesFor(r, { rule: byRule(d) && (d.summaryBy === 'rule' ? 'summary' : true) }),
+            sources: sourcesFor(r, { rule: byRule(d) && d }),
             ...picksOf('destinations', d.id),
         };
     });
@@ -156,10 +162,10 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             summary: a.summary,
             lat: ownPoint ? r.lat : null,
             lon: ownPoint ? r.lon : null,
-            duration: range(a.dur, undefined, byRule(a) ? a.rules?.duration || 'duration' : null),
+            duration: range(a.dur, undefined, byRule(a) && !a.manual?.duration ? a.rules?.duration || 'duration' : null),
             setting: a.setting || null,
             priority: a.priority || 'standard',
-            hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) ? 'rule' : 'editorial', ...(byRule(a) ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
+            hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) && !a.manual?.priority ? 'rule' : 'editorial', ...(byRule(a) && !a.manual?.priority ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
             booking: a.booking || null,
             // Only a site's own OSM object gives hours: an experience or an event at the same Wikidata item does not.
             openingHours: kind === 'site' && hoursIn.hours[r.qid] ? { osm: hoursIn.hours[r.qid].osm, source: 'osm' } : null,
@@ -172,7 +178,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             image: imageOf(r),
             wikidata: r.qid,
             links: linksOf(r),
-            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && (a.summaryBy === 'rule' ? 'summary' : true) }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
+            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && a }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
             ...picksOf('places', a.id),
             ...extra,
         };

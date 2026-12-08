@@ -420,3 +420,22 @@ An admin can build a draft pack from open sources instead of writing `curated.js
 
 The fetchers pace requests per host (Wikidata 0.2 s, its query service 1 s, Overpass 2 s, Open-Meteo 15 s) and send a
 User-Agent that names the app. Tests use a made-up country (`backend_files/test/fixtures/packWorld.js`).
+
+### Drafts, review and publishing (API, admins only)
+
+| Request | What it does |
+| --- | --- |
+| `POST /api/studio/pack-drafts` `{ countries: [{ code, timezone }], voyageTitle?, title? }` | Starts a build (one at a time). Several countries need the Wikivoyage region article. Answers 202 with the draft; poll it |
+| `GET /api/studio/pack-drafts` | The drafts, newest first, with status and counts |
+| `GET /api/studio/pack-drafts/:id` | One draft: status and progress, the rules' report (why each item is in or out), the admin's edits, and the pack it would publish with its check |
+| `PATCH /api/studio/pack-drafts/:id` `{ edits, title? }` | Replaces the edits: switch a destination or place off, rename, rewrite a summary, change nights, durations or priority, add a season window with its source |
+| `POST /api/studio/pack-drafts/:id/places` `{ qid, dest }` | Adds a place by its Wikidata id (read from Wikidata now) |
+| `POST /api/studio/pack-drafts/:id/rebuild` | Reads the sources again and keeps the edits; the draft lists what changed. Climate already read is reused |
+| `POST /api/studio/pack-drafts/:id/cancel` | Stops a running build |
+| `POST /api/studio/pack-drafts/:id/publish` | Builds the pack (version YYYY.MM.DD, `.n` for a second one that day) and installs it like an uploaded pack |
+| `DELETE /api/studio/pack-drafts/:id` | Deletes the draft (an installed pack stays) |
+
+Drafts live in `studio_pack_drafts` (admin-only, in backups). An edited value is the admin's: the pack marks it
+`basis: "editorial"` and credits "Edits by this WanderGrid's admin" instead of a rule. A season the admin adds must name
+its source and link. A failed rebuild keeps the last good draft.
+

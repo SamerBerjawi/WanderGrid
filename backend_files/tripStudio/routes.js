@@ -409,5 +409,5 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
         }
     });
 
-    return { installPack, recoverInterrupted };
+    return { installPack, recoverInterrupted, bundledIds: () => bundledPackFiles().map(b => b.id) };
 };

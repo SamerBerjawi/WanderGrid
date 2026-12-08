@@ -66,7 +66,7 @@ const isStr = (v, max = 2000) => typeof v === 'string' && v.length > 0 && v.leng
 const optStr = (v, max = 2000) => v === undefined || v === null || isStr(v, max);
 
 const daysInMonth = (m, y = 2024) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-const validMonthDay = (s) => {
+export const validMonthDay = (s) => {
     const m = MMDD.exec(String(s || ''));
     if (!m) return false;
     const mo = Number(m[1]);
