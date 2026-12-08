@@ -8,6 +8,7 @@ import { tripZoneOn } from '../../../utils/liveDay';
 import { describeAge } from '../../../utils/offlinePack';
 import { formatDate } from '../../../utils/formatters';
 import { errorMessage, toast } from '../../../services/toast';
+import { confirmDialog } from '../../../services/confirm';
 import { useScope } from '../../../hooks/useScope';
 import { RpSheet } from '../ui';
 import { RP_FIELD } from '../fields';
@@ -128,6 +129,21 @@ export const TripRecorded: React.FC<{ trip: Trip; day: string; onOverlay: (o: Re
         try { await fn(); } catch (e) { toast.error(errorMessage(e, 'That did not work.')); } finally { setBusy(''); }
     };
     const stopOf = (key: string) => track?.stops.find(s => s.key === key);
+    const disconnect = async () => {
+        const ok = await confirmDialog({
+            title: 'Disconnect Dawarich?',
+            message: 'WanderGrid forgets your Dawarich address and API key and deletes every recorded route it kept, on all your trips. Visits you confirmed stay. Dawarich keeps its own history.',
+            confirmLabel: 'Disconnect',
+            danger: true,
+        });
+        if (!ok) return;
+        await run('disconnect', async () => {
+            const r = await dawarich.disconnect();
+            setTrack(null);
+            setLink(l => ({ connected: false, allowedHosts: l?.allowedHosts || [] } as DawarichLink));
+            toast.info(`Dawarich disconnected${r.deletedTracks ? `; ${r.deletedTracks} recorded ${r.deletedTracks === 1 ? 'route' : 'routes'} deleted` : ''}.`);
+        });
+    };
 
     if (!link) return null;
     return (
@@ -145,6 +161,7 @@ export const TripRecorded: React.FC<{ trip: Trip; day: string; onOverlay: (o: Re
                             </button>
                             {track ? <button type="button" aria-pressed={show} onClick={() => setShow(s => !s)} className={cn(PILL, show ? 'bg-rp-rust text-rp-paper' : 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Show on map</button> : null}
                             <button type="button" onClick={() => setSettings(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Settings</button>
+                            <button type="button" disabled={!!busy} onClick={() => void disconnect()} className={cn(PILL, 'text-rp-rust hover:bg-rp-rust/10')}>{busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect'}</button>
                         </>
                     ) : <button type="button" onClick={() => setSettings(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Connect Dawarich</button>}
                 </div>
