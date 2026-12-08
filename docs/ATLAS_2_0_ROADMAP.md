@@ -57,26 +57,26 @@ The following are historical source-review findings, not runtime-confirmed defec
 
 | ID | Priority | Finding and required remediation | Status |
 |---|---|---|---|
-| ATL-01 | P1 | Verified in `utils/atlasModel.ts:76` & `290` (`t.status !== 'Planning' && t.status !== 'Cancelled'`): confirmed `'Upcoming'` future trips are included in `buildTrackedCities` & `scanHistory`. Fix in Phase 1 (`A20-012`). | IN PROGRESS |
-| ATL-02 | P1 | Verified in `utils/atlasModel.ts:122` & `280` (`f.status !== 'Cancelled'`): future scheduled flights are included without date/status eligibility checks. Fix in Phase 1 (`A20-012`). | IN PROGRESS |
-| ATL-03 | P1 | Verified in `utils/atlasModel.ts:122-131` & `280-284`: every flight destination becomes a city record and layover status is only partially flagged (`f.isLayover`). Fix in Phase 1 (`A20-012`). | IN PROGRESS |
-| ATL-04 | P1 | Verified in `utils/atlasModel.ts:78-87`: `splitCombinedPlaces(t.location)` inherits `t.coordinates?.countryCode` for all fragments. Fix in Phase 1 (`A20-010`). | IN PROGRESS |
-| ATL-05 | P1 | Verified in `utils/atlasModel.ts:254,270` (`knownCityNames.has(...)`) and `services/cityRegistry.ts:160-175`: name-only checks can exclude/collapse same-named cities across countries/regions. Fix in Phase 1 (`A20-010`). | IN PROGRESS |
-| ATL-06 | P1 | Verified in `countryRegistry.ts:191` & `cityRegistry.ts:218`: merges collapse `dates` into one latest `visitDate` string; `visited` schema lacks repeat episodes (note: `WG-04` `visits` table stores POI visits, not Atlas countries/cities). Fix in Phase 1 (`A20-011`, `A20-013`). | IN PROGRESS |
-| ATL-07 | P1 | Verified in `utils/atlasModel.ts:158,240,266`: `promoteToVisited(..., false)`, `resolveCityText`, and `scanHistory` substitute `today()`. Fix in Phase 1 (`A20-011`, `A20-012`). | IN PROGRESS |
-| ATL-08 | P1 | Verified in `utils/atlasModel.ts:251-278`: `knownCountries` & `knownCityKeys` skip wishlist/layover records completely, hiding new visit evidence. Fix in Phase 1 (`A20-013`, `A20-014`). | IN PROGRESS |
-| ATL-09 | P1 | Verified in `countryRegistry.ts:184` & `cityRegistry.ts:210-221`: country merges pick first record with notes, city merges drop notes of duplicates unless `buildMergePlan` patches missing notes; distinct repeat notes/events discarded. Fix in Phase 1 (`A20-016`). | IN PROGRESS |
-| ATL-10 | P1 | Verified in `utils/atlasMergePlan.ts:132`: `buildUndoChunks` strips `version` blindly (`const { version: _v, ...rest } = original`), risking silent overwrite of intervening edits. Fix in Phase 1 (`A20-016`). | IN PROGRESS |
-| ATL-11 | P1 | Verified in `countryRegistry.ts:71` & `backend_files/records.js:310-322`: `countryId(code)` is workspace-global (`country_XX`), server `visited` is household-readable (`canRead: () => true`), and two members adding the same country overwrite/mix IDs unless scoped. Fix in Phase 1 (`A20-018`). | IN PROGRESS |
-| ATL-12 | P2 | Verified in `utils/atlasModel.ts:15` (`export const WORLD_COUNTRY_COUNT = 198`): hardcoded denominator. Fix in Phase 1 (`A20-017`). | IN PROGRESS |
-| ATL-13 | P2 | Verified in `countryRegistry.ts:144-154` & `246-263`: `GB` parent is split into constituent nations (`GB-ENG`, etc.), triggering false cleanup banners (`planCountryCleanup` also flags `residenceStatuses` diff on clean records). Fix in Phase 1 (`A20-017`, `A20-016`). | IN PROGRESS |
-| ATL-14 | P2 | Verified in `utils/atlasModel.ts:357`: `activityForCountry` checks only `x.coordinates?.countryCode`, ignoring secondary stops (`locations`, `transports`, `accommodations`). Fix in Phase 1 (`A20-013`). | IN PROGRESS |
-| ATL-15 | P2 | Verified in `utils/atlasModel.ts:355-371`: `activityForCountry` & `lastDate` include future trips/flights alongside historical travel. Fix in Phase 1 (`A20-012`). | IN PROGRESS |
-| ATL-16 | P2 | Verified in `hooks/useAtlasData.ts:59`: `affectsCollections(e, ['visited', 'trips', 'flights'])` misses `'roadtrips'` / `'places'` / `'visits'` / `'collections'` change events. Fix in Phase 1 (`A20-019`). | IN PROGRESS |
-| ATL-17 | P2 | Verified in `utils/atlasModel.ts:280-293`: `scanHistory` awaits `resolvePlaceName` sequentially inside nested loops without concurrency cap, memoized cache, or cancellation. Fix in Phase 1 (`A20-019`). | IN PROGRESS |
-| ATL-18 | P2 | Verified in `utils/atlasModel.ts:317`: `scanImportRecords` uses non-deterministic `city_${...}_${Date.now()}_${out.length}` IDs, duplicating cities across repeated imports. Fix in Phase 1 (`A20-019`). | IN PROGRESS |
-| ATL-19 | P2 | Verified in `utils/atlasModel.ts:150-159`: `promoteToVisited` strips `wishlist` status instead of retaining wishlist lineage and overwrites `visitDate` with `today()` when `keepDate` is false. Fix in Phase 1 (`A20-014`). | IN PROGRESS |
-| ATL-20 | P2 | Verified in `utils/atlasModel.ts:312` (`if (!lat || !lng)`) & `services/geocoding.ts`: truthiness checks treat `0` lat/lng (equator / prime meridian) as missing. Fix in Phase 1 (`A20-010`). | IN PROGRESS |
+| ATL-01 | P1 | Verified & fixed in `utils/atlasModel.ts` (`evaluateTripEligibility` excludes `'Upcoming'`, `'Planning'`, and future dates) and `utils/atlasVisitEngine.ts`. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-02 | P1 | Verified & fixed in `utils/atlasModel.ts` & `utils/atlasVisitEngine.ts` (`evaluateFlightEligibility` classifies future flights as `'upcoming'`). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-03 | P1 | Verified & fixed in `utils/atlasModel.ts` & `utils/atlasVisitEngine.ts` (`isLayover` flights stay `'transit'`; unconfirmed arrivals stay candidates). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-04 | P1 | Verified & fixed in `utils/atlasIdentity.ts` (`splitIndependentPlaces`) & `utils/atlasModel.ts`: multi-country trips never inherit primary `countryCode`. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-05 | P1 | Verified & fixed in `utils/atlasIdentity.ts` (`compareCityIdentity`), `services/cityRegistry.ts`, & `utils/atlasModel.ts`: distinct countries/regions/distant coords remain separate; ambiguous unknown-country matches stay unmerged. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-06 | P1 | Verified & fixed in `utils/atlasVisitEngine.ts` (`reconcileVisitEpisodes`), `services/countryRegistry.ts`, & `types.ts` (`visitEvents`): repeat visits & re-entry preserved independently. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-07 | P1 | Verified & fixed in `utils/atlasModel.ts` & `utils/atlasVisitEngine.ts` (`normalizePartialDate`): unknown/partial dates preserved without substituting `today()` or `Jan 1`. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-08 | P1 | Verified & fixed in `utils/atlasModel.ts` (`scanHistory` checks wishlist/layover records for upgrade candidates unless suppressed). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-09 | P1 | Verified & fixed in `services/countryRegistry.ts`, `services/cityRegistry.ts`, & `utils/atlasMergePlan.ts`: lossless notes, visitEvents, tags, aliases, and redirects merged without data loss. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-10 | P1 | Verified & fixed in `utils/atlasMergePlan.ts` (`detectUndoConflicts` + version-preserving `buildUndoChunks`) & `hooks/useAtlasData.ts`. Tests: `tests/unit/atlas20Phase1.test.ts`, `backend_files/test/api/atlas20.test.js`. | DONE |
+| ATL-11 | P1 | Verified & fixed in `services/countryRegistry.ts` (`countryId(code, ownerId)`), `hooks/useAtlasData.ts`, & `backend_files/records.js` (`privacy: 'private'` owner-only read/write isolation). Tests: `tests/unit/atlas20Phase1.test.ts`, `backend_files/test/api/atlas20.test.js`. | DONE |
+| ATL-12 | P2 | Verified & fixed in `utils/atlasStandards.ts` (`COUNTING_STANDARDS`, `computeStandardCoverage`) & `hooks/useAtlasData.ts`. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-13 | P2 | Verified & fixed in `utils/atlasStandards.ts` (`projectCodesForStandard`, `constituent_nations` vs `un_members`) & `services/countryRegistry.ts` (`planCountryCleanup` comparing `getResidenceStatuses` cleanly). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-14 | P2 | Verified & fixed in `utils/atlasModel.ts` (`activityForCountry` inspects primary destination + `locations`, `accommodations`, `activities`, and `transports`). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-15 | P2 | Verified & fixed in `utils/atlasModel.ts` (`activityForCountry` separates `upcomingTrips`/`upcomingFlights` from historical `lastDate`). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-16 | P2 | Verified & fixed in `hooks/useAtlasData.ts`: subscribes to `['visited', 'trips', 'flights', 'roadtrips', 'places', 'visits', 'collections']`. | DONE |
+| ATL-17 | P2 | Verified & fixed in `utils/atlasModel.ts`: `scanHistory` uses bounded worker pool (`concurrency = 4`), request coalescing memo cache, and `AbortSignal`. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-18 | P2 | Verified & fixed in `utils/atlasModel.ts`: `cityRecordFor` & `scanImportRecords` use deterministic stable IDs (`city_<slug>_<country>`). Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-19 | P2 | Verified & fixed in `utils/atlasModel.ts` (`promoteToVisited`) & `types.ts`: preserves wishlist lineage (`wishlistMeta.lifecycle = 'fulfilled'`) and allows `'visited'`+`'wishlist'` coexistence. Test: `tests/unit/atlas20Phase1.test.ts`. | DONE |
+| ATL-20 | P2 | Verified & fixed in `utils/atlasIdentity.ts` (`isValidCoords`), `services/cityRegistry.ts`, `utils/atlasModel.ts`, & `backend_files/records.js`: accepts finite `0` lat/lng, rejects non-finite/out-of-range. Tests: `tests/unit/atlas20Phase1.test.ts`, `backend_files/test/api/atlas20.test.js`. | DONE |
 
 Audit references: `atlasModel.ts` city builder and history-derived records; `useAtlasData.ts` scan, promotion, refresh and write paths; `countryRegistry.ts` status union, UK expansion and notes/date selection; `cityRegistry.ts` name/country matching and merge logic; `atlasMergePlan.ts` merge/undo; `atlasSources.ts` evidence lookup and name writeback; `AtlasNew.tsx` status tones, counts, tabs and Places integration. Use exact current line ranges in your implementation evidence. Existing code already has merge previews, chunked writes, retries, Places tab/backfill, wishlist deck and achievements: retain and extend them.
 
@@ -139,17 +139,17 @@ Gate: evidence matrix for ATL-01–20, ownership matrix, data flow diagram, base
 
 | ID | Task | Status |
 |---|---|---|
-| A20-010 | Implement canonical identity adapters and alias/redirect handling using shared Places and existing registries. | TODO |
-| A20-011 | Add personal visit-event/evidence/residence model with partial date and participant scope. | TODO |
-| A20-012 | Implement deterministic evidence classification and temporal eligibility. | TODO |
-| A20-013 | Reconcile repeated visits, re-entry and multiple evidence sources without duplicates. | TODO |
-| A20-014 | Add source-change reconciliation, persistent rejections and explicit user overrides. | TODO |
-| A20-015 | Migrate legacy records safely with dry-run, rollback and compatibility. | TODO |
-| A20-016 | Make duplicate merge and naming corrections lossless and version-aware; retain existing previews/chunking. | TODO |
-| A20-017 | Implement geography counting standards and region/parent aggregation. | TODO |
-| A20-018 | Enforce per-member/workspace authorization, correct cache keys and shared projections. | TODO |
-| A20-019 | Fix refresh subscriptions, coordinates, scan concurrency and idempotent imports. | TODO |
-| A20-020 | Regression tests for every ATL finding; verify migration on representative legacy fixtures. | TODO |
+| A20-010 | Implement canonical identity adapters and alias/redirect handling using shared Places and existing registries. | DONE |
+| A20-011 | Add personal visit-event/evidence/residence model with partial date and participant scope. | DONE |
+| A20-012 | Implement deterministic evidence classification and temporal eligibility. | DONE |
+| A20-013 | Reconcile repeated visits, re-entry and multiple evidence sources without duplicates. | DONE |
+| A20-014 | Add source-change reconciliation, persistent rejections and explicit user overrides. | DONE |
+| A20-015 | Migrate legacy records safely with dry-run, rollback and compatibility. | DONE |
+| A20-016 | Make duplicate merge and naming corrections lossless and version-aware; retain existing previews/chunking. | DONE |
+| A20-017 | Implement geography counting standards and region/parent aggregation. | DONE |
+| A20-018 | Enforce per-member/workspace authorization, correct cache keys and shared projections. | DONE |
+| A20-019 | Fix refresh subscriptions, coordinates, scan concurrency and idempotent imports. | DONE |
+| A20-020 | Regression tests for every ATL finding; verify migration on representative legacy fixtures. | DONE |
 
 Gate: future travel never counted as visits; transit distinct; repeat visits preserved; migration rerun creates no duplicates; no lost notes; same-name cities remain separate; all read/write paths enforce scope. Existing Atlas views still operate against compatible data.
 
@@ -363,7 +363,8 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 
 | Phase | Commit / environment | Evidence / commands and actual results | Status / next action |
 |---|---|---|---|
-| 0 — Audit & Baseline | `feat/atlas-2-0` from `origin/main` @ `a5b2747` (`.claude/worktrees/atlas-2-0`, Node `v24.18.0`, npm `11.16.0`, macOS arm64) | Verified `ATL-01`..`ATL-20`; inventoried `views/new/AtlasNew.tsx`, `hooks/useAtlasData.ts`, `hooks/usePlaces.ts` (`WG-03`/`WG-04`/`WG-05`), `backend_files/records.js` (`visited`, `places`, `visits`, `collections`), `migrations/0001..0006`, `public/data/ne_{110m,50m,10m}_admin_0_countries.geojson`, `ne_50m_admin_0_map_units.geojson`. Checks: `npx tsc --noEmit` (0 errors), `npm run lint:tokens` (`248 files clean`), `npm test -- --run` (`139/139` files, `1044/1044` tests passed), `cd backend_files && npm test` (`492` pass, `0` fail, `1` skipped PostgreSQL-only). Benchmark (`scripts/run-atlas-bench.mjs`): `100` (`3.72ms` countries / `3.81ms` cities / `0.62ms` mergePlan), `1k` (`0.44ms` / `3.94ms` / `4.07ms`), `10k` (`1.89ms` / `35.06ms` / `12.29ms`), `50k` (`13.17ms` / `136.76ms` / `93.43ms`). Playwright (`golden/atlas20.spec.ts`): captured 6 Light/Dark screenshots (`1440`, `768`, `390`); observed spurious "2 records to tidy up" banner on clean canonical records, hardcoded `198` world denominator, and mobile KPI stacking pushing World Map down. Budget target: `<=200ms` at `10k`, `<=500ms` at `50k`. | DONE; proceed to Phase 1 (`A20-010`..`A20-020`) |
+| 0 — Audit & Baseline | `5bbc9c3` (`origin/main` @ `a5b2747`, macOS arm64, Node `v24.18.0`) | Verified `ATL-01`..`ATL-20`; inventoried Atlas/Places/Trips/Flights/Map/backend; baseline `tsc` (0), `lint:tokens` (`248`), `vitest` (`139/139`, `1044`), backend (`492`); bench `10k` `12.29ms` mergePlan, `50k` `93.43ms`; captured 6 Light/Dark screenshots (`1440`/`768`/`390`). Budget: `<=200ms` @ `10k`. | DONE |
+| 1 — Correctness & Visit Engine | `feat/atlas-2-0` | Implemented `types.ts`, `utils/atlasStandards.ts`, `utils/atlasIdentity.ts`, `utils/atlasVisitEngine.ts`, `services/geoData.ts`, `services/countryRegistry.ts`, `services/cityRegistry.ts`, `utils/atlasMergePlan.ts`, `utils/atlasModel.ts`, `hooks/useAtlasData.ts`, `backend_files/records.js`, `backend_files/migrations/0007_atlas_2_0_metadata.js`. Checks: `npx tsc --noEmit` (0 errors), `npm run lint:tokens` (`248 files clean`), `npm test -- --run` (`140/140` files, `1058/1058` tests passed), `cd backend_files && npm test` (`496` pass, `0` fail), `npx vite build` ok. Bench: `10k` `2.9ms`/`37.4ms`/`86.48ms` (within `200ms` budget). | DONE; proceed to Phase 2 & 3 (`A20-021`..`A20-035`) |
 
 ### Architecture and product decisions
 
@@ -388,7 +389,7 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 
 | Migration | Dry-run / counts | Compatibility and rollback | Verification |
 |---|---|---|---|
-| Visit events / identity / standards (exact design TBD) | Pending | Additive, no lost records | TODO |
+| `0007_atlas_2_0_metadata.js` & `planLegacyAtlasMigration` | Tested via synthetic legacy + excluded fixtures (`atlas20Phase1.test.ts` & `backend_files/test/api/atlas20.test.js`) | 100% additive JSONB fields (`atlasSchemaVersion: 2`, `visitEvents`, `visitPrecision`, `wishlistMeta`); keeps IDs, notes, unknown dates, and legacy readers working; idempotent rerun performs 0 writes | Passed unit & backend migration rerun checks (`AT-27`) |
 
 ### Blockers and dependency log
 
@@ -405,6 +406,7 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 - Migration/provider decisions:
 - Remaining issues and risks:
 - **2026-12-08 — Phase 0 (`A20-001`..`A20-005`)**: Isolated worktree `.claude/worktrees/atlas-2-0` on `feat/atlas-2-0` (`a5b2747`); baseline checks & benchmark run cleanly; captured 6 Light/Dark baseline screenshots via Playwright on isolated ports (`3005`/`3195`/`4175`). Next: Phase 1 (`A20-010`..`A20-020`).
+- **2026-12-08 — Phase 1 (`A20-010`..`A20-020`, `ATL-01`..`ATL-20`)**: Implemented Atlas 2.0 domain types, counting standards, canonical identity, Visit History & Evidence Engine, lossless version-aware merge/undo, backend validation/private isolation, and migration `0007`. All 140 frontend suites (`1058` tests) & `496` backend tests passed. Next: Phase 2 & 3 (`A20-021`..`A20-035`).
 
 ## 10. Final deliverables and definition of done
 

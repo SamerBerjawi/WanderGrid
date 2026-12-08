@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Trip, VisitedItem } from '../types';
+import { AtlasCountingStandardId, Trip, VisitedItem } from '../types';
 import { dataService } from '../services/mockDb';
 import { affectsCollections } from './useWanderSync';
 import { refineUKCountry } from '../services/geocoding';
-import { mergeCountryRecords, normalizeCountryCode, ukNationsFromCities } from '../services/countryRegistry';
-import { buildMergePlan, buildUndoChunks, chunkMergePlan, type MergeChunk } from '../utils/atlasMergePlan';
+import { countryId, findCountryRecord, mergeCountryRecords, normalizeCountryCode, ukNationsFromCities } from '../services/countryRegistry';
+import { buildMergePlan, buildUndoChunks, chunkMergePlan, detectUndoConflicts, type MergeChunk } from '../utils/atlasMergePlan';
 import { useBatchRun } from './useBatchRun';
 import { toast } from '../services/toast';
 import { isUnknownPlaceName } from '../services/cityRegistry';
@@ -15,11 +15,22 @@ import {
 import { runBatch } from '../utils/batchRunner';
 import { scopeRecords, scopeTrips } from '../utils/scope';
 import { useScope } from './useScope';
+import { computeStandardCoverage } from '../utils/atlasStandards';
+import { collectAtlasEvidence } from '../utils/atlasVisitEngine';
 
 import {
     CityDraft, CountryDraft, ScanResult, buildTrackedCities, cityRecordFor, countryRecordFor, duplicateIdsOf, isLayoverCountry,
-    activityForCountry, isVisitedCountry, isWishlistCountry, promoteToVisited, resolveAirportCity, scanHistory, scanImportRecords, WORLD_COUNTRY_COUNT,
+    activityForCountry, isVisitedCountry, isWishlistCountry, promoteToVisited, resolveAirportCity, scanHistory, scanImportRecords,
 } from '../utils/atlasModel';
+
+const STANDARD_STORAGE_KEY = 'wandergrid_atlas_standard';
+const readStandard = (): AtlasCountingStandardId => {
+    try {
+        const v = localStorage.getItem(STANDARD_STORAGE_KEY);
+        if (v === 'un_members' || v === 'un_plus_observers' || v === 'countries_territories' || v === 'constituent_nations' || v === 'custom_collection') return v;
+    } catch { /* ignore */ }
+    return 'un_members';
+};
 
 /**
  * Data and actions for the New Atlas page: visited records, the trips/flights/road trips they derive
@@ -27,6 +38,11 @@ import {
  */
 export const useAtlasData = () => {
     const { scope, setScope, user: me } = useScope();
+    const [standardId, setStandardState] = useState<AtlasCountingStandardId>(readStandard);
+    const setStandardId = useCallback((next: AtlasCountingStandardId) => {
+        setStandardState(next);
+        try { localStorage.setItem(STANDARD_STORAGE_KEY, next); } catch { /* ignore */ }
+    }, []);
     const [allVisited, setVisited] = useState<VisitedItem[]>([]);
     const [allTrips, setTrips] = useState<Trip[]>([]);
     const [allFlights, setFlights] = useState<any[]>([]);
@@ -56,7 +72,11 @@ export const useAtlasData = () => {
     // A batch (merge, find names) writes many records; it reloads once when it is done, not after each write.
     const busy = useRef(false);
     useEffect(() => {
-        const onUpdate = (e: Event) => { if (!busy.current && affectsCollections(e, ['visited', 'trips', 'flights'])) void load(); };
+        const onUpdate = (e: Event) => {
+            if (!busy.current && affectsCollections(e, ['visited', 'trips', 'flights', 'roadtrips', 'places', 'visits', 'collections'])) {
+                void load();
+            }
+        };
         window.addEventListener('wandergrid_db_updated', onUpdate);
         return () => window.removeEventListener('wandergrid_db_updated', onUpdate);
     }, [load]);
@@ -71,7 +91,11 @@ export const useAtlasData = () => {
         () => ukNationsFromCities(visited, name => refineUKCountry(name, 'United Kingdom', 'GB').countryCode),
         [visited]
     );
-    const countries = useMemo(() => mergeCountryRecords(visited, { ukConstituentsFor: ukNations }), [visited, ukNations]);
+    const keepUKParent = standardId !== 'constituent_nations';
+    const countries = useMemo(
+        () => mergeCountryRecords(visited, { ukConstituentsFor: ukNations, keepUKParent }),
+        [visited, ukNations, keepUKParent]
+    );
     const cities = useMemo(() => buildTrackedCities(visited, trips, flights, roadTrips), [visited, trips, flights, roadTrips]);
     const visitedCountries = useMemo(() => countries.filter(isVisitedCountry), [countries]);
     const layovers = useMemo(() => countries.filter(isLayoverCountry), [countries]);
@@ -79,14 +103,22 @@ export const useAtlasData = () => {
 
     // One plan from the stored records. It is rebuilt only when they change, never between merge steps.
     const cleanup = useMemo(() => {
-        const plan = buildMergePlan(visited, { ukConstituentsFor: ukNations, resolveAirport: resolveAirportCity });
+        const plan = buildMergePlan(visited, { ukConstituentsFor: ukNations, keepUKParent, resolveAirport: resolveAirportCity });
         return { plan, count: plan.count, duplicates: plan.deleteIds.length, review: plan.groups };
-    }, [visited, ukNations]);
+    }, [visited, ukNations, keepUKParent]);
 
-    const worldShare = Math.round((visitedCountries.length / WORLD_COUNTRY_COUNT) * 1000) / 10;
+    const coverage = useMemo(
+        () => computeStandardCoverage(visitedCountries.map(c => c.code), standardId),
+        [visitedCountries, standardId]
+    );
+    const worldShare = coverage.percentage;
     const cityCountryCount = useMemo(
         () => new Set(cities.map(c => (c.countryCode || '').toUpperCase()).filter(c => c && c !== 'XX')).size,
         [cities]
+    );
+    const derivedEvidence = useMemo(
+        () => collectAtlasEvidence({ trips, flights, roadTrips }),
+        [trips, flights, roadTrips]
     );
 
     const changed = useCallback(async () => {
@@ -99,7 +131,12 @@ export const useAtlasData = () => {
     }, [visited]);
 
     const saveCountry = useCallback(async (draft: CountryDraft, editing?: VisitedItem) => {
-        const { record, existing } = countryRecordFor(draft, visited, editing);
+        // Isolate member country ID if another member already owns the default workspace country ID (`ATL-11`, `AT-17`).
+        const baseTakenByOther = !editing && me?.id && allVisited.some(
+            v => v.id === countryId(draft.code) && v.ownerId && v.ownerId !== me.id
+        );
+        const ownerScope = baseTakenByOther ? me?.id : undefined;
+        const { record, existing } = countryRecordFor(draft, visited, editing, ownerScope);
         if (existing) {
             await dataService.updateVisited(record);
             await removeDuplicates(existing);
@@ -108,7 +145,7 @@ export const useAtlasData = () => {
         }
         await changed();
         return record;
-    }, [visited, removeDuplicates, changed]);
+    }, [visited, allVisited, me?.id, removeDuplicates, changed]);
 
     const saveCity = useCallback(async (draft: CityDraft, editing?: VisitedItem) => {
         const record = await cityRecordFor(draft, editing);
@@ -174,7 +211,14 @@ export const useAtlasData = () => {
         const f = frozen.current;
         if (busy.current || !f) return;
         busy.current = true;
-        const undo = buildUndoChunks(f.plan, mergeRun.state.doneChunks);
+        const freshVisited = await dataService.getVisited().catch(() => visited);
+        const conflicts = detectUndoConflicts(f.plan, mergeRun.state.doneChunks, freshVisited || []);
+        if (conflicts.length > 0) {
+            busy.current = false;
+            toast.error(`Cannot undo cleanly: "${conflicts[0].name}" changed after the merge (${conflicts[0].reason}).`);
+            return;
+        }
+        const undo = buildUndoChunks(f.plan, mergeRun.state.doneChunks, freshVisited || []);
         try {
             const r = await dataService.runQuiet(() => mergeRun.start(undo, applyChunk, { pauseMs: 150 }));
             if (r.failed.length > 0) toast.error(`Undo could not restore ${r.failed.length} ${r.failed.length === 1 ? 'step' : 'steps'}: ${r.failed[0].error}`);
@@ -184,7 +228,7 @@ export const useAtlasData = () => {
         setMergeSummary(null);
         frozen.current = null;
         mergeRun.reset();
-    }, [mergeRun, applyChunk, finishBatch]);
+    }, [visited, mergeRun, applyChunk, finishBatch]);
 
     // Unknown places: cities with no usable name. Naming one writes the name into every record it comes from.
     const unknownCities = useMemo(() => cities.filter(c => isUnknownPlaceName(c.name)), [cities]);
@@ -249,13 +293,13 @@ export const useAtlasData = () => {
     );
 
     const importScan = useCallback(async (result: ScanResult, chosenCountries: Set<string>, chosenCities: Set<string>) => {
-        const records = await scanImportRecords(result, chosenCountries, chosenCities, countries);
+        const records = await scanImportRecords(result, chosenCountries, chosenCities, countries, me?.id, visited.filter(v => v.type === 'city'));
         if (records.length > 0) {
             await dataService.addVisitedBulk(records);
             await changed();
         }
         return records.length;
-    }, [countries, changed]);
+    }, [countries, visited, me?.id, changed]);
 
     const activityFor = useCallback((code: string) => activityForCountry(code, trips, flights, roadTrips), [trips, flights, roadTrips]);
 
@@ -265,6 +309,7 @@ export const useAtlasData = () => {
 
     return {
         loading, error, reload: load, scope, setScope,
+        standardId, setStandardId, coverage, derivedEvidence,
         visited, countries, visitedCountries, layovers, wishlist, cities, storedIds,
         worldShare, cityCountryCount, cleanup, hasHistory,
         unknownCities, sourcesFor, nameCity, freshRecords, applyNamePlan, undoNamePlan,

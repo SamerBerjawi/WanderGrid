@@ -1,5 +1,6 @@
-import { VisitedItem } from '../types';
+import { VisitedItem, AtlasVisitEvent } from '../types';
 import { normalizeCountryCode, canonicalCountryName } from './countryRegistry';
+import { compareCityIdentity, isValidCoords, toFiniteCoord } from '../utils/atlasIdentity';
 
 /**
  * One city, one record. Cities reach the Travel Atlas from several sources (manual entries, scans of flights,
@@ -108,8 +109,8 @@ interface Prepared {
 const prepare = (item: VisitedItem, opts: CityMergeOptions): Prepared => {
   let name = (item.name || '').trim();
   let country = isUnknownCountry(item) ? '' : normalizeCountryCode(item.countryCode);
-  let lat = num(item.lat);
-  let lng = num(item.lng);
+  let lat = isValidCoords(item.lat, item.lng) ? toFiniteCoord(item.lat) : undefined;
+  let lng = isValidCoords(item.lat, item.lng) ? toFiniteCoord(item.lng) : undefined;
 
   // Airport codes stored as cities ("AMS", "Flight to AGP") become the city they serve.
   if (looksLikeAirportCode(name) && opts.resolveAirport) {
@@ -117,8 +118,8 @@ const prepare = (item: VisitedItem, opts: CityMergeOptions): Prepared => {
     if (info?.city) {
       name = info.city;
       if (!country && info.countryCode) country = normalizeCountryCode(info.countryCode);
-      if (lat === undefined) lat = info.lat;
-      if (lng === undefined) lng = info.lng;
+      if (lat === undefined && isValidCoords(info.lat, info.lng)) lat = info.lat;
+      if (lng === undefined && isValidCoords(info.lat, info.lng)) lng = info.lng;
     }
   }
   // An unknown name is not an identity: such records stay apart unless they sit on the same spot (about 1 km).
@@ -130,6 +131,21 @@ const prepare = (item: VisitedItem, opts: CityMergeOptions): Prepared => {
 
 const hasCoords = (p: Prepared): p is Prepared & { lat: number; lng: number } => p.lat !== undefined && p.lng !== undefined;
 
+const combineCityNotes = (values: Array<string | undefined>): string | undefined => {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const v of values) {
+    const t = (v || '').trim();
+    if (!t) continue;
+    for (const part of t.split(/\n---\n/)) {
+      const clean = part.trim();
+      const k = clean.toLowerCase();
+      if (clean && !seen.has(k)) { seen.add(k); out.push(clean); }
+    }
+  }
+  return out.length > 0 ? out.join('\n---\n') : undefined;
+};
+
 export const mergeCityRecords = (items: VisitedItem[] | null | undefined, options: CityMergeOptions = {}): MergedCity[] => {
   const radius = options.matchRadiusKm ?? 60;
   const prepared = (items || []).filter(i => i && i.type === 'city').map(i => prepare(i, options));
@@ -138,30 +154,65 @@ export const mergeCityRecords = (items: VisitedItem[] | null | undefined, option
   const named = prepared.filter(p => !looksLikeAirportCode(p.name) && p.key);
 
   const groups = new Map<string, Prepared[]>();
+  const baseGroups = new Map<string, string[]>();
   const assigned = new Map<Prepared, string>();
   const push = (k: string, p: Prepared) => {
     const g = groups.get(k);
-    if (g) g.push(p); else groups.set(k, [p]);
+    if (g) g.push(p);
+    else {
+      groups.set(k, [p]);
+      if (p.key && p.country) {
+        const bKey = `${p.key}|${p.country}`;
+        const list = baseGroups.get(bKey);
+        if (list) list.push(k); else baseGroups.set(bKey, [k]);
+      }
+    }
     assigned.set(p, k);
   };
 
-  // Pass 1: records with a known country group by (name, country).
+  // Pass 1: records with a known country group by (name, country, optional regionCode) (`ATL-05`, `AT-09`).
   const unknownCountry: Prepared[] = [];
   const airportCodes: Prepared[] = [];
   prepared.forEach(p => {
     if (!p.key) { push(`raw:${p.item.id}`, p); return; }
     if (looksLikeAirportCode(p.name)) { airportCodes.push(p); return; }
-    if (p.country) push(`${p.key}|${p.country}`, p);
-    else unknownCountry.push(p);
+    if (p.country) {
+      const reg = (p.item.regionCode || '').trim().toUpperCase();
+      const base = `${p.key}|${p.country}`;
+      const existingKeys = baseGroups.get(base);
+      const conflictingKey = existingKeys?.find(existing => {
+        const rep = groups.get(existing)?.[0];
+        return rep ? compareCityIdentity({ ...rep.item, lat: rep.lat, lng: rep.lng }, { ...p.item, lat: p.lat, lng: p.lng }, radius).decision === 'different' : false;
+      });
+      if (conflictingKey) {
+        push(reg ? `${base}|${reg}` : `${base}#${p.item.id}`, p);
+      } else {
+        push(reg ? `${base}|${reg}` : base, p);
+      }
+    } else unknownCountry.push(p);
   });
 
-  // Pass 2: unknown-country records join a same-named known city (nearest one when several countries share the
-  // name), or another unknown-country record of that name.
+  // Pass 2: unknown-country records join a same-named known city ONLY when unambiguous (unique candidate or within radius).
+  const keyPrefixIndex = new Map<string, string[]>();
+  for (const k of groups.keys()) {
+    const bar = k.indexOf('|');
+    if (bar > 0 && bar < k.length - 1) {
+      const pk = k.slice(0, bar);
+      const list = keyPrefixIndex.get(pk);
+      if (list) list.push(k); else keyPrefixIndex.set(pk, [k]);
+    }
+  }
   unknownCountry.forEach(p => {
-    const candidates = Array.from(groups.keys()).filter(k => k.startsWith(`${p.key}|`) && !k.endsWith('|'));
+    const candidates = keyPrefixIndex.get(p.key) || [];
     let target: string | undefined;
     if (candidates.length === 1) {
-      target = candidates[0];
+      const rep = groups.get(candidates[0])![0];
+      const cmp = compareCityIdentity(
+        { ...rep.item, lat: rep.lat, lng: rep.lng, countryCode: rep.country },
+        { ...p.item, lat: p.lat, lng: p.lng },
+        radius,
+      );
+      if (cmp.decision !== 'different') target = candidates[0];
     } else if (candidates.length > 1 && hasCoords(p)) {
       let best = Infinity;
       candidates.forEach(k => {
@@ -171,6 +222,7 @@ export const mergeCityRecords = (items: VisitedItem[] | null | undefined, option
         });
       });
     }
+    // Ambiguous matches without coordinates when >1 known city share the name remain separate (`ATL-05`).
     push(target || `${p.key}|`, p);
   });
 
@@ -207,17 +259,30 @@ export const mergeCityRecords = (items: VisitedItem[] | null | undefined, option
       .map(r => (r.item.countryName || '').trim())
       .find(n => n && !PLACEHOLDER_COUNTRIES.has(n.toLowerCase()));
 
+    const notes = combineCityNotes([primary.item.notes, ...sorted.filter(s => s !== primary).map(s => s.item.notes)]);
+    const duplicateIds = sorted.filter(r => r.item.id !== primary.item.id).map(r => r.item.id);
+    const evMap = new Map<string, AtlasVisitEvent>();
+    for (const r of sorted) {
+      for (const ev of r.item.visitEvents || []) if (ev && ev.id && !evMap.has(ev.id)) evMap.set(ev.id, ev);
+    }
+    const regionCode = sorted.map(r => r.item.regionCode).find(Boolean);
+    const canonicalPlaceId = sorted.map(r => r.item.canonicalPlaceId).find(Boolean);
+
     merged.push({
       ...primary.item,
       name: display,
       code: display,
       countryCode: country || undefined,
       countryName: knownCountryName || fallbackCountryName || undefined,
+      ...(regionCode ? { regionCode } : {}),
+      ...(canonicalPlaceId ? { canonicalPlaceId } : {}),
       lat: withCoords?.lat,
       lng: withCoords?.lng,
       visitDate: dates.length > 0 ? dates[dates.length - 1] : primary.item.visitDate,
+      ...(notes ? { notes } : {}),
+      ...(evMap.size > 0 ? { visitEvents: Array.from(evMap.values()) } : {}),
       isManual: sorted.some(r => r.item.isManual),
-      duplicateIds: sorted.filter(r => r.item.id !== primary.item.id).map(r => r.item.id),
+      duplicateIds,
     });
   });
 

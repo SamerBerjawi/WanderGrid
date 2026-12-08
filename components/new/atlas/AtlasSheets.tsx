@@ -297,8 +297,8 @@ export const AddCountrySheet: React.FC<{
 /* Find places in trips (history scan) */
 /* ------------------------------------------------------------------ */
 
-const SOURCE_ICON: Record<AtlasSource, typeof Airplane> = { flight: Airplane, layover: Airplane, trip: Suitcase, roadtrip: Car };
-const SOURCE_LABEL: Record<AtlasSource, string> = { flight: 'Flight', layover: 'Layover', trip: 'Trip', roadtrip: 'Road trip' };
+const SOURCE_ICON: Record<AtlasSource, typeof Airplane> = { flight: Airplane, layover: Airplane, trip: Suitcase, roadtrip: Car, stay: Buildings, activity: MapPin };
+const SOURCE_LABEL: Record<AtlasSource, string> = { flight: 'Flight', layover: 'Layover', trip: 'Trip', roadtrip: 'Road trip', stay: 'Stay', activity: 'Activity' };
 
 export const ScanSheet: React.FC<{ open: boolean; onClose: () => void; data: AtlasData }> = ({ open, onClose, data }) => {
     const [result, setResult] = useState<ScanResult | null>(null);
@@ -373,7 +373,7 @@ export const ScanSheet: React.FC<{ open: boolean; onClose: () => void; data: Atl
                                         onToggle={() => toggle(countries, c.code, setCountries)}
                                         flag={c.code}
                                         title={c.name}
-                                        meta={`${SOURCE_LABEL[c.source]} · ${formatDate(c.date, 'month-year')}`}
+                                        meta={`${SOURCE_LABEL[c.source]} · ${c.date ? formatDate(c.date, 'month-year') : 'Date unknown'}`}
                                         SourceIcon={SOURCE_ICON[c.source]}
                                     />
                                 ))}

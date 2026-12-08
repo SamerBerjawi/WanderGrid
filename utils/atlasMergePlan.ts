@@ -41,7 +41,20 @@ export interface MergeChunk {
 
 export type MergePlanOptions = MergeOptions & CityMergeOptions;
 
-const notesOf = (sources: VisitedItem[]) => sources.find(s => s.notes)?.notes;
+const notesOf = (sources: VisitedItem[]) => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const s of sources) {
+        const t = (s.notes || '').trim();
+        if (!t) continue;
+        for (const p of t.split(/\n---\n/)) {
+            const clean = p.trim();
+            const k = clean.toLowerCase();
+            if (clean && !seen.has(k)) { seen.add(k); out.push(clean); }
+        }
+    }
+    return out.length > 0 ? out.join('\n---\n') : undefined;
+};
 
 export const buildMergePlan = (visited: VisitedItem[] | null | undefined, options: MergePlanOptions = {}): MergePlan => {
     const stored = (visited || []).filter(v => v && v.id);
@@ -55,10 +68,13 @@ export const buildMergePlan = (visited: VisitedItem[] | null | undefined, option
     const groups: MergeGroup[] = [];
 
     const upserts = [...countries.upserts, ...cities.upserts].map(record => {
-        // A city keeps the notes of whichever folded record had them.
-        if (record.type === 'city' && !record.notes) {
-            const notes = notesOf((folds[record.id] || []).map(id => byId.get(id)).filter((s): s is VisitedItem => !!s));
-            if (notes) return { ...record, notes };
+        if (record.type === 'city') {
+            const foldedSources = [
+                ...(byId.get(record.id) ? [byId.get(record.id)!] : []),
+                ...(folds[record.id] || []).map(id => byId.get(id)).filter((s): s is VisitedItem => !!s),
+            ];
+            const notes = notesOf(foldedSources);
+            if (notes && notes !== record.notes) return { ...record, notes };
         }
         return record;
     });
@@ -114,14 +130,75 @@ export const chunkMergePlan = (plan: MergePlan, size = 100): MergeChunk[] => {
     return chunks;
 };
 
+export interface UndoConflict {
+    recordId: string;
+    name: string;
+    expectedVersion?: number;
+    actualVersion?: number;
+    reason: string;
+}
+
 /**
- * The steps that put the records back as they were stored: every folded record is written again, and a record
- * the merge created (a split UK nation) is removed. Versions are dropped so the restore is not a conflict with
- * the version the merge wrote.
+ * Checks whether any surviving/merged record was modified after `buildMergePlan` ran,
+ * so version-aware undo refuses silent snapshot overwrites (`ATL-10`, `AT-16`).
  */
-export const buildUndoChunks = (plan: MergePlan, done: MergeChunk[]): MergeChunk[] => {
+export const detectUndoConflicts = (
+    plan: MergePlan,
+    done: MergeChunk[],
+    currentRecords: VisitedItem[],
+    expectedPostMergeVersions?: Map<string, number>,
+): UndoConflict[] => {
+    const currentById = new Map(currentRecords.map(r => [r.id, r]));
+    const originalById = new Map<string, VisitedItem>();
+    plan.groups.forEach(g => g.sources.forEach(s => originalById.set(s.id, s)));
+    const mergedRecordById = new Map(plan.upserts.map(u => [u.id, u]));
+
+    const conflicts: UndoConflict[] = [];
+    for (const chunk of done) {
+        for (const u of chunk.upserts) {
+            const cur = currentById.get(u.id);
+            const orig = originalById.get(u.id);
+            if (!cur) {
+                conflicts.push({ recordId: u.id, name: u.name, reason: 'Record was deleted after the merge' });
+                continue;
+            }
+            const expectedV = expectedPostMergeVersions?.get(u.id)
+                ?? (orig?.version !== undefined ? (Number(orig.version) || 0) + 1 : undefined);
+            if (expectedV !== undefined && cur.version !== undefined && Number(cur.version) !== expectedV) {
+                conflicts.push({
+                    recordId: u.id,
+                    name: cur.name || u.name,
+                    expectedVersion: expectedV,
+                    actualVersion: cur.version,
+                    reason: `Record version changed from v${expectedV} to v${cur.version}`,
+                });
+                continue;
+            }
+            // Also detect unversioned local edits if notes/dates changed independently since the merge upsert
+            const planned = mergedRecordById.get(u.id);
+            if (planned && cur.updatedAt && planned.updatedAt && cur.updatedAt > planned.updatedAt) {
+                conflicts.push({ recordId: u.id, name: cur.name, reason: 'Record was edited after the merge' });
+            }
+        }
+    }
+    return conflicts;
+};
+
+/**
+ * Version-aware inverse merge steps:
+ * - When `currentRecords` is supplied (runtime / optimistic-concurrency mode), preserves the live server `version`
+ *   on surviving records so concurrent edits trigger HTTP 409 rather than silently clobbering newer changes (`ATL-10`).
+ * - Deleted records restored anew omit stale versions so inserts succeed cleanly.
+ */
+export const buildUndoChunks = (
+    plan: MergePlan,
+    done: MergeChunk[],
+    currentRecords?: VisitedItem[],
+): MergeChunk[] => {
     const storedById = new Map<string, VisitedItem>();
     plan.groups.forEach(g => g.sources.forEach(s => storedById.set(s.id, s)));
+    const currentById = currentRecords ? new Map(currentRecords.map(r => [r.id, r])) : null;
+
     return done.map(chunk => {
         const restore = new Map<string, VisitedItem>();
         const created: string[] = [];
@@ -129,7 +206,14 @@ export const buildUndoChunks = (plan: MergePlan, done: MergeChunk[]): MergeChunk
         const ids = new Set<string>([...chunk.upserts.map(u => u.id), ...chunk.deleteIds]);
         ids.forEach(id => {
             const original = storedById.get(id);
-            if (original) { const { version: _v, ...rest } = original as VisitedItem & { version?: number }; restore.set(id, rest as VisitedItem); }
+            if (!original) return;
+            const live = currentById?.get(id);
+            if (live && live.version !== undefined) {
+                restore.set(id, { ...original, version: live.version });
+            } else {
+                const { version: _v, ...rest } = original as VisitedItem & { version?: number };
+                restore.set(id, rest as VisitedItem);
+            }
         });
         return { groupIds: chunk.groupIds, upserts: Array.from(restore.values()), deleteIds: created };
     });
