@@ -89,3 +89,16 @@ test('a link from another site fails clearly and nothing can be saved', async ({
   await expect(sheet.getByRole('button', { name: 'Save 0' })).toBeDisabled();
   expect(await (await request.get('/api/places', { headers })).json()).toHaveLength(0);
 });
+
+test('a place shared to the installed app opens Add places, already read', async ({ page, request }) => {
+  await page.route('**/api/places/resolve-link', (route: any) => route.fulfill({ json: { url: 'https://maps.apple.com/place?coordinate=12.4,22.4&name=Made%20Up%20Dunes', link: { source: 'apple', lat: 12.4, lon: 22.4, precision: 'pin', name: 'Made Up Dunes' } } }));
+  await page.goto('/atlas?title=Made%20Up%20Dunes&text=&url=' + encodeURIComponent('https://maps.apple/p/MadeUpDunes'));
+  const sheet = captureSheet(page);
+  await expect(sheet.getByText('New places (1)')).toBeVisible({ timeout: 15_000 });
+  await expect(page).toHaveURL(/\/atlas$/);
+  await sheet.getByRole('button', { name: 'Save 1' }).click();
+  await page.getByRole('button', { name: /Made Up Dunes/ }).click();
+  await expect(page.getByText(/From a map link · /)).toBeVisible();
+  const places = await (await request.get('/api/places', { headers })).json();
+  expect(places[0]).toMatchObject({ name: 'Made Up Dunes', capture: { kind: 'link' } });
+});

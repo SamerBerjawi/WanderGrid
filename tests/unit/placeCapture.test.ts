@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
     defaultChoice, enrichRows, fileSizeProblem, isConfident, kmzProblem, matchRows, pickKmlEntry, rowStatus, rowsFromFileText, rowsFromText, saveRows,
-    withHit, type CaptureRow, type SearchHit,
+    sharedText, withHit, type CaptureRow, type SearchHit,
 } from '../../utils/placeCapture';
+import { captureText } from '../../components/new/places/placeUi';
 import type { PlaceRecord } from '../../backend_files/places/placeCore.mjs';
 
 // Place capture review and save (WG-05 slice 5b). Places, links and files are made up.
@@ -180,5 +181,20 @@ describe('saving', () => {
         expect(out.created).toBe(1);
         expect(out.rows[0].savedAs).toBe('place-aaaaaaaa-0001');
         expect(out.collectionError).toBe('collection was changed');
+    });
+});
+
+describe('shared to the app (share target)', () => {
+    it('joins title, text and url, dropping repeats', () => {
+        expect(sharedText(new URLSearchParams('title=Made+Up+Tower&url=https%3A%2F%2Fmaps.app.goo.gl%2FAbC'))).toBe('Made Up Tower\nhttps://maps.app.goo.gl/AbC');
+        // Android apps often put title and link inside text as well.
+        expect(sharedText(new URLSearchParams('title=Made+Up+Tower&text=Made+Up+Tower+https%3A%2F%2Fmaps.app.goo.gl%2FAbC&url=https%3A%2F%2Fmaps.app.goo.gl%2FAbC'))).toBe('Made Up Tower https://maps.app.goo.gl/AbC');
+        expect(sharedText(new URLSearchParams('source=pwa'))).toBeNull();
+        expect(sharedText(new URLSearchParams('text=+++'))).toBeNull();
+    });
+
+    it('describes where a place came from', () => {
+        expect(captureText({ kind: 'csv', at: '2026-12-08T10:00:00Z', file: 'harbour.csv' })).toMatch(/^From a CSV file \(harbour\.csv\) · .*2026/);
+        expect(captureText({ kind: 'link', at: '2026-12-08T10:00:00Z' })).toMatch(/^From a map link · /);
     });
 });

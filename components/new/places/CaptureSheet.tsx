@@ -49,12 +49,19 @@ export const CaptureSheet: React.FC<{ open: boolean; onClose: () => void; data: 
         setRows(null); setChoices(new Map()); setDefaults(new Map()); setFile(null); setProgress(null); setBusy(null);
     };
     useEffect(() => {
-        if (!open) { reset(); return; }
+        if (!open) { reset(); seeded.current = null; return; }
         setMode('paste'); setTarget(''); setNewCollection(''); setKeepAll(true);
         setText(seed?.text || '');
-        if (seed?.text) void review(rowsFromText(seed.text), null);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, seed]);
+    // Shared text is read at once, but only after the saved places have loaded, so matching sees them.
+    const seeded = useRef<CaptureSeed | null>(null);
+    useEffect(() => {
+        if (!open || !seed?.text || !data.loaded || data.loading || seeded.current === seed) return;
+        seeded.current = seed;
+        void review(rowsFromText(seed.text), null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [open, seed, data.loaded, data.loading]);
     useEffect(() => () => abort.current?.abort(), []);
 
     /** Looks up what needs the network, matches against saved places and pre-chooses. */

@@ -302,3 +302,15 @@ export const fileSizeProblem = (name: string, size: number): string | null => {
     if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt')) return size > CAPTURE_LIMITS.csvBytes ? `Files over ${CAPTURE_LIMITS.csvBytes / 1e6} MB are not read.` : null;
     return 'Choose a CSV, KML, KMZ or text file.';
 };
+
+/**
+ * What a share sheet sent (the installed app's share target, WG-05c: /atlas?title=&text=&url=) as text for the capture
+ * sheet. Apps put the link in `url` or inside `text`, and often repeat the title: repeats are dropped. Null when
+ * nothing usable came.
+ */
+export const sharedText = (params: URLSearchParams): string | null => {
+    const all = ['title', 'text', 'url'].map(k => (params.get(k) || '').trim().slice(0, 2000)).filter(Boolean);
+    // Keep a part only when no other part already holds it.
+    const parts = all.filter((v, i) => !all.some((w, j) => j !== i && w.includes(v) && (w.length > v.length || j < i)));
+    return parts.length ? parts.join('\n') : null;
+};

@@ -111,5 +111,14 @@
         }
       ]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "/atlas",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  }
 }

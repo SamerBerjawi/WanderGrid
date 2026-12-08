@@ -9,6 +9,7 @@ import { RP_FIELD, RpField } from '../fields';
 import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, CalendarCheck, Funnel, List, MapPin, PencilSimple, Plus, Star, Suitcase } from '../../ui/hugeicons';
 import type { VisitRecord } from '../../../backend_files/places/visitCore.mjs';
 import { formatDate } from '../../../utils/formatters';
+import { captureText } from './placeUi';
 import { VisitSheet } from './VisitSheet';
 import { VisitPrompt } from './VisitPrompt';
 import { OUTCOME_ICON, OUTCOME_LABEL, visitDateLabel } from './visitUi';
@@ -219,6 +220,7 @@ export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => vo
                         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 py-2 text-sm">
                             {place.aliases?.length ? <><dt className="text-rp-muted">Also known as</dt><dd className="text-rp-ink">{place.aliases.join(', ')}</dd></> : null}
                             <dt className="text-rp-muted">Position</dt><dd className="rp-tabular text-rp-ink">{place.lat.toFixed(5)}, {place.lon.toFixed(5)}</dd>
+                            {place.capture ? <><dt className="text-rp-muted">Added</dt><dd className="text-rp-ink">{captureText(place.capture)}</dd></> : null}
                             {(place.refs || []).map(r => {
                                 const l = refLink(r);
                                 return (
