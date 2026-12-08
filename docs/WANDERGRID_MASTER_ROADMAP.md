@@ -217,10 +217,10 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; merged #190 as 46de681; awaiting sign-off |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-28, UI decision 372; merged #191 as f6f0665; awaiting sign-off |
-| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-29, UI decision 373; branch `feat/wg-15-offline-bundles`, one PR; awaiting sign-off |
+| WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-29, UI decision 373; merged #193 as 4a8103f; awaiting sign-off |
 | WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | BACKLOG | — | — |
+| WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-30, UI decision 374; branch `feat/wg-18-journal`, one PR; awaiting sign-off |
 | WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | BACKLOG | — | — |
 | WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | BACKLOG | — | — |
@@ -850,12 +850,28 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** trip notes, confirmed visits and existing member permissions. Journal is not a new trip database.
 
-- [ ] Add structured daily journal entries, title/body, optional mood, favorite highlights, place/visit/activity links, dates/timezones and authorship. Preserve existing notes; migration or linking requires clear user choice.
-- [ ] Add Journal/Memories view and quick entry from Today/place/visit; private by default, granular sharing only under existing approved permission rules.
-- [ ] Define attachment/media associations and accessible day/photo timeline; support editing, deletion and export. Do not silently duplicate media.
-- [ ] Connect journal operations to offline queue from WG-16 when available; test conflict handling, partial records and multiple member access.
+- [x] Add structured daily journal entries, title/body, optional mood, favorite highlights, place/visit/activity links, dates/timezones and authorship. Preserve existing notes; migration or linking requires clear user choice.
+- [~] Add Journal/Memories view and quick entry from Today/place/visit; private by default, granular sharing only under existing approved permission rules.
+- [~] Define attachment/media associations and accessible day/photo timeline; support editing, deletion and export. Do not silently duplicate media.
+- [~] Connect journal operations to offline queue from WG-16 when available; test conflict handling, partial records and multiple member access.
 
 **Acceptance:** A traveler can add, edit and export a private daily memory linked to actual visits and trip day without exposing it through ordinary trip sharing.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Trip notes (one shared text per trip, Notes tab, mentions); WG-04 visits (owner-only, linked to place and trip item); WG-14 Travel mode with the trip-local day; owner-only record handling (`OWNERSHIP` in `records.js`, as for Studio drafts, visits and planned routes); the public trip link (`/api/public/trips/:token`) serves a sanitised trip snapshot only.
+
+*Design (D-30).* New owner-only table `journal_entries` with a shared pure core `backend_files/journal/journalCore.mjs` (validation, ordering, grouping by day, Markdown export), `/api/journal`, `services/journal.ts`, a "Journal" tab on the trip page (`components/new/trip/TripJournal.tsx`, day timeline and entry sheet), and "Write in your journal" in Travel mode.
+
+*Choices made under the standing authorization:* (1) entries are private to their author, admins and fellow travellers included; no sharing yet (no approved journal-sharing rule exists); (2) trip notes are left as they are, with no migration and no automatic link; (3) media are references only (`{kind, ref, caption}`), with no upload and no copy, until the attachment contract (C-06) says where files live; the UI says photos are not attached yet; (4) quick entry is from Travel mode (today); a place or visit entry point is left for later; (5) export is Markdown per trip (the backup also carries the table); (6) WG-16 is skipped, so there is no offline queue: writing needs a connection; (7) journal entries are restored with trips in a backup restore.
+
+**Build (2026-12-08):** `backend_files/journal/journalCore.mjs` (+ `.d.mts`), `journal_entries` in `dbSchema.js`/`schema.sql`/`records.js`/`jobs.js` (backup, restore with trips, wipe), `/api/journal` in `server.js`, `services/journal.ts`, `components/new/trip/TripJournal.tsx`, `views/new/TripNew.tsx` (Journal tab), `views/new/LiveTravel.tsx` (quick entry).
+
+**Checks:** see the execution log entry "WG-18 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a traveller writes an entry for a trip day (title, text, mood, up to five highlights, links to that day's place-linked items and their visits), sees the trip's entries as a day timeline, edits or deletes them and exports the journal as Markdown; entries are invisible to fellow travellers, admins and the public trip link. Not done: photos and other media (C-06), a Memories view across trips, quick entry from a place or a visit, sharing, offline writing and conflict handling (WG-16 skipped; saves use the record store's version check).
 
 #### WG-19 — Immich integration (M02)
 
@@ -1353,6 +1369,16 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: vitest new `tests/unit/offlineBundle.test.ts` (10: checksum and tamper detection, v2 migration, map completeness and staleness, sizes, date-line box, places and answers kept, failures recorded, damaged copy listed and never opened, a refresh that does not fit leaves the good copy, sign-out purge per account, readiness); existing `offlinePack.test.ts` (account isolation, workspaces, delayed tile download) unchanged and passing; e2e new `golden/offline-bundle.spec.ts` (desktop + mobile: save writes v3 with place and answer, v2 copy migrated, readiness check, policy text; desktop: sign-out removes every copy); `live-travel.spec.ts` (service worker offline) passing. Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, e2e 124/124 (backend unchanged)
 - Review/PR/commit references: branch `feat/wg-15-offline-bundles`
 - Next action: merge once CI is green; then WG-18 (travel journal)
+
+### 2026-12-08 — WG-15 merged; WG-18 — planned, built, IN_REVIEW
+- WG-15: CI green on PR #193 (test, backend-postgres, e2e); squash-merged as `4a8103f` under the standing authorization
+- WG-18 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-30; UI decision 374; seven choices listed in §7 WG-18
+- Completed checklist items: WG-18 item 1; items 2, 3 and 4 partly (see §7)
+- Migration: new table `journal_entries` (additive, `CREATE TABLE IF NOT EXISTS`); no change to existing tables
+- Tests and actual results: backend new `test/journalCore.test.js` (validation incl. empty entries, moods, highlight and link limits, media references, dangerous keys; ordering, grouping, Markdown export with escaping and unknown places left out) and `test/api/journal.test.js` (owner-only for fellow traveller and admin, public trip link never carries an entry, edit and delete, validation, backup); e2e new `golden/journal.spec.ts` (desktop + mobile: quick entry from Travel mode on the trip-local day, mood, highlights, linked visited place, edit, Markdown export file, fellow traveller sees nothing). Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, backend 548/548 (pg-mem), e2e 126/126
+- Review/PR/commit references: branch `feat/wg-18-journal`
+- Next action: merge once CI is green; then WG-20 (Dawarich integration)
 
 ### Entry template (copy for each transition or material checkpoint)
 

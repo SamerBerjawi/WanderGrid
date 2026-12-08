@@ -1050,7 +1050,7 @@ app.post('/api/saved-places', store.createResource('saved_places'));
 app.put('/api/saved-places/:id', store.updateResource('saved_places'));
 app.delete('/api/saved-places/:id', store.deleteResource('saved_places'));
 // Visits and collections (WG-04): owner-only records, plus a collection's resolved places.
-for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'], ['planned-routes', 'planned_routes']]) {
+for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'], ['planned-routes', 'planned_routes'], ['journal', 'journal_entries']]) {
     app.get(`/api/${path}`, store.getResources(table));
     app.post(`/api/${path}`, store.createResource(table));
     app.put(`/api/${path}/:id`, store.updateResource(table));

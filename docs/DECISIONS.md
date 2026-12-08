@@ -12,6 +12,19 @@ _Nothing open._
 
 ## Decided
 
+### D-30 The travel journal is a private table of daily entries that point at places and visits
+- **Context:** WG-18 (M01). Travellers want a daily memory linked to what they actually did, without exposing it
+  through trip sharing and without turning the journal into a second trip database. Trip notes are shared text.
+- **Options:** A) extend trip notes with per-day sections; B) an owner-only `journal_entries` table (like visits and
+  planned routes) that references the trip, its day, places, items and visits; C) store entries inside the trip.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. An entry has a trip, a trip-local day and
+  zone, optional title, body (20 000 characters), mood (great, good, okay, tired, rough), up to five highlights,
+  place, visit and trip item ids, and media references (`{kind, ref, caption}`, no upload). Owner-only for reading
+  and writing, admins and fellow travellers included; the public trip link serves the trip snapshot only. Trip notes
+  are untouched. The trip page has a Journal tab (day timeline, entry sheet, Markdown export); Travel mode opens a
+  new entry for the day. Backups carry the table and restore it with trips. Sharing, media files (C-06) and
+  offline writing (WG-16, skipped) are left out.
+
 ### D-29 Offline trips are versioned, checksummed bundles in per-trip localStorage records
 - **Context:** WG-15 (L02). Saved trips were bare snapshots: no format version, no integrity check, no places or
   answers, no record of what the map covered, and nothing removed on sign-out.
