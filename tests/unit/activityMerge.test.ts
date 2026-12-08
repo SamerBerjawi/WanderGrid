@@ -75,6 +75,15 @@ describe('withoutSource', () => {
         expect(m.filledFrom).toBeUndefined();
         expect(m.alsoFrom!.map(c => c.id)).toEqual(['file-1']);
     });
+    it('keeps the member\'s trip link through a merge and when the stored source is removed (WG-21), in both copies', () => {
+        const link = { tripId: 'trip-1', day: '2026-05-02', placeIds: ['place-1'], linkedAt: '2026-05-03T10:00:00.000Z' };
+        const withLink = mergeDuplicate({ ...strava, trip: link }, apple, 'Apple Watch')!;
+        expect(withLink.trip).toEqual(link);
+        expect(withoutSource(withLink, 'export')!.trip).toEqual(link);
+        expect(withoutSource(withLink, 'apple')!.trip).toEqual(link);
+        const server = createRequire(import.meta.url)('../../backend_files/activityMatch.js');
+        expect(server.withoutSource(withLink, 'export').trip).toEqual(link);
+    });
     it('returns null when no source is left, and the activity itself for a source it lacks', () => {
         expect(withoutSource(strava, 'export')).toBeNull();
         expect(withoutSource(strava, 'apple')).toBe(strava);
