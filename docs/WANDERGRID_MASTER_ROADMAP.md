@@ -213,8 +213,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; merged as PR #185 (`d84d8ca`); checks in §7 WG-08; awaiting sign-off |
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; merged as PR #186 (`10ad4e9`); corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; merged as PR #187 (`cde41f8`); R-D08 and R-D16 decided; awaiting sign-off |
-| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; branch `feat/wg-11-city-walk`, one PR; awaiting sign-off |
-| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
+| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; merged #189 as c806115; awaiting sign-off |
+| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; branch `feat/wg-12-hike-planner`, one PR; awaiting sign-off |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
 | WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
@@ -717,13 +717,31 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** existing Hike/Bike/Run recorded activities, GPS maps, H3 exploration, elevation charts and import services. Keep planned route separate from completed workout.
 
-- [ ] Add a planned route model with optional place/trip/day reference and link to a completed activity; use shared route geometry and existing map controls.
-- [ ] Start with hiking: trail selection/creation, elevation profile, distance, ascent/descent, surface, grade/difficulty estimate, duration and alternatives. Label provenance, unknown conditions and route limitations; do not present map data as a safety guarantee.
-- [ ] Evaluate routing/elevation data providers, allowed offline storage and route availability; account for route type, closure/access uncertainty and elevation quality. Add running/cycling only through approved scope, not seven sports at once.
-- [ ] Support GPX import/export for planned routes; do not treat GPX tracks as completed activities without user intent. Link existing completed workouts where authorized.
-- [ ] Test missing elevation, unroutable trails, large tracks, route loops, privacy and offline read access.
+- [x] Add a planned route model with optional place/trip/day reference and link to a completed activity; use shared route geometry and existing map controls.
+- [~] Start with hiking: trail selection/creation, elevation profile, distance, ascent/descent, surface, grade/difficulty estimate, duration and alternatives. Label provenance, unknown conditions and route limitations; do not present map data as a safety guarantee.
+- [~] Evaluate routing/elevation data providers, allowed offline storage and route availability; account for route type, closure/access uncertainty and elevation quality. Add running/cycling only through approved scope, not seven sports at once.
+- [x] Support GPX import/export for planned routes; do not treat GPX tracks as completed activities without user intent. Link existing completed workouts where authorized.
+- [~] Test missing elevation, unroutable trails, large tracks, route loops, privacy and offline read access.
 
 **Acceptance:** Plan a hike, see sourced or explicitly estimated metrics, export a route and later link an existing recorded workout without creating a duplicate activity.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Recorded activities (owner-only, H3 cells, streams, map tracks simplified for the Moves map), the GPX/FIT/TCX readers (`utils/activityFiles.ts`), the bklit area chart, the MapLibre basemaps of the Moves map, the route store with a `foot` profile (`/api/proxy/routes/resolve`), and the Moves module switch (WG-01).
+
+*Provider evaluation.* Routing: the existing route store (OSRM/Valhalla-style public foot routing, fair use, cached) is enough for "follow paths"; it returns no surface or trail grade, so those stay unknown. Elevation: Open-Meteo Elevation API (Copernicus DEM GLO-90, about 90 m cells, CC BY 4.0, free without a key, no stated hard limit) chosen over OpenTopoData (1 call/s, 1000/day public) and Google Elevation (key and cost). GPX heights are used first when the file has them for at least 90% of points. Offline storage: planned routes are stored server-side like any record; no service-worker copy yet.
+
+*Design (D-27).* New table `planned_routes` (owner-only like Studio drafts, in backup/restore/reset), shared pure core `backend_files/outdoor/plannedRouteCore.mjs` (validation, distance, DIN 33466 time, ascent with a 5 m threshold, steepest 200 m, difficulty, thinning, track matching, GPX `<rte>` writer), `POST /api/outdoor/elevation` (chunks of 100, memory cache, 500 lookups per day server-wide), `services/plannedRoutes.ts`, `PlanHikeSheet` and a "Planned hikes" card on the Moves page.
+
+*Choices made under the standing authorization:* (1) hiking only (no running or cycling planning); (2) elevation from Open-Meteo only when the member presses "Look up elevation"; (3) no API-token scopes for planned routes yet (tokens get 403 there, as for every route not in the scope list); (4) linking a recorded workout stores only its id and never creates or changes an activity; (5) "alternatives" is the reverse direction (time and climb the other way round), not other trails; (6) no offline copy of planned routes yet; (7) planned routes sit under the Moves module switch (writes and elevation are refused when Moves is off).
+
+**Build (2026-12-08):** `backend_files/outdoor/plannedRouteCore.mjs` (+ `.d.mts`), `backend_files/outdoor/elevation.js`, `planned_routes` in `dbSchema.js`/`schema.sql`/`records.js`/`jobs.js`, `/api/planned-routes` and `/api/outdoor` in the Moves module (`platform/apiCore.mjs`), `services/plannedRoutes.ts`, `components/new/activities/PlanHikeSheet.tsx`, `components/new/activities/PlannedHikes.tsx`, "Plan a hike" on `views/new/ActivitiesNew.tsx`.
+
+**Checks:** see the execution log entry "WG-12 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a hike can be drawn (straight or along paths) or imported from GPX, shows distance, climb, height range, steepest stretch, DIN 33466 time and a difficulty estimate, each with its source or marked as an estimate, an elevation profile, the reverse direction, and a standing "not a safety check" note; it exports as a GPX route, goes on a trip day, and links a recorded hike (suggested when the workout follows at least 30% of the route) without creating or changing an activity. Not done: surface and trail grade (no source gives them), trail selection from a trail network (only drawing and following the router's paths), closure/access data, running and cycling, offline read access, and real-provider results (the container cannot reach Open-Meteo or the routers, so only test doubles were seen here).
 
 #### WG-13 — EV road trip planner (T06)
 
@@ -1271,6 +1289,17 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: vitest new `tests/unit/cityWalk.test.ts` (9: theme fit and budget, closed-that-day left out, assumed vs sourced visit times, step-free, gardens and hidden gems, too-short budget, locked stop that cannot fit, locked closed stop kept, 2-opt order, routed legs at the walker's pace with pending legs kept as estimates and over-budget note, alternatives, tentative unbooked activities with times and place links, GPX escaping, search radius); e2e new `golden/city-walk.spec.ts` (desktop + mobile: walk from the stay, theme filter, estimate and assumed labels, take a stop out, add to the day with place links and tentative times). Full-suite figures are in the PR description
 - Review/PR/commit references: branch `feat/wg-11-city-walk`
 - Next action: merge once CI is green; then WG-12 (hiking and outdoor planner)
+
+### 2026-12-08 — WG-11 merged; WG-12 — planned, built, IN_REVIEW
+- WG-11: CI green on PR #189 (test, backend-postgres, e2e); squash-merged as `c806115` under the standing authorization
+- WG-12 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-27; UI decision 371; seven choices listed in §7 WG-12 (provider evaluation there too)
+- Completed checklist items: WG-12 items 1 and 4; items 2, 3 and 5 partly (see §7)
+- Migration: new table `planned_routes` (additive, `CREATE TABLE IF NOT EXISTS`); no change to existing tables
+- Tests and actual results: backend new `test/plannedRouteCore.test.js` (distance, unknown vs measured climb, 5 m threshold, DIN time, difficulty, loops, thinning of large tracks, track matching incl. simplified tracks, GPX route escaping, validation) and `test/api/plannedRoutes.test.js` (owner-only incl. admins, linking creates no activity, validation, Moves switch refuses writes and elevation, backup includes the table, elevation chunking, cache, missing heights, provider error, limits); e2e new `golden/plan-hike.spec.ts` (desktop + mobile: GPX with heights, figures, trip day, suggested recorded hike, saved plan, activities unchanged). Local full runs: tsc clean, lint:tokens clean, vitest 1166/1166, backend 544/544 (pg-mem), e2e 120/120
+- Limitations: Open-Meteo and the routers are not reachable from the build container, so real elevation and path following were only seen through test doubles
+- Review/PR/commit references: branch `feat/wg-12-hike-planner`
+- Next action: merge once CI is green; then WG-14
 
 ### Entry template (copy for each transition or material checkpoint)
 
