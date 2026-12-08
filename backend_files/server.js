@@ -1050,6 +1050,7 @@ app.delete('/api/studio/drafts/:id', store.deleteResource('studio_drafts'));
 ready.then(() => {
     studio.recoverInterrupted();
     packDrafts.recoverInterrupted();
+    attachments.startSweeping();
     aviation.startMonitorLoop();
 });
 
@@ -1057,6 +1058,8 @@ ready.then(() => {
 // member's own saved places (owner-only, generic record routes).
 registerPlaceRoutes(app, { pool, sendError, withTransaction: store.withTransaction, HttpError });
 registerHeritageRoutes(app, { pool, sendError, withTransaction: store.withTransaction, HttpError });
+// Attached files (WG-30, C-06): owner-only originals in a mounted folder (ATTACHMENTS_DIR), outside the DB and backups.
+const attachments = require('./attachments/attachments')(app, { pool, sendError, HttpError, store });
 // Place capture (WG-05): expands short map links (allowlisted hosts, public addresses only; places/linkResolver.js).
 registerLinkRoute(app, { sendError });
 app.get('/api/saved-places', store.getResources('saved_places'));

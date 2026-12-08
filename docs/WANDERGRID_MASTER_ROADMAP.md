@@ -619,10 +619,10 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 **Why:** the user asked to close the gaps left open by the finished packages before testing: no heritage data for the heritage stamp (WG-24) and no file storage (C-06, R-D06, B-02).
 
 - [x] PR 1: heritage designations on places from Wikidata P1435 (`places/heritageCore.mjs`, `POST /api/places/heritage`, read on request, only Wikidata ids sent, 30-day reuse, carried by merges), stamps Heritage hunter and World Heritage, "Check on Wikidata" in the Achievements sheet (UI decision 379).
-- [ ] PR 2: attachment storage (C-06): `attachments` table, files in `ATTACHMENTS_DIR` (a mounted folder) by `storage_key`, size and type allow-lists, sniffed type, checksum, owner-only download, deleted with their entity, not in backups unless chosen.
+- [x] PR 2: attachment storage (C-06): `attachments` table, files in `ATTACHMENTS_DIR` (a mounted folder) by `storage_key`, size and type allow-lists, sniffed type, checksum, owner-only download, deleted with their entity, not in backups unless chosen.
 - [ ] PR 3: use it: booking originals on import (WG-09), workout originals (WG-21), ticket files in Travel mode and offline copies (WG-14/15), journal photos (WG-18).
 
-**Acceptance:** heritage stamps count only designations Wikidata lists for places the member went to; files are private to their owner (and the trip's travellers where the entity is shared), bounded, checksum-backed, downloadable only through authorized routes, deleted with their entity, and kept out of backups unless chosen.
+**Acceptance:** heritage stamps count only designations Wikidata lists for places the member went to; files are private to the member who added them (fellow travellers and admins included: each traveller keeps their own tickets, and a boarding pass names its passenger), bounded, checksum-backed, downloadable only through authorized routes, deleted with their entity, and kept out of backups unless chosen.
 
 ### Phase 4 — Advanced trip planning
 
@@ -1158,7 +1158,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D03 | Spatial database | Measured 2026-12-07 (`docs/SPATIAL_EVALUATION.md`). Proposed: plain PostgreSQL (`lat`/`lon` + B-tree, one shared spherical module), PostGIS deferred until a trigger (corridor p95 > 300 ms on the NAS, > 100k places, or boundaries > ~100 MB of memory). See D-16 | DECIDED 2026-12-07 (D-16) | WG-02/03/06/07/23 |
 | R-D04 | Provider licensing and caching | Open/free first, source-specific provenance and storage policies | PROPOSED | WG-06/07/11/12/13 |
 | R-D05 | Reservations and actual visits | Locks by default for fixed bookings; confirmed visits explicit | PROPOSED | WG-04/10/14/17 |
-| R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
+| R-D06 | Attachment/media contract | Decided 2026-12-08 (D-35, the user's card): files in a mounted folder (`ATTACHMENTS_DIR`) by a server-made key, private to the member who added them, size- and type-bounded, typed by their bytes, checksum-checked on every download, deleted with their trip, workout or journal entry, not in the database backup (the folder is backed up on its own) | DECIDED 2026-12-08 (D-35) | WG-09/14/15/18/19/21/25/26 |
 | R-D07 | Offline storage and replay | Durable account-isolated IndexedDB, idempotency and conflicts | PROPOSED | WG-15/16/18 |
 | R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo (D-25, `utils/proposal.ts`) | DECIDED | WG-10/17/27 |
 | R-D09 | KItinerary | Decided 2026-12-08 as D-24: not adopted now; the TypeScript parser is measured on a corpus (16/16) and extended; KItinerary stays an optional sidecar adapter, to be measured on the same corpus before any adoption | DECIDED | WG-09 |
@@ -1178,7 +1178,7 @@ No implementation blockers have been verified at initial drafting; the static re
 | Blocker ID | Package | Description | Owner / required decision | Next action | Status |
 |---|---|---|---|---|---|
 | B-01 | WG-03 and later place/map work | Local checkout carried uncommitted Map 2.0 work on `feat/map-2-0` | User / Map 2.0 owner (R-D15) | Resolved 2026-12-07: merged as #166; local checkout on clean `main` | CLOSED |
-| B-02 | WG-09, WG-14, WG-15, WG-18, WG-19, WG-21, WG-25, WG-26 | No attachment/file storage exists; these depend on C-06 | User agrees C-06 (R-D06) | Agree C-06 at WG-00 sign-off; first implementation inside the first approved dependent package | OPEN |
+| B-02 | WG-09, WG-14, WG-15, WG-18, WG-19, WG-21, WG-25, WG-26 | No attachment/file storage exists; these depend on C-06 | User agrees C-06 (R-D06) | Storage built in WG-30 PR 2; the dependent packages use it in WG-30 PR 3 | IN PROGRESS |
 | B-03 | WG-00 regression item | Docker fresh install/upgrade, `SMOKE_TEST.md` and NAS/phone performance not runnable from the agent sandbox | User (NAS access) | Run `SMOKE_TEST.md` on the NAS image when convenient, or accept CI + pg-mem baseline | OPEN |
 
 ## 10. Execution log and handoff
@@ -1507,6 +1507,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - WG-30 state: (new) → IN_PROGRESS
 - PR 1 (`feat/wg-30-heritage`): `heritageCore.mjs` (P1435 reader: not deprecated, no end time; designation check in `placeProblem`; merges carry designations), `places/heritage.js` (`POST /api/places/heritage`, token scope places:write, OpenAPI), `heritageToCheck` and two stamps in `utils/achievements.ts`, "Check on Wikidata" in the Achievements sheet; tests: `api/heritage.test.js` (3), unit (2 more), OpenAPI route exercised
 - Next action: PR 2 (attachment storage)
+
+### 2026-12-08 — WG-30 — PR 2 built
+
+- PR 2 (`feat/wg-30-attachments`): `attachments/attachmentCore.mjs` (kinds trip/activity/journal, type read from the bytes: PDF, JPEG, PNG, WebP, HEIC, Wallet pass, e-mail, FIT, GPX, TCX, gzipped tracks; each kind takes its own types; 25 MB a file, 40 per item, 2 GB per member; safe names; key `aa/bb/<id>`) and `attachments/attachments.js` (`/api/attachments`: status, list, upload as the raw body, download with its checksum checked, label, delete; `.tmp` then rename, mode 600; sweep at start and every ten minutes for files whose item or owner is gone and stray files); table `attachments` (wiped with the rest, not in the JSON backup); `ATTACHMENTS_DIR` plus a volume in `docker-compose.yml`; not reachable with personal API tokens; R-D06 decided; tests `api/attachments.test.js` (8)
+- Choices made under the standing authorization: (1) files are private to the member who added them, fellow travellers and admins included (a boarding pass names its passenger; each traveller keeps their own); adding one to a trip needs write access to the trip; (2) "not in backups unless chosen": the database backups never carry files; the folder is backed up on its own (`docs/OPERATIONS.md`); (3) files are not reachable with personal API tokens (no approved scope)
+- Next action: PR 3 (use the storage in bookings, workouts, Travel mode, offline copies and the journal)
 
 ### Entry template (copy for each transition or material checkpoint)
 

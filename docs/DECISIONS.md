@@ -22,6 +22,12 @@ _Nothing open._
   inferred from names or pack text. Stamps: Heritage hunter and World Heritage, counted from "went" visits.
 - **Storage decision (2026-12-08, the owner, decision card):** files are stored in a folder on the server (a mounted
   volume), outside the database and outside backups unless chosen, as C-06 says.
+- **Storage, as built (PR 2):** `ATTACHMENTS_DIR` names the folder; files are stored by a key the server makes
+  (`aa/bb/att-<uuid>`), never by the member's file name; the type comes from the file's bytes, and each kind takes
+  its own (trip: PDF, images, Wallet pass, e-mail; workout: FIT, GPX, TCX, gzipped; journal: images); 25 MB a file,
+  40 per item, 2 GB per member; SHA-256 checked on every download; private to the member who added them (fellow
+  travellers and admins included); swept when their trip, workout, journal entry or owner is gone. Not in the JSON
+  backup or the database dump: the folder is backed up on its own. Not reachable with personal API tokens.
 
 ### D-34 Destination packs can be built in the app from open sources, by written rules the admin reviews
 - **Context:** WG-29 (added 2026-12-08 at the owner's request). Packs were built offline from a hand-written

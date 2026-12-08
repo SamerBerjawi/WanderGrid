@@ -9,6 +9,10 @@ Before the first deploy of a new version, walk through [SMOKE_TEST.md](SMOKE_TES
 
 - **PostgreSQL**, in the named volume `postgres_data`. This is the only thing that must survive. (`POSTGRES_DATA_DIR`
   in older copies of `.env.example` did nothing; the compose file uses a named volume.)
+- **Attached files** (tickets, booking PDFs, workout originals, journal photos), in the folder mounted at
+  `/app/attachments` (`ATTACHMENTS_HOST_DIR`, default `./attachments`). They are not in the database, its dumps or
+  the JSON backup, so back this folder up as well. The app runs as uid 1000, which needs write access
+  (`sudo chown -R 1000:1000 <folder>`). Without the volume, files are turned off and the app says so.
 - Nothing else is stored by the app container. Jobs (backup, refresh) are in memory and are lost on restart; a
   restart during a backup just means starting it again.
 
