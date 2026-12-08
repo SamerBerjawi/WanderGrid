@@ -4,6 +4,7 @@ import { DEFAULT_MAP_APPEARANCE } from '../../types/mapAppearance';
 import { fetchPublicMapShare, snapshotToReadOnlyModel, type PublicMapSharePayload } from '../../utils/sharedMap';
 import { formatDate } from '../../utils/formatters';
 import { Globe, Path } from '../../components/ui/hugeicons';
+import '../../components/new/new.css';
 
 /**
  * Unauthenticated read-only viewer for explicit opt-in public map snapshots (`/m/:token`).
@@ -50,7 +51,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
 
     if (loading) {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-rp-canvas p-6 text-rp-ink">
+            <main className="rp-root flex min-h-screen items-center justify-center bg-rp-canvas p-6 font-rp text-rp-ink">
                 <p className="text-sm text-rp-muted">Loading shared map snapshot…</p>
             </main>
         );
@@ -58,7 +59,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
 
     if (notFound || !payload || !model) {
         return (
-            <main className="flex min-h-screen items-center justify-center bg-rp-canvas p-6 text-rp-ink">
+            <main className="rp-root flex min-h-screen items-center justify-center bg-rp-canvas p-6 font-rp text-rp-ink">
                 <div className="max-w-md rounded-rp-card bg-rp-surface p-6 text-center rp-shadow-float">
                     <h1 className="text-lg font-semibold text-rp-ink">Shared map unavailable</h1>
                     <p className="mt-2 text-sm text-rp-muted">
@@ -72,7 +73,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
     const { snapshot } = payload;
 
     return (
-        <div className="relative h-screen w-screen overflow-hidden bg-rp-canvas text-rp-ink">
+        <div className="rp-root relative h-screen w-screen overflow-hidden bg-rp-canvas font-rp text-rp-ink">
             <RpMapCanvas
                 className="absolute inset-0"
                 model={model}
@@ -83,7 +84,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
                     citySize: snapshot.places.length > 0 ? 'small' : 'off',
                     airportSize: 'off',
                 }}
-                isDark={false}
+                isDark={document.documentElement.classList.contains('dark')}
                 visitedCountryCodes={snapshot.countries}
                 countryStatusMap={{}}
                 visitedPlaces={[]}
@@ -107,17 +108,16 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
                         </span>
                         <span className="inline-flex items-center gap-1 text-rp-ink">
                             <Path size={14} aria-hidden />
-                            {snapshot.totals.journeys.toLocaleString('en-US')} journeys · {snapshot.totals.distanceKm.toLocaleString('en-US')} km
+                            {snapshot.totals.journeys.toLocaleString('en-US')} {snapshot.totals.journeys === 1 ? 'journey' : 'journeys'} · {snapshot.totals.distanceKm.toLocaleString('en-US')} km
                         </span>
                     </div>
                 </div>
             </header>
 
-            <footer className="pointer-events-none absolute bottom-4 left-4 z-float">
+            <footer className="pointer-events-none absolute inset-x-4 bottom-12 z-float sm:right-auto">
                 <div className="rounded-full bg-rp-surface/95 px-4 py-2 text-2xs text-rp-muted rp-shadow-soft">
                     Shared on {formatDate(payload.createdAt, 'short-with-year')}
                     {payload.expiresAt ? ` · Expires ${formatDate(payload.expiresAt, 'short-with-year')}` : ''}
-                    {' · © OpenFreeMap · © OpenStreetMap contributors'}
                 </div>
             </footer>
         </div>

@@ -1,3 +1,4 @@
+import { splitAntimeridianLine } from './mapBounds';
 import type { MapAppearanceSettings } from '../types/mapAppearance';
 import type { MapAnnotation } from './mapAnnotations';
 import type { MapModel, MapPlace, MapRoute } from '../components/new/map/mapModel';
@@ -89,15 +90,18 @@ const roundCoord = (pt: [number, number], redactPrecise: boolean): [number, numb
         ? [Math.round(pt[0] * 10) / 10, Math.round(pt[1] * 10) / 10]
         : [Number(pt[0].toFixed(6)), Number(pt[1].toFixed(6))];
 
-const lineForRoute = (r: MapRoute, opts: MapExportOptions): [number, number][] => {
-    const firstTrack = !opts.redactPreciseLocations
+const geometryForRoute = (r: MapRoute, opts: MapExportOptions) => {
+    const track = !opts.redactPreciseLocations
         ? r.pathVariants?.find(v => v.track && v.track.length >= 2)?.track
         : undefined;
-    if (firstTrack && firstTrack.length >= 2) {
-        return firstTrack.map(pt => roundCoord(pt, false));
-    }
-    return [roundCoord(r.from, opts.redactPreciseLocations), roundCoord(r.to, opts.redactPreciseLocations)];
+    const points = (track ?? [r.from, r.to]).map(pt => roundCoord(pt, opts.redactPreciseLocations));
+    return { segments: splitAntimeridianLine(points), provenance: track ? 'recorded' : 'geodesic' };
 };
+
+const lineGeometry = (segments: [number, number][][]): GeoJSON.LineString | GeoJSON.MultiLineString =>
+    segments.length === 1
+        ? { type: 'LineString', coordinates: segments[0] }
+        : { type: 'MultiLineString', coordinates: segments };
 
 export interface ExportPreviewSummary {
     routesCount: number;
@@ -150,16 +154,16 @@ export const exportMapToGeoJSON = (
 
     if (opts.includeRoutes) {
         for (const r of model.routes) {
-            const coords = lineForRoute(r, opts);
-            const hasTrack = !opts.redactPreciseLocations && Boolean(r.pathVariants?.some(v => v.track && v.track.length >= 2));
+            const { segments, provenance } = geometryForRoute(r, opts);
+            if (!segments.length) continue;
             const dates = opts.redactDates ? [] : [...new Set(r.legs.map(l => l.date?.slice(0, 10)).filter(Boolean))].sort();
             const props: Record<string, unknown> = {
-                featureType: hasTrack ? 'track' : 'route',
+                featureType: provenance === 'recorded' ? 'track' : 'route',
                 mode: r.mode,
                 status: r.status,
                 count: r.count,
                 distanceKm: Math.round(r.totalDistanceKm ?? r.distanceKm ?? 0),
-                provenance: hasTrack ? 'recorded' : (r.geometryProvenance ?? 'geodesic'),
+                provenance,
                 origin: opts.redactPreciseLocations ? 'Redacted' : r.origin,
                 destination: opts.redactPreciseLocations ? 'Redacted' : r.destination,
             };
@@ -176,7 +180,7 @@ export const exportMapToGeoJSON = (
             features.push({
                 type: 'Feature',
                 properties: props,
-                geometry: { type: 'LineString', coordinates: coords },
+                geometry: lineGeometry(segments),
             });
         }
     }
@@ -204,7 +208,7 @@ export const exportMapToGeoJSON = (
             const pts = a.coordinates.map(pt => roundCoord(pt, opts.redactPreciseLocations));
             const geometry: GeoJSON.Geometry | null =
                 a.kind === 'point' && pts.length >= 1 ? { type: 'Point', coordinates: pts[0] }
-                : a.kind === 'line' && pts.length >= 2 ? { type: 'LineString', coordinates: pts }
+                : a.kind === 'line' && pts.length >= 2 ? lineGeometry(splitAntimeridianLine(pts))
                 : a.kind === 'polygon' && pts.length >= 3 ? { type: 'Polygon', coordinates: [[...pts, pts[0]]] }
                 : null;
             if (!geometry) continue;
@@ -237,19 +241,24 @@ export const exportMapToKML = (
     const folders: string[] = [];
 
     if (opts.includeRoutes && model.routes.length > 0) {
-        const placemarks = model.routes.map(r => {
-            const coords = lineForRoute(r, opts).map(([lng, lat]) => `${lng},${lat},0`).join(' ');
+        const placemarks = model.routes.flatMap(r => {
+            const { segments, provenance } = geometryForRoute(r, opts);
+            if (!segments.length) return [];
+            const lines = segments.map(segment => {
+                const coords = segment.map(([lng, lat]) => `${lng},${lat},0`).join(' ');
+                return `<LineString><tessellate>1</tessellate><coordinates>${coords}</coordinates></LineString>`;
+            });
             const name = opts.redactPreciseLocations ? `${r.mode} route` : `${r.origin} to ${r.destination}`;
             const desc = [
                 `Mode: ${r.mode}`,
                 `Distance: ${Math.round(r.totalDistanceKm ?? r.distanceKm ?? 0)} km`,
-                `Provenance: ${r.geometryProvenance ?? 'geodesic'}`,
+                `Provenance: ${provenance}`,
                 ...(!opts.redactDates ? r.legs.map(l => l.date?.slice(0, 10)).filter(Boolean).slice(0, 1).map(d => `Date: ${d}`) : []),
             ].join(' · ');
             return `      <Placemark>
         <name>${escapeXml(name)}</name>
         <description>${escapeXml(desc)}</description>
-        <LineString><tessellate>1</tessellate><coordinates>${coords}</coordinates></LineString>
+        ${lines.length === 1 ? lines[0] : `<MultiGeometry>${lines.join('')}</MultiGeometry>`}
       </Placemark>`;
         }).join('\n');
         folders.push(`    <Folder><name>Routes &amp; Tracks</name>\n${placemarks}\n    </Folder>`);
@@ -320,19 +329,18 @@ export const exportMapToGPX = (
 
     if (opts.includeRoutes) {
         for (const r of model.routes) {
-            const pts = lineForRoute(r, opts);
+            const { segments } = geometryForRoute(r, opts);
+            if (!segments.length) continue;
             const name = opts.redactPreciseLocations ? `${r.mode} route` : `${r.origin} -> ${r.destination}`;
             const firstDate = !opts.redactDates ? r.legs.map(l => l.date?.slice(0, 10)).find(Boolean) : undefined;
-            const trkpts = pts.map(([lng, lat]) => {
-                const timeTag = firstDate ? `<time>${escapeXml(firstDate)}T00:00:00Z</time>` : '';
-                return `      <trkpt lat="${lat}" lon="${lng}">${timeTag}</trkpt>`;
+            const trksegs = segments.map(segment => {
+                const points = segment.map(([lng, lat]) => `      <trkpt lat="${lat}" lon="${lng}" />`).join('\n');
+                return `    <trkseg>\n${points}\n    </trkseg>`;
             }).join('\n');
             trks.push(`  <trk>
-    <name>${escapeXml(name)}</name>
+    <name>${escapeXml(name)}</name>${firstDate ? `\n    <desc>Departure date: ${escapeXml(firstDate)}</desc>` : ''}
     <type>${escapeXml(r.mode)}</type>
-    <trkseg>
-${trkpts}
-    </trkseg>
+${trksegs}
   </trk>`);
         }
     }

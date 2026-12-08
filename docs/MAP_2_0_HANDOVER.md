@@ -21,12 +21,12 @@
 
 - **New Table (`map_shares`):** Automatically created on server startup by `initDb()` (`backend_files/dbSchema.js`) and defined in `backend_files/schema.sql`. Stores opt-in public map snapshots keyed by 192-bit base64url tokens (`token`, `owner_id`, `title`, `snapshot JSONB`, `expires_at`, `created_at`). Zero existing trip/user/flight tables were altered.
 - **Privacy & Access Boundaries:**
-  - `GET /api/public/map/:token` reads **only** from `map_shares` (checking `expires_at > NOW()`), emits `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`, and never queries `trips`, `flights`, or `users`.
+  - `GET /api/public/map/:token` reads **only** from `map_shares` (comparing expiry with the current UTC time), emits `X-Robots-Tag: noindex, nofollow` and `Cache-Control: no-store`, and never queries `trips`, `flights`, or `users`.
   - Creation enforces strict field whitelisting, `512 KB` snapshot limit, default coordinate rounding (`~11 km`), and a 50 active shares limit per user (`HTTP 429`).
-  - Only the owning user (or an Admin) can revoke (`DELETE /api/map/shares/:token`) or list (`GET /api/map/shares`) links.
+  - The list endpoint returns the signed-in user’s own links. The owner or an admin can revoke a link.
   - Per-user browser caches (`coordCache`, recent searches, annotations, presets, camera bookmarks) are keyed by active user ID and exposed with one-click cleanup in `MapSettingsSheet`.
-- **Rollback Safety:** Dropping Map 2.0 changes requires only reverting branch `feat/map-2-0`; existing trip/user/leave/activity records remain untouched (`map_shares` is additive only).
-- **Optional Local PMTiles Library:** Place curated `.pmtiles` archives inside `LOCAL_MAP_LIBRARY_DIR` (defaults to `<backend>/data/map-library`; see [`docs/LOCAL_MAP_LIBRARY.md`](./LOCAL_MAP_LIBRARY.md)). No container restart required for inventory refresh; admins manage files via `GET /api/map/library` and `DELETE /api/map/library/:filename` (with strict path-traversal rejection).
+- **Rollback safety:** The share table is additive. A code rollback leaves existing travel records and snapshot rows in place.
+- **Optional Local PMTiles Library:** Place curated `.pmtiles` archives inside `LOCAL_MAP_LIBRARY_DIR` (defaults to `<backend>/data/map-library`; see [`docs/LOCAL_MAP_LIBRARY.md`](./LOCAL_MAP_LIBRARY.md)). No container restart required for inventory refresh; signed-in users list packs via `GET /api/map/library`, and admins remove them via `DELETE /api/map/library/:filename` (with strict path-traversal rejection).
 
 ---
 
@@ -66,3 +66,19 @@ cd tests/e2e && npx playwright test
 2. Open `/map`: confirm modes (`All`, `Flights`, `Land & Sea`, `Scratch`, `Analytics`), Flat/Globe toggle, Measure (`Distance` / `Area` + Save note), Timeline (`T`), and Replay 2.0 (`Chronological`, `Trip by trip`, `First discovery`, `Year in review`) match dashboard/trip counts.
 3. Open **Discover** (`Sparkle`): confirm Trip Studio pack status, geodesic nearby filter, contextual recommendation card, and Save-to-Draft / Add-to-Trip preview.
 4. Open **Export & Share**: test PNG snapshot on Streets/Dark, download GeoJSON/KML/GPX, optionally create a 7-day redacted public share link, verify `/m/<token>` loads incognito with `noindex`, then click **Revoke** and confirm `/m/<token>` returns unavailable (`404`).
+
+
+## 5. December 8 follow-up review
+
+The original Map 2.0 [PR #166](https://github.com/SamerBerjawi/WanderGrid/pull/166) merged at `af6dd02`. This review used current `main` at `d4cfa09`, including the Flights 2.1 merge, and compared the current map with the repository’s Map screenshot.
+
+| Area | Finding and fix |
+|---|---|
+| MAP-02, MAP-03 | Route resolution now gives an explicit flight ID priority over a corridor match. Mode filters are strict and ambiguous legacy links return an unavailable result. On phones, the route sheet exposes the filter restore action inside the drawer. Opening a hidden link can close the historical timeline or replay to show the linked route. |
+| INT-01 | A historical cutoff excludes later stops, overnight legs that have yet to arrive, cancelled legs, and unconfirmed past plans. Layover classification retains adjacent journey context beyond the cutoff so an intermediate airport stays a layover. |
+| STORY-03 | Route exports split at the antimeridian and label endpoint-only geometry as estimated. GPX retains a known departure date as a description and leaves point timestamps unspecified. GeoJSON size estimation runs only while the data export tab is open. |
+| STORY-04 | The server strips place and route labels from redacted snapshots during creation and retrieval, including previously stored redacted snapshots. Share expiry comparisons use an explicit UTC timestamp parameter and share creation serializes each owner’s count and insert. The standalone public page applies the WanderGrid design tokens. |
+
+Remaining verification covers live tile/satellite providers, provider attribution in generated PNGs, real PostgreSQL concurrency, and NAS-hosted PMTiles. Polygon annotation exports still need separate antimeridian clipping. Video replay export remains deferred. Existing links with precision redaction disabled keep their explicitly selected labels.
+
+Verification on the review branch used Node 24.18.0 on macOS ARM64. `npx tsc --noEmit`, `npm run lint:tokens`, and the production build in the Playwright harness passed. `npm test` passed 1,116 frontend tests. The backend `npm test` passed 531 tests and skipped one case that requires real PostgreSQL isolation. The Playwright Map, Discover, and Trip Map specs passed ten desktop/mobile cases and captured synthetic screenshots. The Map spec covers restoring filters from a linked flight and creating, opening, and revoking a public snapshot. The model benchmark ran all sizes. At 50,000 distinct legs, build took 1.55 seconds and replay preparation took 138 ms in this local run.

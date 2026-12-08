@@ -126,6 +126,7 @@ const SheetActionsBar: React.FC<{
 
 export interface MapDetailSheetProps {
     selection: MapSelection | null;
+    routeNotice?: React.ReactNode;
     onClose: () => void;
     onSelect: (s: MapSelection) => void;
     onTripClick?: (tripId: string) => void;
@@ -150,7 +151,7 @@ export interface MapDetailSheetProps {
 }
 
 export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
-    selection, onClose, onSelect, onTripClick, onOpenAtlas, onOpenActivities, trips, allTrips, users = [], visitedPlaces = [], model,
+    selection, routeNotice, onClose, onSelect, onTripClick, onOpenAtlas, onOpenActivities, trips, allTrips, users = [], visitedPlaces = [], model,
     countryStatusMap, visitedCountryCodes, onUpdateCountryStatus, topOffset, brandfetchApiKey, carriers,
     canGoBack, onBack, onFocusBounds, onFocusPoint, onCopyLink,
 }) => {
@@ -206,6 +207,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
                 subtitle={<span className="inline-flex items-center gap-1.5"><Icon size={14} /> <SwapText text={MODE_LABEL[r.mode]} /> · <NumberFlow value={repKm} /> km · {intel.provenanceLabel}</span>}
             >
                 <div className="flex flex-col gap-5">
+                    {routeNotice}
                     <SheetActionsBar
                         canGoBack={canGoBack}
                         onBack={onBack}

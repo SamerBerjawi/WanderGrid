@@ -645,6 +645,9 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
     useEffect(() => {
         const onPopState = () => {
             handledSearchRef.current = null;
+            setSelectedRef(null);
+            setTripFocusIds(null);
+            setFallbackNotice(null);
             setLinkSearch(window.location.search);
         };
         window.addEventListener('popstate', onPopState);
@@ -698,6 +701,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
         }
         if (!target.route && !target.rawRoute && !target.routeId && !target.tripId && !target.flightId && !target.airport && !target.focus) {
             handledSearchRef.current = linkSearch;
+            if (target.mode) changeMode(target.mode === 'flight' ? 'flights' : 'land_sea');
             return;
         }
         if (target.focus) {
@@ -717,7 +721,9 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
 
         if (resolution.status === 'hidden_by_filters') {
             // Temporarily relax filters so an upcoming or off-year linked item can be shown with a restore banner.
-            setRelaxedFiltersBanner(snapshotFilters());
+            if (timelineConfig.enabled) setTimelineConfig(c => ({ ...c, enabled: false }));
+            if (replayOpen) setReplayOpen(false);
+            setRelaxedFiltersBanner(previous => previous ?? snapshotFilters());
             data.handleClearFilters();
             return;
         }
@@ -741,7 +747,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
 
         setFallbackNotice("That link wasn't found on your map.");
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [linkSearch, data.loading, data.trips, model.routes, unfilteredAllModel, mode]);
+    }, [linkSearch, data.loading, data.trips, model.routes, unfilteredAllModel, mode, timelineConfig.enabled, replayOpen]);
 
     const restoreRelaxedFilters = () => {
         if (!relaxedFiltersBanner) return;
@@ -771,6 +777,28 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
         const id = window.setTimeout(() => setFallbackNotice(null), 6000);
         return () => window.clearTimeout(id);
     }, [fallbackNotice]);
+
+    const noticeInsideSheet = mobile && selection?.kind === 'route';
+    const relaxedFilterNotice = relaxedFiltersBanner ? (
+        <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-rp-card bg-rp-surface px-4 py-1.5 text-xs font-medium text-rp-ink rp-shadow-raised" role="status">
+            <span>Filters adjusted to show linked item</span>
+            <button
+                type="button"
+                onClick={restoreRelaxedFilters}
+                className="min-h-11 rounded-full bg-rp-ink px-4 text-xs font-medium text-rp-on-ink"
+            >
+                Restore
+            </button>
+            <button
+                type="button"
+                aria-label="Dismiss filter notice"
+                onClick={() => setRelaxedFiltersBanner(null)}
+                className="inline-flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-inset"
+            >
+                <X size={14} aria-hidden />
+            </button>
+        </div>
+    ) : null;
 
     const sheetOpen = tool === 'layers' || tool === 'filter' || selection !== null || (mode === 'analytics' && analyticsOpen) || recapOpen || exportOpen || discoveryOpen;
     const padding = useMemo(() => mobile
@@ -1439,27 +1467,9 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                 </div>
             ) : null}
 
-            {/* Deep-link filter relaxation banner */}
-            {relaxedFiltersBanner ? (
-                <div className="pointer-events-none absolute inset-x-0 z-toast flex justify-center px-3" style={{ top: HEADER + 56 }} role="status">
-                    <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-rp-surface px-4 py-1.5 text-xs font-medium text-rp-ink rp-shadow-raised">
-                        <span>Filters adjusted to show linked item</span>
-                        <button
-                            type="button"
-                            onClick={restoreRelaxedFilters}
-                            className="min-h-11 rounded-full bg-rp-ink px-4 text-xs font-medium text-rp-on-ink"
-                        >
-                            Restore
-                        </button>
-                        <button
-                            type="button"
-                            aria-label="Dismiss filter notice"
-                            onClick={() => setRelaxedFiltersBanner(null)}
-                            className="inline-flex size-11 items-center justify-center rounded-full text-rp-muted hover:bg-rp-inset"
-                        >
-                            <X size={14} aria-hidden />
-                        </button>
-                    </div>
+            {relaxedFilterNotice && !noticeInsideSheet ? (
+                <div className="pointer-events-none absolute inset-x-0 z-toast flex justify-center px-3" style={{ top: HEADER + 56 }}>
+                    {relaxedFilterNotice}
                 </div>
             ) : null}
 
@@ -1633,6 +1643,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
             />
             <MapDetailSheet
                 selection={selection}
+                routeNotice={noticeInsideSheet ? relaxedFilterNotice : null}
                 onClose={() => select(null)}
                 onSelect={select}
                 onTripClick={onTripClick}
