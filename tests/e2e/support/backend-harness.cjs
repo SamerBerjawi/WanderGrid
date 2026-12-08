@@ -83,6 +83,14 @@ process.env.PORT = API_PORT;
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://e2e@memory/e2e';
 process.env.NODE_ENV = process.env.NODE_ENV || 'production';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'e2e_test_secret_not_for_production';
+// The pack builder (WG-29) reads the made-up Fakeland (backend test fixture) instead of Wikivoyage, Wikidata,
+// Commons, Overpass and Open-Meteo, with no pacing waits, so a build finishes in a moment.
+{
+  const packDrafts = require(path.resolve(__dirname, '../../../backend_files/tripStudio/packDrafts.js'));
+  const { packWorldFetch } = require(path.resolve(__dirname, '../../../backend_files/test/fixtures/packWorld.js'));
+  packDrafts.state.fetch = packWorldFetch().fetchImpl;
+  packDrafts.state.sleep = async () => {};
+}
 require(path.resolve(__dirname, '../../../backend_files/server.js')).start();
 
 // ---- control server ----------------------------------------------------------

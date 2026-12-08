@@ -2,7 +2,7 @@
 // from the bundled pack in the browser (services/tripStudioLocal.ts) with the same shapes, so the page is the same.
 import type {
     StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse, StudioBrief,
-    StudioLiveResult, StudioProvider, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg,
+    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg,
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
@@ -103,6 +103,37 @@ export const studio = {
     async removePack(id: string): Promise<void> {
         if (!useServer()) { await (await local()).localRemove(id); return; }
         await api(`/studio/packs/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+
+    // --- Pack builder (WG-29, D-34; admins, server only): drafts built from open sources, reviewed, then published.
+    packDrafts: {
+        async list(): Promise<PackDraftSummary[]> {
+            return (await api<{ drafts: PackDraftSummary[] }>('/studio/pack-drafts')).drafts;
+        },
+        build(req: { countries: { code: string; timezone: string }[]; voyageTitle?: string | null; title?: string | null }): Promise<PackDraftSummary> {
+            return api('/studio/pack-drafts', { method: 'POST', body: JSON.stringify(req) });
+        },
+        get(id: string): Promise<PackDraftDetail> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}`);
+        },
+        save(id: string, change: { edits?: DraftEdits; title?: string }): Promise<PackDraftDetail> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
+        },
+        addPlace(id: string, qid: string, dest: string): Promise<PackDraftDetail> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}/places`, { method: 'POST', body: JSON.stringify({ qid, dest }) });
+        },
+        rebuild(id: string): Promise<PackDraftSummary> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}/rebuild`, { method: 'POST' });
+        },
+        async cancel(id: string): Promise<void> {
+            await api(`/studio/pack-drafts/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+        },
+        publish(id: string): Promise<PackPublishResult> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}/publish`, { method: 'POST' });
+        },
+        async remove(id: string): Promise<void> {
+            await api(`/studio/pack-drafts/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        },
     },
 
     async destinations(brief?: StudioBrief, pack?: string): Promise<StudioDestinationsResponse> {
