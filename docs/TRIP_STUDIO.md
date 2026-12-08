@@ -439,3 +439,11 @@ Drafts live in `studio_pack_drafts` (admin-only, in backups). An edited value is
 `basis: "editorial"` and credits "Edits by this WanderGrid's admin" instead of a rule. A season the admin adds must name
 its source and link. A failed rebuild keeps the last good draft.
 
+**Screens (PR 4, UI decision 378).** Admins open Trip Studio's Destination packs sheet (or Settings > Integrations >
+Destination packs) and choose **Build a pack**: pick one or more countries (the time zone starts at the country's only
+or main zone) and, for a region, its Wikivoyage article. The review lists each destination with its places, the rule
+behind every value in words, what the rules left out and why, a map of the saved draft, the pack check, and the edits
+above (switch off, rename, rewrite, nights, minutes, priority, hidden-gem reason, add a place by Wikidata id, add a
+sourced season). Save, then Publish; Rebuild reads the sources again and keeps the edits. Helpers:
+`utils/packDraftView.ts` (review model, edits that keep only real changes, rule words) and `utils/countryZones.ts`.
+

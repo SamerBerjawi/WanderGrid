@@ -3,6 +3,8 @@
 import type {
     Climate, Destination, DestinationCard, PackManifest, PackSource, PackStatus, Place, PlaceCard, Season, SeasonStatus, Fit,
 } from '../backend_files/tripStudio/packCore.mjs';
+import type { DraftEdits } from '../backend_files/tripStudio/packDraftCore.mjs';
+export type { DraftEdits, SeasonEdit, PlaceEdit, DestinationEdit } from '../backend_files/tripStudio/packDraftCore.mjs';
 
 export type {
     CategoryId, Climate, ClimateMonth, Destination, DestinationCard, PackImage, PackManifest, PackSource, PackStatus, Place, PlaceCard,
@@ -14,7 +16,7 @@ export interface StudioPackRow {
     bundled: boolean;
     bundledVersion: string | null;
     status: PackStatus;
-    installed: { version: string; checksum: string; bytes: number; origin: 'bundled' | 'upload'; installedAt: string; installedBy: string | null } | null;
+    installed: { version: string; checksum: string; bytes: number; origin: 'bundled' | 'upload' | 'builder'; installedAt: string; installedBy: string | null } | null;
     error: string | null;
     warnings: string[];
     manifest: PackManifest | null;
@@ -133,3 +135,31 @@ export interface StudioAdvice {
 export interface StudioForecastDay { date: string; tmax: number | null; tmin: number | null; precipMm: number | null; precipChance: number | null; code: number | null; label: string | null }
 export interface StudioTransitJourney { minutes: number; transfers: number; modes: string[]; lines: string[]; departure: string | null; arrival: string | null }
 export interface StudioTransitLeg { id: string; status: 'ok' | 'none' | 'limit' | 'error' | 'invalid'; journey?: StudioTransitJourney | null }
+
+// --- Pack builder (WG-29, D-34): drafts an admin builds in the app from open sources and reviews before publishing.
+export type PackDraftStatus = 'building' | 'ready' | 'failed' | 'cancelled';
+export interface PackDraftScope { voyageTitle: string | null; title: string | null; countries: { code: string; timezone: string }[]; localLang?: string | null }
+export interface PackDraftChanges { destinationsAdded: string[]; destinationsRemoved: string[]; placesAdded: string[]; placesRemoved: string[]; hoursChanged: string[] }
+export interface PackDraftSummary {
+    id: string; packId: string; title: string | null; scope: PackDraftScope; status: PackDraftStatus;
+    progress: { step: string; done: number; total: number } | null; error: string | null; warnings: string[]; climateMissing: string[];
+    createdAt: string; updatedAt: string; builtAt: string | null; published: { version: string; at: string; by?: string | null; counts?: Record<string, number> } | null;
+    changes: PackDraftChanges | null; counts?: { destinations: number; places: number } | null;
+}
+/** What the rules picked (before edits): ids, Wikidata ids, and the rule behind each value. */
+export interface PackDraftDestination {
+    id: string; qid: string; name: string; summary: string; summaryBy?: string; kind: string; countryCode: string; timezone: string;
+    nights: [number, number, number]; tags: string[]; dayTripFrom: string[]; rules?: Record<string, string>;
+}
+export interface PackDraftPlace {
+    id: string; qid: string; dest: string; name: string; summary: string; summaryBy?: string; cats: string[];
+    dur: [number, number, number]; setting: string | null; priority: string; gemReason?: string; score?: number; rules?: Record<string, string>;
+}
+export interface PackDraftReportLine { rule: string; qid?: string; title?: string; dest?: string; kept: boolean; places?: number; kind?: string; score?: number; priority?: string }
+export interface PackDraftDetail extends PackDraftSummary {
+    edits: DraftEdits;
+    gathered: { curated: { destinations: PackDraftDestination[]; activities: PackDraftPlace[] }; report: PackDraftReportLine[] } | null;
+    pack: { destinations: Destination[]; places: Place[]; seasons: Season[]; climate: string[] } | null;
+    check: { ok: boolean; errors: string[]; warnings: string[]; counts: Record<string, number> | null; droppedImages: string[] } | null;
+}
+export interface PackPublishResult { success: true; packId: string; version: string; counts: Record<string, number>; warnings: string[] }

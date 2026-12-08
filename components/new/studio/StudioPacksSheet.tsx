@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import type { StudioPackRow } from '../../../types/tripStudio';
 import { studio } from '../../../services/tripStudio';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
 import { RpSheet } from '../ui';
-import { ArrowsClockwise, DownloadSimple, FileText, Trash, UploadSimple, WarningCircle } from '../../ui/hugeicons';
+import { ArrowsClockwise, DownloadSimple, FileText, Stack, Trash, UploadSimple, WarningCircle } from '../../ui/hugeicons';
 import { packCredits } from '../../../backend_files/tripStudio/packCore.mjs';
 import { cn } from '../../../utils/cn';
+
+const PackBuilderSheet = lazy(() => import('./PackBuilderSheet'));
 
 /**
  * Trip Studio destination packs (docs/TRIP_STUDIO.md): what is installed, and for admins install, update, upload and
@@ -44,6 +46,7 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
     const [error, setError] = useState('');
     const [busy, setBusy] = useState<string | null>(null);
     const [progress, setProgress] = useState(0);
+    const [builderOpen, setBuilderOpen] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
 
     const load = useCallback(async () => {
@@ -77,6 +80,15 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
         void run('upload', () => studio.uploadPack(file, setProgress), `${file.name} installed`);
     };
 
+    // The builder replaces this sheet while it is open, and comes back to it (reloaded) when closed.
+    if (builderOpen) {
+        return (
+            <Suspense fallback={null}>
+                <PackBuilderSheet open={open} onClose={() => { setBuilderOpen(false); void load(); }} onChanged={onChanged} />
+            </Suspense>
+        );
+    }
+
     return (
         <RpSheet open={open} onClose={onClose} title="Destination packs" subtitle="Places, seasons and climate for Trip Studio, stored on this server" width={440}>
             <div className="flex flex-col gap-3">
@@ -97,7 +109,7 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
                         </div>
                         {p.manifest?.description ? <p className="text-sm text-rp-ink">{p.manifest.description}</p> : null}
                         <p className="rp-tabular text-xs text-rp-muted">
-                            {p.installed ? `Version ${p.installed.version}, installed ${formatDate(p.installed.installedAt)}` : p.bundledVersion ? `Version ${p.bundledVersion} ships with this app` : 'Uploaded pack'}
+                            {p.installed ? `Version ${p.installed.version}, ${p.installed.origin === 'builder' ? 'built in the app' : 'installed'} ${formatDate(p.installed.installedAt)}` : p.bundledVersion ? `Version ${p.bundledVersion} ships with this app` : 'Uploaded pack'}
                             {p.status === 'stale' && p.bundledVersion ? ` · ${p.bundledVersion} ships with this app` : ''}
                             {p.manifest?.coverage === 'partial' ? ' · partial coverage' : ''}
                         </p>
@@ -145,7 +157,10 @@ export const StudioPacksSheet: React.FC<{ open: boolean; onClose: () => void; is
                         <button type="button" disabled={busy !== null} className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => fileRef.current?.click()}>
                             <UploadSimple size={16} aria-hidden /> {busy === 'upload' ? `Installing ${Math.round(progress)}%` : 'Upload a pack file'}
                         </button>
-                        <p className="text-xs text-rp-muted">Pack files are built with tools/trip-studio. Removing a pack keeps everyone's drafts and trips.</p>
+                        <button type="button" disabled={busy !== null} className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => setBuilderOpen(true)}>
+                            <Stack size={16} aria-hidden /> Build a pack
+                        </button>
+                        <p className="text-xs text-rp-muted">Build a pack for any country or region from open sources and review it before publishing, or upload a pack file made with tools/trip-studio. Removing a pack keeps everyone's drafts and trips.</p>
                     </div>
                 ) : null}
                 {!isAdmin ? <p className="text-xs text-rp-muted">Only admins install or remove packs.</p> : null}
