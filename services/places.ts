@@ -3,6 +3,7 @@
 import type { Comparison, PlaceLike, PlaceRecord, SavedPlaceRecord } from '../backend_files/places/placeCore.mjs';
 import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
 import type { CollectionRecord } from '../backend_files/places/collectionCore.mjs';
+import type { LinkRead, CaptureError } from '../backend_files/places/captureCore.mjs';
 import { dataService } from './dataService';
 
 export type { Comparison, PlaceLike, PlaceRecord, SavedPlaceRecord, VisitRecord, CollectionRecord };
@@ -141,6 +142,16 @@ export const places = {
     async collectionPlaces(id: string): Promise<PlaceRecord[]> {
         if (!useServer()) return (await local()).localCollectionPlaces(id);
         return api(`/collections/${encodeURIComponent(id)}/places`);
+    },
+
+    /* Place capture (WG-05). */
+    /**
+     * Expands a short map link (maps.app.goo.gl, goo.gl/maps, maps.apple) on the server and reads the URL it leads to.
+     * Only the server can open other sites; in dev local mode this fails with a message saying so.
+     */
+    async resolveLink(url: string): Promise<{ url: string; link: LinkRead | CaptureError }> {
+        if (!useServer()) throw new PlacesApiError('Short links can only be opened with the server running. Open the link and copy the full address instead.', 501);
+        return api('/places/resolve-link', json('POST', { url }));
     },
 };
 

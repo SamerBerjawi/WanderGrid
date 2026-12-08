@@ -38,10 +38,13 @@ const clean = (s, max) => {
 
 const COORD_CHARS = /^[\s\d.+\-−°º˚'′’‘"″”“NSEWnsew,;/]+$/;
 // One component: optional leading letter, degrees, optional minutes (needs ') and seconds (needs "), optional letter.
-const COMPONENT = /\s*([NSEWnsew])?\s*([+\-−]?\d{1,3}(?:\.\d+)?)\s*[°º˚]?\s*(?:(\d{1,2}(?:\.\d+)?)\s*['′’‘]\s*)?(?:(\d{1,2}(?:\.\d+)?)\s*(?:["″”“]|''|′′)\s*)?([NSEWnsew])?\s*/y;
+// A letter between two numbers ("4.35E 50.84N" or "N50.84 E4.35") can end the first or start the second: the greedy
+// reading is tried first, then the other.
+const COMPONENT_GREEDY = /\s*([NSEWnsew])?\s*([+\-−]?\d{1,3}(?:\.\d+)?)\s*[°º˚]?\s*(?:(\d{1,2}(?:\.\d+)?)\s*['′’‘]\s*)?(?:(\d{1,2}(?:\.\d+)?)\s*(?:["″”“]|''|′′)\s*)?([NSEWnsew])?\s*/y;
+const COMPONENT_LAZY = /\s*([NSEWnsew])?\s*([+\-−]?\d{1,3}(?:\.\d+)?)\s*[°º˚]?\s*(?:(\d{1,2}(?:\.\d+)?)\s*['′’‘]\s*)?(?:(\d{1,2}(?:\.\d+)?)\s*(?:["″”“]|''|′′)\s*)?(?:([NSEWnsew])(?!\s*[+\-−]?\d))?\s*/y;
 const SEPARATOR = /\s*[,;/]?\s*/y;
 
-const readComponent = (text, at) => {
+const readComponent = (text, at, COMPONENT) => {
     COMPONENT.lastIndex = at;
     const m = COMPONENT.exec(text);
     if (!m || !m[2]) return null;
@@ -71,12 +74,19 @@ const readComponent = (text, at) => {
 export const parseCoordinates = (input) => {
     const text = String(input ?? '').trim();
     if (!text || text.length > 120 || !COORD_CHARS.test(text) || !/\d/.test(text)) return null;
-    const a = readComponent(text, 0);
+    const first = readPair(text, COMPONENT_GREEDY);
+    if (!first || !first.error) return first;
+    const second = readPair(text, COMPONENT_LAZY);
+    return second && !second.error ? second : first;
+};
+
+const readPair = (text, COMPONENT) => {
+    const a = readComponent(text, 0, COMPONENT);
     if (!a) return null;
     if (a.error) return { error: a.error };
     SEPARATOR.lastIndex = a.end;
     SEPARATOR.exec(text);
-    const b = readComponent(text, SEPARATOR.lastIndex);
+    const b = readComponent(text, SEPARATOR.lastIndex, COMPONENT);
     if (!b) return { error: 'give two numbers: latitude and longitude' };
     if (b.error) return { error: b.error };
     if (b.end !== text.length) return { error: 'give only latitude and longitude' };
@@ -363,7 +373,9 @@ const geoUri = (raw) => {
     const pos = qPos && !qPos.error ? qPos : base;
     if (pos?.error) return pos;
     const out = { source: 'geo' };
-    if (pos && !(pos.lat === 0 && pos.lon === 0 && (qPos || label))) Object.assign(out, pos, { precision: 'pin' });
+    // geo:0,0?q=Name is a search for Name, not a place at 0,0.
+    const searchOnly = pos === base && base && base.lat === 0 && base.lon === 0 && q.trim();
+    if (pos && !searchOnly) Object.assign(out, pos, { precision: 'pin' });
     const name = nameFrom(label ? label[2] : (qPos ? '' : q));
     if (name) out.name = name;
     if (out.lat === undefined && !out.name) return { error: 'this geo: link has no position in it' };
