@@ -7,6 +7,7 @@
 // `same`, `maybe` and `different`. Only `same` may be linked inside a user action without a review; `maybe` is shown
 // for the person to decide. See docs/WANDERGRID_MASTER_ROADMAP.md, WG-03.
 import { haversineM, isValidLatLon } from '../geo/geoCore.mjs';
+import { captureProblem } from './captureCore.mjs';
 
 export const PLACE_ID = /^place-[0-9a-z][0-9a-z-]{5,80}$/;
 export const SAVED_PLACE_ID = /^saved-[0-9a-z][0-9a-z-]{5,80}$/;
@@ -184,6 +185,8 @@ export const placeProblem = (r) => {
         }
     }
     if (r.mergedInto !== undefined && r.mergedInto !== null && (typeof r.mergedInto !== 'string' || !PLACE_ID.test(r.mergedInto) || r.mergedInto === r.id)) return 'mergedInto must be another place id';
+    // How the place first came in (WG-05): a pasted link, coordinates, a Plus Code, a searched name or a file.
+    if (r.capture !== undefined && r.capture !== null) { const p = captureProblem(r.capture); if (p) return p; }
     if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
     return null;
 };
