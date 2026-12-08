@@ -89,6 +89,16 @@ export default {
           navy: 'rgb(var(--rp-navy) / <alpha-value>)',
           plum: 'rgb(var(--rp-plum) / <alpha-value>)',
         },
+        at: {
+          forest: 'rgb(var(--at-forest) / <alpha-value>)',
+          emerald: 'rgb(var(--at-emerald) / <alpha-value>)',
+          gold: 'rgb(var(--at-gold) / <alpha-value>)',
+          'gold-soft': 'rgb(var(--at-gold-soft) / <alpha-value>)',
+          'passport-bg': 'rgb(var(--at-passport-bg) / <alpha-value>)',
+          'passport-ink': 'rgb(var(--at-passport-ink) / <alpha-value>)',
+          upcoming: 'rgb(var(--at-upcoming) / <alpha-value>)',
+          transit: 'rgb(var(--at-transit) / <alpha-value>)',
+        },
         // Flights 2.1 semantic aviation palette (components/new/new.css, scoped to .rp-root)
         av: {
           passport: 'rgb(var(--av-passport) / <alpha-value>)',

@@ -122,7 +122,7 @@ export const MODULES = Object.freeze([
     {
         id: 'activities', label: 'Moves', path: '/activities',
         description: 'Runs, rides and hikes: imports, Strava sync and the activity map',
-        requires: [], routes: ['/api/activities', '/api/strava'],
+        requires: [], routes: ['/api/activities', '/api/strava', '/api/planned-routes', '/api/outdoor'],
         // Disconnecting Strava stays possible while Moves is off; so does taking a map link down below.
         // Strava's webhook is acknowledged (and its event dropped, strava.js) so Strava does not drop the subscription.
         writeAllowed: [{ method: 'DELETE', path: '/api/strava/connection' }, { method: 'POST', path: '/api/strava/webhook' }],

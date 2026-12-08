@@ -12,6 +12,69 @@ _Nothing open._
 
 ## Decided
 
+### D-27 Planned hikes are their own owner-only records, with elevation from the file or Open-Meteo on request
+- **Context:** WG-12 (T05). A hike plan needs a route, honest figures (distance, climb, time, difficulty) and links to
+  a trip day and to the workout that later followed it, without becoming a recorded activity.
+- **Options:** A) store plans as activities with a "planned" flag; B) a separate `planned_routes` table, owner-only,
+  with a shared pure core for the figures; C) keep plans only as trip activities. Elevation: Open-Meteo Elevation
+  (Copernicus DEM GLO-90, CC BY 4.0, no key), OpenTopoData (public 1/s, 1000/day) or Google Elevation (key, paid).
+- **Decision (2026-12-08, under the owner's standing authorization):** B with Open-Meteo. `planned_routes` rows
+  (`route-…` ids, points as `[lat, lon, ele?]`, at most 5000; `source` drawn or gpx; `elevationSource` gpx,
+  open-meteo or none; optional `tripId` + `date` (a date needs a trip), `placeId`, `activityId`, notes) are owned like
+  Studio drafts: only the owner reads or writes them, admins included. They are in backup, restore and reset, and
+  under the Moves module switch. `backend_files/outdoor/plannedRouteCore.mjs` (shared by server and app) measures
+  distance along the line, ascent/descent with a 5 m threshold (only with heights on at least 90 % of points,
+  otherwise unknown), the steepest 200 m, DIN 33466 walking time (4 km/h, 300 m/h up, 500 m/h down, without breaks)
+  and a difficulty estimate from distance, climb and steepness only; it writes GPX as a `<rte>`. Heights come from the
+  GPX file when it has them, else from `POST /api/outdoor/elevation` only when the member asks (chunks of 100,
+  memory cache, 500 lookups a day per server). Drawing follows paths through the existing route store's `foot`
+  profile where it answers, straight otherwise. A recorded hike is suggested when it passes within 100 m of at least
+  30 % of the route; linking stores its id only and never creates or changes an activity. No API-token scopes and
+  no offline copy yet. Surface, trail grade, closures and access are not known and the sheet says so.
+
+### D-26 City walks are built in the app from discovery results and saved as ordinary activities
+- **Context:** WG-11 (T04). A themed walk needs candidate places, a walking order, honest times and a way into the
+  itinerary without a second trip model.
+- **Options:** A) a server walk planner with its own endpoint; B) a pure app module over WG-06 discovery results and
+  the existing route store (`/api/proxy/routes/resolve`, road mode, `foot` profile); C) a stored "planned walk"
+  record type.
+- **Decision (2026-12-08, under the owner's standing authorization):** B, no C for now. `utils/cityWalk.ts`: six themes
+  (historic architecture, photography, street food, hidden gems, gardens, family) as discovery categories plus the OSM
+  tags that fit best; places closed on the walk's day (OSM `opening_hours`, read by the Studio planner's
+  `readOpeningHours`/`openOnDate`) or marked `wheelchair=no` with "step-free only" are left out and listed; kept
+  ("locked") stops always stay, and are reported when they cannot fit. Stops are chosen greedily by theme fit per
+  added minute within the time and distance budgets (walking + visits + 15-minute breaks every 2 h), then ordered by
+  2-opt between a fixed start and end. Leg figures are estimates (straight line × 1.3 at 4.5 km/h) until the route
+  store answers per leg; a routed leg uses the router's distance at the walker's pace. Visit minutes come from the
+  source (Trip Studio packs) or are typical values marked "assumed". Alternatives: different stops (best unlocked
+  half left out) and shorter (60 % of time and distance). GPX 1.1 export (stops as waypoints, routed lines where
+  known). Adding saves each stop to the places library (as discovery does) and puts it on the day as an activity
+  with a tentative time, `bookingStatus: 'unbooked'` and `order`, so it is flexible for WG-10 shifts. No backend or
+  schema change. Street food is thin on OpenStreetMap through discovery (markets and food courts only), and
+  pedestrian routing depends on the public router being reachable from the server.
+
+### D-25 Date shifting as a previewed proposal; one proposal contract (C-03, C-04)
+- **Context:** WG-10 (T03). PR #164 made the trip form move every dated item with a start-date change, booked legs,
+  stays and approved leave included, with no preview, no conflict list and no undo (R-D16). The roadmap wants one
+  reusable proposal contract for this and for later replanning (R-D08).
+- **Options:** A) keep the form's shifter and add locks to it; B) take shifting out of the form and make it a
+  previewed proposal (`utils/proposal.ts`) applied in one version-checked batch; C) a server-side proposal service.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. A proposal is `{ id, source, tripId,
+  baseVersion, createdAt, expiresAt (30 min), summary, reasons, operations, conflicts }`; an operation is one field of
+  the trip or of a leave entry (`record`, `recordId`, a path of field names, list positions and `{ id }` steps,
+  `before`, `after`, `label`). Applying refuses an expired proposal, a blocking conflict, a missing item, or any field
+  no longer equal to its `before` (a newer trip version alone is fine); it saves trip + leave in one `/api/batch` call
+  that the server version-checks, and appends a `ChangeRecord` to `trip.plan.history` (10 newest: the audit history).
+  Undo reverts only fields still equal to the applied value; fields edited since keep their newer value and are
+  counted. Fixed (C-03): `plan.locked` (new optional field), booked/paid, a booking reference, a service number, or a
+  clock time, unless the plan marks the item unbooked/candidate or its time tentative/unscheduled; approved leave is
+  fixed. The trip form now changes only the trip's own dates (non-approved leave over the old dates still follows, as
+  before #164) and the Trips and trip pages then open the Move dates preview; the trip page menu has Move dates.
+  Checks report only what the move makes worse: items outside the dates, nights with no stay or two stays, legs out of
+  order or arriving after the next leaves, a clock change (time-zone offsets) on a moved leg, items in the past,
+  other weekdays (opening hours are not stored on trip items, so not checked), another month (season). No server or
+  schema change: everything is in the trip's JSONB. Bookings with providers are never changed; the sheet says so.
+
 ### D-24 Reservation extraction: measure, extend the parser, KItinerary not adopted (for now)
 - **Context:** WG-09 (T02). The rule-based parser (`utils/bookingParser.ts`: schema.org markup, then text) had no
   measured accuracy, dropped cancelled schema bookings silently, imported cancellation emails as bookings, read only

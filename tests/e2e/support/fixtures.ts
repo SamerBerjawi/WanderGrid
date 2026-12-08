@@ -1,6 +1,6 @@
 import { test as base, expect, type Page, type APIRequestContext } from '@playwright/test';
 
-export const CONTROL = 'http://localhost:3099';
+export const CONTROL = `http://localhost:${process.env.E2E_CONTROL_PORT || '3099'}`;
 
 export type TestUser = { id: string; name: string; email: string; password: string; role: 'Admin' | 'Partner' | 'Child' };
 

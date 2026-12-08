@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import type { VisitedItem } from '../../types';
+import { COUNTING_STANDARDS } from '../../utils/atlasStandards';
+import { computeNonOverlappingDuration } from '../../utils/atlasVisitEngine';
+import { AtlasCountingStandardId, VisitedItem, getResidenceStatuses } from '../../types';
 import { ScopeSwitch } from '../../components/new/ScopeSwitch';
 import { useAtlasData } from '../../hooks/useAtlasData';
 import { groupByRegion, regionOf, resolveCityText } from '../../utils/atlasModel';
 import { normalizeCountryCode } from '../../services/countryRegistry';
 import { toast } from '../../services/toast';
-import { formatDate } from '../../utils/formatters';
+import { formatDate, formatDateRange } from '../../utils/formatters';
 import ScrollIndex from '../../components/kokonutui/scroll-index';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import MomentumRail, { type RailItem } from '../../components/kokonutui/momentum-rail';
@@ -13,11 +15,17 @@ import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
 import { CityQuickAddSheet } from '../../components/new/atlas/AtlasSheets';
 import { FindNamesSheet } from '../../components/new/atlas/NamePlaceSheets';
-import { RpEmpty } from '../../components/new/ui';
-import { AtlasMap } from '../../components/new/atlas/AtlasMap';
+import { RpChip, RpEmpty } from '../../components/new/ui';
+import { AtlasMap, type AtlasMapMode, type CountryMapMetric } from '../../components/new/atlas/AtlasMap';
 import { CityTile, CountryTile, FlagArt, RegionHeading, RpChipLabel, RpKpi } from '../../components/new/atlas/AtlasParts';
-import { AddCountrySheet, CitySheet, CountrySheet, ScanSheet, type CountryTarget } from '../../components/new/atlas/AtlasSheets';
-import { WishlistPanel } from '../../components/new/atlas/WishlistPanel';
+import { AddCountrySheet, CitySheet, ScanSheet, type CountryTarget } from '../../components/new/atlas/AtlasSheets';
+import { CountryProfileSheet } from '../../components/new/atlas/CountryProfileSheet';
+import { BucketListView } from '../../components/new/atlas/BucketListView';
+import { CollectionsExplorer } from '../../components/new/atlas/CollectionsExplorer';
+import { TravelPassportView } from '../../components/new/atlas/TravelPassportView';
+import { HistoricalAtlasPanel } from '../../components/new/atlas/HistoricalAtlasPanel';
+import { InsightsFamilyView } from '../../components/new/atlas/InsightsFamilyView';
+import { DataQualityCenter } from '../../components/new/atlas/DataQualityCenter';
 import { AchievementsSheet } from '../../components/new/atlas/AchievementsSheet';
 import { useAchievements } from '../../hooks/useAchievements';
 import { MergeDrawer } from '../../components/new/atlas/MergeDrawer';
@@ -32,7 +40,8 @@ import { sharedText } from '../../utils/placeCapture';
 import { TONE_LABEL, toneOf, type AtlasTone } from '../../components/new/atlas/atlasStatus';
 import { openPage } from '../../utils/appNavigation';
 import {
-    Airplane, ArrowUpRight, Buildings, Carousel, Globe, Heart, MagnifyingGlass, MapPin, Plus, Sparkle, SquaresFour, Stack, Trophy,
+    Airplane, ArrowUpRight, BookmarkSimple, Buildings, Calendar, Carousel, ChartBar, Compass, Globe,
+    Heart, MagnifyingGlass, MapPin, Plus, Sparkle, SquaresFour, Stack, Trophy,
 } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 
@@ -48,30 +57,58 @@ interface AtlasNewProps {
     onTripClick?: (tripId: string) => void;
 }
 
-type Tab = 'countries' | 'cities' | 'places' | 'layovers' | 'wishlist';
+type Tab = 'explorer' | 'countries' | 'cities' | 'places' | 'bucketlist' | 'passport' | 'insights';
+type CountryStatusFilter = 'visited' | 'lived' | 'layover' | 'all';
+type ListView = 'grid' | 'rail';
+
+interface SavedFilterPreset {
+    id: string;
+    label: string;
+    status: CountryStatusFilter;
+    continent: string;
+    query: string;
+}
+
 const TAB_KEY = 'wandergrid_atlas_new_tab';
 const VIEW_KEY = 'wandergrid_atlas_new_view';
 const MAP_CITIES_KEY = 'wandergrid_atlas_new_map_cities';
-type ListView = 'grid' | 'rail';
+const PRESETS_KEY = 'wandergrid_atlas_filter_presets';
+const SCANNED_KEY = 'wandergrid_atlas_new_autoscan';
+
 const readView = (): ListView => {
     try { return localStorage.getItem(VIEW_KEY) === 'rail' ? 'rail' : 'grid'; } catch { return 'grid'; }
 };
-const SCANNED_KEY = 'wandergrid_atlas_new_autoscan';
 
-const readTab = (): Tab => {
+const readInitialWorkspace = (): { tab: Tab; countryFilter: CountryStatusFilter } => {
+    let raw = '';
     try {
-        const v = localStorage.getItem(TAB_KEY);
-        return v === 'cities' || v === 'places' || v === 'layovers' || v === 'wishlist' ? v : 'countries';
-    } catch { return 'countries'; }
+        const params = new URLSearchParams(window.location.search);
+        raw = params.get('tab') || localStorage.getItem(TAB_KEY) || '';
+    } catch { raw = ''; }
+    if (raw === 'wishlist' || raw === 'bucketlist') return { tab: 'bucketlist', countryFilter: 'visited' };
+    if (raw === 'places') return { tab: 'places', countryFilter: 'visited' };
+    if (raw === 'layovers') return { tab: 'countries', countryFilter: 'layover' };
+    if (raw === 'countries') return { tab: 'countries', countryFilter: 'visited' };
+    if (raw === 'cities') return { tab: 'cities', countryFilter: 'visited' };
+    if (raw === 'passport' || raw === 'insights' || raw === 'explorer') return { tab: raw, countryFilter: 'visited' };
+    return { tab: 'explorer', countryFilter: 'visited' };
 };
 
-/** The selected tab's pill takes the list's accent, like the Map page's view tabs. */
+const readPresets = (): SavedFilterPreset[] => {
+    try {
+        const parsed = JSON.parse(localStorage.getItem(PRESETS_KEY) || '[]');
+        return Array.isArray(parsed) ? parsed.slice(0, 8) : [];
+    } catch { return []; }
+};
+
 const TAB_PILL: Record<Tab, { bg: string; text: string }> = {
+    explorer: { bg: 'bg-at-forest', text: 'text-rp-paper' },
     countries: { bg: 'bg-rp-green', text: 'text-rp-paper' },
     cities: { bg: 'bg-rp-ink', text: 'text-rp-on-ink' },
     places: { bg: 'bg-rp-ink', text: 'text-rp-on-ink' },
-    layovers: { bg: 'bg-rp-rust', text: 'text-rp-paper' },
-    wishlist: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard' },
+    bucketlist: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard' },
+    passport: { bg: 'bg-at-passport-bg', text: 'text-at-passport-ink' },
+    insights: { bg: 'bg-rp-sea', text: 'text-rp-paper' },
 };
 
 const PILL = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted focus-visible:ring-offset-2 focus-visible:ring-offset-rp-canvas active:scale-[0.97]';
@@ -84,7 +121,13 @@ const matches = (q: string, ...parts: (string | undefined)[]) => {
 
 export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const data = useAtlasData();
-    const [tab, setTab] = useState<Tab>(readTab);
+    const initial = useMemo(() => readInitialWorkspace(), []);
+    const [tab, setTab] = useState<Tab>(initial.tab);
+    const [countryFilter, setCountryFilter] = useState<CountryStatusFilter>(initial.countryFilter);
+    const [continentFilter, setContinentFilter] = useState<string>('ALL');
+    const [bucketMode, setBucketMode] = useState<'bucket' | 'collections'>('bucket');
+    const [mapMode, setMapMode] = useState<AtlasMapMode>('status');
+    const [presets, setPresets] = useState<SavedFilterPreset[]>(readPresets);
     const [view, setView] = useState<ListView>(readView);
     // Cities on the world map: on by default, remembered.
     const [showCities, setShowCities] = useState(() => {
@@ -106,13 +149,14 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const [adding, setAdding] = useState<'visited' | 'wishlist' | null>(null);
     const [scanOpen, setScanOpen] = useState(false);
     const [achievementsOpen, setAchievementsOpen] = useState(false);
-    const achievements = useAchievements(achievementsOpen, data.visitedCountries.map(c => c.code));
+    const achievements = useAchievements(achievementsOpen || tab === 'passport', data.visitedCountries.map(c => c.code));
     const [mergeOpen, setMergeOpen] = useState(false);
+    const [qualityOpen, setQualityOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [addingCity, setAddingCity] = useState(false);
     const [findingNames, setFindingNames] = useState(false);
-    // Places (WG-03): loaded when the tab is first opened.
-    const [placesWanted, setPlacesWanted] = useState(() => readTab() === 'places');
+    // Places (WG-03): loaded when the Places tab is first opened.
+    const [placesWanted, setPlacesWanted] = useState(() => initial.tab === 'places');
     const places = usePlaces(placesWanted);
     const [placeId, setPlaceId] = useState<string | null>(null);
     const [savingPlace, setSavingPlace] = useState(false);
@@ -142,6 +186,19 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Honor deep link `?country=JP` (`AT-42`)
+    const deepLinkHandled = React.useRef(false);
+    useEffect(() => {
+        if (deepLinkHandled.current || data.loading) return;
+        const params = new URLSearchParams(window.location.search);
+        const rawCode = params.get('country');
+        if (!rawCode) { deepLinkHandled.current = true; return; }
+        deepLinkHandled.current = true;
+        const norm = normalizeCountryCode(rawCode);
+        const match = data.countries.find(c => normalizeCountryCode(c.code) === norm);
+        setCountryTarget(match ? { item: match, code: match.code, name: match.name } : { code: norm, name: norm });
+    }, [data.loading, data.countries]);
+
     // An empty atlas with travel history: offer the scan once per session.
     useEffect(() => {
         if (data.loading || data.visited.length > 0 || !data.hasHistory) return;
@@ -162,6 +219,52 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
         Object.values(tones).forEach(t => { out[t] += 1; });
         return out;
     }, [tones]);
+
+    const countryMetrics = useMemo(() => {
+        const out: Record<string, CountryMapMetric> = {};
+        for (const c of data.countries) {
+            const code = normalizeCountryCode(c.code);
+            const events = (c.visitEvents || []).filter(e => !e.id.startsWith('reg_'));
+            const act = data.activityFor(code);
+            const dur = computeNonOverlappingDuration(events.map(e => ({ startDate: e.startDate, endDate: e.endDate, precision: e.precision })));
+            const years: number[] = [];
+            const pushYear = (d?: string) => {
+                const m = /^(\d{4})/.exec(d || '');
+                if (m) years.push(Number(m[1]));
+            };
+            pushYear(c.visitDate);
+            events.forEach(e => { pushYear(e.startDate); pushYear(e.endDate); });
+            act.trips.forEach(t => pushYear(t.startDate));
+            out[code] = {
+                visitCount: Math.max(events.length, act.trips.length + act.roadTrips.length, 1),
+                days: dur.knownDays,
+                firstYear: years.length ? Math.min(...years) : undefined,
+                lastYear: years.length ? Math.max(...years) : undefined,
+                hasUpcoming: (act.upcomingTrips.length + act.upcomingFlights.length + act.upcomingRoadTrips.length) > 0,
+            };
+        }
+        // Flag upcoming-only countries that have no Atlas record yet (`AT-01`)
+        for (const ev of data.derivedEvidence) {
+            if (ev.classification !== 'upcoming') continue;
+            const code = normalizeCountryCode(ev.countryCode);
+            if (!code || code === 'XX') continue;
+            out[code] = { ...(out[code] || {}), hasUpcoming: true };
+        }
+        return out;
+    }, [data.countries, data.derivedEvidence, data.activityFor]);
+
+    const upcomingItems = useMemo(() => {
+        const seen = new Set<string>();
+        return data.derivedEvidence
+            .filter(ev => ev.classification === 'upcoming')
+            .filter(ev => {
+                if (seen.has(ev.evidence.fingerprint)) return false;
+                seen.add(ev.evidence.fingerprint);
+                return true;
+            })
+            .slice(0, 6);
+    }, [data.derivedEvidence]);
+
     // Cities with coordinates (places from trips often have none, and can't be pinned).
     const mapCities = useMemo(
         () => data.cities
@@ -189,19 +292,73 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     };
     const openItem = (item: VisitedItem) => setCountryTarget({ item, code: item.code, name: item.name });
 
-    const filteredCountries = (list: VisitedItem[]) => list.filter(c => matches(query, c.name, c.code, regionOf(c.code)));
+    const livedCountries = useMemo(
+        () => data.countries.filter(c => getResidenceStatuses(c).some(s => s.startsWith('lived_'))),
+        [data.countries]
+    );
+
+    const baseCountriesByFilter = useMemo(() => {
+        if (countryFilter === 'visited') return data.visitedCountries;
+        if (countryFilter === 'lived') return livedCountries;
+        if (countryFilter === 'layover') return data.layovers;
+        return data.countries;
+    }, [countryFilter, data.visitedCountries, livedCountries, data.layovers, data.countries]);
+
+    const continentOptions = useMemo(() => {
+        const set = new Set<string>();
+        baseCountriesByFilter.forEach(c => set.add(regionOf(c.code)));
+        return Array.from(set).sort();
+    }, [baseCountriesByFilter]);
+
+    const visibleCountries = useMemo(
+        () => baseCountriesByFilter
+            .filter(c => continentFilter === 'ALL' || regionOf(c.code) === continentFilter)
+            .filter(c => matches(query, c.name, c.code, regionOf(c.code))),
+        [baseCountriesByFilter, continentFilter, query]
+    );
+
     const visibleCities = useMemo(
         () => data.cities.filter(c => matches(query, c.name, c.countryName, c.countryCode)),
         [data.cities, query]
     );
 
-    // Each list has its accent (the same as its stat tile); inactive tabs show it on the icon.
+    const savePreset = () => {
+        const label = [
+            countryFilter === 'all' ? 'All' : countryFilter,
+            continentFilter !== 'ALL' ? continentFilter : '',
+            query.trim() ? `"${query.trim()}"` : '',
+        ].filter(Boolean).join(' · ') || 'Custom filter';
+        const next: SavedFilterPreset = {
+            id: `preset_${Date.now().toString(36)}`,
+            label,
+            status: countryFilter,
+            continent: continentFilter,
+            query: query.trim(),
+        };
+        setPresets(cur => {
+            const updated = [next, ...cur.filter(p => p.label !== label)].slice(0, 6);
+            try { localStorage.setItem(PRESETS_KEY, JSON.stringify(updated)); } catch { /* ignore */ }
+            return updated;
+        });
+        toast.success(`Saved filter "${label}"`);
+    };
+
+    const deletePreset = (id: string) => {
+        setPresets(cur => {
+            const updated = cur.filter(p => p.id !== id);
+            try { localStorage.setItem(PRESETS_KEY, JSON.stringify(updated)); } catch { /* ignore */ }
+            return updated;
+        });
+    };
+
     const tabItems = [
+        { id: 'explorer', title: 'Explorer', icon: Compass, iconClassName: 'text-at-emerald' },
         { id: 'countries', title: 'Countries', icon: Globe, iconClassName: 'text-rp-green', badge: <TabCount n={data.visitedCountries.length} /> },
         { id: 'cities', title: 'Cities', icon: Buildings, badge: <TabCount n={data.cities.length} /> },
-        { id: 'places', title: 'Places', icon: MapPin, iconClassName: 'text-rp-ochre', badge: placesWanted && !places.loading ? <TabCount n={places.places.length} /> : undefined },
-        { id: 'layovers', title: 'Layovers', icon: Airplane, iconClassName: 'text-rp-rust', badge: <TabCount n={data.layovers.length} /> },
-        { id: 'wishlist', title: 'Wishlist', icon: Heart, iconClassName: 'text-rp-ochre', badge: <TabCount n={data.wishlist.length} /> },
+        { id: 'places', title: 'Places', icon: MapPin, badge: placesWanted && !places.loading ? <TabCount n={placePins.length} /> : undefined },
+        { id: 'bucketlist', title: 'Bucket List', icon: Heart, iconClassName: 'text-rp-ochre', badge: <TabCount n={data.bucketItems.length} /> },
+        { id: 'passport', title: 'Passport', icon: Trophy, iconClassName: 'text-at-gold' },
+        { id: 'insights', title: 'Insights', icon: ChartBar, iconClassName: 'text-rp-sea' },
     ];
 
     const tools: DockTool[] = [
@@ -221,9 +378,13 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
         },
         {
             id: 'add',
-            label: tab === 'cities' ? 'Add city' : tab === 'places' ? 'Save a place' : tab === 'wishlist' ? 'Add to wishlist' : 'Add country',
+            label: tab === 'cities' ? 'Add city' : tab === 'places' ? 'Save a place' : tab === 'bucketlist' ? 'Add to bucket list' : 'Add country',
             icon: Plus as any,
-            action: () => { if (tab === 'cities') setAddingCity(true); else if (tab === 'places') setSavingPlace(true); else setAdding(tab === 'wishlist' ? 'wishlist' : 'visited'); },
+            action: () => {
+                if (tab === 'cities') setAddingCity(true);
+                else if (tab === 'places') setSavingPlace(true);
+                else setAdding(tab === 'bucketlist' ? 'wishlist' : 'visited');
+            },
         },
     ];
 
@@ -245,8 +406,8 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                 scroller="self"
                 selector="[data-atlas-index]"
                 className="h-full rounded-none border-0 bg-transparent"
-                contentClassName="px-3 pt-2 pb-32 sm:px-6 md:pb-16 lg:pr-20"
-                railClassName="hidden lg:flex"
+                contentClassName={cn('px-3 pt-2 pb-32 sm:px-6 md:pb-16', (tab === 'countries' || tab === 'cities') && 'lg:pr-20')}
+                railClassName={tab === 'countries' || tab === 'cities' ? 'hidden lg:flex' : 'hidden'}
             >
                 <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
                     <div className="flex flex-wrap items-center justify-between gap-x-3">
@@ -267,7 +428,37 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                             className="-my-2"
                         />
                     </div>
-                    <ScopeSwitch scope={data.scope} onChange={data.setScope} className="-mt-3 flex items-center gap-1" />
+                    <div className="flex flex-wrap items-center justify-between gap-3 -mt-3">
+                        <ScopeSwitch scope={data.scope} onChange={data.setScope} className="flex items-center gap-1" />
+                        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Counting standard">
+                            {Object.values(COUNTING_STANDARDS)
+                                .filter(s => s.id !== 'custom_collection')
+                                .map(std => (
+                                    <RpChip
+                                        key={std.id}
+                                        selected={data.standardId === std.id}
+                                        onClick={() => data.setStandardId(std.id as AtlasCountingStandardId)}
+                                    >
+                                        {std.shortLabel}
+                                    </RpChip>
+                                ))}
+                        </div>
+                    </div>
+
+                    {/* Subview Navigation */}
+                    <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
+                        <SwipeTabs
+                            items={tabItems}
+                            value={tab}
+                            onChange={id => changeTab(id as Tab)}
+                            panels={false}
+                            label="Atlas workspaces"
+                            className="w-auto"
+                            listClassName="bg-rp-surface rp-shadow-soft"
+                            activeColor={TAB_PILL[tab].bg}
+                            activeTextColor={TAB_PILL[tab].text}
+                        />
+                    </div>
 
                     {data.error ? (
                         <div className="rounded-rp-card bg-rp-surface rp-shadow-rest">
@@ -293,134 +484,237 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                         </div>
                     ) : null}
 
-                    {/* World map (half width) with the statistics beside it */}
-                    <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-                        <section aria-labelledby="atlas-world" className="rounded-rp-card bg-rp-surface p-4 rp-shadow-rest sm:p-5">
-                            <div className="mb-3 flex items-center justify-between gap-3">
-                                <div className="min-w-0">
-                                    <h2 id="atlas-world" className="text-base font-medium text-rp-ink">World</h2>
-                                    <p className="text-xs text-rp-muted">Tap a country to open it or add it.</p>
+                    {/* Main Workspace Content */}
+                    {tab === 'explorer' ? (
+                        <>
+                            {/* Map-first layout on mobile & desktop */}
+                            <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
+                                <section aria-labelledby="atlas-world" className="lg:col-span-8 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest sm:p-5">
+                                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <h2 id="atlas-world" className="text-base font-medium text-rp-ink">World Explorer</h2>
+                                            <p className="text-xs text-rp-muted">Tap a country for its profile, regions, and visit log.</p>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {(['status', 'frequency', 'time', 'year'] as AtlasMapMode[]).map(m => (
+                                                <RpChip key={m} selected={mapMode === m} onClick={() => setMapMode(m)}>
+                                                    {m === 'status' ? 'Status' : m === 'frequency' ? 'Visits' : m === 'time' ? 'Days' : 'Year'}
+                                                </RpChip>
+                                            ))}
+                                            {mapCities.length > 0 ? (
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={showCities}
+                                                    onClick={toggleCities}
+                                                    className={cn(PILL, showCities ? 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' : 'bg-rp-inset text-rp-ink hover:bg-rp-line')}
+                                                >
+                                                    <Buildings size={15} aria-hidden /> Cities
+                                                </button>
+                                            ) : null}
+                                            <button type="button" onClick={() => openPage('/map')} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                                <span className="hidden sm:inline">Open in map</span><span className="sm:hidden">Map</span> <ArrowUpRight size={15} aria-hidden />
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <AtlasMap
+                                        tones={tones}
+                                        counts={toneCounts}
+                                        mode={mapMode}
+                                        countryMetrics={countryMetrics}
+                                        selectedCode={countryTarget?.code}
+                                        standardLabel={`${data.coverage.standardLabel} (${data.coverage.eligibleCount})`}
+                                        onCountryClick={(code, name) => openCountry(code, name)}
+                                        cities={showCities ? mapCities : undefined}
+                                        pinsLabel="Cities"
+                                        onCityClick={id => { const c = data.cities.find(x => x.id === id); if (c) setCity(c); }}
+                                    />
+                                </section>
+                                <div className="lg:col-span-4 grid grid-cols-2 gap-3 lg:grid-cols-2 lg:gap-3">
+                                    <StatTile>
+                                        <RpKpi
+                                            stacked
+                                            accent="green"
+                                            icon={Globe}
+                                            value={data.coverage.visitedCount}
+                                            label={`of ${data.coverage.eligibleCount} countries`}
+                                            chip={<RpChipLabel>{data.coverage.percentage}%</RpChipLabel>}
+                                        />
+                                    </StatTile>
+                                    <StatTile>
+                                        <RpKpi stacked accent="ink" icon={Buildings} value={data.cities.length} label={data.cityCountryCount > 0 ? `Across ${data.cityCountryCount} ${data.cityCountryCount === 1 ? 'country' : 'countries'}` : 'Cities'} />
+                                    </StatTile>
+                                    <StatTile>
+                                        <RpKpi stacked accent="mustard" icon={Heart} value={data.wishlist.length} label="Bucket list" />
+                                    </StatTile>
+                                    <StatTile>
+                                        <RpKpi stacked accent="rust" icon={Airplane} value={data.layovers.length} label="Transit only" />
+                                    </StatTile>
+                                    <div className="col-span-2 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest space-y-2.5">
+                                        <div className="flex items-center justify-between">
+                                            <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">Continent Progress</p>
+                                            <span className="text-xs text-rp-muted rp-tabular">v{COUNTING_STANDARDS[data.standardId].version}</span>
+                                        </div>
+                                        <div className="space-y-2">
+                                            {data.coverage.byContinent.map(row => (
+                                                <button
+                                                    key={row.key}
+                                                    type="button"
+                                                    onClick={() => { setContinentFilter(row.key); setCountryFilter('visited'); changeTab('countries'); }}
+                                                    className="w-full text-left group"
+                                                >
+                                                    <div className="flex items-center justify-between text-xs mb-1">
+                                                        <span className="font-medium text-rp-ink group-hover:underline">{row.key}</span>
+                                                        <span className="text-rp-muted rp-tabular">{row.visited}/{row.eligible} · {row.percentage}%</span>
+                                                    </div>
+                                                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-rp-inset">
+                                                        <div className="h-full rounded-full bg-at-emerald transition-all duration-300" style={{ width: `${row.percentage}%` }} />
+                                                    </div>
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </div>
-                                <div className="flex shrink-0 items-center gap-2">
-                                    {mapCities.length > 0 && tab !== 'places' ? (
-                                        <button
-                                            type="button"
-                                            aria-pressed={showCities}
-                                            onClick={toggleCities}
-                                            className={cn(PILL, showCities ? 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' : 'bg-rp-inset text-rp-ink hover:bg-rp-line')}
-                                        >
-                                            <Buildings size={16} aria-hidden /> Cities
-                                        </button>
-                                    ) : null}
-                                    <button type="button" onClick={() => openPage('/map')} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                                        <span className="hidden sm:inline">Open in map</span><span className="sm:hidden">Map</span> <ArrowUpRight size={16} aria-hidden />
+                            </div>
+
+                            {/* Recent Confirmed Visits Rail */}
+                            {recent.length >= 2 ? (
+                                <section className="rounded-rp-card bg-rp-surface py-3 rp-shadow-rest">
+                                    <MomentumRail
+                                        title="Recent confirmed visits"
+                                        items={recent.map(c => ({
+                                            id: c.id,
+                                            title: c.name,
+                                            location: regionOf(c.code),
+                                            meta: c.visitDate ? formatDate(c.visitDate, 'month-year') : undefined,
+                                            art: <FlagArt code={c.code} tone={toneOf(c)} />,
+                                        }))}
+                                        onSelect={railItem => { const item = data.countries.find(c => c.id === railItem.id); if (item) openItem(item); }}
+                                    />
+                                </section>
+                            ) : null}
+
+                            {/* Explicitly Separated Upcoming Travel (`AT-01`, `AT-02`) */}
+                            {upcomingItems.length > 0 ? (
+                                <section className="rounded-rp-card border border-at-upcoming/30 bg-rp-surface p-4 rp-shadow-rest space-y-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                            <Calendar size={16} className="text-at-upcoming" />
+                                            <h3 className="text-sm font-semibold text-rp-ink">Upcoming Scheduled Travel</h3>
+                                        </div>
+                                        <span className="text-xs text-rp-muted">Future trips never count toward visited totals until completed</span>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                        {upcomingItems.map(ev => (
+                                            <button
+                                                key={ev.evidence.fingerprint}
+                                                type="button"
+                                                onClick={() => ev.countryCode && ev.countryCode !== 'XX' && openCountry(ev.countryCode, ev.placeName || ev.countryCode)}
+                                                className="flex items-center justify-between gap-2 rounded-rp-inset border border-at-upcoming/25 bg-at-upcoming/10 px-3 py-2 text-left text-xs hover:border-at-upcoming"
+                                            >
+                                                <div className="min-w-0">
+                                                    <p className="font-medium text-rp-ink truncate">{ev.evidence.label}</p>
+                                                    <p className="text-rp-muted truncate">{ev.placeName || ev.countryCode || 'Upcoming'}</p>
+                                                </div>
+                                                <span className="shrink-0 font-semibold text-at-upcoming rp-tabular">{ev.evidence.date ? formatDateRange(ev.evidence.date, ev.evidence.endDate) : 'Scheduled'}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                </section>
+                            ) : null}
+                        </>
+                    ) : null}
+
+                    {tab === 'countries' ? (
+                        <section aria-label="Countries and Regions" className="flex flex-col gap-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter countries by status">
+                                    {([
+                                        ['visited', `Visited (${data.visitedCountries.length})`],
+                                        ['lived', `Lived (${livedCountries.length})`],
+                                        ['layover', `Transit (${data.layovers.length})`],
+                                        ['all', `All (${data.countries.length})`],
+                                    ] as Array<[CountryStatusFilter, string]>).map(([id, label]) => (
+                                        <RpChip key={id} selected={countryFilter === id} onClick={() => setCountryFilter(id)}>
+                                            {label}
+                                        </RpChip>
+                                    ))}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <select
+                                        aria-label="Filter by continent"
+                                        value={continentFilter}
+                                        onChange={e => setContinentFilter(e.target.value)}
+                                        className="h-9 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink"
+                                    >
+                                        <option value="ALL">All continents</option>
+                                        {continentOptions.map(c => <option key={c} value={c}>{c}</option>)}
+                                    </select>
+                                    <button
+                                        type="button"
+                                        onClick={savePreset}
+                                        className="inline-flex min-h-9 items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                                    >
+                                        <BookmarkSimple size={13} /> Save filter
                                     </button>
                                 </div>
                             </div>
-                            <AtlasMap
-                                tones={tones}
-                                counts={toneCounts}
-                                onCountryClick={(code, name) => openCountry(code, name)}
-                                cities={tab === 'places' ? placePins : showCities ? mapCities : undefined}
-                                pinsLabel={tab === 'places' ? 'Places' : 'Cities'}
-                                onCityClick={id => { if (tab === 'places') { setPlaceId(id); return; } const c = data.cities.find(x => x.id === id); if (c) setCity(c); }}
-                            />
-                        </section>
-                        <div className="order-first grid grid-cols-2 gap-3 md:grid-cols-4 lg:order-none lg:grid-cols-2 lg:gap-6">
-                            <StatTile>
-                                <RpKpi
-                                    stacked
-                                    accent="green"
-                                    icon={Globe}
-                                    value={data.visitedCountries.length}
-                                    label="Countries visited"
-                                    chip={data.visitedCountries.length > 0 ? <RpChipLabel>{data.worldShare}% of the world</RpChipLabel> : undefined}
-                                />
-                            </StatTile>
-                            <StatTile>
-                                <RpKpi stacked accent="ink" icon={Buildings} value={data.cities.length} label={data.cityCountryCount > 0 ? `Cities in ${data.cityCountryCount} ${data.cityCountryCount === 1 ? 'country' : 'countries'}` : 'Cities'} />
-                            </StatTile>
-                            <StatTile>
-                                <RpKpi stacked accent="mustard" icon={Heart} value={data.wishlist.length} label="On the wishlist" />
-                            </StatTile>
-                            <StatTile>
-                                <RpKpi stacked accent="rust" icon={Airplane} value={data.layovers.length} label="Layover countries" />
-                            </StatTile>
-                        </div>
-                    </div>
 
-                    {/* Recently visited */}
-                    {recent.length >= 3 ? (
-                        <section className="rounded-rp-card bg-rp-surface py-3 rp-shadow-rest">
-                            <MomentumRail
-                                title="Recently visited"
-                                items={recent.map(c => ({
-                                    id: c.id,
-                                    title: c.name,
-                                    location: regionOf(c.code),
-                                    meta: c.visitDate ? formatDate(c.visitDate, 'month-year') : undefined,
-                                    art: <FlagArt code={c.code} tone={toneOf(c)} />,
-                                }))}
-                                onSelect={railItem => { const item = data.countries.find(c => c.id === railItem.id); if (item) openItem(item); }}
-                            />
+                            {presets.length > 0 ? (
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-xs text-rp-muted mr-1">Saved filters:</span>
+                                    {presets.map(p => (
+                                        <span key={p.id} className="inline-flex items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-2.5 py-1 text-xs">
+                                            <button
+                                                type="button"
+                                                onClick={() => { setCountryFilter(p.status); setContinentFilter(p.continent); setQuery(p.query); }}
+                                                className="font-medium text-rp-ink hover:underline"
+                                            >
+                                                {p.label}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Remove preset ${p.label}`}
+                                                onClick={() => deletePreset(p.id)}
+                                                className="text-rp-muted hover:text-rp-terra"
+                                            >
+                                                ×
+                                            </button>
+                                        </span>
+                                    ))}
+                                </div>
+                            ) : null}
+
+                            {data.loading ? (
+                                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+                                    {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-rp-tile bg-rp-surface/70" />)}
+                                </div>
+                            ) : (
+                                <CountryGroups
+                                    view={view}
+                                    items={visibleCountries}
+                                    onOpen={openItem}
+                                    empty={query || continentFilter !== 'ALL'
+                                        ? <RpEmpty title="No countries match this filter">Clear the search or continent filter to view all places.</RpEmpty>
+                                        : <RpEmpty title="No countries yet" action={<EmptyActions hasHistory={data.hasHistory} onScan={() => setScanOpen(true)} onAdd={() => setAdding('visited')} />}>Add the countries you&apos;ve been to, or find them in your trips.</RpEmpty>}
+                                />
+                            )}
                         </section>
                     ) : null}
 
-                    {/* Lists */}
-                    <section aria-label="Your places" className="flex flex-col gap-4">
-                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                            <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
-                                <SwipeTabs
-                                    items={tabItems}
-                                    value={tab}
-                                    onChange={id => changeTab(id as Tab)}
-                                    panels={false}
-                                    label="Lists"
-                                    className="w-auto"
-                                    listClassName="bg-rp-surface rp-shadow-soft"
-                                    activeColor={TAB_PILL[tab].bg}
-                                    activeTextColor={TAB_PILL[tab].text}
-                                />
+                    {tab === 'cities' ? (
+                        <section aria-label="Cities" className="flex flex-col gap-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <span className="text-sm text-rp-muted rp-tabular">
+                                    {visibleCities.length} {visibleCities.length === 1 ? 'city' : 'cities'}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setAddingCity(true)}
+                                    className={cn(PILL, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}
+                                >
+                                    <Plus size={15} /> Add city
+                                </button>
                             </div>
-                        </div>
-
-                        {data.loading ? (
-                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true">
-                                {Array.from({ length: 6 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-rp-tile bg-rp-surface/70" />)}
-                            </div>
-                        ) : tab === 'countries' ? (
-                            <CountryGroups
-                                view={view}
-                                items={filteredCountries(data.visitedCountries)}
-                                onOpen={openItem}
-                                empty={query
-                                    ? <RpEmpty title="No countries match">Try another name.</RpEmpty>
-                                    : <RpEmpty title="No countries yet" action={<EmptyActions hasHistory={data.hasHistory} onScan={() => setScanOpen(true)} onAdd={() => setAdding('visited')} />}>Add the countries you've been to, or find them in your trips.</RpEmpty>}
-                            />
-                        ) : tab === 'places' ? (
-                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} onFind={() => setBackfillOpen(true)} onCapture={() => setCaptureOpen(true)} onDiscover={() => setDiscover({ center: null })} />
-                        ) : tab === 'layovers' ? (
-                            <CountryGroups
-                                view="grid"
-                                items={filteredCountries(data.layovers)}
-                                onOpen={openItem}
-                                empty={<RpEmpty title={query ? 'No layovers match' : 'No layovers'}>{query ? 'Try another name.' : 'Countries you only passed through appear here.'}</RpEmpty>}
-                            />
-                        ) : tab === 'wishlist' ? (
-                            filteredCountries(data.wishlist).length > 0 ? (
-                                <WishlistPanel items={filteredCountries(data.wishlist)} onOpen={openItem} onPromote={item => void data.promote(item)} />
-                            ) : (
-                                <EmptyCard>
-                                    <RpEmpty
-                                        title={query ? 'Nothing on the wishlist matches' : 'Your wishlist is empty'}
-                                        action={query ? undefined : <button type="button" onClick={() => setAdding('wishlist')} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}><Plus size={16} aria-hidden /> Add to wishlist</button>}
-                                    >
-                                        {query ? 'Try another name.' : 'Keep a list of the countries you want to see next.'}
-                                    </RpEmpty>
-                                </EmptyCard>
-                            )
-                        ) : (
-                            <>
                             {data.unknownCities.length > 0 ? (
                                 <div className="flex flex-col gap-3 rounded-rp-tile bg-rp-mustard/25 p-4 sm:flex-row sm:items-center sm:justify-between">
                                     <p className="text-sm text-rp-ink">
@@ -438,13 +732,121 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                 onOpen={setCity}
                                 empty={<RpEmpty title={query ? 'No cities match' : 'No cities yet'}>{query ? 'Try another name.' : 'Cities from your trips and flights appear here, and you can add your own.'}</RpEmpty>}
                             />
-                            </>
-                        )}
-                    </section>
+                        </section>
+                    ) : null}
+
+                    {tab === 'places' ? (
+                        <PlacesPanel
+                            data={places}
+                            query={query}
+                            onOpen={p => setPlaceId(p.id)}
+                            onAdd={() => setSavingPlace(true)}
+                            onFind={() => setBackfillOpen(true)}
+                            onCapture={() => setCaptureOpen(true)}
+                            onDiscover={() => setDiscover({ center: null })}
+                        />
+                    ) : null}
+
+                    {tab === 'bucketlist' ? (
+                        <section aria-label="Bucket list and collections" className="flex flex-col gap-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <RpChip selected={bucketMode === 'bucket'} onClick={() => setBucketMode('bucket')}>
+                                    Bucket List ({data.bucketItems.length})
+                                </RpChip>
+                                <RpChip selected={bucketMode === 'collections'} onClick={() => { setBucketMode('collections'); setPlacesWanted(true); }}>
+                                    Collections &amp; Smart Sets
+                                </RpChip>
+                            </div>
+                            {bucketMode === 'collections' ? (
+                                <CollectionsExplorer
+                                    data={data}
+                                    places={places}
+                                    query={query}
+                                    onOpenCountryCode={(code, name) => openCountry(code, name)}
+                                    onOpenCity={setCity}
+                                    onOpenPlaceId={id => setPlaceId(id)}
+                                />
+                            ) : (
+                                <BucketListView
+                                    data={data}
+                                    query={query}
+                                    onOpenCountry={openItem}
+                                    onAddCountryWishlist={() => setAdding('wishlist')}
+                                    onTripClick={onTripClick}
+                                    onNavigate={openPage}
+                                />
+                            )}
+                        </section>
+                    ) : null}
+
+                    {tab === 'passport' ? (
+                        <section aria-label="Travel Passport and Historical Atlas" className="space-y-6">
+                            <TravelPassportView
+                                data={data}
+                                stamps={achievements.stamps}
+                                onOpenCountry={openItem}
+                                onOpenAchievements={() => setAchievementsOpen(true)}
+                            />
+                            <HistoricalAtlasPanel
+                                data={data}
+                                onOpenCountryCode={(code, name) => openCountry(code, name)}
+                            />
+                        </section>
+                    ) : null}
+
+                    {tab === 'insights' ? (
+                        <section aria-label="Insights, Family Explorer and Data Quality" className="space-y-6">
+                            <InsightsFamilyView
+                                data={data}
+                                onOpenCountryCode={(code, name) => openCountry(code, name)}
+                                onOpenQualityCenter={() => setQualityOpen(true)}
+                            />
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-3">
+                                    <h3 className="text-base font-semibold text-rp-ink">Data Quality &amp; Reconciliation</h3>
+                                    <p className="text-sm text-rp-muted">
+                                        Review trips, deduplicate countries/cities, run migration dry-runs, and import/export JSON, CSV, GeoJSON or KML.
+                                    </p>
+                                    <div className="flex flex-wrap gap-2 pt-1">
+                                        <button type="button" onClick={() => setQualityOpen(true)} className={cn(PILL, 'bg-at-forest text-white hover:opacity-90')}>
+                                            Open Data Quality Center
+                                        </button>
+                                        <button type="button" onClick={() => setScanOpen(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}>
+                                            <Sparkle size={15} /> Scan travel history
+                                        </button>
+                                        <button type="button" onClick={() => setMergeOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <Stack size={15} /> Review merges ({data.cleanup.count})
+                                        </button>
+                                        <button type="button" onClick={() => setFindingNames(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <MagnifyingGlass size={15} /> Unknown cities ({data.unknownCities.length})
+                                        </button>
+                                        <button type="button" onClick={() => { setPlacesWanted(true); setBackfillOpen(true); }} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <MapPin size={15} /> Backfill Places
+                                        </button>
+                                    </div>
+                                </div>
+                                <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-2">
+                                    <h3 className="text-base font-semibold text-rp-ink">Evidence Summary</h3>
+                                    <p className="text-sm text-rp-muted">
+                                        {data.derivedEvidence.filter(e => e.classification === 'confirmed_visit').length} confirmed trip/stay/transport links ·{' '}
+                                        {data.derivedEvidence.filter(e => e.classification === 'transit').length} transit connections ·{' '}
+                                        {upcomingItems.length} upcoming records excluded from totals.
+                                    </p>
+                                </div>
+                            </div>
+                        </section>
+                    ) : null}
                 </div>
             </ScrollIndex>
 
-            <CountrySheet target={countryTarget} onClose={() => setCountryTarget(null)} data={data} onTripClick={onTripClick} />
+            <CountryProfileSheet
+                target={countryTarget}
+                onClose={() => setCountryTarget(null)}
+                data={data}
+                onTripClick={onTripClick}
+                onOpenCity={setCity}
+                onNavigate={openPage}
+            />
             <CitySheet city={city} onClose={() => setCity(null)} data={data} />
             <AddCountrySheet
                 open={adding !== null}
@@ -457,6 +859,15 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                 }}
             />
             <CityQuickAddSheet open={addingCity} onClose={() => { setAddingCity(false); setCityError(null); }} onAdd={addCity} error={cityError} />
+            <DataQualityCenter
+                open={qualityOpen}
+                onClose={() => setQualityOpen(false)}
+                data={data}
+                onOpenScan={() => setScanOpen(true)}
+                onOpenMerge={() => setMergeOpen(true)}
+                onOpenFindNames={() => setFindingNames(true)}
+                onOpenBackfill={() => { setPlacesWanted(true); setBackfillOpen(true); }}
+            />
             <FindNamesSheet open={findingNames} onClose={() => setFindingNames(false)} data={data} />
             <ScanSheet open={scanOpen} onClose={() => setScanOpen(false)} data={data} />
             <AchievementsSheet open={achievementsOpen} onClose={() => setAchievementsOpen(false)} stamps={achievements.stamps} loading={achievements.loading} failed={achievements.failed} />

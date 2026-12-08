@@ -32,6 +32,7 @@ const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerPlaceRoutes = require('./places/routes');
+const { registerElevationRoute } = require('./outdoor/elevation');
 const registerCollectionRoutes = require('./places/collections');
 const { registerLinkRoute } = require('./places/linkResolver');
 const { createApiTokens } = require('./platform/apiTokens');
@@ -42,6 +43,7 @@ const { registerProviderRoutes: registerStudioProviderRoutes } = require('./trip
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
 const registerAviationRoutes = require('./aviationRoutes');
+const { registerAtlasRegionRoutes } = require('./atlasRegions');
 const createInitDb = require('./dbSchema');
 const fxRates = require('./fxRates');
 const { getAirportCoordsMap } = require('./airportCoords');
@@ -1048,15 +1050,18 @@ app.post('/api/saved-places', store.createResource('saved_places'));
 app.put('/api/saved-places/:id', store.updateResource('saved_places'));
 app.delete('/api/saved-places/:id', store.deleteResource('saved_places'));
 // Visits and collections (WG-04): owner-only records, plus a collection's resolved places.
-for (const [path, table] of [['visits', 'visits'], ['collections', 'collections']]) {
+for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'], ['planned-routes', 'planned_routes']]) {
     app.get(`/api/${path}`, store.getResources(table));
     app.post(`/api/${path}`, store.createResource(table));
     app.put(`/api/${path}/:id`, store.updateResource(table));
     app.delete(`/api/${path}/:id`, store.deleteResource(table));
 }
 registerCollectionRoutes(app, { pool, sendError });
+registerAtlasRegionRoutes(app, { sendError, requireAdmin, fetchUpstream, EXTERNAL_FETCH_TIMEOUT_MS });
 // Discover nearby (WG-06): library, packs, and OpenStreetMap/Wikipedia on request; see discovery/discovery.js.
 registerDiscoveryRoutes(app, { pool, sendError, BoundedMap, routeService });
+// Planned routes (WG-12): owner-only records above; heights from Open-Meteo on request (outdoor/elevation.js).
+registerElevationRoute(app, { sendError, BoundedMap });
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.

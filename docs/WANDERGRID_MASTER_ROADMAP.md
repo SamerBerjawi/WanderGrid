@@ -170,7 +170,7 @@ Original baseline column above is kept as drafted. Changes found by WG-00 (all o
 
 | ID | Was | Now | Evidence and remaining gap |
 |---|---|---|---|
-| T03 | Partial | Partial (larger) | PR #164 `utils/tripShift.ts` + `TripSheets.tsx`: "Move the plan N days too" shifts legs, stays, activities, stops, plan days and **linked leave** on a start-date change. Gap vs WG-10: booked/timed items and leave move without locks, preview, conflict list or undo (see R-D16) |
+| T03 | Partial | Partial (larger) | PR #164 `utils/tripShift.ts` + `TripSheets.tsx`: "Move the plan N days too" shifts legs, stays, activities, stops, plan days and **linked leave** on a start-date change. Gap vs WG-10: booked/timed items and leave move without locks, preview, conflict list or undo (see R-D16; closed by WG-10, D-25) |
 | L01 | Partial | Partial (larger) | `0ba2a28`: `views/new/LiveTravel.tsx`, `utils/liveTravel.ts` (trip-local next item by time zone, current stay), e2e `live-travel.spec.ts`. Gap: visit confirm/skip, tickets, essentials |
 | L02 | Existing | Existing | `services/offlinePack.ts`, `utils/offlinePack.ts`: localStorage snapshots per member, refresh/staleness; Live Travel reads them. Gap as drafted (IndexedDB, documents, POIs) |
 | P04 | Partial | Partial (small) | Only `normalizeGoogleMapsLocation` in `services/geocoding.ts` (name from `/place/` or `?q=`); no coordinates/DMS/Plus Code/CSV/KML parsing, short links not resolved |
@@ -211,10 +211,10 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; merged as PR #183 (`f8a6392`); checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; merged as PR #184 (`8bcc62f`); checks in §7 WG-07; awaiting sign-off |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; merged as PR #185 (`d84d8ca`); checks in §7 WG-08; awaiting sign-off |
-| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; branch `feat/wg-09-bookings`, one PR; corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
-| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
-| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
-| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
+| WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; merged as PR #186 (`10ad4e9`); corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
+| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; merged as PR #187 (`cde41f8`); R-D08 and R-D16 decided; awaiting sign-off |
+| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; merged #189 as c806115; awaiting sign-off |
+| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; branch `feat/wg-12-hike-planner`, one PR; awaiting sign-off |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
 | WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
@@ -661,37 +661,87 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** Canvas item dragging, `shiftDate`, trip leave rules, Studio locks and interchange diff/undo.
 
-- [ ] Define a shared structured change proposal (target IDs, base versions, actions, before/after, reason, conflicts, validation and expiry). Reuse existing preview, batch and undo where suitable; expand batch coverage only as needed.
-- [ ] Allow whole-trip shifting by relative dates; preserve durations and relative order for flexible items. Fixed/paid/timed reservations remain unchanged until the user resolves them. Do not imply external bookings were actually changed.
-- [ ] Preview shifted and unchanged items, outside-trip bookings, accommodation gaps, transport sequence, opening hours, season, leave implications and timezone/DST effects. Require explicit user confirmation.
-- [ ] Atomic version-checked commit, audit history and safe undo that cannot erase intervening edits. No automatic changes to approved leave or real bookings.
-- [ ] Test zero-day shift, forward/backward shifts, overnight legs, multi-timezone/DST/leap dates, fixed reservation conflicts, stale proposals, rollback and concurrent edits.
+- [x] Define a shared structured change proposal (target IDs, base versions, actions, before/after, reason, conflicts, validation and expiry). Reuse existing preview, batch and undo where suitable; expand batch coverage only as needed.
+- [x] Allow whole-trip shifting by relative dates; preserve durations and relative order for flexible items. Fixed/paid/timed reservations remain unchanged until the user resolves them. Do not imply external bookings were actually changed.
+- [~] Preview shifted and unchanged items, outside-trip bookings, accommodation gaps, transport sequence, opening hours, season, leave implications and timezone/DST effects. Require explicit user confirmation.
+- [x] Atomic version-checked commit, audit history and safe undo that cannot erase intervening edits. No automatic changes to approved leave or real bookings.
+- [~] Test zero-day shift, forward/backward shifts, overnight legs, multi-timezone/DST/leap dates, fixed reservation conflicts, stale proposals, rollback and concurrent edits.
 
 **Acceptance:** Flexible itinerary changes are previewed and applied safely, booked items stay protected, and undo is conflict-aware. The proposal contract is usable by WG-17 and WG-27.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* PR #164's `utils/tripShift.ts` (`shiftTrip`, `shiftTransport` dropping flown-day fields, `shiftStay`, `shiftActivity`, `shiftTripPlan`) called from the trip form's save (`hooks/useTripsData.ts` update) behind the toggle "Move the plan N days later too"; `leaveChangesFor` moved linked leave (approved leave re-asked). No locks, preview, conflicts or undo (R-D16). `/api/batch` already saves trips + leave atomically with per-record version checks (REL-005); the client's Undo toast exists; there was no per-trip change history.
+
+*Design (D-25).* `utils/proposal.ts`: the C-04 contract (field-level operations with before/after on the trip or a leave entry, base version, expiry, reasons, conflicts), `validateProposal`, `applyProposal` (adds a `ChangeRecord` to `trip.plan.history`, newest 10), `undoChange` (version-aware: only fields still holding the applied value revert). `utils/tripShift.ts` `planShift`: C-03 `fixedReason`, items with move/keep, leave, and checks before vs after. `ShiftDatesSheet.tsx`: preview, per-item ticks, checks, recent changes with undo. The form no longer shifts; the Trips and trip pages open the preview after a start-date change; the trip page menu has Move dates. `useTripsData` `applyChange` / `undoTripChange` save through one `/api/batch` call.
+
+*Choices made under the standing authorization:* (1) shifting left the form rather than getting locks inside it, so there is one shifter (R-D16); (2) C-03 applied as written, including clock times, with explicit unbooked/tentative plan marks winning, and every fixed row tickable; (3) history kept on the trip (`plan.history`, 10 newest) rather than a new audit table, so it commits atomically with the change and needs no migration; (4) opening hours not checked, since trip items carry none, and the sheet says so instead of guessing; (5) proposal expiry 30 minutes; a newer trip version alone does not block, a changed field does.
+
+**Build (2026-12-08):** `utils/proposal.ts`, `utils/tripShift.ts` (`fixedReason`, `planShift`, `legMinutes`, `zoneOffset`, `editedKeys`, `afterDateChange`), `types.ts` (`ItemPlan.locked`, `TripPlan.history`, `ProposalOperation`, `ChangeRecord`), `hooks/useTripsData.ts` (form update no longer shifts; approved leave no longer follows the trip by itself; `applyChange`, `undoTripChange`), `components/new/trip/ShiftDatesSheet.tsx`, `components/new/trips/TripSheets.tsx` (note instead of toggle), `views/new/TripNew.tsx`, `views/new/TripsNew.tsx`.
+
+**Checks:** see the execution log entry "WG-10 — planned, built, IN_REVIEW".
+
+**Acceptance status:** flexible items are previewed and moved on confirmation; fixed items and approved leave stay unless ticked, with the note that bookings with providers are unchanged; apply is one version-checked batch, refused when a previewed field changed; undo keeps later edits; the contract has no shift-specific fields, so WG-17/WG-27 can produce proposals for it. Not done: opening-hours checks (no hours on trip items), a server-side proposal endpoint (proposals are built and validated in the app; the server checks versions), dragging items with the same contract on Canvas, multi-trip shifts, and e2e of the trip-form path (unit-tested).
 
 #### WG-11 — City Walk Builder (T04)
 
 **Reuse:** canonical POIs, provider discovery, walking route capability and deterministic planner.
 
-- [ ] Support themes (historic architecture, photography, street food, hidden gems, gardens, family walks), start/end, available time, walking distance, visit durations and optional locked stops.
-- [ ] Optimize walking order with actual pedestrian routing where supported; account for hours, seasonal availability, breaks, accessibility and uncertain facts. Never fabricate route metrics.
-- [ ] Offer route preview, per-stop reasoning, alternatives, total walking vs visit time, map and GPX export if supported.
-- [ ] Save as ordinary trip activities or a reusable planned walk, with stable place IDs and a review before committing.
-- [ ] Test too-short time budget, closed stops, disconnected pedestrian routes, inaccessible segments, locked stops and fallback behavior.
+- [x] Support themes (historic architecture, photography, street food, hidden gems, gardens, family walks), start/end, available time, walking distance, visit durations and optional locked stops.
+- [~] Optimize walking order with actual pedestrian routing where supported; account for hours, seasonal availability, breaks, accessibility and uncertain facts. Never fabricate route metrics.
+- [x] Offer route preview, per-stop reasoning, alternatives, total walking vs visit time, map and GPX export if supported.
+- [~] Save as ordinary trip activities or a reusable planned walk, with stable place IDs and a review before committing.
+- [~] Test too-short time budget, closed stops, disconnected pedestrian routes, inaccessible segments, locked stops and fallback behavior.
 
 **Acceptance:** A user can build a feasible themed walk, inspect its route and time assumptions and add it to an ordinary itinerary without a second trip model.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* WG-06/07 discovery (`GET /api/discover`: library, packs, and on request OSM and Wikipedia, with categories, tiers, OSM tag, raw `opening_hours`, `wheelchair`, pack visit minutes), `saveResult` (link a result to the places library), the route store with a `foot` profile (`/api/proxy/routes/resolve`, cached, `pending` while queued), the Studio planner's opening-day reader, and the WG-08 trip Map tab.
+
+*Design (D-26).* `utils/cityWalk.ts` (themes, fit, greedy selection + 2-opt, budgets with breaks, alternatives, routed legs, clock times, activities, GPX), `services/discovery.ts` `resolveRoutes`, `components/new/trip/CityWalkSheet.tsx`, and a walk overlay on the Map tab's map.
+
+*Choices made under the standing authorization:* (1) no stored "planned walk" type: a walk becomes ordinary activities (the roadmap's either/or; avoids a second model); (2) order by straight-line estimate, then route each leg, rather than optimising on routed times (public router fair use; one request per leg, cached); (3) routed legs use the router's distance at the walker's 4.5 km/h, not the router's own time; (4) live OSM/Wikipedia only on the member's request, as in WG-06; (5) "seasonal availability" is covered only by OSM opening days on the walk's date (no other seasonal data exists in the sources).
+
+**Build (2026-12-08):** `utils/cityWalk.ts`, `components/new/trip/CityWalkSheet.tsx`, `components/new/trip/TripPlanMap.tsx` ("Plan a walk", walk overlay), `services/discovery.ts` (`resolveRoutes`).
+
+**Checks:** see the execution log entry "WG-11 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a themed walk within time and distance, with per-stop reasons, alternatives, walking vs visit time, estimates and assumptions labelled, a map preview and GPX, added to a day as ordinary unbooked activities linked to library places after the member reviews the list. Not done: optimising order on routed times; hour-level opening checks (day-level only); accessibility beyond OSM's `wheelchair` tag on places (no data on path segments, so inaccessible segments are not detected); disconnected pedestrian routes show as "no route" legs that stay estimates rather than being re-planned; a reusable stored walk; real-router results (the container cannot reach the routers, so only estimates were seen here).
 
 #### WG-12 — Hiking & outdoor planner (T05)
 
 **Reuse:** existing Hike/Bike/Run recorded activities, GPS maps, H3 exploration, elevation charts and import services. Keep planned route separate from completed workout.
 
-- [ ] Add a planned route model with optional place/trip/day reference and link to a completed activity; use shared route geometry and existing map controls.
-- [ ] Start with hiking: trail selection/creation, elevation profile, distance, ascent/descent, surface, grade/difficulty estimate, duration and alternatives. Label provenance, unknown conditions and route limitations; do not present map data as a safety guarantee.
-- [ ] Evaluate routing/elevation data providers, allowed offline storage and route availability; account for route type, closure/access uncertainty and elevation quality. Add running/cycling only through approved scope, not seven sports at once.
-- [ ] Support GPX import/export for planned routes; do not treat GPX tracks as completed activities without user intent. Link existing completed workouts where authorized.
-- [ ] Test missing elevation, unroutable trails, large tracks, route loops, privacy and offline read access.
+- [x] Add a planned route model with optional place/trip/day reference and link to a completed activity; use shared route geometry and existing map controls.
+- [~] Start with hiking: trail selection/creation, elevation profile, distance, ascent/descent, surface, grade/difficulty estimate, duration and alternatives. Label provenance, unknown conditions and route limitations; do not present map data as a safety guarantee.
+- [~] Evaluate routing/elevation data providers, allowed offline storage and route availability; account for route type, closure/access uncertainty and elevation quality. Add running/cycling only through approved scope, not seven sports at once.
+- [x] Support GPX import/export for planned routes; do not treat GPX tracks as completed activities without user intent. Link existing completed workouts where authorized.
+- [~] Test missing elevation, unroutable trails, large tracks, route loops, privacy and offline read access.
 
 **Acceptance:** Plan a hike, see sourced or explicitly estimated metrics, export a route and later link an existing recorded workout without creating a duplicate activity.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Recorded activities (owner-only, H3 cells, streams, map tracks simplified for the Moves map), the GPX/FIT/TCX readers (`utils/activityFiles.ts`), the bklit area chart, the MapLibre basemaps of the Moves map, the route store with a `foot` profile (`/api/proxy/routes/resolve`), and the Moves module switch (WG-01).
+
+*Provider evaluation.* Routing: the existing route store (OSRM/Valhalla-style public foot routing, fair use, cached) is enough for "follow paths"; it returns no surface or trail grade, so those stay unknown. Elevation: Open-Meteo Elevation API (Copernicus DEM GLO-90, about 90 m cells, CC BY 4.0, free without a key, no stated hard limit) chosen over OpenTopoData (1 call/s, 1000/day public) and Google Elevation (key and cost). GPX heights are used first when the file has them for at least 90% of points. Offline storage: planned routes are stored server-side like any record; no service-worker copy yet.
+
+*Design (D-27).* New table `planned_routes` (owner-only like Studio drafts, in backup/restore/reset), shared pure core `backend_files/outdoor/plannedRouteCore.mjs` (validation, distance, DIN 33466 time, ascent with a 5 m threshold, steepest 200 m, difficulty, thinning, track matching, GPX `<rte>` writer), `POST /api/outdoor/elevation` (chunks of 100, memory cache, 500 lookups per day server-wide), `services/plannedRoutes.ts`, `PlanHikeSheet` and a "Planned hikes" card on the Moves page.
+
+*Choices made under the standing authorization:* (1) hiking only (no running or cycling planning); (2) elevation from Open-Meteo only when the member presses "Look up elevation"; (3) no API-token scopes for planned routes yet (tokens get 403 there, as for every route not in the scope list); (4) linking a recorded workout stores only its id and never creates or changes an activity; (5) "alternatives" is the reverse direction (time and climb the other way round), not other trails; (6) no offline copy of planned routes yet; (7) planned routes sit under the Moves module switch (writes and elevation are refused when Moves is off).
+
+**Build (2026-12-08):** `backend_files/outdoor/plannedRouteCore.mjs` (+ `.d.mts`), `backend_files/outdoor/elevation.js`, `planned_routes` in `dbSchema.js`/`schema.sql`/`records.js`/`jobs.js`, `/api/planned-routes` and `/api/outdoor` in the Moves module (`platform/apiCore.mjs`), `services/plannedRoutes.ts`, `components/new/activities/PlanHikeSheet.tsx`, `components/new/activities/PlannedHikes.tsx`, "Plan a hike" on `views/new/ActivitiesNew.tsx`.
+
+**Checks:** see the execution log entry "WG-12 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a hike can be drawn (straight or along paths) or imported from GPX, shows distance, climb, height range, steepest stretch, DIN 33466 time and a difficulty estimate, each with its source or marked as an estimate, an elevation profile, the reverse direction, and a standing "not a safety check" note; it exports as a GPX route, goes on a trip day, and links a recorded hike (suggested when the workout follows at least 30% of the route) without creating or changing an activity. Not done: surface and trail grade (no source gives them), trail selection from a trail network (only drawing and following the router's paths), closure/access data, running and cycling, offline read access, and real-provider results (the container cannot reach Open-Meteo or the routers, so only test doubles were seen here).
 
 #### WG-13 — EV road trip planner (T06)
 
@@ -986,7 +1036,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D05 | Reservations and actual visits | Locks by default for fixed bookings; confirmed visits explicit | PROPOSED | WG-04/10/14/17 |
 | R-D06 | Attachment/media contract | Private, size-bounded, checksum-backed storage and explicit access/export | OPEN | WG-09/14/15/18/19/21/25/26 |
 | R-D07 | Offline storage and replay | Durable account-isolated IndexedDB, idempotency and conflicts | PROPOSED | WG-15/16/18 |
-| R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo | PROPOSED | WG-10/17/27 |
+| R-D08 | Proposal and undo | Single reusable contract, deterministic validator and version-aware undo (D-25, `utils/proposal.ts`) | DECIDED | WG-10/17/27 |
 | R-D09 | KItinerary | Decided 2026-12-08 as D-24: not adopted now; the TypeScript parser is measured on a corpus (16/16) and extended; KItinerary stays an optional sidecar adapter, to be measured on the same corpus before any adoption | DECIDED | WG-09 |
 | R-D10 | Integrations | Immich/Dawarich optional, opt-in and member-scoped | PROPOSED | WG-19/20/22 |
 | R-D11 | External API | Decided 2026-12-08 as D-20: personal scoped hashed tokens on an explicit route list, plus the existing permission checks; `/api/v1`; OpenAPI generated from the same list | DECIDED | WG-01/19/20/27 |
@@ -994,7 +1044,7 @@ The following are proposed choices, not final approvals. WG-00 verifies them. Fo
 | R-D13 | Module settings | Decided 2026-12-08 as D-20: `MODULES` registry (Moves, Trip Studio, Map), admin switch per workspace enforced on writes, personal menu preference; not a plugin system | DECIDED | WG-01 and later modules |
 | R-D14 | Release scope | Provisional Discover/Explore/Live/Memories groupings | PROPOSED | All |
 | R-D15 | Map 2.0 workstream overlap (resolved 2026-12-07: merged as #166, see §4) | A second living plan (`docs/MAP_2_0_ROADMAP.md`, Gemini, uncommitted on the local `feat/map-2-0`) changes `/map` and plans canonical place identity (MAP-05), search (UX-03), historical Atlas (INT-01) and Studio integration (its Phase 6). Proposed: Map 2.0 stays the owner of the `/map` page; anything that creates place identity, visits, regional boundaries or discovery uses this roadmap's packages (WG-03/04/06/23) and Map 2.0 consumes them; this roadmap's packages do not edit `/map` files while Map 2.0 is active. Its uncommitted work should be committed by its owner before WG-03 starts | OPEN | WG-02/03/04/06/07/08/23 |
-| R-D16 | Whole-trip shift from PR #164 | #164 moves booked legs, stays and linked leave with the dates (no locks or preview). Proposed: keep it and let WG-10 bring it under C-03/C-04 (locks, preview, undo) rather than build a second shifter | OPEN | WG-10 |
+| R-D16 | Whole-trip shift from PR #164 | Decided (D-25): the trip form no longer moves items; shifting is the WG-10 Move dates proposal with C-03 locks, preview and version-aware undo, one shifter | DECIDED | WG-10 |
 | R-D17 | Where roadmap tracking lives | Tracking-only edits go in small docs PRs (first: branch `docs/wg-00-baseline`); package tracking travels on the package's own branch | DECIDED 2026-12-07 (user: "yes to all") | All |
 
 ### Blocker register
@@ -1214,13 +1264,42 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Next action: merge once CI is green; then WG-09 (reservation extraction)
 
 ### 2026-12-08 — WG-08 merged; WG-09 — planned, built, IN_REVIEW
-- WG-08: CI green on PR #185; squash-merged under the standing authorization (commit in the row)
+- WG-08: CI green on PR #185; squash-merged as `d84d8ca` under the standing authorization
 - WG-09 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
 - Decisions: D-24 (R-D09 decided); UI decision 368; five choices listed in §7 WG-09
 - Completed checklist items: WG-09 item 1; items 2, 3, 4 and 6 partly; item 5 not started (R-D06)
 - Tests and actual results: corpus 9/16 → 16/16 (see §7 WG-09); vitest new `tests/unit/bookingCorpus.test.ts` (17), `tests/unit/walletPass.test.ts` (9: BCBP two legs, year roll-over, no passenger name, Wallet flight by barcode, train by fields, event, voided, store card, cancellation vs policy, broken pass); existing `bookingParser`, `bookingText`, `bookingImport` tests pass unchanged; e2e new `golden/wallet-pass.spec.ts` (desktop + mobile: .pkpass upload adds the flight; cancellation email adds nothing). Full-suite figures are in the PR description
-- Review/PR/commit references: branch `feat/wg-09-bookings`
+- Review/PR/commit references: branch `feat/wg-09-bookings`, PR #186, merged as `10ad4e9`
 - Next action: merge once CI is green; then WG-10 (date shifting and proposals)
+
+### 2026-12-08 — WG-09 merged; WG-10 — planned, built, IN_REVIEW
+- WG-09: CI green on PR #186 (test, backend-postgres, e2e, build-and-push); squash-merged as `10ad4e9` under the standing authorization
+- WG-10 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-25 (R-D08 and R-D16 decided); UI decision 369; five choices listed in §7 WG-10
+- Completed checklist items: WG-10 items 1, 2 and 4; items 3 and 5 partly (opening hours not checked; trip-form path not in e2e)
+- Tests and actual results: vitest new `tests/unit/tripShiftPlan.test.ts` (16: C-03 reasons, zero-day, forward with fixed/approved kept and outside/gap/season checks, backward with ticked fixed items and re-asked leave, items-only after a form save, legs out of order, DST clock change on an overnight leg (EU 28 Mar 2027), leap day and year end, past, apply with history and leave, expired/changed/missing refused, undo keeps a later edit, undo restores dropped flown-day fields, path read/write, history cap, form-save preset); `tests/unit/leaveEntry.test.ts` (approved leave no longer follows the form); e2e new `golden/move-dates.spec.ts` (desktop + mobile: preview, booked stay unticked, gap check, nothing saved before confirm, move, Undo restores). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-10-date-shift`, PR #187, merged as `cde41f8`
+- Next action: merge once CI is green; then WG-11 (City Walk Builder)
+
+### 2026-12-08 — WG-10 merged; WG-11 — planned, built, IN_REVIEW
+- WG-10: CI green on PR #187 (test, backend-postgres, e2e, build-and-push); squash-merged as `cde41f8` under the standing authorization
+- WG-11 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-26; UI decision 370; five choices listed in §7 WG-11
+- Completed checklist items: WG-11 items 1 and 3; items 2, 4 and 5 partly (see §7)
+- Tests and actual results: vitest new `tests/unit/cityWalk.test.ts` (9: theme fit and budget, closed-that-day left out, assumed vs sourced visit times, step-free, gardens and hidden gems, too-short budget, locked stop that cannot fit, locked closed stop kept, 2-opt order, routed legs at the walker's pace with pending legs kept as estimates and over-budget note, alternatives, tentative unbooked activities with times and place links, GPX escaping, search radius); e2e new `golden/city-walk.spec.ts` (desktop + mobile: walk from the stay, theme filter, estimate and assumed labels, take a stop out, add to the day with place links and tentative times). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-11-city-walk`
+- Next action: merge once CI is green; then WG-12 (hiking and outdoor planner)
+
+### 2026-12-08 — WG-11 merged; WG-12 — planned, built, IN_REVIEW
+- WG-11: CI green on PR #189 (test, backend-postgres, e2e); squash-merged as `c806115` under the standing authorization
+- WG-12 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-27; UI decision 371; seven choices listed in §7 WG-12 (provider evaluation there too)
+- Completed checklist items: WG-12 items 1 and 4; items 2, 3 and 5 partly (see §7)
+- Migration: new table `planned_routes` (additive, `CREATE TABLE IF NOT EXISTS`); no change to existing tables
+- Tests and actual results: backend new `test/plannedRouteCore.test.js` (distance, unknown vs measured climb, 5 m threshold, DIN time, difficulty, loops, thinning of large tracks, track matching incl. simplified tracks, GPX route escaping, validation) and `test/api/plannedRoutes.test.js` (owner-only incl. admins, linking creates no activity, validation, Moves switch refuses writes and elevation, backup includes the table, elevation chunking, cache, missing heights, provider error, limits); e2e new `golden/plan-hike.spec.ts` (desktop + mobile: GPX with heights, figures, trip day, suggested recorded hike, saved plan, activities unchanged). Local full runs: tsc clean, lint:tokens clean, vitest 1166/1166, backend 544/544 (pg-mem), e2e 120/120
+- Limitations: Open-Meteo and the routers are not reachable from the build container, so real elevation and path following were only seen through test doubles
+- Review/PR/commit references: branch `feat/wg-12-hike-planner`
+- Next action: merge once CI is green; then WG-14
 
 ### Entry template (copy for each transition or material checkpoint)
 

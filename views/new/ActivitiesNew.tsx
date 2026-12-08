@@ -19,6 +19,8 @@ import { cn } from '../../utils/cn';
 import { STRAVA_RETURN } from '../../utils/stravaSync';
 import { toast } from '../../services/toast';
 import { sportIcon } from '../../components/new/activities/sportIcon';
+import { PlannedHikes } from '../../components/new/activities/PlannedHikes';
+import { plannedRoutesAvailable } from '../../services/plannedRoutes';
 
 // The importer (and its file readers) load only when it is opened.
 const ActivityImportSheet = lazy(() => import('../../components/new/settings/ActivityImportSheet'));
@@ -77,6 +79,7 @@ export const ActivitiesNew: React.FC = () => {
     const [deleting, setDeleting] = useState(false);
     const [stravaOpen, setStravaOpen] = useState(false);
     const [showAll, setShowAll] = useState(false);
+    const [planHike, setPlanHike] = useState(0);
     const [open, setOpen] = useState<{ id: string; origin: Origin | null } | null>(() => { const id = readOpenId(); return id ? { id, origin: null } : null; });
     const openActivity = useCallback((id: string, origin: Origin | null) => { setOpen({ id, origin }); writeOpenId(id); }, []);
     const closeActivity = useCallback(() => { setOpen(null); writeOpenId(null); }, []);
@@ -115,6 +118,11 @@ export const ActivitiesNew: React.FC = () => {
                 <button type="button" onClick={() => setStravaOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
                     <ArrowsClockwise size={16} aria-hidden /> Strava
                 </button>
+                {plannedRoutesAvailable() ? (
+                    <button type="button" onClick={() => setPlanHike(n => n + 1)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                        <Hiking size={16} aria-hidden /> Plan a hike
+                    </button>
+                ) : null}
                 <button type="button" onClick={() => setImporting(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}>
                     <UploadSimple size={16} aria-hidden /> Import
                 </button>
@@ -163,6 +171,7 @@ export const ActivitiesNew: React.FC = () => {
                             </RpEmpty>
                         )}
                     </div>
+                    <PlannedHikes tracks={tracks} openPlanner={planHike} />
                 </div>
                 {sheet}
             </div>
@@ -248,6 +257,8 @@ export const ActivitiesNew: React.FC = () => {
                         {chartYear ? <YearDots counts={dailyCounts(shown, chartYear)} year={chartYear} /> : null}
                     </section>
                 </div>
+
+                <PlannedHikes tracks={tracks} openPlanner={planHike} />
 
                 {/* The list, newest first, by month */}
                 <section aria-labelledby="hbr-list" className={CARD}>
