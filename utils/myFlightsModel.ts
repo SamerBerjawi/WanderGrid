@@ -1,6 +1,7 @@
 import type { Accommodation, Transport } from '../types';
 import { evaluateConnection, type ConnectionAssessment } from './flightConnections';
 import {
+    formatFlightClock,
     getFlightActualArrivalUtcMs,
     getFlightActualDepartureUtcMs,
     getFlightArrivalUtcMs,
@@ -131,19 +132,20 @@ export function buildLegVisualTiming(rec: JourneyRecord, now = Date.now()): LegV
     const isInd = isIndependent(rec.trip.id);
     const proposed = f.bookingStatus === 'planned' || (!f.bookingStatus && !isInd && rec.trip.status === 'Planning');
 
-    const depSched = clockShort(f.departureTime);
-    const arrSched = clockShort(f.arrivalTime);
-    const depAct = actualClock(f.actualDepartureTime);
-    const arrAct = actualClock(f.actualArrivalTime);
-    const depEst = actualClock(f.estimatedDepartureTime);
-    const arrEst = actualClock(f.estimatedArrivalTime);
-
-    const depSchedMs = getFlightDepartureUtcMs(f);
-    const arrSchedMs = getFlightArrivalUtcMs(f);
+    const depSchedMs = f.departureTime || f.scheduledDepartureUtc ? getFlightDepartureUtcMs(f) : null;
+    const arrSchedMs = f.arrivalTime || f.scheduledArrivalUtc ? getFlightArrivalUtcMs(f) : null;
     const depActMs = getFlightActualDepartureUtcMs(f);
     const arrActMs = getFlightActualArrivalUtcMs(f);
     const depEstMs = getFlightEstimatedDepartureUtcMs(f);
     const arrEstMs = getFlightEstimatedArrivalUtcMs(f);
+    const depClock = (ms: number | null) => formatFlightClock(ms, f.origin, f.departureTimezone);
+    const arrClock = (ms: number | null) => formatFlightClock(ms, f.destination, f.arrivalTimezone);
+    const depSched = clockShort(f.departureTime) || depClock(depSchedMs);
+    const arrSched = clockShort(f.arrivalTime) || arrClock(arrSchedMs);
+    const depAct = actualClock(f.actualDepartureTime) || depClock(depActMs);
+    const arrAct = actualClock(f.actualArrivalTime) || arrClock(arrActMs);
+    const depEst = actualClock(f.estimatedDepartureTime) || depClock(depEstMs);
+    const arrEst = actualClock(f.estimatedArrivalTime) || arrClock(arrEstMs);
 
     const hasDepActual = depActMs !== null;
     const hasArrActual = arrActMs !== null;
@@ -158,25 +160,21 @@ export function buildLegVisualTiming(rec: JourneyRecord, now = Date.now()): LegV
     const depTone: OperationalTimeTone = st.state === 'cancelled'
         ? 'cancelled'
         : depDelay !== null
-            ? (depDelay > 15 ? 'late' : depDelay > 0 ? 'late' : 'early')
-            : hasDepEst
-                ? 'neutral'
-                : 'neutral';
+            ? (depDelay > 0 ? 'late' : depDelay < 0 ? 'early' : 'ontime')
+            : 'neutral';
 
     const arrTone: OperationalTimeTone = st.state === 'cancelled'
         ? 'cancelled'
         : arrDelay !== null
-            ? (arrDelay > 15 ? 'late' : arrDelay > 0 ? 'late' : 'early')
-            : hasArrEst
-                ? 'neutral'
-                : 'neutral';
+            ? (arrDelay > 0 ? 'late' : arrDelay < 0 ? 'early' : 'ontime')
+            : 'neutral';
 
     const depPrimary = depAct || depEst || depSched || '—';
     const arrPrimary = arrAct || arrEst || arrSched || '—';
     const depSuperseded = Boolean((depAct || depEst) && depSched && (depAct || depEst) !== depSched);
     const arrSuperseded = Boolean((arrAct || arrEst) && arrSched && (arrAct || arrEst) !== arrSched);
 
-    const depUtc = getFlightDepartureUtcMs(f);
+    const depUtc = depEstMs ?? depSchedMs;
     const depDay = (f.departureDate || '').slice(0, 10);
     const arrDay = (f.arrivalDate || '').slice(0, 10);
     const rollover = depDay && arrDay && arrDay > depDay
@@ -221,7 +219,7 @@ export function buildLegVisualTiming(rec: JourneyRecord, now = Date.now()): LegV
             centerTone = arrDelay > 0 ? 'late' : 'early';
         } else {
             // Elapsed date without verified actual timestamp: honest unconfirmed completion, not verified green
-            stateBadge = f.completionBasis === 'user_confirmed' ? 'Arrived' : 'Elapsed';
+            stateBadge = hasArrActual || f.completionBasis === 'user_confirmed' ? 'Arrived' : 'Elapsed';
             stateTone = 'scheduled';
             centerLabel = durationMinutes > 0 ? `${Math.floor(durationMinutes / 60)}h ${durationMinutes % 60}m`.replace(/^0h /, '') : 'Elapsed';
             centerTone = 'neutral';
@@ -240,15 +238,15 @@ export function buildLegVisualTiming(rec: JourneyRecord, now = Date.now()): LegV
         stateBadge,
         stateTone,
         depPrimary,
-        depScheduled: depSched,
+        depScheduled: depSched || '',
         depSuperseded,
         depTone,
-        depSublabel: depDelay !== null ? formatDelta(depDelay) : hasDepEst ? 'Estimated' : undefined,
+        depSublabel: hasDepEst ? (depDelay === null ? 'Estimated' : `Estimated · ${formatDelta(depDelay)}`) : depDelay !== null ? formatDelta(depDelay) : undefined,
         arrPrimary,
-        arrScheduled: arrSched,
+        arrScheduled: arrSched || '',
         arrSuperseded,
         arrTone,
-        arrSublabel: arrDelay !== null ? formatDelta(arrDelay) : hasArrEst ? 'Estimated' : undefined,
+        arrSublabel: hasArrEst ? (arrDelay === null ? 'Estimated' : `Estimated · ${formatDelta(arrDelay)}`) : arrDelay !== null ? formatDelta(arrDelay) : undefined,
         arrRollover: rollover,
         centerLabel,
         centerTone,
@@ -384,6 +382,7 @@ export function partitionMyFlights(
     allRecords: JourneyRecord[],
     filteredRecords: JourneyRecord[],
     now = Date.now(),
+    showWholeJourneys = false,
 ): MyFlightsPartition {
     const canonicalUnits = groupJourneys(allRecords);
     const visibleIds = new Set(filteredRecords.map(r => r.flight.id));
@@ -395,8 +394,9 @@ export function partitionMyFlights(
 
     for (const unit of canonicalUnits) {
         const allLegs = unit.kind === 'journey' ? unit.group.legs : [unit.rec];
-        const visibleLegs = allLegs.filter(r => visibleIds.has(r.flight.id));
-        if (visibleLegs.length === 0) continue;
+        const matchedLegs = allLegs.filter(r => visibleIds.has(r.flight.id));
+        if (matchedLegs.length === 0) continue;
+        const visibleLegs = showWholeJourneys ? allLegs : matchedLegs;
 
         const hiddenLegCount = allLegs.length - visibleLegs.length;
         const firstVisible = visibleLegs[0];
@@ -405,14 +405,19 @@ export function partitionMyFlights(
         const depYear = /^\d{4}/.test(depDate) ? depDate.slice(0, 4) : '';
         if (depYear) yearsSet.add(depYear);
 
-        const statuses = allLegs.map(l => journeyStatus(l.flight, now));
+        const statuses = visibleLegs.map(l => journeyStatus(l.flight, now));
         const hasUpcomingOrLive = statuses.some(s => s.state === 'scheduled' || s.state === 'travelling');
         const allCancelled = statuses.every(s => s.state === 'cancelled');
         const allProposed = allLegs.every(l => l.flight.bookingStatus === 'planned' || (!l.flight.bookingStatus && !isIndependent(l.trip.id) && l.trip.status === 'Planning'));
 
         const separators: LegSeparator[] = [];
+        const legPositions = new Map(allLegs.map((leg, index) => [leg, index]));
         for (let i = 1; i < visibleLegs.length; i++) {
-            separators.push(classifyLegSeparator(visibleLegs[i - 1], visibleLegs[i]));
+            const prev = visibleLegs[i - 1];
+            const next = visibleLegs[i];
+            separators.push(legPositions.get(prev)! + 1 === legPositions.get(next)
+                ? classifyLegSeparator(prev, next)
+                : { kind: 'unknown', label: 'Flights hidden by filters' });
         }
 
         const cardTitle = !isIndependent(firstCanonical.trip.id) && firstCanonical.trip.name

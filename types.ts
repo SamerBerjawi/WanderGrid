@@ -241,6 +241,8 @@ export interface Transport {
     speedKmh?: number | null;
     headingDeg?: number | null;
     source?: string;
+    /** Starts a separate observed segment after a gap. */
+    segmentStart?: boolean;
   }>;
   plannedRoutePath?: [number, number][];
   scheduledTakeoffTime?: string;

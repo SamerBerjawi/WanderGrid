@@ -1,5 +1,6 @@
 import type { Transport, Trip, User } from '../types';
 import {
+    formatFlightClock,
     scheduledBlockMinutes,
     actualBlockMinutes,
     computeFlightDelayMinutes,
@@ -122,12 +123,10 @@ export function isHistoricalWeatherInapplicable(flight: Partial<Transport>, nowM
         return true;
     }
 
-    const actualArr = getFlightActualArrivalUtcMs(flight);
-    if (actualArr !== null && nowMs - actualArr > HISTORICAL_WEATHER_CUTOFF_MS) {
-        return true;
-    }
+    const observedArrival = getFlightActualArrivalUtcMs(flight) ?? getFlightEstimatedArrivalUtcMs(flight);
+    if (observedArrival !== null) return nowMs - observedArrival > HISTORICAL_WEATHER_CUTOFF_MS;
 
-    const schedArr = flight.arrivalTime?.trim()
+    const schedArr = flight.scheduledArrivalUtc || flight.arrivalTime?.trim()
         ? getFlightArrivalUtcMs(flight as Transport)
         : flight.arrivalDate && /^\d{4}-\d{2}-\d{2}$/.test(flight.arrivalDate.trim())
             ? Date.parse(`${flight.arrivalDate.trim()}T23:59:59Z`)
@@ -147,13 +146,15 @@ export function isHistoricalWeatherInapplicable(flight: Partial<Transport>, nowM
  * Estimated, and Actual fields separate.
  */
 export function buildDetailedTimetable(flight: Transport): DetailedTimetable {
-    const schedDepMs = getFlightDepartureUtcMs(flight);
+    const schedDepMs = flight.departureTime || flight.scheduledDepartureUtc ? getFlightDepartureUtcMs(flight) : null;
     const actualDepMs = getFlightActualDepartureUtcMs(flight);
     const estDepMs = getFlightEstimatedDepartureUtcMs(flight);
 
-    const schedArrMs = getFlightArrivalUtcMs(flight);
+    const schedArrMs = flight.arrivalTime || flight.scheduledArrivalUtc ? getFlightArrivalUtcMs(flight) : null;
     const actualArrMs = getFlightActualArrivalUtcMs(flight);
     const estArrMs = getFlightEstimatedArrivalUtcMs(flight);
+    const depClock = (ms: number | null) => formatFlightClock(ms, flight.origin, flight.departureTimezone);
+    const arrClock = (ms: number | null) => formatFlightClock(ms, flight.destination, flight.arrivalTimezone);
 
     const depDelayMin =
         schedDepMs !== null && actualDepMs !== null
@@ -184,17 +185,17 @@ export function buildDetailedTimetable(flight: Transport): DetailedTimetable {
     const airborne =
         typeof flight.airborneMinutes === 'number' && flight.airborneMinutes > 0
             ? Math.round(flight.airborneMinutes)
-            : clockDiffMinutes(flight.actualTakeoffTime, flight.actualLandingTime) ??
-              (actBlock !== null && taxiOutMinutes !== null && taxiInMinutes !== null
-                  ? Math.max(0, actBlock - taxiOutMinutes - taxiInMinutes)
+            : (actBlock !== null && taxiOutMinutes !== null && taxiInMinutes !== null &&
+                actBlock > taxiOutMinutes + taxiInMinutes
+                  ? actBlock - taxiOutMinutes - taxiInMinutes
                   : null);
 
     return {
         departure: {
             gate: {
-                scheduled: flight.departureTime || undefined,
-                estimated: flight.estimatedDepartureTime || undefined,
-                actual: flight.actualDepartureTime || undefined,
+                scheduled: flight.departureTime || depClock(schedDepMs),
+                estimated: flight.estimatedDepartureTime || depClock(estDepMs),
+                actual: flight.actualDepartureTime || depClock(actualDepMs),
                 delayMin: depDelayMin,
             },
             takeoff: {
@@ -212,9 +213,9 @@ export function buildDetailedTimetable(flight: Transport): DetailedTimetable {
                 actual: flight.actualLandingTime || undefined,
             },
             gate: {
-                scheduled: flight.arrivalTime || undefined,
-                estimated: flight.estimatedArrivalTime || undefined,
-                actual: flight.actualArrivalTime || undefined,
+                scheduled: flight.arrivalTime || arrClock(schedArrMs),
+                estimated: flight.estimatedArrivalTime || arrClock(estArrMs),
+                actual: flight.actualArrivalTime || arrClock(actualArrMs),
                 delayMin: arrDelayMin,
             },
             taxiInMinutes,
@@ -230,12 +231,12 @@ export function buildDetailedTimetable(flight: Transport): DetailedTimetable {
             deltaMinutes: schedBlock !== null && actBlock !== null ? actBlock - schedBlock : null,
         },
         hasAnyActual: Boolean(
-            flight.actualDepartureTime ||
+            actualDepMs !== null ||
                 flight.actualTakeoffTime ||
                 flight.actualLandingTime ||
-                flight.actualArrivalTime
+                actualArrMs !== null
         ),
-        hasAnyEstimated: Boolean(flight.estimatedDepartureTime || flight.estimatedArrivalTime),
+        hasAnyEstimated: estDepMs !== null || estArrMs !== null,
     };
 }
 

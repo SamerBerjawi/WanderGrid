@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useOverlayA11y } from '../../../hooks/useOverlayA11y';
 import type { Carrier, User } from '../../../types';
 import {
     buildAviationPassport,
@@ -174,14 +175,8 @@ export const AviationPassportReport: React.FC<{
         [records, selectedYear, travelerId, dedup8h, attribution, unit, now],
     );
 
-    useEffect(() => {
-        if (!passportOpen) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') setPassportOpen(false);
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [passportOpen]);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useOverlayA11y(passportOpen, dialogRef, () => setPassportOpen(false));
 
     const recordMap = useMemo(() => new Map(records.map(r => [r.flight.id, r])), [records]);
 
@@ -194,7 +189,7 @@ export const AviationPassportReport: React.FC<{
     };
 
     const topModel = report.aircraftCatalog.models[0];
-    const delayedCount = report.punctuality.buckets.minor + report.punctuality.buckets.major + report.punctuality.buckets.severe;
+    const delayedCount = report.punctuality.anyLateCount;
     const delayRatePct = report.punctuality.sampleSize > 0
         ? Math.round((delayedCount / report.punctuality.sampleSize) * 100)
         : 0;
@@ -393,6 +388,8 @@ export const AviationPassportReport: React.FC<{
             {/* Full-Screen Aviation Passport Dialog (`FUI-024`..`FUI-036`) */}
             {passportOpen ? (
                 <div
+                    ref={dialogRef}
+                    tabIndex={-1}
                     role="dialog"
                     aria-modal="true"
                     aria-label="Aviation Passport Full Report"
@@ -968,11 +965,7 @@ export const AviationPassportReport: React.FC<{
                 now={now}
             />
 
-            <ReportShareModal
-                open={Boolean(shareReq)}
-                onClose={() => setShareReq(null)}
-                request={shareReq}
-            />
+            {shareReq ? <ReportShareModal open request={shareReq} onClose={() => setShareReq(null)} /> : null}
         </div>
     );
 };

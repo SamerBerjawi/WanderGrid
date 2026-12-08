@@ -1,12 +1,6 @@
 import { getAirport } from '../services/airportIndex';
-import type { Transport } from '../types';
 import { filterRecordsByScope, resolveCarrierKey, type CarrierAttribution, type ScopedFlightDataset } from './flightReportScope';
-import {
-    getFlightActualArrivalUtcMs,
-    getFlightActualDepartureUtcMs,
-    getFlightArrivalUtcMs,
-    getFlightDepartureUtcMs,
-} from './flightTime';
+import { getActualGateDelayMinutes } from './flightTime';
 import { carrierLabel, journeyStatus, placeCode, type JourneyRecord } from './journeysModel';
 
 /**
@@ -107,30 +101,6 @@ export function classifyArrivalBucket(deltaMin: number): DelayBucketKey {
     return 'delay45plus';
 }
 
-function hasExplicitClock(raw?: string): boolean {
-    return Boolean((raw || '').trim().match(/^\d{1,2}:\d{2}/));
-}
-
-function getExactGateArrivalDeltaMin(f: Transport): number | null {
-    const hasActual = Boolean((f.actualArrivalUtc || '').trim() || (f.actualArrivalTime || '').trim());
-    const hasSched = Boolean((f.scheduledArrivalUtc || '').trim() || hasExplicitClock(f.arrivalTime));
-    if (!hasActual || !hasSched) return null;
-    const act = getFlightActualArrivalUtcMs(f);
-    const sch = getFlightArrivalUtcMs(f);
-    if (act === null || sch === null) return null;
-    return Math.round((act - sch) / 60_000);
-}
-
-function getExactGateDepartureDeltaMin(f: Transport): number | null {
-    const hasActual = Boolean((f.actualDepartureUtc || '').trim() || (f.actualDepartureTime || '').trim());
-    const hasSched = Boolean((f.scheduledDepartureUtc || '').trim() || hasExplicitClock(f.departureTime));
-    if (!hasActual || !hasSched) return null;
-    const act = getFlightActualDepartureUtcMs(f);
-    const sch = getFlightDepartureUtcMs(f);
-    if (act === null || sch === null) return null;
-    return Math.round((act - sch) / 60_000);
-}
-
 export function buildDelayReport(
     allRecords: JourneyRecord[],
     options: {
@@ -158,7 +128,8 @@ export function buildDelayReport(
         now,
     );
 
-    const completed = scoped.completedFlown;
+    const completed = scoped.completedFlown.filter(({ flight }) =>
+        flight.operationalStatus !== 'diverted' && flight.operationalStatus !== 'returned');
     const cancellations = scoped.allInPeriod.filter(
         r => journeyStatus(r.flight, now).state === 'cancelled' || r.flight.bookingStatus === 'cancelled' || r.flight.bookingStatus === 'refunded',
     );
@@ -193,8 +164,8 @@ export function buildDelayReport(
 
     for (const rec of completed) {
         const f = rec.flight;
-        const arrDelta = getExactGateArrivalDeltaMin(f);
-        const depDelta = getExactGateDepartureDeltaMin(f);
+        const arrDelta = getActualGateDelayMinutes(f, 'arrival');
+        const depDelta = getActualGateDelayMinutes(f, 'departure');
         const recoveredMin = arrDelta !== null && depDelta !== null && depDelta - arrDelta > 0
             ? depDelta - arrDelta
             : null;
@@ -265,7 +236,7 @@ export function buildDelayReport(
     const overallMedianDeltaMin = verifiedArrivalCount === 0
         ? null
         : verifiedArrivalCount % 2 === 1
-            ? sortedArr[mid]
+            ? Math.round(sortedArr[mid])
             : Math.round((sortedArr[mid - 1] + sortedArr[mid]) / 2);
 
     const airlineAll: AirlineDelayRank[] = Array.from(carrierAcc.values())
@@ -344,8 +315,8 @@ export function buildDelayReport(
             onTimeWithin15Pct: verifiedArrivalCount > 0
                 ? Math.round(((verifiedArrivalCount - conventionalLateCount) / verifiedArrivalCount) * 100)
                 : null,
-            grossArrivalDelayMin,
-            netArrivalDeltaMin,
+            grossArrivalDelayMin: Math.round(grossArrivalDelayMin),
+            netArrivalDeltaMin: Math.round(netArrivalDeltaMin),
             meanPositiveDelayMin: posArrDeltas.length > 0 ? Math.round(grossArrivalDelayMin / posArrDeltas.length) : null,
             overallMeanDeltaMin: verifiedArrivalCount > 0 ? Math.round(netArrivalDeltaMin / verifiedArrivalCount) : null,
             overallMedianDeltaMin,

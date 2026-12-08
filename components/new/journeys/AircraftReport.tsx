@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useOverlayA11y } from '../../../hooks/useOverlayA11y';
 import type { User } from '../../../types';
 import {
     buildAircraftReport,
@@ -119,21 +120,15 @@ export const AircraftReport: React.FC<{
     const [mfgFilter, setMfgFilter] = useState<string>('all');
 
     const report = useMemo(
-        () => buildAircraftReport(records, { year: selectedYear, travelerId, unit, now }),
-        [records, selectedYear, travelerId, unit, now],
+        () => open ? buildAircraftReport(records, { year: selectedYear, travelerId, unit, now }) : null,
+        [open, records, selectedYear, travelerId, unit, now],
     );
 
-    useEffect(() => {
-        if (!open) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [open, onClose]);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useOverlayA11y(open, dialogRef, onClose);
 
     const filteredModels = useMemo(() => {
-        return report.models
+        return (report?.models ?? [])
             .filter(m => (bodyFilter === 'all' ? true : m.bodyClass === bodyFilter))
             .filter(m => (mfgFilter === 'all' ? true : m.manufacturer === mfgFilter))
             .slice()
@@ -142,7 +137,7 @@ export const AircraftReport: React.FC<{
                 if (metric === 'time') return b.minutes - a.minutes || b.completedCount - a.completedCount;
                 return b.completedCount - a.completedCount || b.km - a.km;
             });
-    }, [report.models, bodyFilter, mfgFilter, metric]);
+    }, [report?.models, bodyFilter, mfgFilter, metric]);
 
     const modelRows: RankedBarRow[] = useMemo(() => filteredModels.map(m => ({
         id: m.key,
@@ -155,7 +150,7 @@ export const AircraftReport: React.FC<{
                 : `${m.completedCount}`,
     })), [filteredModels, metric, unit]);
 
-    if (!open) return null;
+    if (!report) return null;
 
     const recordMap = new Map(records.map(r => [r.flight.id, r]));
     const openById = (id: string) => {
@@ -171,6 +166,8 @@ export const AircraftReport: React.FC<{
 
     return (
         <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Aircraft Report"

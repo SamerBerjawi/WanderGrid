@@ -109,6 +109,9 @@ describe('Flights 2.1 Wave 1: Report scope, airport 8h dedup & My Flights journe
 
         const exactBoundary = countAirportVisits([{ flight: legIn, trip }, { flight: legOutAt8h, trip }], 'dedup_8h');
         expect(exactBoundary.find(a => a.code === 'FRA')?.visits).toBe(2);
+        const lateInbound = { ...legIn, arrivalTime: '', actualArrivalUtc: '2026-01-10T08:01:00Z' };
+        const actualConnection = countAirportVisits([{ flight: lateInbound, trip }, { flight: legOutAt8h, trip }], 'dedup_8h');
+        expect(actualConnection.find(a => a.code === 'FRA')?.visits).toBe(1);
 
         const unrelatedPax = countAirportVisits([{ flight: legIn, trip }, { flight: legDiffPax, trip }], 'dedup_8h');
         expect(unrelatedPax.find(a => a.code === 'FRA')?.visits).toBe(2);

@@ -80,8 +80,9 @@ const LegRow: React.FC<{
                         fallback={Airplane}
                         size="sm"
                     />
-                    <span className="truncate text-xs font-semibold text-rp-ink">
-                        {f.identifier || f.provider || f.mode}
+                    <span className="flex min-w-0 flex-col">
+                        <span className="truncate text-xs font-semibold text-rp-ink">{f.identifier || f.provider || f.mode}</span>
+                        {f.identifier && f.provider ? <span className="truncate text-2xs text-rp-muted">{f.provider}</span> : null}
                     </span>
                     {showDate && f.departureDate ? (
                         <span className="rp-tabular text-xs text-rp-muted">· {formatDate(f.departureDate, 'short')}</span>
@@ -139,6 +140,7 @@ const LegRow: React.FC<{
                     scheduledTime={timing.depScheduled}
                     superseded={timing.depSuperseded}
                     tone={timing.depTone}
+                    sublabel={timing.depSublabel}
                     align="left"
                 />
                 <StatusTimeReadout
@@ -146,6 +148,7 @@ const LegRow: React.FC<{
                     scheduledTime={timing.arrScheduled}
                     superseded={timing.arrSuperseded}
                     tone={timing.arrTone}
+                    sublabel={timing.arrSublabel}
                     dayOffset={timing.arrRollover}
                     align="right"
                 />
@@ -396,6 +399,7 @@ export const MyFlightsJourneys: React.FC<{
     onUngroup?: (legIds: string[]) => void;
     onToggleSelect?: (legIds: string[]) => void;
     hasActiveFilter: boolean;
+    showWholeJourneys?: boolean;
     showYearBar?: boolean;
 }> = ({
     allRecords,
@@ -418,11 +422,12 @@ export const MyFlightsJourneys: React.FC<{
     onUngroup,
     onToggleSelect,
     hasActiveFilter,
+    showWholeJourneys,
     showYearBar = false,
 }) => {
     const partition = useMemo(
-        () => partitionMyFlights(allRecords, filteredRecords, now),
-        [allRecords, filteredRecords, now],
+        () => partitionMyFlights(allRecords, filteredRecords, now, showWholeJourneys),
+        [allRecords, filteredRecords, now, showWholeJourneys],
     );
 
     const cardsForTab = tab === 'active' ? partition.active : partition.finished;
@@ -473,6 +478,8 @@ export const MyFlightsJourneys: React.FC<{
                                 key={id}
                                 type="button"
                                 onClick={() => onLayoutChange(id)}
+                                aria-label={label}
+                                aria-pressed={selected}
                                 className={cn(
                                     'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-rp-muted',
                                     selected ? 'bg-rp-inset font-semibold text-rp-ink' : 'text-rp-muted hover:text-rp-ink',

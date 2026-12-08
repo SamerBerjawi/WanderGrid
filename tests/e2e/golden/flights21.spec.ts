@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
-import { test, expect, ADMIN, resetDb, apiRegister, seedSession } from '../support/fixtures';
+import type { Page } from '@playwright/test';
+import { test, expect, ADMIN, PARTNER, resetDb, apiRegister, seedSession } from '../support/fixtures';
 
 /**
  * Flights 2.1 Visual QA & Interactive Acceptance E2E (`FUI-057`, `A28`).
@@ -8,12 +7,6 @@ import { test, expect, ADMIN, resetDb, apiRegister, seedSession } from '../suppo
  * desktop (1440x900), tablet (768x1024), narrow mobile (320x568), standard mobile (390x844),
  * and large mobile (430x932) in Light and Dark themes.
  */
-
-const QA_DIR = '/Users/samerberjawi/.gemini/antigravity/brain/3dfa4fea-08f2-4ee3-bacf-8ad9b0665e19/scratch/qa_screenshots';
-
-function ensureQaDir() {
-  fs.mkdirSync(QA_DIR, { recursive: true });
-}
 
 const SYNTHETIC_TRIPS = [
   {
@@ -170,14 +163,18 @@ const SYNTHETIC_TRIPS = [
   },
 ];
 
-async function setTheme(page: any, dark: boolean) {
-  await page.evaluate((isDark: boolean) => {
-    document.documentElement.classList.toggle('dark', isDark);
-  }, dark);
-  await page.waitForTimeout(120);
+async function setTheme(page: Page, dark: boolean) {
+  const toggle = page.getByRole('button', { name: 'Dark theme' });
+  await expect(toggle).toHaveAttribute('aria-pressed', /true|false/);
+  if (await toggle.getAttribute('aria-pressed') !== String(dark)) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', String(dark));
+  const html = page.locator('html');
+  if (dark) await expect(html).toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+  else await expect(html).not.toHaveClass(/(?:^|\s)dark(?:\s|$)/);
+  await expect(html).not.toHaveAttribute('data-theme-reveal', /.*/);
 }
 
-async function assertNoHorizontalOverflow(page: any, label: string) {
+async function assertNoHorizontalOverflow(page: Page, label: string) {
   const overflow = await page.evaluate(() => ({
     scrollW: document.documentElement.scrollWidth,
     clientW: window.innerWidth,
@@ -185,11 +182,18 @@ async function assertNoHorizontalOverflow(page: any, label: string) {
   expect(overflow.scrollW, `${label}: horizontal overflow ${overflow.scrollW} > ${overflow.clientW}`).toBeLessThanOrEqual(overflow.clientW + 2);
 }
 
-test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows', async ({ page, request }) => {
-  ensureQaDir();
+test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows', async ({ page, request }, testInfo) => {
   await resetDb(request);
   const session = await apiRegister(request, ADMIN);
+  await page.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
+  await page.route('https://**/*', route => route.abort());
+  await page.addInitScript(() => {
+    window.addEventListener('securitypolicyviolation', event => {
+      console.error('[CSP]', event.violatedDirective, event.blockedURI);
+    });
+  });
   const headers = { Authorization: `Bearer ${session.token}` };
+  expect((await request.post('/api/users', { headers, data: PARTNER })).ok()).toBeTruthy();
   for (const t of SYNTHETIC_TRIPS) {
     expect((await request.post('/api/trips', { headers, data: t })).ok()).toBeTruthy();
   }
@@ -197,6 +201,9 @@ test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows',
 
   const pageErrors: string[] = [];
   page.on('pageerror', err => pageErrors.push(err.message));
+  page.on('console', message => {
+    if (message.text().startsWith('[CSP]')) pageErrors.push(message.text());
+  });
 
   // 1. Desktop 1440x900 Light & Dark — My Flights Active/Finished & Flight Detail Split Modal
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -204,10 +211,10 @@ test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows',
   await expect(page.getByTestId('my-flights-journeys')).toBeVisible({ timeout: 15_000 });
   await setTheme(page, false);
   await assertNoHorizontalOverflow(page, 'desktop-1440-myflights-light');
-  await page.screenshot({ path: path.join(QA_DIR, '1440-myflights-active-light.png') });
+  await page.screenshot({ path: testInfo.outputPath('1440-myflights-active-light.png') });
 
   await setTheme(page, true);
-  await page.screenshot({ path: path.join(QA_DIR, '1440-myflights-active-dark.png') });
+  await page.screenshot({ path: testInfo.outputPath('1440-myflights-active-dark.png') });
   await setTheme(page, false);
 
   // Switch to Finished tab and open Finished Flight Detail (Desktop Split + Track Explorer)
@@ -216,39 +223,64 @@ test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows',
   await expect(page.getByTestId('flight-detail-desktop-split')).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('historical-weather-notice')).toBeVisible();
   await expect(page.locator('text=E2EPAST1')).toHaveCount(0); // PNR masked by default
-  await page.screenshot({ path: path.join(QA_DIR, '1440-detail-split-light.png') });
+  await page.screenshot({ path: testInfo.outputPath('1440-detail-split-light.png') });
 
   await page.getByRole('tab', { name: 'Track' }).click();
-  await expect(page.getByTestId('track-explorer')).toBeVisible();
-  await page.getByRole('button', { name: 'Close flight details' }).click();
+  const explorer = page.getByTestId('track-explorer');
+  await expect(explorer).toBeVisible();
+  await explorer.locator('input[type="file"]').setInputFiles({
+    name: 'two-legs.gpx',
+    mimeType: 'application/gpx+xml',
+    buffer: Buffer.from('<gpx><trk><trkseg><trkpt lat="50.9" lon="4.48"/><trkpt lat="50.9" lon="4.6"/></trkseg><trkseg><trkpt lat="50.9" lon="4.7"/><trkpt lat="50.9" lon="4.8"/></trkseg></trk></gpx>'),
+  });
+  await expect(page.getByTestId('observed-route-path')).toHaveAttribute('d', /^M[^M]+M[^M]+$/);
+  await expect(page.getByTestId('flight-detail-map')).toContainText('1 gap');
+  await page.goBack();
+  await expect(page.getByTestId('flight-detail-desktop-split')).toHaveCount(0);
+  await page.goForward();
+  await expect(page.getByTestId('flight-detail-desktop-split')).toBeVisible();
+  await expect(page.getByTestId('observed-route-path')).toHaveAttribute('d', /^M[^M]+M[^M]+$/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('flight-detail-desktop-split')).toHaveCount(0);
 
   // 2. Passport, Delay Report, Aircraft Report, Share Card Modal (Desktop Light + Dark)
   await page.goto('/flights?view=stats');
   await expect(page.getByTestId('aviation-passport-hub')).toBeVisible({ timeout: 15_000 });
-  await page.screenshot({ path: path.join(QA_DIR, '1440-passport-hub-light.png') });
+  await page.screenshot({ path: testInfo.outputPath('1440-passport-hub-light.png') });
 
   await page.getByRole('button', { name: /Open Passport/i }).click();
   await expect(page.getByTestId('aviation-passport-fullscreen')).toBeVisible();
   await assertNoHorizontalOverflow(page, 'desktop-1440-passport-light');
-  await page.screenshot({ path: path.join(QA_DIR, '1440-passport-cover-light.png') });
+  await page.screenshot({ path: testInfo.outputPath('1440-passport-cover-light.png') });
   await page.getByRole('button', { name: 'Close Aviation Passport' }).click();
 
   await page.getByRole('button', { name: /Delay Report/i }).click();
   await expect(page.getByTestId('delay-report-fullscreen')).toBeVisible();
-  await page.screenshot({ path: path.join(QA_DIR, '1440-delay-report-light.png') });
+  await page.screenshot({ path: testInfo.outputPath('1440-delay-report-light.png') });
   await page.getByRole('button', { name: 'Close Delay Report' }).click();
 
-  await page.getByRole('button', { name: /Aircraft Report/i }).click();
-  await expect(page.getByTestId('aircraft-report-fullscreen')).toBeVisible();
-  await page.screenshot({ path: path.join(QA_DIR, '1440-aircraft-report-dark.png') });
   await setTheme(page, true);
-  await page.screenshot({ path: path.join(QA_DIR, '1440-aircraft-report-actually-dark.png') });
-  await setTheme(page, false);
-  await page.getByRole('button', { name: 'Share Card' }).click();
-  await expect(page.getByTestId('report-share-modal')).toBeVisible();
-  await page.screenshot({ path: path.join(QA_DIR, '1440-share-modal-light.png') });
-  await page.getByRole('button', { name: 'Close share preview' }).click();
-  await page.getByRole('button', { name: 'Close Aircraft Report' }).click();
+  await page.getByRole('button', { name: /Aircraft Report/i }).click();
+  const aircraft = page.getByTestId('aircraft-report-fullscreen');
+  await expect(aircraft).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('1440-aircraft-report-dark.png') });
+  await aircraft.getByRole('combobox', { name: 'Filter aircraft report by traveler' }).selectOption({ label: ADMIN.name });
+  const share = aircraft.getByRole('button', { name: 'Share Card' });
+  await share.click();
+  const preview = page.getByTestId('report-share-modal');
+  const label = preview.getByRole('checkbox', { name: 'Show traveler label' });
+  await expect(label).not.toBeChecked();
+  await label.check();
+  await page.screenshot({ path: testInfo.outputPath('1440-share-modal-dark.png') });
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(aircraft).toBeVisible();
+  await expect(share).toBeFocused();
+  await share.click();
+  await expect(label).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(aircraft).toHaveCount(0);
 
   // 3. Responsive Matrix: Tablet (768x1024), Large Phone (430x932), Standard Phone (390x844), Narrow Phone (320x568)
   for (const vp of [
@@ -260,16 +292,21 @@ test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows',
     await page.setViewportSize({ width: vp.width, height: vp.height });
     await page.goto('/flights');
     await expect(page.getByTestId('my-flights-journeys')).toBeVisible();
+    await setTheme(page, false);
     await assertNoHorizontalOverflow(page, `${vp.tag}-light`);
-    await page.screenshot({ path: path.join(QA_DIR, `${vp.tag}-myflights-light.png`) });
+    await page.screenshot({ path: testInfo.outputPath(`${vp.tag}-myflights-light.png`) });
 
     if (vp.width < 640) {
+      const stage = page.getByRole('tablist', { name: 'Journey timeline stage' });
+      await expect(stage).toBeInViewport();
+      await setTheme(page, true);
+      await page.screenshot({ path: testInfo.outputPath(`${vp.tag}-myflights-dark.png`) });
       await page.getByRole('tab', { name: /Finished/i }).click();
       await page.getByText('BRU').first().click();
       await expect(page.getByTestId('flight-detail-mobile-sheet')).toBeVisible();
-      await setTheme(page, true);
-      await page.screenshot({ path: path.join(QA_DIR, `${vp.tag}-mobile-sheet-dark.png`) });
-      await setTheme(page, false);
+      await expect(page.getByTestId('observed-route-path')).toHaveAttribute('d', /^M[^M]+M[^M]+$/);
+      await expect(page.getByRole('img', { name: 'Flight path BRU to FRA' }).locator('g.fill-rp-line path').first()).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath(`${vp.tag}-mobile-sheet-dark.png`) });
       await page.getByRole('button', { name: 'Close flight details' }).click();
     }
   }

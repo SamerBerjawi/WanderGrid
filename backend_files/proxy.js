@@ -4,7 +4,7 @@
 // Moved out of server.js unchanged (decision D-07). The workspace supplies the API keys here, so browsers never see them.
 const path = require('path');
 const { AviationStackError, normalizeFutureFlight, requestAviationStack } = require('./aviationStack');
-const { resolveFlight } = require('./flightLookup.js');
+const { resolveFlightWithPolicy } = require('./aviationResolver.js');
 const { fetchUpstream } = require('./upstream');
 const { resolveIcaoCallsign } = require('./carrierMapping');
 const { indexRows: carrierIndexRows } = require('./carrierData');
@@ -22,6 +22,7 @@ module.exports = function registerProxyRoutes(app, {
   pool, logger, sendError, requireAdmin, readWorkspaceSettings, workspaceSecret, SECRET_MASK,
   FLIGHT_CACHE_TTL_MS, CACHE_MAX_ENTRIES, FLIGHT_FETCH_TIMEOUT_MS, GEOCODE_CACHE_TTL_MS,
   flightCache, memoryAirports, memoryCarriers, memoryGeocoding, openSkyCache, BoundedMap, HttpError, EXTERNAL_FETCH_TIMEOUT_MS,
+  aviationPolicyEngine,
 }) {
   // --- Routes ---
 
@@ -255,10 +256,10 @@ module.exports = function registerProxyRoutes(app, {
           const adbKey = await workspaceSecret('aeroDataBoxApiKey') || '';
           const mode = String(await workspaceSecret('aeroDataBoxEndpoint') || process.env.INTEGRATIONS_AERO_DATA_BOX_ENDPOINT || 'rapidapi').toLowerCase();
           const cfg = AERODATABOX_ENDPOINTS[mode] || AERODATABOX_ENDPOINTS.rapidapi;
-          const fsPolicyEnabled = settings?.aviationPolicy?.providers?.flightstats_legacy?.enabled === true
-              || String(process.env.FLIGHT_LOOKUP_FLIGHTSTATS || 'off').toLowerCase() === 'on';
-          const result = await resolveFlight(flight, date, {
-              flightstats: fsPolicyEnabled,
+          const result = await resolveFlightWithPolicy(flight, date, {
+              pool,
+              policyEngine: aviationPolicyEngine,
+              settings,
               aerodatabox: adbKey ? { key: adbKey, baseUrl: cfg.baseUrl, authHeader: cfg.authHeader, host: mode === 'rapidapi' ? 'aerodatabox.p.rapidapi.com' : '' } : null,
               aviationstackKey: await workspaceSecret('aviationStackApiKey') || '',
           });

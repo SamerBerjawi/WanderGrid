@@ -182,31 +182,38 @@ export const TrackExplorer: React.FC<{
         if (!file || !onSaveDetails) return;
         setImportError(null);
 
-        const text = await file.text();
-        const parsed = parseManualTrackFile(text, file.name);
-        if (parsed.length < 2) {
-            setImportError('No valid track points found in uploaded GPX, KML, or GeoJSON file.');
-            return;
-        }
-        const validated = validateAndSegmentTrack(parsed, ends?.from ?? null, ends?.to ?? null);
-        if (validated.pointCount < 2) {
-            setImportError('Uploaded points failed plausibility or coordinate validation.');
+        if (file.size > 2 * 1024 * 1024) {
+            setImportError('Choose a GPX, KML or GeoJSON file under 2 MB.');
             return;
         }
 
-        await onSaveDetails({
-            track: validated.flatLonLat,
-            trackTelemetry: validated.segments.flat(),
-            trackMetadata: {
-                source: 'manual_import',
-                coverageRatio: validated.coverageRatio,
-                isPartial: validated.isPartial,
-                segmentCount: validated.segments.length,
-                actualDistanceKm: validated.actualDistanceKm,
-                importedAt: new Date().toISOString(),
-            },
-        });
-        toast.success(`Saved ${validated.pointCount} observed track points`);
+        try {
+            const parsed = parseManualTrackFile(await file.text(), file.name);
+            if (parsed.length > 5_000) {
+                setImportError('Choose a track with at most 5,000 points.');
+                return;
+            }
+            const validated = validateAndSegmentTrack(parsed, ends?.from ?? null, ends?.to ?? null);
+            if (!validated.segments.some(segment => segment.length >= 2)) {
+                setImportError('No valid track segment found in the uploaded file.');
+                return;
+            }
+            await onSaveDetails({
+                track: validated.flatLonLat,
+                trackTelemetry: validated.segments.flat(),
+                trackMetadata: {
+                    source: 'manual_import',
+                    coverageRatio: validated.coverageRatio,
+                    isPartial: validated.isPartial,
+                    segmentCount: validated.segments.length,
+                    actualDistanceKm: validated.actualDistanceKm,
+                    importedAt: new Date().toISOString(),
+                },
+            });
+            toast.success(`Saved ${validated.pointCount} observed track points`);
+        } catch {
+            setImportError('Could not read or save this track. Try again.');
+        }
     };
 
     const handleExport = (format: 'gpx' | 'kml' | 'geojson') => {

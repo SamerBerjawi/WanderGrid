@@ -1,8 +1,9 @@
 # WanderGrid Flights 2.1 — Aviation Experience Handover
 
 **Branch:** `feat/flights-2-1` (branched cleanly from `origin/main` @ `012f985`, Flights 2.0 PR #176 baseline)  
-**Roadmap & Spec:** [docs/FLIGHTS_2_1_ROADMAP.md](./FLIGHTS_2_1_ROADMAP.md) (`FUI-001`–`FUI-060` DONE, `A01`–`A34` PASS)  
-**Isolation Guarantees:** Trips 2.0 work preserved untouched on separate local branch `feat/trips-2-0` (`f965d8a`); Trip Studio (`backend_files/tripStudio/*`, `views/new/StudioNew.tsx`, `components/new/studio/*`) untouched. Changes are not committed/pushed/merged pending user review.
+**Roadmap & Spec:** [docs/FLIGHTS_2_1_ROADMAP.md](./FLIGHTS_2_1_ROADMAP.md) (see the updated acceptance matrix)
+
+**Isolation Guarantees:** Trips 2.0 work preserved untouched on separate local branch `feat/trips-2-0` (`f965d8a`); Trip Studio (`backend_files/tripStudio/*`, `views/new/StudioNew.tsx`, `components/new/studio/*`) untouched. The original implementation is on GitHub at `aa52c9a`. The review fixes were made in the local checkout.
 
 ---
 
@@ -43,9 +44,9 @@ Flights 2.1 elevates WanderGrid Flights on top of the Flights 2.0 intelligence, 
 
 ---
 
-## 2. Verification & Benchmark Evidence (Post-Final-Edit)
+## 2. Original implementation verification
 
-All checks ran after the final edit on `feat/flights-2-1`:
+The original handover recorded these results for `feat/flights-2-1`:
 
 - **TypeScript (`npx tsc --noEmit`):** 0 errors
 - **Design Token Lint (`npm run lint:tokens`):** `check-tokens: 255 files clean`
@@ -58,7 +59,7 @@ All checks ran after the final edit on `feat/flights-2-1`:
 - **Backend Test Suite (`cd backend_files && node --test test/*.test.js`):** **242/242 tests passed**, `0 fail`
 - **Non-mutating Production Build (`npx vite build`):** succeeded (`dist/` built in `13.51s`, PWA precache generated)
 - **Playwright Browser E2E & Responsive Visual QA (`cd tests/e2e && npx playwright test golden/flights21.spec.ts --project=desktop`):**
-  - Passed (`25.8s`) across `1440x900`, `768x1024`, `430x932`, `390x844`, and `320x568` in Light and Dark themes, asserting zero CSP violations, zero page errors, zero horizontal overflow, masked PNR, desktop split view, mobile bottom sheet, Track Explorer, Passport, Delay Report, Aircraft Report, and Share Modal.
+  - Passed (`25.8s`) across `1440x900`, `768x1024`, `430x932`, `390x844`, and `320x568` in Light and Dark themes, asserting zero page errors and document overflow in the covered views, masked PNR, desktop split view, mobile bottom sheet, Track Explorer, Passport, Delay Report, Aircraft Report, and Share Modal.
   - Visual polish pass resolved:
     - Registered `'rp-sheet': '28px'` in `tailwind.config.js` and updated modal/sheet/report shells (`JourneySheet`, `AviationPassportReport`, `DelayReport`, `AircraftReport`, `ReportShareModal`, `AirportSignageChip`, `NextFlight`, `SeatMap`) to eliminate 90-degree corners.
     - Broadened `--av-*` semantic aviation tokens in `components/new/new.css` to `:root, .rp-root` and `:root.dark, :root.dark .rp-root` so modal portals render outcome banners, early/late times, seat badges, and dotted route arcs in full contrast in Light and Dark modes.
@@ -78,3 +79,19 @@ All checks ran after the final edit on `feat/flights-2-1`:
 - **Live Telemetry & Airframe Reference Dates**: Automatic live ADS-B telemetry and historical aircraft reference dates (`aircraftReferenceDate`) depend on external aviation data providers/manual GPX/KML/GeoJSON imports. When absent, WanderGrid displays honest missing-data disclosures rather than inferring from model launch years or fabricating coordinates/speed/altitude.
 - **Basemaps**: MapLibre consumes OpenFreeMap/Esri tile configs per `services/mapStyle.ts`; when offline or blocked (`E2E_BLOCK_EXTERNAL=1`), `FlightDetailMap` falls back seamlessly to `<RoutesMap />` offline SVG vectors.
 - **Airline Contact Links & Tail Registration Countries**: Airline detail cards avoid guessing unverified phone numbers or external management links; registration flags omit ambiguous prefixes such as shared `B-`.
+
+
+## 4. December 8 review
+
+GitHub shows Flights 2.0 merged in [PR #176](https://github.com/SamerBerjawi/WanderGrid/pull/176). The [Flights 2.1 branch comparison](https://github.com/SamerBerjawi/WanderGrid/compare/main...feat/flights-2-1) showed four newer commits on `main` when reviewed. Verification used the Flights 2.1 checkout.
+
+- All 22 private references were reviewed against synthetic captures. The phone filter toolbar was wrapping into a tall column that pushed the journey list below the first screen. Filters now stay in a horizontal strip, the journey rows show a readable carrier name, and the map sheet keeps its close and size controls in the header.
+- Track imports retain explicit gaps across save and reload. The offline flight map, Track Explorer, and bulk GPX/GeoJSON export draw separate recorded lines. The main Map uses an estimated route when its single-line renderer cannot show a gapped track. Older tracks with known but unrecoverable gaps require the original file to recover the geometry.
+- Gate times with UTC-only observations display at the airport's local time where a zone is known. Airborne duration uses the actual block and both taxi intervals when supplied or derivable. Punctuality requires actual and scheduled gate times, excludes diversions from the arrival sample, and calculates thresholds before rounding totals.
+- Passport respects the page filters, historical log links open on Finished, and Back and Forward restore flight detail links. Report dialogs restore focus and Escape closes the top report overlay. Traveler name sharing requires a fresh opt-in for each preview. Default copied summaries omit seats as well as booking codes.
+
+The richer standalone airline/airport and section-sharing flows, traveler and report-state restoration on every drill-down, and a full accessibility audit remain open. Provider-controlled live rotations and paid telemetry were outside the synthetic browser verification. The Flights 2.0 handover tracks the remaining quota and monitor verification limits.
+
+Verification used Node 24.18.0 on macOS ARM64. `npx tsc --noEmit` and `npm run lint:tokens` passed. `npm test` passed 1,054 frontend tests. The backend `npm test` passed 462 tests and skipped the backup isolation case that requires real PostgreSQL. `npx playwright test golden/flights21.spec.ts golden/pages.spec.ts --project=desktop` in `tests/e2e` passed seven cases and built the production bundle. The Flights spec saved synthetic captures in Playwright's test results and verified gap-preserving import, browser history, share opt-in, focus restoration, and five viewport sizes.
+
+`node scripts/run-flights-bench.mjs` completed all four sizes. The 50,000-segment sample grouped in 238 ms and calculated totals in 3.03 s on this machine. This is a local model run and leaves large-track rendering and NAS performance unverified.

@@ -797,16 +797,19 @@ registerMapLibraryRoutes(app, { sendError, requireAdmin });
 // Privacy-aware public map snapshot links: see sharedMap.js
 registerSharedMapRoutes(app, { pool, sendError });
 
+const aviationPolicyEngine = require('./aviationProviders.js').createPolicyEngine({ pool });
 // External-service proxies and the airport/carrier lookups: see proxy.js
 const { routeService } = registerProxyRoutes(app, {
     pool, logger, sendError, requireAdmin, readWorkspaceSettings, workspaceSecret, SECRET_MASK,
   FLIGHT_CACHE_TTL_MS, CACHE_MAX_ENTRIES, FLIGHT_FETCH_TIMEOUT_MS, GEOCODE_CACHE_TTL_MS,
   flightCache, memoryAirports, memoryCarriers, memoryGeocoding, openSkyCache, BoundedMap, HttpError, EXTERNAL_FETCH_TIMEOUT_MS,
+  aviationPolicyEngine,
 });
 
 // Aviation intelligence providers, METAR weather, durable monitor & event routes (Phase 3)
 const aviation = registerAviationRoutes(app, {
-    pool, requireAdmin, sendError, readWorkspaceSettings, withTransaction, invalidateSecretsCache, workspaceSecret, memoryAirports,
+    pool, requireAdmin, sendError, readWorkspaceSettings, withTransaction, withNextVersion, invalidateSecretsCache, workspaceSecret, memoryAirports,
+    policyEngine: aviationPolicyEngine,
 });
 
 // --- Calendar subscription feed ---

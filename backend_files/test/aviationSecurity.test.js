@@ -98,6 +98,11 @@ describe('QA-03: Aviation API security, cooldowns, validation & redaction', () =
     const second = await invokeRoute(checkRoute, { params: { instanceId: monitorRow.instance_id } });
     assert.equal(second.statusCode, 429);
     assert.ok(Number(second.body.retryAfterSeconds) >= 1);
+    const outsider = await invokeRoute(checkRoute, {
+      params: { instanceId: monitorRow.instance_id },
+      user: { id: 'outside', role: 'Partner' },
+    });
+    assert.equal(outsider.statusCode, 403);
   });
 
   it('defaults flightstats_legacy and paid providers OFF unless explicitly enabled and authorized', () => {

@@ -364,8 +364,8 @@ export const FlightDetailMap: React.FC<{
         }];
     }, [ends, flight.plannedRoutePath, originCode, destCode]);
 
-    const flatFallbackTrack = useMemo(
-        () => segments.flat().map(p => [p.lng, p.lat] as [number, number]),
+    const fallbackTrackSegments = useMemo(
+        () => segments.map(segment => segment.map(p => [p.lng, p.lat] as [number, number])),
         [segments]
     );
 
@@ -430,12 +430,14 @@ export const FlightDetailMap: React.FC<{
 
             {/* Instant SVG RoutesMap base layer until MapLibre finishes style load (or permanent fallback when offline/non-WebGL) */}
             {(!canWebGL || mapFailed || !mapReady) ? (
-                <div className="flex h-full w-full items-center justify-center p-4 pt-14">
+                <div className="flex h-full w-full items-center justify-center bg-rp-canvas p-4 pt-14">
                     <RoutesMap
                         routes={fallbackRoutes}
-                        track={flatFallbackTrack.length > 1 ? flatFallbackTrack : undefined}
+                        trackSegments={fallbackTrackSegments}
+                        dashedRoutes
                         marker={activePoint ? { lng: activePoint.lng, lat: activePoint.lat } : undefined}
                         label={`Flight path ${originCode} to ${destCode}`}
+                        maxZoom={48}
                         className="h-full max-h-[320px] w-full"
                     />
                 </div>

@@ -1,7 +1,7 @@
 import type { AnalyticsHorizon } from './flightAnalytics';
 import { filterByAnalyticsHorizon } from './flightAnalytics';
 import { resolveSegmentPassengers } from './flightScope';
-import { getFlightArrivalUtcMs, getFlightDepartureUtcMs } from './flightTime';
+import { getFlightActualArrivalUtcMs, getFlightActualDepartureUtcMs, getFlightArrivalUtcMs, getFlightDepartureUtcMs } from './flightTime';
 import { journeyStatus, placeCode, type JourneyRecord } from './journeysModel';
 
 /**
@@ -159,15 +159,13 @@ export function countAirportVisits(
         const fromCode = placeCode(r.flight.origin, r.flight.mode);
         const toCode = placeCode(r.flight.destination, r.flight.mode);
         const pax = resolveSegmentPassengers(r.flight, r.trip).slice().sort().join(',') || 'workspace';
-        const hasDepClock = Boolean((r.flight.departureTime || '').trim() || r.flight.actualDepartureTime || r.flight.scheduledDepartureUtc);
+        const hasDepClock = Boolean((r.flight.departureTime || '').trim() || r.flight.scheduledDepartureUtc);
         const hasArrClock = Boolean(
             (r.flight.arrivalTime || '').trim()
-            || r.flight.actualArrivalTime
             || r.flight.scheduledArrivalUtc
-            || (r.flight.duration && r.flight.duration > 0 && hasDepClock)
         );
-        const depMs = hasDepClock ? getFlightDepartureUtcMs(r.flight) : null;
-        const arrMs = hasArrClock ? getFlightArrivalUtcMs(r.flight) : null;
+        const depMs = getFlightActualDepartureUtcMs(r.flight) ?? (hasDepClock ? getFlightDepartureUtcMs(r.flight) : null);
+        const arrMs = getFlightActualArrivalUtcMs(r.flight) ?? (hasArrClock ? getFlightArrivalUtcMs(r.flight) : null);
 
         if (fromCode) {
             const st = ensure(fromCode);

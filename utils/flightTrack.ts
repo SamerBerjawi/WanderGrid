@@ -13,6 +13,7 @@ export interface FlightTrackPoint {
     speedKmh?: number | null;
     headingDeg?: number | null;
     source?: string;
+    segmentStart?: boolean;
 }
 
 export interface ValidatedTrackResult {
@@ -63,8 +64,10 @@ export function validateAndSegmentTrack(
 ): ValidatedTrackResult {
     let droppedCount = 0;
     const valid: FlightTrackPoint[] = [];
+    let segmentStart = false;
 
     for (const p of rawPoints || []) {
+        segmentStart ||= p?.segmentStart === true;
         if (!p || !isValidCoordinate(p.lat, p.lng)) {
             droppedCount++;
             continue;
@@ -72,18 +75,19 @@ export function validateAndSegmentTrack(
         valid.push({
             lat: p.lat,
             lng: p.lng,
-            timestampMs: typeof p.timestampMs === 'number' && Number.isFinite(p.timestampMs) ? p.timestampMs : undefined,
-            altitudeM: typeof p.altitudeM === 'number' && Number.isFinite(p.altitudeM) ? p.altitudeM : p.altitudeM ?? null,
-            speedKmh: typeof p.speedKmh === 'number' && Number.isFinite(p.speedKmh) ? p.speedKmh : p.speedKmh ?? null,
-            headingDeg: typeof p.headingDeg === 'number' && Number.isFinite(p.headingDeg) ? p.headingDeg : p.headingDeg ?? null,
+            timestampMs: typeof p.timestampMs === 'number' && Math.abs(p.timestampMs) <= 8.64e15 ? p.timestampMs : undefined,
+            altitudeM: Number.isFinite(p.altitudeM) ? p.altitudeM : null,
+            speedKmh: Number.isFinite(p.speedKmh) ? p.speedKmh : null,
+            headingDeg: Number.isFinite(p.headingDeg) ? p.headingDeg : null,
             source: p.source,
+            ...(segmentStart && valid.length > 0 ? { segmentStart: true } : {}),
         });
+        segmentStart = false;
     }
 
     // Sort chronologically if timestamps are present
-    const hasTimestamps = valid.some(p => p.timestampMs !== undefined);
-    if (hasTimestamps) {
-        valid.sort((a, b) => (a.timestampMs ?? 0) - (b.timestampMs ?? 0));
+    if (valid.every(p => p.timestampMs !== undefined && !p.segmentStart)) {
+        valid.sort((a, b) => a.timestampMs! - b.timestampMs!);
     }
 
     const segments: FlightTrackPoint[][] = [];
@@ -91,7 +95,8 @@ export function validateAndSegmentTrack(
     let prevAccepted: FlightTrackPoint | null = null;
 
     for (const pt of valid) {
-        if (!prevAccepted) {
+        if (!prevAccepted || pt.segmentStart) {
+            if (currentSeg.length > 0) segments.push(currentSeg);
             currentSeg = [pt];
             prevAccepted = pt;
             continue;
@@ -124,7 +129,7 @@ export function validateAndSegmentTrack(
         const isGap = (dtMs !== null && dtMs > TRANSPONDER_TIME_GAP_MS) || stepKm > SPATIAL_GAP_KM;
         if (isGap) {
             if (currentSeg.length > 0) segments.push(currentSeg);
-            currentSeg = [pt];
+            currentSeg = [{ ...pt, segmentStart: true }];
         } else {
             currentSeg.push(pt);
         }
@@ -199,6 +204,10 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
     if (!raw) return [];
     const ext = filename.toLowerCase().split('.').pop() || '';
     const pts: FlightTrackPoint[] = [];
+    const appendSegment = (points: FlightTrackPoint[]) => {
+        if (pts.length && points.length) points[0].segmentStart = true;
+        for (const point of points) pts.push(point);
+    };
 
     if (ext === 'geojson' || ext === 'json' || raw.startsWith('{')) {
         try {
@@ -214,13 +223,14 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
                 const speeds: unknown[] = props?.speeds || props?.speedKmh || [];
                 const headings: unknown[] = props?.headings || props?.headingDeg || [];
                 if (geom.type === 'LineString' && Array.isArray(geom.coordinates)) {
+                    const line: FlightTrackPoint[] = [];
                     geom.coordinates.forEach((c: any[], idx: number) => {
-                        if (Array.isArray(c) && c.length >= 2) {
+                        if (Array.isArray(c) && isValidCoordinate(c[1], c[0])) {
                             const spd = typeof speeds[idx] === 'number' && Number.isFinite(speeds[idx]) ? (speeds[idx] as number) : undefined;
                             const hdg = typeof headings[idx] === 'number' && Number.isFinite(headings[idx]) ? (headings[idx] as number) : undefined;
-                            pts.push({
-                                lng: Number(c[0]),
-                                lat: Number(c[1]),
+                            line.push({
+                                lng: c[0],
+                                lat: c[1],
                                 altitudeM: typeof c[2] === 'number' ? c[2] : undefined,
                                 speedKmh: spd,
                                 headingDeg: hdg,
@@ -229,14 +239,12 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
                             });
                         }
                     });
+                    appendSegment(line);
                 } else if (geom.type === 'MultiLineString' && Array.isArray(geom.coordinates)) {
-                    for (const line of geom.coordinates) {
-                        for (const c of line || []) {
-                            if (Array.isArray(c) && c.length >= 2) {
-                                pts.push({ lng: Number(c[0]), lat: Number(c[1]), altitudeM: typeof c[2] === 'number' ? c[2] : undefined, source: 'manual_import' });
-                            }
-                        }
-                    }
+                    geom.coordinates.forEach((coordinates: unknown, index: number) => visitGeo(
+                        { type: 'LineString', coordinates },
+                        { times: times[index], speeds: speeds[index], headings: headings[index] },
+                    ));
                 } else if (geom.type === 'Point' && Array.isArray(geom.coordinates) && geom.coordinates.length >= 2) {
                     pts.push({
                         lng: Number(geom.coordinates[0]),
@@ -256,6 +264,11 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
 
     // GPX (<trkpt lat="..." lon="...">...</trkpt> or self-closing)
     if (ext === 'gpx' || /<gpx[\s>]|<trkpt[\s>]/i.test(raw)) {
+        const segments = Array.from(raw.matchAll(/<trkseg\b[^>]*>([\s\S]*?)<\/trkseg>/gi));
+        if (segments.length) {
+            for (const segment of segments) appendSegment(parseManualTrackFile(segment[1], 'track.gpx'));
+            return pts;
+        }
         const blockRe = /<trkpt\b([^>]*?)(?:\/>|>([\s\S]*?)<\/trkpt>)/gi;
         let m: RegExpExecArray | null;
         while ((m = blockRe.exec(raw))) {
@@ -290,6 +303,11 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
 
     // KML (<gx:Track> or <coordinates>lon,lat,alt</coordinates>)
     if (ext === 'kml' || /<kml[\s>]|<coordinates>|gx:Track/i.test(raw)) {
+        const tracks = Array.from(raw.matchAll(/<gx:Track\b[^>]*>([\s\S]*?)<\/gx:Track>/gi));
+        if (tracks.length) {
+            for (const track of tracks) appendSegment(parseManualTrackFile(track[1], 'track.kml'));
+            return pts;
+        }
         const whenMatches = Array.from(raw.matchAll(/<when>([^<]+)<\/when>/gi)).map(x => parseIsoMs(x[1]));
         const gxCoordMatches = Array.from(raw.matchAll(/<gx:coord>([^<]+)<\/gx:coord>/gi));
         if (gxCoordMatches.length > 0) {
@@ -309,6 +327,7 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
 
         const coordBlocks = Array.from(raw.matchAll(/<coordinates>([\s\S]*?)<\/coordinates>/gi));
         for (const blk of coordBlocks) {
+            const line: FlightTrackPoint[] = [];
             const tuples = blk[1].trim().split(/\s+/);
             for (const tup of tuples) {
                 const parts = tup.split(',');
@@ -317,15 +336,32 @@ export function parseManualTrackFile(content: string, filename = ''): FlightTrac
                     const lat = Number(parts[1]);
                     const alt = parts[2] !== undefined ? Number(parts[2]) : undefined;
                     if (isValidCoordinate(lat, lng)) {
-                        pts.push({ lat, lng, altitudeM: Number.isFinite(alt) ? alt : undefined, source: 'manual_import' });
+                        line.push({ lat, lng, altitudeM: Number.isFinite(alt) ? alt : undefined, source: 'manual_import' });
                     }
                 }
             }
+            appendSegment(line);
         }
         return pts;
     }
 
     return [];
+}
+
+/** Reconstructs stored observations without drawing through a known but unrecoverable legacy gap. */
+export function readFlightTrack(flight: Pick<Transport, 'track' | 'trackTelemetry' | 'trackMetadata'>): FlightTrackPoint[][] {
+    if (flight.trackMetadata?.source === 'unverified') return [];
+    if (!flight.trackTelemetry?.length && flight.trackMetadata?.segmentCount === 1 &&
+        !flight.trackMetadata.isPartial && flight.trackMetadata.coverageRatio >= COVERAGE_FULL_THRESHOLD) {
+        // Older verified tracks may have been simplified after validation.
+        const points = (flight.track || []).map(([lng, lat]) => ({ lng, lat }));
+        return points.length >= 2 && points.every(p => isValidCoordinate(p.lat, p.lng)) ? [points] : [];
+    }
+    const points = flight.trackTelemetry?.length
+        ? flight.trackTelemetry
+        : (flight.track || []).map(([lng, lat]) => ({ lng, lat }));
+    const { segments } = validateAndSegmentTrack(points);
+    return segments.length >= (flight.trackMetadata?.segmentCount ?? 0) ? segments : [];
 }
 
 export interface TelemetryStats {
@@ -637,26 +673,25 @@ export function classifyRoutePresentation(
         'track' | 'trackTelemetry' | 'trackMetadata' | 'plannedRoutePath' | 'originLat' | 'originLng' | 'destLat' | 'destLng'
     >
 ): RoutePresentation {
-    const rawTelemetry: FlightTrackPoint[] =
-        flight.trackTelemetry && flight.trackTelemetry.length >= 2
-            ? flight.trackTelemetry
-            : (flight.track || []).map(([lng, lat]) => ({ lng, lat }));
-
     const originLonLat: [number, number] | null =
         isValidCoordinate(flight.originLat, flight.originLng) ? [flight.originLng!, flight.originLat!] : null;
     const destLonLat: [number, number] | null =
         isValidCoordinate(flight.destLat, flight.destLng) ? [flight.destLng!, flight.destLat!] : null;
 
-    if (rawTelemetry.length >= 2) {
-        const validated = validateAndSegmentTrack(rawTelemetry, originLonLat, destLonLat);
-        const partial = Boolean(flight.trackMetadata?.isPartial) || validated.isPartial || validated.gapCount > 0;
+    const segments = readFlightTrack(flight);
+    const points = segments.flat();
+    if (segments.some(segment => segment.length >= 2)) {
+        const validated = validateAndSegmentTrack(points, originLonLat, destLonLat);
+        const sparseLegacy = !flight.trackTelemetry?.length && flight.trackMetadata?.segmentCount === 1 &&
+            !flight.trackMetadata.isPartial && flight.trackMetadata.coverageRatio >= COVERAGE_FULL_THRESHOLD;
+        const partial = Boolean(flight.trackMetadata?.isPartial) || (!sparseLegacy && validated.isPartial);
         return {
             kind: partial ? 'partial' : 'recorded',
             label: partial ? 'Partial Track' : 'Recorded Path',
             badgeTone: partial ? 'amber' : 'emerald',
             coverageRatio: flight.trackMetadata?.coverageRatio ?? validated.coverageRatio,
-            gapCount: validated.gapCount,
-            pointCount: validated.pointCount,
+            gapCount: segments.length - 1,
+            pointCount: points.length,
         };
     }
 

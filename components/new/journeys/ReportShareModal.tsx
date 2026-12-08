@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useOverlayA11y } from '../../../hooks/useOverlayA11y';
 import {
     buildReportShareSvg,
     getShareDimensions,
@@ -19,6 +20,8 @@ export const ReportShareModal: React.FC<{
     onClose: () => void;
     request: Omit<ShareCardRequest, 'layout' | 'includeTravelerLabel'> | null;
 }> = ({ open, onClose, request }) => {
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useOverlayA11y(open && Boolean(request), dialogRef, onClose);
     const [layout, setLayout] = useState<ShareCardLayout>('story');
     const [includeTraveler, setIncludeTraveler] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -80,8 +83,8 @@ export const ReportShareModal: React.FC<{
                 title: `WanderGrid ${request.kind} Report (${request.periodLabel})`,
                 files: [file],
             });
-        } catch {
-            await handleDownloadPng();
+        } catch (error) {
+            if (!(error instanceof DOMException && error.name === 'AbortError')) await handleDownloadPng();
         } finally {
             setBusy(false);
         }
@@ -89,6 +92,8 @@ export const ReportShareModal: React.FC<{
 
     return (
         <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Share Report Card"

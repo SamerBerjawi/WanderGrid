@@ -153,7 +153,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
     const [subview, setSubview] = useState<FlightsSubview>(initialUrl.subview);
     const [filter, setFilter] = useState<FlightFilterState>(() => ({ ...DEFAULT_FLIGHT_FILTER, ...initialUrl.filter }));
     const [density, setDensity] = useState<FlightDensity>(readPreferredDensity);
-    const [myFlightsTab, setMyFlightsTab] = useState<MyFlightsTab>(() => (initialUrl.filter.time === 'past' ? 'finished' : 'active'));
+    const [myFlightsTab, setMyFlightsTab] = useState<MyFlightsTab>(initialUrl.stage);
     const [myFlightsLayout, setMyFlightsLayout] = useState<MyFlightsLayout>(readPreferredMyFlightsLayout);
     const [{ key: sortKey, asc: sortAsc }, setSort] = useState(readSort);
     const [grouping, setGrouping] = useState<JourneyGrouping>(readGroup);
@@ -198,6 +198,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
 
     const changeMyFlightsLayout = (next: MyFlightsLayout) => {
         setMyFlightsLayout(next);
+        if (next !== 'table' && filter.time === 'past') setMyFlightsTab('finished');
         writePreferredMyFlightsLayout(next);
     };
 
@@ -214,6 +215,11 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
             }
         }
     }, [changeSubview]);
+
+    const openHistoricalLog = (patch: Partial<FlightFilterState>) => {
+        setMyFlightsTab('finished');
+        navigateSubview('log', { ...patch, status: 'done' });
+    };
 
     const changeGrouping = (g: JourneyGrouping) => {
         setGrouping(g);
@@ -263,17 +269,33 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [subview, changeSubview]);
 
-    // Sync subview, safe filters, and deep links cleanly to URL (never serializes PNR or query strings).
+    useEffect(() => {
+        const onPopState = () => {
+            const state = readFlightsUrlState(window.location.search, readPreferredSubview());
+            setSubview(state.subview);
+            setFilter({ ...DEFAULT_FLIGHT_FILTER, ...state.filter });
+            setMyFlightsTab(state.stage);
+            setDetailId(state.flightId);
+            setTimelineId(state.journeyId);
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, []);
+
+    // Keep navigable views and details in history. Filter changes update the current entry.
     useEffect(() => {
         try {
-            const nextSearch = buildFlightsUrlSearch(subview, filter, detailId, timelineId);
+            const nextSearch = buildFlightsUrlSearch(subview, filter, detailId, timelineId, myFlightsTab);
             const cur = new URL(window.location.href);
             if (cur.searchParams.get('new') === '1') return;
             if (cur.search !== nextSearch) {
-                window.history.replaceState({}, '', `${cur.pathname}${nextSearch}`);
+                const prev = readFlightsUrlState(cur.search, subview);
+                const isNavigation = prev.subview !== subview || (detailId !== null && prev.flightId !== detailId)
+                    || (timelineId !== null && prev.journeyId !== timelineId);
+                window.history[isNavigation ? 'pushState' : 'replaceState']({}, '', `${cur.pathname}${nextSearch}`);
             }
         } catch { /* ignore */ }
-    }, [subview, filter, detailId, timelineId]);
+    }, [subview, filter, detailId, timelineId, myFlightsTab]);
 
     const attempt = async (run: () => Promise<void>, fallback = "That didn't save. Try again.") => {
         try { await run(); } catch (e) { toast.error(errorMessage(e, fallback)); }
@@ -283,6 +305,10 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
         const filtered = applyFlightFilters(log.flights, filter, log.users, now);
         return sortJourneys(filtered, sortKey, sortAsc);
     }, [log.flights, filter, log.users, now, sortKey, sortAsc]);
+
+    const reportRecords = useMemo(() => subview === 'stats'
+        ? applyFlightFilters(log.flights, { ...filter, year: 'all' }, log.users, now)
+        : [], [subview, log.flights, filter, log.users, now]);
 
     const airlineOptions = useMemo(() => {
         const rows = byCarrier(log.flights);
@@ -528,6 +554,8 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
 
     const applySavedView = (v: SavedFlightView) => {
         if (v.subview) changeSubview(v.subview);
+        if (v.filter.time === 'past' || v.filter.status === 'done') setMyFlightsTab('finished');
+        else if (v.filter.time === 'active' || v.filter.time === 'upcoming') setMyFlightsTab('active');
         setFilter({ ...DEFAULT_FLIGHT_FILTER, ...v.filter });
     };
 
@@ -724,7 +752,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                         <Suitcase size={16} aria-hidden /> No trip <span className="rp-tabular text-sm font-semibold">{independentCount}</span>
                                     </RpChip>
                                 ) : null}
-                                <span className="ml-auto flex flex-wrap items-center gap-2 sm:justify-end">
+                                <span className="ml-auto flex shrink-0 items-center gap-2 sm:shrink sm:flex-wrap sm:justify-end">
                                     <TripMenu
                                         label="Saved filter views"
                                         pill={{ label: 'Views', icon: BookmarkSimple }}
@@ -795,11 +823,13 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                                     />
                                                 </>
                                             ) : null}
-                                            <TripMenu
-                                                label="Sort flights"
-                                                pill={{ label: `Sort: ${sortLabel}`, icon: ArrowDown }}
-                                                items={SORTS.map(s => ({ id: `${s.key}-${s.asc}`, label: s.label, icon: CalendarBlank, selected: s.key === sortKey && s.asc === sortAsc, onSelect: () => changeSort(s.key, s.asc) }))}
-                                            />
+                                            {myFlightsLayout === 'table' ? (
+                                                <TripMenu
+                                                    label="Sort flights"
+                                                    pill={{ label: `Sort: ${sortLabel}`, icon: ArrowDown }}
+                                                    items={SORTS.map(s => ({ id: `${s.key}-${s.asc}`, label: s.label, icon: CalendarBlank, selected: s.key === sortKey && s.asc === sortAsc, onSelect: () => changeSort(s.key, s.asc) }))}
+                                                />
+                                            ) : null}
                                             <TripMenu
                                                 label="Export flights"
                                                 pill={{ label: 'Export', icon: DownloadSimple }}
@@ -967,11 +997,11 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                     ) : (
                         <div className="flex flex-col gap-5">
                             <AviationPassportReport
-                                records={log.flights}
+                                records={reportRecords}
                                 users={log.users}
                                 selectedYear={filter.year}
                                 onYearChange={y => patchFilter({ year: y })}
-                                onFilterLog={patch => navigateSubview('log', patch)}
+                                onFilterLog={openHistoricalLog}
                                 onOpenFlight={open}
                                 onOpenMap={() => openPage(mapLink({ mode: 'flight' }))}
                                 brandfetchApiKey={brandfetchApiKey}
@@ -988,7 +1018,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                     records={shown}
                                     users={log.users}
                                     now={now}
-                                    onFilterLog={patch => navigateSubview('log', patch)}
+                                    onFilterLog={openHistoricalLog}
                                     onOpenFlight={open}
                                     brandfetchApiKey={brandfetchApiKey}
                                 />
@@ -1039,7 +1069,10 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                 selectedYear={filter.year}
                                 onYearChange={y => patchFilter({ year: y })}
                                 tab={myFlightsTab}
-                                onTabChange={setMyFlightsTab}
+                                onTabChange={tab => {
+                                    setMyFlightsTab(tab);
+                                    if (filter.time !== 'all') patchFilter({ time: 'all' });
+                                }}
                                 layout={myFlightsLayout}
                                 onLayoutChange={changeMyFlightsLayout}
                                 now={now}
@@ -1061,6 +1094,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                     });
                                 }}
                                 hasActiveFilter={filtering}
+                                showWholeJourneys={filter.groupProjection === 'whole_journeys'}
                             />
                         ) : (
                             <div className="flex flex-col gap-3">

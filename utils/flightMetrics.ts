@@ -10,7 +10,7 @@ import {
 } from './flightTime';
 import { resolveLegEnd } from './mapPoints';
 import { getActiveCurrency } from './formatters';
-import { validateAndSegmentTrack } from './flightTrack';
+import { readFlightTrack, validateAndSegmentTrack } from './flightTrack';
 
 /**
  * Canonical flight metrics & cost selectors (FLT-11).
@@ -97,9 +97,11 @@ export function canonicalSegmentDistance(t: Transport): { km: number; source: 't
     const b = resolvePoint(t.destination, t.destLat, t.destLng);
     const gc = a && b ? calculateDistance(a.lat, a.lng, b.lat, b.lng) : 0;
 
-    if (Array.isArray(t.track) && t.track.length >= 5 && t.trackMetadata?.isPartial !== true) {
+    if ((t.trackTelemetry?.length || t.track?.length || 0) >= 5 && t.trackMetadata?.isPartial !== true) {
+        const segments = readFlightTrack(t);
+        const points = segments.length === 1 ? segments[0] : [];
         const validated = validateAndSegmentTrack(
-            t.track.map(([lng, lat]) => ({ lng, lat })),
+            points,
             a ? [a.lng, a.lat] : null,
             b ? [b.lng, b.lat] : null,
         );
@@ -107,7 +109,7 @@ export function canonicalSegmentDistance(t: Transport): { km: number; source: 't
             return { km: validated.actualDistanceKm, source: 'track' };
         }
         // Preserve compatibility with clean dense local coordinate tracks when segment-validated without gaps
-        const trackKm = haversineTrackKm(t.track);
+        const trackKm = haversineTrackKm(validated.flatLonLat);
         if (validated.gapCount === 0 && trackKm > 0 && (gc === 0 || (trackKm >= gc * 0.8 && trackKm <= gc * 3.0))) {
             return { km: Math.round(trackKm), source: 'track' };
         }

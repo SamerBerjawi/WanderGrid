@@ -447,7 +447,7 @@ async function resolveFlight(flight, date, opts = {}) {
     }
 
     // Nothing with times: say at least where the flight number goes.
-    if (candidates.length === 0) {
+    if (candidates.length === 0 && opts.adsbdb !== false) {
         const route = await runOne('adsbdb', lookupAdsbdb);
         candidates = route;
     }

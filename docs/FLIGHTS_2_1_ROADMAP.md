@@ -3,7 +3,8 @@
 **Project:** https://github.com/SamerBerjawi/WanderGrid  
 **Implementation agent:** Gemini CLI / senior product designer, frontend engineer, aviation domain engineer and QA lead  
 **Baseline:** PR #176, `feat/flights-2-0`, reviewed head `572a0336e9766176b1607981ee8c689c3fc96634` on 8 December 2026. PR was open at review. Use its merged result or an explicitly authorized descendant, not old main.  
-**Status:** TODO — reconcile actual checkout before implementation.  
+**Status:** Implementation published at `aa52c9a` on `feat/flights-2-1`. The [handover](./FLIGHTS_2_1_HANDOVER.md#4-december-8-review) records follow-up fixes and open acceptance items.
+
 **Master roadmap location:** `docs/FLIGHTS_2_1_ROADMAP.md`.
 
 ## 0. Mission
@@ -339,7 +340,7 @@ Review before/after for: information hierarchy, readable type, clear grouping, a
 | A12 | Timestamped telemetry round-trips and charts/replay synchronize; stale requests cannot affect next flight | PASS |
 | A13 | Aircraft swap invalidates rotation; missing inbound data yields honest fallback | PASS |
 | A14 | Timetable absent fields stay unknown; equivalent event comparisons | PASS |
-| A15 | All Passport report sections, chart drill-down and export share selected year/member scope | PASS |
+| A15 | All Passport report sections, chart drill-down and export share selected year/member scope | PARTIAL — traveler scope does not follow every drill-down |
 | A16 | Upcoming/proposed/cancelled excluded from flown totals; separate disruptions | PASS |
 | A17 | Unknown distance/time/actual timestamps never counted as zero or on time | PASS |
 | A18 | Year/month/weekday distributions, haul/geography definitions and record rankings correct | PASS |
@@ -354,10 +355,10 @@ Review before/after for: information hierarchy, readable type, clear grouping, a
 | A27 | Report share preview and output match scope, no private data or restricted assets leak | PASS |
 | A28 | Mobile sheet snap/scroll/back/keyboard and desktop split layout work without clipping | PASS |
 | A29 | Legacy URLs, search/add, import, editing, batch/undo, monitoring and provider tools preserved | PASS |
-| A30 | Map/Trips/Atlas/member/Dashboard/Road Trips integrations do not regress | PASS |
+| A30 | Map/Trips/Atlas/member/Dashboard/Road Trips integrations do not regress | PARTIAL — shared model and golden coverage only |
 | A31 | No-key/no-AI/local/offline and provider outage modes still usable | PASS |
-| A32 | Light/dark, focus, contrast, screen-reader chart alternative and reduced motion verified | PASS |
-| A33 | Large history, long track and report exports bounded; no unbounded API calls or caching | PASS |
+| A32 | Light/dark, focus, contrast, screen-reader chart alternative and reduced motion verified | PARTIAL — browser theme and focus checks passed; assistive technology and contrast audit pending |
+| A33 | Large history, long track and report exports bounded; no unbounded API calls or caching | PARTIAL — track imports bounded; provider reservations and large-track profiling pending |
 | A34 | No screenshot-derived personal data or proprietary assets in production/test fixtures | PASS |
 
 ### Technical gates
@@ -397,6 +398,6 @@ Maintain these tables continuously; append rows, do not erase history.
 
 At completion deliver: updated roadmap and acceptance matrix; concise handover documenting implementation and exact paths, branch/base, remaining issues, evidence for existing vs new work, visual comparisons, test commands/results, performance changes, asset manifest/attribution, migration and compatibility notes, provider dependencies and user configuration instructions. Explicitly list genuinely unavailable data and conditional features. Check every FUI identifier has a final status and evidence. Run independent product/UX pass to find and fix inconsistencies, redundant UI, broken interactions, visual clutter and regressions within scope. No unrelated feature sprawl. Do not claim every feature implemented if provider-dependent or untested. Do not deploy or merge without authorization.
 
-## 12. Start execution
+## 12. Original implementation brief
 
 Read the current repository and PR #176 handover now. Begin Phase 0 with baseline validation, evidence and visual captures; then implement in order. Use this file as the permanent single source of truth. The user expects a working implementation, not a summary, speculative architecture, or static mockup. A premium visual experience and correct aviation data are equally mandatory. Preserve Flights 2.0, respect concurrent Trips 2.0, and do not touch Trip Studio.

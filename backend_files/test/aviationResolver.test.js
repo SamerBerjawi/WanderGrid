@@ -106,6 +106,17 @@ describe('mergeFlightObservations protection invariants (DATA-03)', () => {
 describe('resolveFlightWithPolicy single-flight dedup & policy gating', () => {
     beforeEach(() => { clearUpstreamCache(); resetBreakers(); });
 
+    test('skips the route fallback when ADSBdb is disabled', async () => {
+        let calls = 0;
+        const result = await resolveFlightWithPolicy('SN501', '2027-05-01', {
+            settings: { aviationPolicy: { providers: { adsbdb: { enabled: false } } } },
+            fetchImpl: async () => { calls++; throw new Error('Unexpected upstream fetch'); },
+        });
+        assert.equal(result.policy.adsbdb, 'disabled');
+        assert.deepEqual(result.candidates, []);
+        assert.equal(calls, 0);
+    });
+
     test('coalesces concurrent identical lookups into one upstream fetch and tracks quota usage', async () => {
         let calls = 0;
         const fetchImpl = async () => {

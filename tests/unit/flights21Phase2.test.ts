@@ -7,6 +7,8 @@ import {
     classifyRoutePresentation,
     deriveTelemetryStats,
     exportObservedTrack,
+    parseManualTrackFile,
+    readFlightTrack,
     validateAndSegmentTrack,
 } from '../../utils/flightTrack';
 import {
@@ -199,6 +201,42 @@ describe('Flights 2.1 Phase 2 — Map-First Flight Detail, Telemetry & Honesty',
             arrivalTime: '12:00',
         });
         expect(isHistoricalWeatherInapplicable(upcoming, nowMs)).toBe(false);
+    });
+
+    it('preserves explicit file segment boundaries across import, save and reload', () => {
+        const segments = [
+            [{ lat: 50.9, lng: 4.48 }, { lat: 50.9, lng: 4.6 }],
+            [{ lat: 50.9, lng: 4.7 }, { lat: 50.9, lng: 4.8 }],
+        ];
+        for (const format of ['gpx', 'kml', 'geojson'] as const) {
+            const imported = validateAndSegmentTrack(parseManualTrackFile(exportObservedTrack(segments, format), `track.${format}`));
+            const reloaded = readFlightTrack({ track: imported.flatLonLat, trackTelemetry: imported.segments.flat() });
+            expect(reloaded.map(segment => segment.length), format).toEqual([2, 2]);
+            expect(imported.actualDistanceKm).toBeNull();
+        }
+    });
+
+    it('shows UTC-only gate observations as airport-local clocks and derives airborne time across zones', () => {
+        const flight = makeFlight({
+            origin: 'JFK',
+            destination: 'LHR',
+            departureTimezone: 'America/New_York',
+            arrivalTimezone: 'Europe/London',
+            departureTime: '',
+            arrivalTime: '',
+            actualDepartureUtc: '2026-03-10T23:00:00Z',
+            actualArrivalUtc: '2026-03-11T06:00:00Z',
+            scheduledArrivalUtc: '2026-03-11T05:30:00Z',
+            actualTakeoffTime: '19:20',
+            actualLandingTime: '05:50',
+            taxiOutMinutes: 20,
+            taxiInMinutes: 10,
+        });
+        const timetable = buildDetailedTimetable(flight);
+        expect(timetable.departure.gate.actual).toBe('19:00');
+        expect(timetable.arrival.gate.actual).toBe('06:00');
+        expect(timetable.arrival.gate.delayMin).toBe(30);
+        expect(timetable.blockTime.airborneMinutes).toBe(390);
     });
 
     it('A14 & FUI-020: OOOI detailed timetable strictly separates scheduled, estimated, and actual instants', () => {

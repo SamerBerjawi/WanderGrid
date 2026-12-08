@@ -300,6 +300,7 @@ export function readFlightsUrlState(search: string, defaultSubview: FlightsSubvi
     filter: Partial<FlightFilterState>;
     flightId: string | null;
     journeyId: string | null;
+    stage: MyFlightsTab;
 } {
     const params = new URLSearchParams(search || '');
     const viewParam = params.get('view');
@@ -332,6 +333,8 @@ export function readFlightsUrlState(search: string, defaultSubview: FlightsSubvi
     if (params.get('fav') === '1') filter.favoritesOnly = true;
     if (params.get('delayed') === '1') filter.delayedOnly = true;
     if (params.get('missing') === '1') filter.missingDataOnly = true;
+    if (params.get('track') === '1') filter.recordedTrackOnly = true;
+    if (params.get('journeys') === 'whole') filter.groupProjection = 'whole_journeys';
     const scope = params.get('trip');
     if (scope) filter.tripScope = scope;
 
@@ -341,6 +344,7 @@ export function readFlightsUrlState(search: string, defaultSubview: FlightsSubvi
         filter,
         flightId: params.get('flight'),
         journeyId: params.get('journey'),
+        stage: params.get('stage') === 'finished' || time === 'past' || status === 'done' ? 'finished' : 'active',
     };
 }
 
@@ -351,10 +355,12 @@ export function buildFlightsUrlSearch(
     subview: FlightsSubview,
     filter: FlightFilterState,
     flightId: string | null,
-    journeyId: string | null
+    journeyId: string | null,
+    stage: MyFlightsTab = 'active',
 ): string {
     const params = new URLSearchParams();
     params.set('view', subview);
+    if (subview === 'log' && stage === 'finished') params.set('stage', stage);
     if (filter.time !== 'all') params.set('time', filter.time);
     if (filter.year !== 'all') params.set('year', filter.year);
     if (filter.status !== 'all') params.set('status', filter.status);
@@ -368,6 +374,8 @@ export function buildFlightsUrlSearch(
     if (filter.favoritesOnly) params.set('fav', '1');
     if (filter.delayedOnly) params.set('delayed', '1');
     if (filter.missingDataOnly) params.set('missing', '1');
+    if (filter.recordedTrackOnly) params.set('track', '1');
+    if (filter.groupProjection === 'whole_journeys') params.set('journeys', 'whole');
     if (filter.tripScope !== 'all') params.set('trip', filter.tripScope);
     if (flightId) params.set('flight', flightId);
     if (journeyId) params.set('journey', journeyId);
@@ -388,7 +396,6 @@ export function safeFlightSummaryText(f: Transport): string {
         : '';
     const extra = [
         f.travelClass,
-        f.seatNumber ? `Seat ${f.seatNumber}` : '',
         f.vehicleModel,
     ].filter(Boolean).join(' · ');
     return [head, route, date, times, extra].filter(Boolean).join(' · ');

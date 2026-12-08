@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { useOverlayA11y } from '../../../hooks/useOverlayA11y';
 import type { User } from '../../../types';
 import {
     buildDelayReport,
@@ -84,27 +85,21 @@ export const DelayReport: React.FC<{
     const [attribution, setAttribution] = useState<CarrierAttribution>(initialAttribution);
 
     const report = useMemo(
-        () => buildDelayReport(records, {
+        () => open ? buildDelayReport(records, {
             year: selectedYear,
             travelerId,
             attribution,
             airportBasis,
             minSample,
             now,
-        }),
-        [records, selectedYear, travelerId, attribution, airportBasis, minSample, now],
+        }) : null,
+        [open, records, selectedYear, travelerId, attribution, airportBasis, minSample, now],
     );
 
-    useEffect(() => {
-        if (!open) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [open, onClose]);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    useOverlayA11y(open, dialogRef, onClose);
 
-    if (!open) return null;
+    if (!report) return null;
 
     const recordMap = new Map(records.map(r => [r.flight.id, r]));
     const openById = (id: string) => {
@@ -121,6 +116,8 @@ export const DelayReport: React.FC<{
 
     return (
         <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Delay Report"
@@ -229,7 +226,7 @@ export const DelayReport: React.FC<{
                                 </div>
                                 {worstDelay ? (
                                     <div>
-                                        <p className="text-2xl font-bold text-white">+{worstDelay.arrivalDeltaMin} MIN</p>
+                                        <p className="text-2xl font-bold text-white">+{Math.round(worstDelay.arrivalDeltaMin ?? 0)} MIN</p>
                                         <p className="mt-1 text-xs text-white/80">
                                             {worstDelay.airline} {worstDelay.flightNumber} ({worstDelay.originCode} → {worstDelay.destCode}) · {worstDelay.date}
                                         </p>
@@ -251,7 +248,7 @@ export const DelayReport: React.FC<{
                                                 <span className="text-2xs font-bold text-av-delay-amber">#{idx + 1}</span>
                                                 <TailFinSvg code={c.code} carrierName={c.name} />
                                                 <span className="max-w-full truncate text-xs font-semibold">{c.name}</span>
-                                                <span className="rp-tabular text-2xs text-white/80">+{c.grossDelayMin}m ({c.sampleCount})</span>
+                                                <span className="rp-tabular text-2xs text-white/80">+{Math.round(c.grossDelayMin ?? 0)}m ({c.sampleCount})</span>
                                             </li>
                                         ))}
                                     </ul>
@@ -343,7 +340,7 @@ export const DelayReport: React.FC<{
                                                         {a.smallSample ? ' · Small sample' : ''}
                                                     </p>
                                                 </div>
-                                                <span className="rp-tabular font-bold text-rp-ink">{a.late15Pct}% (+{a.grossDelayMin}m)</span>
+                                                <span className="rp-tabular font-bold text-rp-ink">{a.late15Pct}% (+{Math.round(a.grossDelayMin ?? 0)}m)</span>
                                             </li>
                                         ))}
                                     </ul>
@@ -363,7 +360,7 @@ export const DelayReport: React.FC<{
                                                         {ap.smallSample ? ' · Small sample' : ''}
                                                     </p>
                                                 </div>
-                                                <span className="rp-tabular font-bold text-rp-ink">{ap.late15Pct}% (+{ap.grossDelayMin}m)</span>
+                                                <span className="rp-tabular font-bold text-rp-ink">{ap.late15Pct}% (+{Math.round(ap.grossDelayMin ?? 0)}m)</span>
                                             </li>
                                         ))}
                                     </ul>
@@ -376,25 +373,25 @@ export const DelayReport: React.FC<{
                             <DelayRecordsCard
                                 title="Worst Arrival Delays"
                                 rows={report.records.worstArrivalDelays}
-                                valueRenderer={r => `+${r.arrivalDeltaMin}m`}
+                                valueRenderer={r => `+${Math.round(r.arrivalDeltaMin ?? 0)}m`}
                                 onOpen={openById}
                             />
                             <DelayRecordsCard
                                 title="Most Time Recovered in Flight"
                                 rows={report.records.mostTimeRecovered}
-                                valueRenderer={r => `${r.recoveredMin}m recovered`}
+                                valueRenderer={r => `${Math.round(r.recoveredMin ?? 0)}m recovered`}
                                 onOpen={openById}
                             />
                             <DelayRecordsCard
                                 title="Worst Departure Delays"
                                 rows={report.records.worstDepartureDelays}
-                                valueRenderer={r => `+${r.departureDeltaMin}m`}
+                                valueRenderer={r => `+${Math.round(r.departureDeltaMin ?? 0)}m`}
                                 onOpen={openById}
                             />
                             <DelayRecordsCard
                                 title="Earliest Arrivals"
                                 rows={report.records.earliestArrivals}
-                                valueRenderer={r => `${r.arrivalDeltaMin}m`}
+                                valueRenderer={r => `${Math.round(r.arrivalDeltaMin ?? 0)}m`}
                                 onOpen={openById}
                             />
                         </section>

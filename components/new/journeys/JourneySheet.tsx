@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useOverlayA11y, useSheetFlag } from '../../../hooks/useOverlayA11y';
 import type { Carrier, FlightFieldProvenance, Transport, Trip, User } from '../../../types';
 import { cardsForFlight } from '../../../utils/loyalty';
 import SmoothDrawer from '../../kokonutui/smooth-drawer';
@@ -23,12 +24,12 @@ import { TrackExplorer } from './TrackExplorer';
 import { AirportSignageChip, StatusTimeReadout } from './AviationPrimitives';
 import { formatDate } from '../../../utils/formatters';
 import {
-    carrierLabel, formatMinutes, isIndependent, journeyEnds, journeyStatus, placeCode, placeName,
+    carrierLabel, formatMinutes, isIndependent, journeyStatus, placeCode, placeName,
     type JourneyRecord,
 } from '../../../utils/journeysModel';
 import { safeFlightSummaryText } from '../../../utils/flightFilters';
 import {
-    classifyRoutePresentation, validateAndSegmentTrack,
+    classifyRoutePresentation, readFlightTrack,
     type FlightTrackPoint, type TrackChartPoint,
 } from '../../../utils/flightTrack';
 import {
@@ -58,9 +59,9 @@ type DetailTab = 'overview' | 'track' | 'live' | 'aircraft' | 'prep' | 'personal
 type SheetSnap = 'peek' | 'medium' | 'full';
 
 const SNAP_HEIGHT: Record<SheetSnap, string> = {
-    peek: 'h-[26vh]',
-    medium: 'h-[58vh]',
-    full: 'h-[92vh]',
+    peek: 'h-[26dvh]',
+    medium: 'h-[58dvh]',
+    full: 'h-[92dvh]',
 };
 
 const useLast = <T,>(value: T | null): T | null => {
@@ -231,26 +232,16 @@ export const JourneySheet: React.FC<{
         setAttachUrl('');
     }, [record?.flight.id]);
 
-    useEffect(() => {
-        if (!record) return;
-        const onKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
-    }, [record, onClose]);
+    const dialogRef = useRef<HTMLDivElement>(null);
+    const flightOpen = record?.flight.mode === 'Flight';
+    useOverlayA11y(flightOpen, dialogRef, onClose);
+    useSheetFlag(flightOpen && mobile);
 
     const t = shown?.flight;
-    const ends = useMemo(() => (t ? journeyEnds(t) : null), [t]);
     const trackSegments = useMemo<FlightTrackPoint[][]>(() => {
         if (!t || t.mode !== 'Flight') return [];
-        const raw: FlightTrackPoint[] =
-            t.trackTelemetry && t.trackTelemetry.length >= 2
-                ? t.trackTelemetry
-                : (t.track || []).map(([lng, lat]) => ({ lng, lat }));
-        if (raw.length < 2) return [];
-        return validateAndSegmentTrack(raw, ends?.from ?? null, ends?.to ?? null).segments;
-    }, [t, ends]);
+        return readFlightTrack(t);
+    }, [t]);
 
     const presentation = useMemo(
         () => (t ? classifyRoutePresentation(t) : { kind: 'estimated' as const, label: 'Estimated Great-Circle', badgeTone: 'slate' as const, coverageRatio: null, gapCount: 0, pointCount: 0 }),
@@ -1026,6 +1017,7 @@ export const JourneySheet: React.FC<{
     const look = modeLook(t.mode);
 
     const handleHandlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
         dragStartY.current = e.clientY;
     };
     const handleHandlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -1043,6 +1035,8 @@ export const JourneySheet: React.FC<{
     if (mobile) {
         return (
             <div
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Flight details ${title}`}
@@ -1057,37 +1051,33 @@ export const JourneySheet: React.FC<{
                         activePoint={activePoint}
                         onOpenFullMap={onShowOnMap ? () => onShowOnMap(shown) : undefined}
                     />
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        aria-label="Close flight details"
-                        className="absolute right-3 top-14 z-float inline-flex size-10 items-center justify-center rounded-full bg-rp-surface/95 text-rp-ink rp-shadow-soft"
-                    >
-                        <X size={18} />
-                    </button>
                 </div>
 
                 <div
                     className={cn(
-                        'relative z-float flex flex-col rounded-t-[28px] border-t border-rp-line bg-rp-surface rp-shadow-float transition-[height] duration-200',
+                        'relative z-float flex flex-col rounded-t-[28px] border-t border-rp-line bg-rp-surface rp-shadow-float transition-[height] duration-200 motion-reduce:transition-none',
                         SNAP_HEIGHT[snap]
                     )}
                 >
-                    <div
-                        onPointerDown={handleHandlePointerDown}
-                        onPointerUp={handleHandlePointerUp}
-                        className="flex shrink-0 cursor-grab flex-col items-center gap-2 border-b border-rp-line px-4 pb-2.5 pt-2"
-                    >
-                        <div className="h-1 w-10 rounded-full bg-rp-line" aria-hidden />
+                    <div className="shrink-0 border-b border-rp-line px-3 pb-1.5">
+                        <div
+                            onPointerDown={handleHandlePointerDown}
+                            onPointerUp={handleHandlePointerUp}
+                            onPointerCancel={() => { dragStartY.current = null; }}
+                            className="flex h-5 touch-none cursor-grab items-center justify-center"
+                            aria-hidden
+                        >
+                            <div className="h-1 w-10 rounded-full bg-rp-line" />
+                        </div>
                         <div className="flex w-full items-center justify-between gap-2">
                             <div className="flex min-w-0 items-center gap-2">
                                 <RpCarrierLogo provider={t.provider} identifier={t.identifier} src={t.logoUrl} brandfetchApiKey={brandfetchApiKey} carriers={carriers} fallback={look.icon} size="sm" />
                                 <div className="min-w-0">
-                                    <p className="truncate text-sm font-bold text-rp-ink">{title}</p>
+                                    <h2 className="truncate text-sm font-bold text-rp-ink">{title}</h2>
                                     <p className="truncate text-2xs text-rp-muted">{subtitle}</p>
                                 </div>
                             </div>
-                            <div role="group" aria-label="Sheet size" className="flex items-center gap-1">
+                            <div role="group" aria-label="Sheet size" className="flex shrink-0 items-center">
                                 {(['peek', 'medium', 'full'] as SheetSnap[]).map(s => (
                                     <button
                                         key={s}
@@ -1095,7 +1085,7 @@ export const JourneySheet: React.FC<{
                                         aria-pressed={snap === s}
                                         onClick={() => setSnap(s)}
                                         className={cn(
-                                            'rounded-full px-2 py-0.5 text-2xs font-semibold capitalize',
+                                            'min-h-11 min-w-11 rounded-full px-1 text-2xs font-semibold capitalize',
                                             snap === s ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-inset text-rp-muted'
                                         )}
                                     >
@@ -1103,10 +1093,21 @@ export const JourneySheet: React.FC<{
                                     </button>
                                 ))}
                             </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                aria-label="Close flight details"
+                                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-rp-inset text-rp-ink"
+                            >
+                                <X size={18} />
+                            </button>
                         </div>
                     </div>
 
-                    <div className="flex-1 overflow-y-auto p-4">{body}</div>
+                    <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+                        {body}
+                        {!confirming ? <div className="mt-4 flex flex-wrap justify-between gap-2 border-t border-rp-line pt-3">{actions}</div> : null}
+                    </div>
                 </div>
             </div>
         );
@@ -1115,6 +1116,8 @@ export const JourneySheet: React.FC<{
     // Desktop Map-First Split Modal (`A09`, `FUI-014`)
     return (
         <div
+            ref={dialogRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label={`Flight details ${title}`}
@@ -1124,7 +1127,7 @@ export const JourneySheet: React.FC<{
         >
             <div className="flex h-[88vh] max-h-[820px] w-full max-w-6xl overflow-hidden rounded-rp-card border border-rp-line bg-rp-surface rp-shadow-float">
                 {/* Left: Persistent interactive flight map pane */}
-                <div className="hidden w-[46%] shrink-0 border-r border-rp-line md:block lg:w-[50%]">
+                <div className="w-[46%] shrink-0 border-r border-rp-line lg:w-1/2">
                     <FlightDetailMap
                         flight={t}
                         segments={trackSegments}
@@ -1158,17 +1161,6 @@ export const JourneySheet: React.FC<{
                             <X size={18} />
                         </button>
                     </header>
-
-                    {/* Compact map strip on narrow viewports (< md) before splitting */}
-                    <div className="h-44 shrink-0 border-b border-rp-line md:hidden">
-                        <FlightDetailMap
-                            flight={t}
-                            segments={trackSegments}
-                            presentation={presentation}
-                            activePoint={activePoint}
-                            onOpenFullMap={onShowOnMap ? () => onShowOnMap(shown) : undefined}
-                        />
-                    </div>
 
                     <div className="flex-1 overflow-y-auto p-5">{body}</div>
 
