@@ -12,6 +12,26 @@ _Nothing open._
 
 ## Decided
 
+### D-27 Planned hikes are their own owner-only records, with elevation from the file or Open-Meteo on request
+- **Context:** WG-12 (T05). A hike plan needs a route, honest figures (distance, climb, time, difficulty) and links to
+  a trip day and to the workout that later followed it, without becoming a recorded activity.
+- **Options:** A) store plans as activities with a "planned" flag; B) a separate `planned_routes` table, owner-only,
+  with a shared pure core for the figures; C) keep plans only as trip activities. Elevation: Open-Meteo Elevation
+  (Copernicus DEM GLO-90, CC BY 4.0, no key), OpenTopoData (public 1/s, 1000/day) or Google Elevation (key, paid).
+- **Decision (2026-12-08, under the owner's standing authorization):** B with Open-Meteo. `planned_routes` rows
+  (`route-…` ids, points as `[lat, lon, ele?]`, at most 5000; `source` drawn or gpx; `elevationSource` gpx,
+  open-meteo or none; optional `tripId` + `date` (a date needs a trip), `placeId`, `activityId`, notes) are owned like
+  Studio drafts: only the owner reads or writes them, admins included. They are in backup, restore and reset, and
+  under the Moves module switch. `backend_files/outdoor/plannedRouteCore.mjs` (shared by server and app) measures
+  distance along the line, ascent/descent with a 5 m threshold (only with heights on at least 90 % of points,
+  otherwise unknown), the steepest 200 m, DIN 33466 walking time (4 km/h, 300 m/h up, 500 m/h down, without breaks)
+  and a difficulty estimate from distance, climb and steepness only; it writes GPX as a `<rte>`. Heights come from the
+  GPX file when it has them, else from `POST /api/outdoor/elevation` only when the member asks (chunks of 100,
+  memory cache, 500 lookups a day per server). Drawing follows paths through the existing route store's `foot`
+  profile where it answers, straight otherwise. A recorded hike is suggested when it passes within 100 m of at least
+  30 % of the route; linking stores its id only and never creates or changes an activity. No API-token scopes and
+  no offline copy yet. Surface, trail grade, closures and access are not known and the sheet says so.
+
 ### D-26 City walks are built in the app from discovery results and saved as ordinary activities
 - **Context:** WG-11 (T04). A themed walk needs candidate places, a walking order, honest times and a way into the
   itinerary without a second trip model.
