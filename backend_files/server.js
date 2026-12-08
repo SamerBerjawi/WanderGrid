@@ -1145,4 +1145,4 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 module.exports.gracefulShutdown = gracefulShutdown;
 // Internals exercised directly by the API test-suite.
-module.exports.__test = { strava, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };
+module.exports.__test = { routeService, strava, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };

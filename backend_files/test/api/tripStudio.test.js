@@ -234,6 +234,12 @@ test('the planner plans a draft from the installed pack only', async () => {
 });
 
 test('the planner uses stored routes and your own times, and says which', async () => {
+    // An earlier test queued the same rail leg; where the runner can reach (or fail to reach) the router, that lookup
+    // may finish with an error and put the leg in the in-memory backoff, which outlives srv.reset(). Let it settle and
+    // clear the backoff so this test starts with nothing known about the leg.
+    const routes = srv.__test.routeService;
+    await Promise.allSettled([...routes._internals.inFlight.values()]);
+    routes.clearBackoff();
     await installUpload(studioPack());
     const body = {
         packId: 'tp', brief: { start: '2027-01-02', nights: 3 },
