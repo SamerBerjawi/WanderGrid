@@ -13,7 +13,7 @@ module.exports = function createInitDb({ pool, onReady }) {
         try {
           // We use a generic structure where 'data' contains the JSON object
           // and 'id' is extracted for easier lookups.
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries', 'location_tracks'];
           
           for (const table of tables) {
             await client.query(`

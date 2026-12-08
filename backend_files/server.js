@@ -33,6 +33,7 @@ const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerPlaceRoutes = require('./places/routes');
 const { registerElevationRoute } = require('./outdoor/elevation');
+const registerDawarichRoutes = require('./dawarich/dawarich');
 const registerCollectionRoutes = require('./places/collections');
 const { registerLinkRoute } = require('./places/linkResolver');
 const { createApiTokens } = require('./platform/apiTokens');
@@ -1062,6 +1063,8 @@ registerAtlasRegionRoutes(app, { sendError, requireAdmin, fetchUpstream, EXTERNA
 registerDiscoveryRoutes(app, { pool, sendError, BoundedMap, routeService });
 // Planned routes (WG-12): owner-only records above; heights from Open-Meteo on request (outdoor/elevation.js).
 registerElevationRoute(app, { sendError, BoundedMap });
+// Dawarich location history (WG-20): a member's own, per trip, on request (dawarich/dawarich.js).
+registerDawarichRoutes(app, { pool, store, sendError, readWorkspaceSettings });
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.
