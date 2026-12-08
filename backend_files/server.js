@@ -1053,7 +1053,7 @@ for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'
 }
 registerCollectionRoutes(app, { pool, sendError });
 // Discover nearby (WG-06): library, packs, and OpenStreetMap/Wikipedia on request; see discovery/discovery.js.
-registerDiscoveryRoutes(app, { pool, sendError, BoundedMap });
+registerDiscoveryRoutes(app, { pool, sendError, BoundedMap, routeService });
 
 // Last-resort error handler: async failures and body-parser errors become JSON responses
 // instead of hung requests or a crashed process.

@@ -12,6 +12,28 @@ _Nothing open._
 
 ## Decided
 
+### D-22 Discovery in a map view and along a route, with routed detours
+- **Context:** WG-07 (P06). Members want places near a hotel, inside the map they are looking at and along a road
+  route, with the real cost of the detour rather than a straight line, and the find should land on a trip day.
+  Map 2.0's discovery sheet already filtered pack places by view, radius and corridor in the browser, with planar
+  distance in degrees (wrong near 180° and far north) and no detours.
+- **Options:** A) extend D-21's server route to areas (point, box, route line with a buffer), shortlist by spherical
+  distance and route only the first few results through the existing route store (cached, queued, upstream fair use);
+  B) route every candidate (cost grows with results, hits public routers hard); C) a client-only corridor over packs.
+- **Decision (2026-12-08, under the owner's standing authorization):** A. `POST /api/discover/area` (scope
+  `places:read`) takes `{ kind: 'point' | 'box' | 'route' }`; lines in GeoJSON order, at most 3,000 km and 2,000 points
+  (thinned), buffer 100 m to 25 km (2 km default), boxes at most 300 km across and may cross 180°. Library and pack rows
+  are narrowed by lat/lon boxes along the line, then decided by `geoCore` great-circle distance. Live sources: a map view
+  up to 10 km across asks around its centre; a route up to 300 km asks Overpass with a linestring `around` (buffer ≤ 2 km,
+  ≤ 100 points), and Wikipedia is not asked along routes; skipped sources say why. With a profile (`car` for road legs,
+  `foot` for "Walking times" near a point), the first 8 results get a routed answer from `routeStore.resolveMany`:
+  detour = route(a → place → b) − route(a → b), where a and b are points on the route max(5 km, 3 × offset) before and
+  after the place; misses come back `pending` and the app asks again every 3 s (at most 10 times). No route, an
+  upstream failure or "not in the first 8" stay distinct from a real number; nothing is estimated. Rail, sea and
+  flight legs get straight-line distance only. Adding a result to a trip saves the place first and adds a candidate
+  activity with its `placeId` on the chosen day (once per trip). Not taken: B (cost and fair use), C (no live sources,
+  no detours).
+
 ### D-21 Discover nearby: several sources, merged, never invented
 - **Context:** WG-06 (P05). Members want places worth seeing around a point from more than the installed packs,
   without a paid API, without AI, and without the app inventing popularity, ratings or hours. Studio already has two

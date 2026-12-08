@@ -2,6 +2,8 @@ import type { Activity, Trip } from '../types';
 import type { Place, PlaceCard, StudioPlaceDetail } from '../types/tripStudio';
 import type { LngLat } from '../components/new/map/mapModel';
 import { distanceKm } from './studioDraft';
+import { pointLineM } from '../backend_files/geo/geoCore.mjs';
+import { collectWaypointPoints } from './mapBounds';
 
 /**
  * Pure Trip Studio integration helpers for WanderGrid Map 2.0 (STUDIO-01..STUDIO-04).
@@ -99,25 +101,22 @@ export const findNearbyCatalogPlaces = (
         .slice(0, limit);
 };
 
-const minDistanceToRouteKm = (pt: [number, number], routePts: LngLat[]): number => {
-    let best = Infinity;
-    for (let i = 0; i < routePts.length; i += 1) {
-        const a = routePts[i];
-        best = Math.min(best, distanceKm({ lat: pt[1], lon: pt[0] }, { lat: a[1], lon: a[0] }));
-        if (i > 0) {
-            const prev = routePts[i - 1];
-            const dx = a[0] - prev[0];
-            const dy = a[1] - prev[1];
-            const lenSq = dx * dx + dy * dy;
-            if (lenSq > 0) {
-                const t = Math.max(0, Math.min(1, ((pt[0] - prev[0]) * dx + (pt[1] - prev[1]) * dy) / lenSq));
-                const proj: LngLat = [prev[0] + t * dx, prev[1] + t * dy];
-                best = Math.min(best, distanceKm({ lat: pt[1], lon: pt[0] }, { lat: proj[1], lon: proj[0] }));
-            }
-        }
-    }
-    return best;
+/** Spherical distance (km) from a point to the route, made of great-circle arcs (geoCore, D-16): right across 180° and far north. */
+const minDistanceToRouteKm = (pt: [number, number], routePts: LngLat[]): number =>
+    pointLineM(pt[1], pt[0], routePts.map(([lng, lat]) => [lat, lng] as [number, number])) / 1000;
+
+/**
+ * The route as one ordered line ([lng, lat]) for corridor discovery (WG-07): the first traced variant's track when
+ * there is one, else from, the waypoints and to. Never the mixed point cloud collectRoutePoints gives for bounds.
+ */
+export const routeLineOf = (route: { from: LngLat; to: LngLat; waypoints?: unknown[]; pathVariants?: Array<{ track?: LngLat[] }> }): LngLat[] => {
+    const track = route.pathVariants?.find(v => Array.isArray(v.track) && v.track.length > 1)?.track;
+    if (track) return [...track];
+    return [route.from, ...collectWaypointPoints(route.waypoints), route.to];
 };
+
+/** Which profile a route's detours are routed for: road legs by car; rail, sea and flights get straight-line distance only. */
+export const routeDetourProfile = (mode: string): 'car' | null => (mode === 'road' ? 'car' : null);
 
 export const findCorridorCatalogPlaces = (
     routePts: LngLat[],

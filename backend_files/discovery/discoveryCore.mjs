@@ -8,7 +8,7 @@
 // as that source's, and the ranking says why in plain words (`why`).
 
 import { comparePlaces } from '../places/placeCore.mjs';
-import { haversineM } from '../geo/geoCore.mjs';
+import { R, haversineM, interpolate, isValidLatLon, pointArcM, splitLon, wrapLon } from '../geo/geoCore.mjs';
 
 /**
  * Sources, in the order they are shown. `live` sources are asked only when the member presses the button (D-14),
@@ -169,9 +169,10 @@ const metres = (m) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000)
 /**
  * Folds the sources' results into one list. Two results are one place when they share an id (Wikidata, OSM, pack)
  * or when the place matcher calls them the same (name and distance, WG-03). The library wins the name and position,
- * then packs, OSM, Wikipedia. `saved` = ids of the member's saved places.
+ * then packs, OSM, Wikipedia. `saved` = ids of the member's saved places. `measure` replaces the distance from
+ * (lat, lon), as for a route (WG-07), and `distanceWords` says what the distance is from.
  */
-export function mergeDiscovery(lists, { lat, lon, saved = new Set(), categories = [] } = {}) {
+export function mergeDiscovery(lists, { lat, lon, saved = new Set(), categories = [], measure = null, distanceWords = 'away' } = {}) {
     const order = ['library', 'packs', 'osm', 'wikipedia'];
     const all = lists.flat().filter(p => p && num(p.lat) && num(p.lon) && p.name)
         .sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
@@ -189,7 +190,7 @@ export function mergeDiscovery(lists, { lat, lon, saved = new Set(), categories 
         const lib = bySource('library'), pack = bySource('packs');
         const category = lead.category || members.map(m => m.poi.category).find(Boolean) || null;
         const tier = pack ? pack.tier : null;
-        const distanceM = Math.round(haversineM(lat, lon, lead.lat, lead.lon));
+        const distanceM = Math.round(measure ? measure(lead.lat, lead.lon) : haversineM(lat, lon, lead.lat, lead.lon));
         const sources = [];
         for (const m of members) if (!sources.some(s => s.source === m.poi.source && s.sourceId === m.poi.sourceId)) sources.push({ source: m.poi.source, sourceId: m.poi.sourceId, url: m.poi.url });
         const facts = Object.assign({}, ...members.slice().reverse().map(m => m.poi.facts || {}));
@@ -203,7 +204,7 @@ export function mergeDiscovery(lists, { lat, lon, saved = new Set(), categories 
         if (distinct > 1) { score += 5 * (distinct - 1); why.push(`Found by ${distinct} sources`); }
         if (sources.some(s => s.source === 'wikipedia')) { score += 5; why.push('Has a Wikipedia article'); }
         score -= Math.min(20, distanceM / 250);
-        why.push(`${metres(distanceM)} away`);
+        why.push(`${metres(distanceM)} ${distanceWords}`);
         return {
             key: sources.map(s => `${s.source}:${s.sourceId}`).sort()[0],
             name: lead.name, lat: lead.lat, lon: lead.lon, category, tier, distanceM, wikidata,
@@ -246,4 +247,174 @@ export function discoveryQueryProblem({ lat, lon, r }) {
     if (!num(lat) || !num(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return 'lat and lon must be a position in degrees';
     if (!num(r) || r < 50 || r > DISCOVERY_LIMITS.radiusM) return `r must be 50 to ${DISCOVERY_LIMITS.radiusM} metres`;
     return null;
+}
+
+/* ------------------------------------------------------------ areas: map views and routes (WG-07) ------------------------------------------------------------ */
+// WG-07 (decision D-22): the same discovery inside a map view (a box) or along a route (a line with a buffer). Every
+// distance is spherical (geoCore, D-16), so a box or route that crosses 180° or runs far north measures right.
+// Straight-line distance shortlists; a routed detour is worked out only for the best few, through the server's route
+// store (cached, queued, upstream fair use), and an unknown detour stays unknown.
+
+export const AREA_LIMITS = Object.freeze({
+    boxDiagonalM: 300000, routeLengthM: 3000000, routePoints: 2000, bufferM: { min: 100, max: 25000, standard: 2000 },
+    liveBoxDiagonalM: 10000, liveRouteLengthM: 300000, liveBufferM: 2000, livePoints: 100, detours: 8, maxBoxes: 40,
+});
+export const DETOUR_PROFILES = Object.freeze(['car', 'bike', 'foot']);
+
+const lineLength = (line) => { let m = 0; for (let i = 1; i < line.length; i++) m += haversineM(line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]); return m; };
+export const lineLengthM = lineLength;
+
+/** Every n-th point so at most `max` remain; the ends are kept. */
+export function thinLine(line, max) {
+    if (line.length <= max) return line.slice();
+    const out = [];
+    const step = (line.length - 1) / (max - 1);
+    for (let i = 0; i < max; i++) out.push(line[Math.round(i * step)]);
+    return out;
+}
+
+/** The box's centre and half its diagonal. A box with w > e crosses 180°. */
+export function boxCenter({ s, n, w, e }) {
+    const span = e >= w ? e - w : e + 360 - w;
+    const lon = wrapLon(w + span / 2);
+    const lat = (s + n) / 2;
+    return { lat, lon, halfDiagonalM: haversineM(s, w, n, w + span) / 2, spanLon: span };
+}
+export const boxContains = ({ s, n, w, e }, lat, lon) => lat >= s && lat <= n && (e >= w ? lon >= w && lon <= e : lon >= w || lon <= e);
+
+/**
+ * A checked area or a problem. Lines arrive in GeoJSON order ([lon, lat]) and come back as [lat, lon] (geoCore's order).
+ * { kind: 'point', lat, lon, r } | { kind: 'box', s, n, w, e } | { kind: 'route', line, bufferM }; `profile` (car,
+ * bike, foot) asks for routed detours (route) or routed distances (point).
+ */
+export function readArea(raw) {
+    if (!raw || typeof raw !== 'object') return { problem: 'area must be an object' };
+    const profile = raw.profile === undefined || raw.profile === null ? null : raw.profile;
+    if (profile !== null && !DETOUR_PROFILES.includes(profile)) return { problem: `profile must be one of ${DETOUR_PROFILES.join(', ')}` };
+    if (raw.kind === 'point') {
+        const p = discoveryQueryProblem({ lat: raw.lat, lon: raw.lon, r: raw.r });
+        return p ? { problem: p } : { area: { kind: 'point', lat: raw.lat, lon: raw.lon, r: raw.r, profile } };
+    }
+    if (raw.kind === 'box') {
+        const { s, n, w, e } = raw;
+        if (![s, n, w, e].every(num) || s < -90 || n > 90 || s >= n || w < -180 || w > 180 || e < -180 || e > 180 || w === e) return { problem: 'box needs s < n in -90..90 and w, e in -180..180' };
+        const c = boxCenter({ s, n, w, e });
+        if (c.halfDiagonalM * 2 > AREA_LIMITS.boxDiagonalM) return { problem: `the map view is too large: zoom in to at most ${AREA_LIMITS.boxDiagonalM / 1000} km across` };
+        return { area: { kind: 'box', s, n, w, e, profile: null } };
+    }
+    if (raw.kind === 'route') {
+        if (!Array.isArray(raw.line) || raw.line.length < 2 || raw.line.length > 20000) return { problem: 'line must hold 2 to 20000 [lon, lat] points' };
+        const line = [];
+        for (const pt of raw.line) {
+            const lon = Array.isArray(pt) ? pt[0] : NaN, lat = Array.isArray(pt) ? pt[1] : NaN;
+            if (!isValidLatLon(lat, lon)) return { problem: 'line points must be [lon, lat] in degrees' };
+            const last = line[line.length - 1];
+            if (!last || last[0] !== lat || last[1] !== lon) line.push([lat, lon]);
+        }
+        if (line.length < 2) return { problem: 'line must hold two different points' };
+        const bufferM = raw.bufferM === undefined ? AREA_LIMITS.bufferM.standard : raw.bufferM;
+        if (!num(bufferM) || bufferM < AREA_LIMITS.bufferM.min || bufferM > AREA_LIMITS.bufferM.max) return { problem: `bufferM must be ${AREA_LIMITS.bufferM.min} to ${AREA_LIMITS.bufferM.max} metres` };
+        const thin = thinLine(line, AREA_LIMITS.routePoints);
+        const lengthM = lineLength(thin);
+        if (lengthM > AREA_LIMITS.routeLengthM) return { problem: `the route is too long: at most ${AREA_LIMITS.routeLengthM / 1000} km` };
+        return { area: { kind: 'route', line: thin, bufferM, lengthM: Math.round(lengthM), profile } };
+    }
+    return { problem: "area kind must be 'point', 'box' or 'route'" };
+}
+
+const DEG = 180 / Math.PI;
+/** Boxes (as splitLon gives them) that hold everything within `bufferM` of the line: one per stretch, at most `maxBoxes`. */
+export function lineBoxes(line, bufferM, maxBoxes = AREA_LIMITS.maxBoxes) {
+    const per = Math.max(2, Math.ceil((line.length - 1) / maxBoxes) + 1);
+    const out = [];
+    for (let i = 0; i < line.length - 1; i += per - 1) {
+        const part = line.slice(i, i + per);
+        // Longitudes unwrapped from the stretch's first point, so a stretch over 180° stays one narrow box.
+        let prev = part[0][1];
+        const lons = part.map(([, lon]) => { let x = lon; while (x - prev > 180) x -= 360; while (x - prev < -180) x += 360; prev = x; return x; });
+        const lats = part.map(p => p[0]);
+        const dLat = (bufferM / R) * DEG;
+        const s = Math.max(-90, Math.min(...lats) - dLat), n = Math.min(90, Math.max(...lats) + dLat);
+        const maxAbs = Math.max(Math.abs(s), Math.abs(n));
+        if (maxAbs >= 89.9) { out.push({ s, n, w: -180, e: 180 }); continue; }
+        const dLon = Math.min(180, dLat / Math.cos(maxAbs / DEG));
+        out.push(...splitLon(s, n, Math.min(...lons) - dLon, Math.max(...lons) + dLon));
+    }
+    return out;
+}
+
+/** Where a point lies against a line: its distance from it and how far along the line its nearest spot is (metres). */
+export function lineLocate(lat, lon, line) {
+    let best = { offsetM: Infinity, alongM: 0 };
+    let walked = 0;
+    for (let i = 1; i < line.length; i++) {
+        const [aLat, aLon] = line[i - 1], [bLat, bLon] = line[i];
+        const seg = haversineM(aLat, aLon, bLat, bLon);
+        const off = pointArcM(lat, lon, aLat, aLon, bLat, bLon);
+        if (off < best.offsetM) {
+            const toA = haversineM(lat, lon, aLat, aLon);
+            const along = Math.max(0, Math.min(seg, Math.sqrt(Math.max(0, toA * toA - off * off))));
+            best = { offsetM: off, alongM: walked + along };
+        }
+        walked += seg;
+    }
+    return { offsetM: Math.round(best.offsetM), alongM: Math.round(best.alongM) };
+}
+
+/** The point `m` metres along the line ([lat, lon]). */
+export function pointAlong(line, m) {
+    let left = Math.max(0, m);
+    for (let i = 1; i < line.length; i++) {
+        const [aLat, aLon] = line[i - 1], [bLat, bLon] = line[i];
+        const seg = haversineM(aLat, aLon, bLat, bLon);
+        if (left <= seg) return seg ? interpolate(aLat, aLon, bLat, bLon, left / seg) : [aLat, aLon];
+        left -= seg;
+    }
+    return line[line.length - 1];
+}
+
+/**
+ * The stretch of route a detour is measured on: from a point before the place to a point after it, far enough apart
+ * (at least 5 km, or three times the place's distance from the route) that the road can leave and rejoin. Returns
+ * [lat, lon] pairs.
+ */
+export function detourAnchors(line, lengthM, alongM, offsetM) {
+    const span = Math.max(5000, offsetM * 3);
+    const a = pointAlong(line, Math.max(0, alongM - span));
+    const b = pointAlong(line, Math.min(lengthM, alongM + span));
+    return { a, b };
+}
+
+/** A routed detour from the two route answers (direct a→b, via a→place→b). Unknown stays unknown. */
+export function readDetour(direct, via) {
+    const both = [direct, via];
+    if (both.some(r => !r || r.status === 'error')) return { status: 'error', reason: (both.find(r => r && r.reason) || {}).reason || 'upstream_unavailable' };
+    if (both.some(r => r.status === 'pending')) return { status: 'pending' };
+    if (both.some(r => r.status !== 'ok')) return { status: 'none', reason: (both.find(r => r.status !== 'ok') || {}).reason || 'no_route' };
+    return {
+        status: 'ok',
+        extraKm: Math.max(0, Math.round((via.distanceKm - direct.distanceKm) * 10) / 10),
+        extraMin: Math.max(0, Math.round(via.durationMin - direct.durationMin)),
+        attribution: via.attribution || null,
+        ...(via.approximate || direct.approximate ? { approximate: true } : {}),
+    };
+}
+
+/** A routed distance from the start (point areas), from one route answer. */
+export function readRouted(r) {
+    if (!r || r.status === 'error') return { status: 'error', reason: (r && r.reason) || 'upstream_unavailable' };
+    if (r.status === 'pending') return { status: 'pending' };
+    if (r.status !== 'ok') return { status: 'none', reason: r.reason || 'no_route' };
+    return { status: 'ok', km: r.distanceKm, min: r.durationMin, attribution: r.attribution || null };
+}
+
+/** Overpass QL for named things to see within `r` metres of a line ([lat, lon] points, thinned for the query). */
+export function overpassLineQuery(line, r) {
+    const pts = thinLine(line, AREA_LIMITS.livePoints).map(([lat, lon]) => `${lat.toFixed(5)},${lon.toFixed(5)}`).join(',');
+    const around = `around:${Math.round(r)},${pts}`;
+    const parts = OSM_TAGS.map(([key, values]) => {
+        const extra = key === 'amenity' ? '["wikidata"]' : '';
+        return `nwr(${around})["${key}"~"^(${Object.keys(values).join('|')})$"]["name"]${extra};`;
+    });
+    return `[out:json][timeout:25];(${parts.join('')});out center tags ${DISCOVERY_LIMITS.perSource};`;
 }

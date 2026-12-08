@@ -208,8 +208,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-07 23:07 UTC; merged 2026-12-08 as #172 (roadmap) `85ab0aa`, #173 (4a) `800efcb`, #174 (4b) `7e5f7f8`, #175 (4c) `05fb158`; D-18, UI decisions 361–362; awaiting sign-off |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); merged 2026-12-08 as #177 (roadmap) `c843bb1`, #178 (5a) `3ee91d9`, #179 (5b) `2daf11a`, #180 (5c) `a5b2747`; checks in §7 WG-05; awaiting sign-off |
-| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; branch `feat/wg-06-discovery`, one PR; checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
-| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
+| WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; merged as PR #183 (`f8a6392`); checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
+| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; branch `feat/wg-07-corridors`, one PR; checks in §7 WG-07; awaiting sign-off |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | BACKLOG | — | — |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
@@ -573,12 +573,28 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** WG-06, spatial decision, existing road/rail/walking routing, map components. The existing flight corridor aggregation is not a tourist-POI corridor engine.
 
-- [ ] Support point/radius, current map viewport and route geometry/corridor queries; filter by category, tags, saved/visited state and practical suitability where data exists.
-- [ ] Use geographic distance or buffer to shortlist candidates; compute actual routed detour time/distance where supported, clearly distinguishing estimates and unavailable results. Cap expensive requests and cache appropriately.
-- [ ] Present results with place source, distance/detour, visit duration, confidence and one-action save/add-to-day. Consider opening hours/season only when verified or explicitly estimated.
-- [ ] Test long routes, antimeridian, dense cities, sparse destinations, duplicate results and missing routes. Ensure fair-use and rate limits.
+- [~] Support point/radius, current map viewport and route geometry/corridor queries; filter by category, tags, saved/visited state and practical suitability where data exists.
+- [x] Use geographic distance or buffer to shortlist candidates; compute actual routed detour time/distance where supported, clearly distinguishing estimates and unavailable results. Cap expensive requests and cache appropriately.
+- [~] Present results with place source, distance/detour, visit duration, confidence and one-action save/add-to-day. Consider opening hours/season only when verified or explicitly estimated.
+- [~] Test long routes, antimeridian, dense cities, sparse destinations, duplicate results and missing routes. Ensure fair-use and rate limits.
 
 **Acceptance:** Users can discover places near a hotel, inside a map area and along a road route; actual detours are distinguished from straight-line proximity, and additions reuse existing trip records.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* WG-06's `GET /api/discover` (point + radius, four sources). Map 2.0's discovery sheet (`MapDiscoverySheet.tsx`, `utils/mapDiscovery.ts`) filtered pack places in the browser by viewport, radius and "along selected route", with planar distance in degrees and no detours; its corridor used `collectRoutePoints`, an unordered point cloud meant for bounds. The route store (`routeStore.js`) resolves road/rail/sea legs once, stores them in `cached_routes`, queues misses and answers `pending`; Trip Studio's planner already reads it with `resolveMany`.
+
+*Design (D-22).* `POST /api/discover/area` with point, box or route areas; spherical shortlist (geoCore); live OSM along short routes with a linestring `around`; routed detours for the first 8 results from the route store, `pending` polled by the app; the Discover sheet gains map-view and route modes, Walking times, Not visited yet, route order and "add to a trip day"; the Map page opens it for the view or the selected route. The old client corridor now measures on the sphere (`pointLineM`).
+
+*Choices made under the standing authorization:* (1) detours only for the first 8 results and only for road legs (car), walking times only near a point (fair use of public routers; the store caches for 180 days); (2) detour measured on a local stretch of the route (max(5 km, 3 × offset) either side), not the whole trip, so one detour is one short pair of routes; (3) Wikipedia is not asked along routes (its API is point-only), OSM only for routes ≤ 300 km and buffers ≤ 2 km; (4) an addition is a candidate activity linked by `placeId`, never a booked item; (5) the Studio pack sheet stays as it is (its own filters), with the all-sources search added on top.
+
+**Build (2026-12-08):** `backend_files/discovery/discoveryCore.mjs` (+ `.d.mts`: `readArea`, `lineBoxes`, `lineLocate`, `pointAlong`, `detourAnchors`, `readDetour`, `readRouted`, `overpassLineQuery`, `boxContains`, `AREA_LIMITS`), `discovery/discovery.js` (`discoverArea`, POST route; GET now runs through it), `server.js` (route store passed in), `platform/apiCore.mjs` + `openapi.js` (`POST /api/discover/area`, `DiscoveryAreaQuery`); app `services/discovery.ts` (`discoverArea`), `utils/discovery.ts` (`viewToBox`, `detourText`, `routedText`, `tripDays`, `addResultToTrip`), `components/new/places/DiscoverSheet.tsx`, `components/new/map/MapAreaDiscover.tsx`, `MapDiscoverySheet.tsx`, `utils/mapDiscovery.ts` (`routeLineOf`, `routeDetourProfile`, spherical corridor), `views/new/MapNew.tsx`.
+
+**Checks:** see the execution log entry "WG-07 — planned, built, IN_REVIEW".
+
+**Acceptance status:** places near a hotel (with routed walking times), inside a map view and along a road route, from library, packs and (on request, within limits) OpenStreetMap and Wikipedia; routed detours shown apart from straight-line distance, with "pending", "no route" and "not available" kept distinct; additions are linked candidate activities on an existing trip. Not done: tag and "practical suitability" filters beyond category and visited state (no such data in the sources yet); confidence per result beyond sources and reasons; opening hours are shown only as OSM's raw text (no season logic); dense-city and sparse-destination behaviour measured only with made-up data (the container cannot reach Overpass or the routers, so real answers will first be seen on the NAS); detours for rail and sea legs.
 
 ### Phase 4 — Advanced trip planning
 
@@ -1144,6 +1160,15 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest (new `tests/unit/discovery.test.ts` 4); backend (new `test/discoveryCore.test.js` 6, `test/api/discovery.test.js` 5: offline answer with no network, OSM merged with a pack place, Wikipedia outage reported, saved places marked, cache and daily quota, query checks, token scope; `apiPlatform` OpenAPI test covers `/discover`); e2e new `golden/discover.spec.ts` (desktop + mobile); axe on the sheet light/dark, desktop/phone: no new findings. Full-suite figures are in the PR description
 - Review/PR/commit references: branch `feat/wg-06-discovery`
 - Next action: merge once CI is green; then WG-07 (nearby and route corridors), which builds on this route
+
+### 2026-12-08 — WG-06 merged; WG-07 — planned, built, IN_REVIEW
+- WG-06: CI green on PR #183 (test, backend-postgres, e2e, build-and-push); squash-merged as `f8a6392` under the standing authorization
+- WG-07 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-22; UI decision 366; five choices listed in §7 WG-07
+- Completed checklist items: WG-07 item 2; items 1, 3, 4 partly (see §7)
+- Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest (`tests/unit/discovery.test.ts` +3, `tests/unit/mapDiscovery.test.ts` +2: map view to box over 180°, detour and walking texts, trip days, linked candidate added once, spherical corridor over 180°, route line); backend (`test/discoveryCore.test.js` +4: area checks, line locate/boxes over 180° and at 78° N, detour anchors and unknown detours, Overpass linestring; `test/api/discovery.test.js` +5: map view inside/outside and live sources waiting for a small view, route buffer with OSM along the line and an answer outside dropped, long route places-and-packs only and over-limit refused, route over 180°, routed detours pending/ok/none and walking routes via a stub route store, no route store = unavailable; `apiPlatform` OpenAPI test covers `POST /discover/area`); e2e `golden/discover.spec.ts` +2 (add to a trip day once, desktop + mobile; map page world view asks to zoom in). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-07-corridors`
+- Next action: merge once CI is green; then WG-08 (map-first planning workspace)
 
 ### Entry template (copy for each transition or material checkpoint)
 

@@ -103,3 +103,70 @@ test('query checks', async () => {
     assert.match(discoveryQueryProblem({ lat: 10, lon: 20, r: 10 }), /r must be/);
     assert.match(discoveryQueryProblem({ lat: 10, lon: 20, r: 60000 }), /r must be/);
 });
+
+/* ------------------------------------------------------------ WG-07 areas ------------------------------------------------------------ */
+
+test('readArea checks boxes, routes and profiles; lines come in [lon, lat] and leave as [lat, lon]', async () => {
+    const c = await load();
+    assert.equal(c.readArea({ kind: 'box', s: 50.8, n: 50.9, w: 4.3, e: 4.4 }).area.kind, 'box');
+    assert.match(c.readArea({ kind: 'box', s: 50, n: 49, w: 4, e: 5 }).problem, /s < n/);
+    assert.match(c.readArea({ kind: 'box', s: 40, n: 50, w: 0, e: 10 }).problem, /too large/);
+    const across = c.readArea({ kind: 'box', s: -17, n: -16.9, w: 179.95, e: -179.95 });
+    assert.ok(across.area, 'a box over 180° is fine');
+    assert.ok(c.boxContains(across.area, -16.95, 179.99) && c.boxContains(across.area, -16.95, -179.99) && !c.boxContains(across.area, -16.95, 0));
+    const r = c.readArea({ kind: 'route', line: [[4.35, 50.85], [4.35, 50.85], [4.40, 50.90]], bufferM: 1000, profile: 'car' });
+    assert.deepEqual(r.area.line, [[50.85, 4.35], [50.90, 4.40]], 'repeated point dropped, order swapped');
+    assert.equal(r.area.profile, 'car');
+    assert.ok(Math.abs(r.area.lengthM - 6560) < 50, String(r.area.lengthM));
+    assert.match(c.readArea({ kind: 'route', line: [[0, 0], [1, 1]], bufferM: 50 }).problem, /bufferM/);
+    assert.match(c.readArea({ kind: 'route', line: [[0, 0], [1, 1]], profile: 'plane' }).problem, /profile/);
+    assert.match(c.readArea({ kind: 'route', line: [[0, 0], [40, 0]] }).problem, /too long/);
+    assert.match(c.readArea({ kind: 'route', line: [[0, 100], [1, 1]] }).problem, /\[lon, lat\]/);
+    assert.match(c.readArea({ kind: 'circle' }).problem, /kind/);
+    const long = Array.from({ length: 5000 }, (_, i) => [i / 5000, 0]);
+    assert.equal(c.readArea({ kind: 'route', line: long }).area.line.length, c.AREA_LIMITS.routePoints);
+});
+
+test('lineLocate and lineBoxes are spherical, including over 180° and far north', async () => {
+    const c = await load();
+    // A line across the antimeridian at Fiji; a place just east of 180°.
+    const fiji = [[-16.8, 179.8], [-16.8, -179.8]];
+    const at = c.lineLocate(-16.81, -179.95, fiji);
+    assert.ok(at.offsetM > 1000 && at.offsetM < 1200, String(at.offsetM));
+    assert.ok(at.alongM > 26000 && at.alongM < 28000, String(at.alongM), 'measured across 180°, not around the world');
+    const boxes = c.lineBoxes(fiji, 2000);
+    assert.equal(boxes.length, 2, 'split at 180°');
+    assert.ok(boxes.some(b => b.w <= 179.9 && b.e === 180) && boxes.some(b => b.w === -180 && b.e >= -179.9));
+    // Far north: a degree of longitude is short, so the boxes widen in longitude.
+    const north = c.lineBoxes([[78.2, 15.6], [78.3, 15.7]], 5000)[0];
+    assert.ok(north.e - north.w > 0.4, JSON.stringify(north));
+    // Many points stay within the box limit.
+    const many = Array.from({ length: 2000 }, (_, i) => [45, 5 + i / 1000]);
+    assert.ok(c.lineBoxes(many, 1000).length <= c.AREA_LIMITS.maxBoxes);
+});
+
+test('detour anchors sit on the route around the place; readDetour keeps unknown unknown', async () => {
+    const c = await load();
+    const line = [[50, 4], [50, 5]];
+    const L = c.lineLengthM(line);
+    const { a, b } = c.detourAnchors(line, L, L / 2, 1000);
+    assert.ok(Math.abs(a[1] - (4.5 - 5000 / L)) < 0.01 && Math.abs(b[1] - (4.5 + 5000 / L)) < 0.01, JSON.stringify({ a, b }));
+    const end = c.detourAnchors(line, L, 0, 4000);
+    assert.deepEqual(end.a, [50, 4], 'clamped to the start');
+    const ok = (km, min) => ({ status: 'ok', distanceKm: km, durationMin: min, attribution: 'routing' });
+    assert.deepEqual(c.readDetour(ok(10, 9), ok(14.26, 15)), { status: 'ok', extraKm: 4.3, extraMin: 6, attribution: 'routing' });
+    assert.deepEqual(c.readDetour(ok(10, 9), { status: 'pending' }), { status: 'pending' });
+    assert.deepEqual(c.readDetour(ok(10, 9), { status: 'none', reason: 'no_route' }), { status: 'none', reason: 'no_route' });
+    assert.equal(c.readDetour(undefined, ok(1, 1)).status, 'error');
+    assert.deepEqual(c.readRouted(ok(1.2, 15)), { status: 'ok', km: 1.2, min: 15, attribution: 'routing' });
+});
+
+test('the Overpass query along a route is a linestring around, thinned to the live limit', async () => {
+    const c = await load();
+    const line = Array.from({ length: 500 }, (_, i) => [45 + i / 1000, 5]);
+    const q = c.overpassLineQuery(line, 2000);
+    const around = q.match(/around:2000,([^)]*)\)/)[1].split(',');
+    assert.equal(around.length, c.AREA_LIMITS.livePoints * 2);
+    assert.equal(around[0], '45.00000');
+    assert.equal(around[around.length - 2], '45.49900', 'the end is kept');
+});
