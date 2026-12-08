@@ -42,6 +42,8 @@ export const usePlaces = (enabled = true, { withTrips = true }: { withTrips?: bo
     /** Merged places that visits or collections still point at, so they can be followed to the place they became. */
     const [mergedPlaces, setMergedPlaces] = useState<PlaceRecord[]>([]);
     const [loading, setLoading] = useState(enabled);
+    /** True once a load has finished (a sheet that matches against the places waits for it). */
+    const [loaded, setLoaded] = useState(false);
     const { user } = useScope();
     const [error, setError] = useState<string | null>(null);
     const alive = useRef(true);
@@ -68,7 +70,7 @@ export const usePlaces = (enabled = true, { withTrips = true }: { withTrips?: bo
         } catch (err) {
             if (alive.current) setError(errorMessage(err, "Couldn't load places."));
         } finally {
-            if (alive.current) setLoading(false);
+            if (alive.current) { setLoading(false); setLoaded(true); }
         }
     }, [withTrips]);
 
@@ -241,7 +243,7 @@ export const usePlaces = (enabled = true, { withTrips = true }: { withTrips?: bo
     }, [resolveId, saveCollection]);
 
     return {
-        loading, error, reload: load, places: list, byId, saved, savedByPlace, uses, trips, create, match, update, keep, forget, merge, unmerge,
+        loading, loaded, error, reload: load, places: list, byId, saved, savedByPlace, uses, trips, create, match, update, keep, forget, merge, unmerge,
         visits, visitsByPlace, summaries, visitItems, status, addVisit, updateVisit, removeVisit, answer, resolveId,
         collections, membersOf, saveCollection, removeCollection, togglePlaceIn,
     };

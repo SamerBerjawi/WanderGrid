@@ -26,7 +26,8 @@ import { PlacesPanel } from '../../components/new/places/PlacesPanel';
 import { PlaceSheet } from '../../components/new/places/PlaceSheet';
 import { PlacePickerSheet } from '../../components/new/places/PlacePickerSheet';
 import { BackfillSheet } from '../../components/new/places/BackfillSheet';
-import { CaptureSheet } from '../../components/new/places/CaptureSheet';
+import { CaptureSheet, type CaptureSeed } from '../../components/new/places/CaptureSheet';
+import { sharedText } from '../../utils/placeCapture';
 import { TONE_LABEL, toneOf, type AtlasTone } from '../../components/new/atlas/atlasStatus';
 import { openPage } from '../../utils/appNavigation';
 import {
@@ -117,12 +118,26 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const [backfillOpen, setBackfillOpen] = useState(false);
     // Add places from links, coordinates, lists and files (WG-05).
     const [captureOpen, setCaptureOpen] = useState(false);
+    const [captureSeed, setCaptureSeed] = useState<CaptureSeed | null>(null);
 
     const changeTab = (next: Tab) => {
         setTab(next);
         if (next === 'places') setPlacesWanted(true);
         try { localStorage.setItem(TAB_KEY, next); } catch { /* storage unavailable */ }
     };
+
+    // Shared from another app to the installed app (manifest share_target, WG-05c): open Add places with what came,
+    // then drop it from the address so a reload doesn't ask again.
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const text = sharedText(params);
+        if (!text) return;
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+        changeTab('places');
+        setCaptureSeed({ text });
+        setCaptureOpen(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // An empty atlas with travel history: offer the scan once per session.
     useEffect(() => {
@@ -445,7 +460,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places} />
             <PlacePickerSheet open={savingPlace} onClose={() => setSavingPlace(false)} data={places} seed={savingPlace ? { name: '' } : null} mode="save" onPicked={p => setPlaceId(p.id)} />
             <BackfillSheet open={backfillOpen} onClose={() => setBackfillOpen(false)} data={places} />
-            <CaptureSheet open={captureOpen} onClose={() => setCaptureOpen(false)} data={places} />
+            <CaptureSheet open={captureOpen} onClose={() => { setCaptureOpen(false); setCaptureSeed(null); }} data={places} seed={captureSeed} />
             <MergeDrawer open={mergeOpen} onOpenChange={setMergeOpen} review={data.cleanup.review} merge={data.merge} />
         </div>
     );

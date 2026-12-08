@@ -12,6 +12,26 @@ _Nothing open._
 
 ## Decided
 
+### D-19 Place capture: read only what is shared, expand short links on the server
+- **Context:** roadmap WG-05. Members want to add places from a shared map link, coordinates, Plus Codes, a list of
+  names or a file (CSV, KML/KMZ). Short links (maps.app.goo.gl, maps.apple) hold nothing until they are followed,
+  and the page CSP stops the browser from fetching other sites.
+- **Options:** A) a server route that only follows a short link's redirects (allowlisted hosts per hop, public
+  addresses only, hop and time limits) and returns the final URL, which the app reads like a pasted link; B) accept
+  only links that already hold a position or name; C) fetch and read map pages (scraping).
+- **Recommendation:** A. Short links are what phones share; the route reads no page content, so it is not scraping
+  (C is out: terms, fragility), and the allowlist, the address check inside the connection's own DNS lookup and the
+  limits keep it from being used to reach anything else. B fails the most common case.
+- **Decision (2026-12-08):** A, approved by the owner with the WG-05 plan ("Approve all four recommendations": also
+  a `capture` provenance field on places, names pre-chosen only when one search result clearly fits, slices built
+  continuously). Implementation: `backend_files/places/captureCore.mjs` (pure parsers shared by server and app; Plus
+  Codes written from the published spec and checked against its test data), `places/linkResolver.js`
+  (`POST /api/places/resolve-link`, members only, 20 a minute each; HTTPS, default port, no credentials, at most 5
+  redirects, 5 s, no cookies or body), `capture: { kind, at, file? }` validated in `placeProblem`. Only a Google
+  `place_id` from the URL itself is kept as a provider id (D-14). Files are read in the browser within size limits;
+  a KML with a DOCTYPE or entities is refused. Imports save row by row (failed rows stay listed for a retry) and
+  match against saved places first, so repeating an import adds nothing.
+
 ### D-18 Visits and collections: store what happened, work out the rest
 - **Context:** roadmap WG-04. Trips say what was planned; nothing said what a member actually did at a place, and
   lists of places existed only as Studio draft trays and the country/city wishlist.
