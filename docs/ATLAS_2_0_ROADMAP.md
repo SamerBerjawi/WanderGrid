@@ -192,13 +192,13 @@ Gate: region counts correct for selected standard, manual and imported place IDs
 
 | ID | Task | Status |
 |---|---|---|
-| A20-040 | Expand wishlist to countries, regions, cities, POIs and user-defined cross-border groups. | TODO |
-| A20-041 | Add priority, target year/window, duration, budget/currency, intended travelers, notes and linked experiences. | TODO |
-| A20-042 | Support wishlist lifecycle and link existing roadmap/trips without losing the original intention. | TODO |
-| A20-043 | Extend Places Library collections: manual, smart and curated membership. | TODO |
-| A20-044 | Add versioned heritage, national park, capital and regional collections where authorized data exists. | TODO |
-| A20-045 | Add collection progress, filters, favorites, ratings and place detail drill-down. | TODO |
-| A20-046 | Integrate Trip Studio via existing deep links/catalog contracts; gate unfinished dependencies. | TODO |
+| A20-040 | Expand wishlist to countries, regions, cities, POIs and user-defined cross-border groups. | DONE |
+| A20-041 | Add priority, target year/window, duration, budget/currency, intended travelers, notes and linked experiences. | DONE |
+| A20-042 | Support wishlist lifecycle and link existing roadmap/trips without losing the original intention. | DONE |
+| A20-043 | Extend Places Library collections: manual, smart and curated membership. | DONE |
+| A20-044 | Add versioned heritage, national park, capital and regional collections where authorized data exists. | DONE |
+| A20-045 | Add collection progress, filters, favorites, ratings and place detail drill-down. | DONE |
+| A20-046 | Integrate Trip Studio via existing deep links/catalog contracts; gate unfinished dependencies. | DONE |
 
 Wishlist entry can coexist with visited state (return aspiration). Lifecycle: saved → associated with roadmap → associated with planned/confirmed trip → fulfilled by actual confirmed visit, with explicit reopen/archive. Creating a trip never marks the item visited or deletes it. Multi-place wishlists can link multiple trips and partial completion. Store user-specified preferences rather than making Atlas calculate recommendations; optional season/duration information may be read from Trip Studio with provenance. No separate planning engine. Preserve existing swipe deck and provide list/grid and accessible non-gesture alternatives.
 
@@ -366,6 +366,7 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 | 0 — Audit & Baseline | `5bbc9c3` (`origin/main` @ `a5b2747`, macOS arm64, Node `v24.18.0`) | Verified `ATL-01`..`ATL-20`; inventoried Atlas/Places/Trips/Flights/Map/backend; baseline `tsc` (0), `lint:tokens` (`248`), `vitest` (`139/139`, `1044`), backend (`492`); bench `10k` `12.29ms` mergePlan, `50k` `93.43ms`; captured 6 Light/Dark screenshots (`1440`/`768`/`390`). Budget: `<=200ms` @ `10k`. | DONE |
 | 1 — Correctness & Visit Engine | `feat/atlas-2-0` | Implemented `types.ts`, `utils/atlasStandards.ts`, `utils/atlasIdentity.ts`, `utils/atlasVisitEngine.ts`, `services/geoData.ts`, `services/countryRegistry.ts`, `services/cityRegistry.ts`, `utils/atlasMergePlan.ts`, `utils/atlasModel.ts`, `hooks/useAtlasData.ts`, `backend_files/records.js`, `backend_files/migrations/0007_atlas_2_0_metadata.js`. Checks: `npx tsc --noEmit` (0 errors), `npm run lint:tokens` (`248 files clean`), `npm test -- --run` (`140/140` files, `1058/1058` tests passed), `cd backend_files && npm test` (`496` pass, `0` fail), `npx vite build` ok. Bench: `10k` `2.9ms`/`37.4ms`/`86.48ms` (within `200ms` budget). | DONE; proceed to Phase 2 & 3 (`A20-021`..`A20-035`) |
 | 2 & 3 — Atlas UI/UX, World Explorer & Regional Hierarchy | `feat/atlas-2-0` | Added editorial tokens (`new.css`, `tailwind.config.js`), 6-subview `AtlasNew.tsx` (`explorer`/`countries`/`cities`/`bucketlist`/`passport`/`insights`), 4-mode `AtlasMap.tsx` (`status`/`frequency`/`time`/`year`), `VisitEventEditor.tsx`, `CountryProfileSheet.tsx`, upgraded `CitySheet`, `utils/atlasRegions.ts` (10 country catalogs, ambiguous border prompts, overseas toggle, city-to-region rollup), `RegionalScratchMap.tsx`, and `backend_files/atlasRegions.js` (`/api/atlas/regions/packs`). Checks: `tsc` (0), `lint:tokens` (`251 files clean`), `vitest` (`141/141` files, `1063/1063` tests), `backend_files` (`497` pass, `0` fail, `1` PG skipped), `vite build` ok, Playwright `golden/atlas20.spec.ts` (`2 passed` across `1440`, `768`, `390` + Light/Dark + `JP` profile `1 of 47 visited`). | DONE; proceed to Phase 4 (`A20-040`..`A20-046`) |
+| 4 — Bucket List 2.0 & Curated/Smart Collections | `feat/atlas-2-0` | Added `utils/atlasCollections.ts` (`CURATED_COLLECTIONS` v2026.1 + deterministic typed `evaluateSmartCollection`), `BucketListView.tsx` (countries/regions/cities/POIs/groups, `Deck|Grid|List` views, full `AtlasWishlistMeta` & trip-linking without auto-fulfillment, `/studio` deep links), `CollectionsExplorer.tsx` (curated, typed smart rules, Places Library collections), and updated `useAtlasData.ts`/`atlasModel.ts`/`AtlasNew.tsx`. Checks: `tsc` (0), `lint:tokens` (`253 files clean`), `vitest` (`142/142` files, `1066/1066` tests incl. `atlas20Phase4.test.ts`), `vite build` ok. | DONE; proceed to Phase 5 (`A20-050`..`A20-058`) |
 
 ### Architecture and product decisions
 
@@ -409,6 +410,7 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 - **2026-12-08 — Phase 0 (`A20-001`..`A20-005`)**: Isolated worktree `.claude/worktrees/atlas-2-0` on `feat/atlas-2-0` (`a5b2747`); baseline checks & benchmark run cleanly; captured 6 Light/Dark baseline screenshots via Playwright on isolated ports (`3005`/`3195`/`4175`). Next: Phase 1 (`A20-010`..`A20-020`).
 - **2026-12-08 — Phase 1 (`A20-010`..`A20-020`, `ATL-01`..`ATL-20`)**: Implemented Atlas 2.0 domain types, counting standards, canonical identity, Visit History & Evidence Engine, lossless version-aware merge/undo, backend validation/private isolation, and migration `0007`. All 140 frontend suites (`1058` tests) & `496` backend tests passed. Next: Phase 2 & 3 (`A20-021`..`A20-035`).
 - **2026-12-08 — Phases 2 & 3 (`A20-021`..`A20-027`, `A20-030`..`A20-035`)**: Delivered 6-subview `AtlasNew.tsx` workspace, 4-mode `AtlasMap.tsx`, `CountryProfileSheet.tsx`, `VisitEventEditor.tsx`, upgraded `CitySheet`, versioned 10-country `atlasRegions.ts`, `RegionalScratchMap.tsx`, and `/api/atlas/regions/packs`. Verified `141/141` frontend tests (`1063`), `497` backend tests, `vite build`, and Playwright screenshots (`1440`, `768`, `390` + Light/Dark). Next: Phase 4 (`A20-040`..`A20-046`).
+- **2026-12-08 — Phase 4 (`A20-040`..`A20-046`)**: Implemented `atlasCollections.ts`, `BucketListView.tsx`, and `CollectionsExplorer.tsx` preserving `WishlistPanel` Throw Deck while adding multi-entity goals, lifecycle tracking, typed Smart Rules, curated sets, and Trip Studio deep links. Verified `142/142` frontend test suites (`1066` tests) and `vite build`. Next: Phase 5 (`A20-050`..`A20-058`).
 
 ## 10. Final deliverables and definition of done
 

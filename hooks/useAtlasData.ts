@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AtlasCountingStandardId, Trip, VisitedItem } from '../types';
+import { AtlasCountingStandardId, Trip, User, VisitedItem, getResidenceStatuses } from '../types';
 import { dataService } from '../services/mockDb';
 import { affectsCollections } from './useWanderSync';
 import { refineUKCountry } from '../services/geocoding';
@@ -47,18 +47,24 @@ export const useAtlasData = () => {
     const [allTrips, setTrips] = useState<Trip[]>([]);
     const [allFlights, setFlights] = useState<any[]>([]);
     const [allRoadTrips, setRoadTrips] = useState<any[]>([]);
+    const [members, setMembers] = useState<User[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
     const load = useCallback(async () => {
         try {
-            const [v, t, f, r] = await Promise.all([
-                dataService.getVisited(), dataService.getTrips(), dataService.getFlights(), dataService.getRoadTrips(),
+            const [v, t, f, r, u] = await Promise.all([
+                dataService.getVisited(),
+                dataService.getTrips(),
+                dataService.getFlights(),
+                dataService.getRoadTrips(),
+                dataService.getUsers ? dataService.getUsers().catch(() => []) : Promise.resolve([]),
             ]);
             setVisited(v || []);
             setTrips(t || []);
             setFlights(f || []);
             setRoadTrips(r || []);
+            setMembers(u || []);
             setError(null);
         } catch (e) {
             console.error('Atlas: failed to load', e);
@@ -100,6 +106,11 @@ export const useAtlasData = () => {
     const visitedCountries = useMemo(() => countries.filter(isVisitedCountry), [countries]);
     const layovers = useMemo(() => countries.filter(isLayoverCountry), [countries]);
     const wishlist = useMemo(() => countries.filter(isWishlistCountry), [countries]);
+    // Expanded Bucket List 2.0 (`A20-040`): wishlist countries PLUS non-country regions, cities, POIs & groups
+    const bucketItems = useMemo(() => {
+        const extra = visited.filter(v => v.type !== 'country' && !v.excluded && getResidenceStatuses(v).includes('wishlist'));
+        return [...wishlist, ...extra];
+    }, [wishlist, visited]);
 
     // One plan from the stored records. It is rebuilt only when they change, never between merge steps.
     const cleanup = useMemo(() => {
@@ -307,13 +318,21 @@ export const useAtlasData = () => {
     const storedIds = useMemo(() => new Set(visited.map(v => v.id)), [visited]);
     const hasHistory = trips.length > 0 || flights.length > 0 || roadTrips.length > 0;
 
+    const saveRawItem = useCallback(async (record: VisitedItem, isEdit?: boolean) => {
+        if (isEdit) await dataService.updateVisited(record);
+        else await dataService.addVisited(record);
+        await changed();
+        return record;
+    }, [changed]);
+
     return {
         loading, error, reload: load, scope, setScope,
         standardId, setStandardId, coverage, derivedEvidence,
-        visited, countries, visitedCountries, layovers, wishlist, cities, storedIds,
+        visited, allVisited, trips, allTrips, flights, roadTrips, members, me,
+        countries, visitedCountries, layovers, wishlist, bucketItems, cities, storedIds,
         worldShare, cityCountryCount, cleanup, hasHistory,
         unknownCities, sourcesFor, nameCity, freshRecords, applyNamePlan, undoNamePlan,
-        saveCountry, saveCity, promote, remove, scan,
+        saveCountry, saveCity, saveRawItem, promote, remove, scan,
         merge: { run: mergeRun.state, start: startMerge, retry: retryMerge, cancel: mergeRun.cancel, undo: undoMerge, undoable: mergeUndoable, reset: mergeRun.reset, summary: mergeSummary }, importScan, activityFor,
     };
 };

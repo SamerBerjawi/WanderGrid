@@ -20,7 +20,8 @@ import { AtlasMap, type AtlasMapMode, type CountryMapMetric } from '../../compon
 import { CityTile, CountryTile, FlagArt, RegionHeading, RpChipLabel, RpKpi } from '../../components/new/atlas/AtlasParts';
 import { AddCountrySheet, CitySheet, ScanSheet, type CountryTarget } from '../../components/new/atlas/AtlasSheets';
 import { CountryProfileSheet } from '../../components/new/atlas/CountryProfileSheet';
-import { WishlistPanel } from '../../components/new/atlas/WishlistPanel';
+import { BucketListView } from '../../components/new/atlas/BucketListView';
+import { CollectionsExplorer } from '../../components/new/atlas/CollectionsExplorer';
 import { AchievementsSheet } from '../../components/new/atlas/AchievementsSheet';
 import { useAchievements } from '../../hooks/useAchievements';
 import { MergeDrawer } from '../../components/new/atlas/MergeDrawer';
@@ -120,6 +121,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const [countryFilter, setCountryFilter] = useState<CountryStatusFilter>(initial.countryFilter);
     const [continentFilter, setContinentFilter] = useState<string>('ALL');
     const [cityMode, setCityMode] = useState<CitySubMode>(initial.cityMode);
+    const [bucketMode, setBucketMode] = useState<'bucket' | 'collections'>('bucket');
     const [mapMode, setMapMode] = useState<AtlasMapMode>('status');
     const [presets, setPresets] = useState<SavedFilterPreset[]>(readPresets);
     const [view, setView] = useState<ListView>(readView);
@@ -352,7 +354,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
         { id: 'explorer', title: 'Explorer', icon: Compass, iconClassName: 'text-at-emerald' },
         { id: 'countries', title: 'Countries', icon: Globe, iconClassName: 'text-rp-green', badge: <TabCount n={data.visitedCountries.length} /> },
         { id: 'cities', title: 'Cities & Places', icon: Buildings, badge: <TabCount n={data.cities.length} /> },
-        { id: 'bucketlist', title: 'Bucket List', icon: Heart, iconClassName: 'text-rp-ochre', badge: <TabCount n={data.wishlist.length} /> },
+        { id: 'bucketlist', title: 'Bucket List', icon: Heart, iconClassName: 'text-rp-ochre', badge: <TabCount n={data.bucketItems.length} /> },
         { id: 'passport', title: 'Passport', icon: Trophy, iconClassName: 'text-at-gold' },
         { id: 'insights', title: 'Insights', icon: ChartBar, iconClassName: 'text-rp-sea' },
     ];
@@ -750,18 +752,33 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                     ) : null}
 
                     {tab === 'bucketlist' ? (
-                        <section aria-label="Bucket list" className="flex flex-col gap-4">
-                            {filteredCountries(data.wishlist).length > 0 ? (
-                                <WishlistPanel items={filteredCountries(data.wishlist)} onOpen={openItem} onPromote={item => void data.promote(item)} />
+                        <section aria-label="Bucket list and collections" className="flex flex-col gap-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                                <RpChip selected={bucketMode === 'bucket'} onClick={() => setBucketMode('bucket')}>
+                                    Bucket List ({data.bucketItems.length})
+                                </RpChip>
+                                <RpChip selected={bucketMode === 'collections'} onClick={() => { setBucketMode('collections'); setPlacesWanted(true); }}>
+                                    Collections &amp; Smart Sets
+                                </RpChip>
+                            </div>
+                            {bucketMode === 'collections' ? (
+                                <CollectionsExplorer
+                                    data={data}
+                                    places={places}
+                                    query={query}
+                                    onOpenCountryCode={(code, name) => openCountry(code, name)}
+                                    onOpenCity={setCity}
+                                    onOpenPlaceId={id => setPlaceId(id)}
+                                />
                             ) : (
-                                <EmptyCard>
-                                    <RpEmpty
-                                        title={query ? 'Nothing on the wishlist matches' : 'Your bucket list is empty'}
-                                        action={query ? undefined : <button type="button" onClick={() => setAdding('wishlist')} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}><Plus size={16} aria-hidden /> Add destination</button>}
-                                    >
-                                        {query ? 'Try another name.' : 'Keep a list of destinations you plan to explore or revisit.'}
-                                    </RpEmpty>
-                                </EmptyCard>
+                                <BucketListView
+                                    data={data}
+                                    query={query}
+                                    onOpenCountry={openItem}
+                                    onAddCountryWishlist={() => setAdding('wishlist')}
+                                    onTripClick={onTripClick}
+                                    onNavigate={openPage}
+                                />
                             )}
                         </section>
                     ) : null}

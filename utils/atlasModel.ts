@@ -107,7 +107,12 @@ export const buildTrackedCities = (
     };
     const add = (key: string, item: VisitedItem) => { if (!cityMap.has(key)) cityMap.set(key, item); };
 
-    visited.filter(item => item.type === 'city').forEach(item => {
+    visited.filter(item => {
+        if (item.type !== 'city' || item.excluded) return false;
+        const st = getResidenceStatuses(item);
+        if (st.length > 0 && !st.some(s => s === 'visited' || s.startsWith('lived_'))) return false;
+        return true;
+    }).forEach(item => {
         const city = cleanCityName(item.name, item.countryCode);
         cityMap.set(keyOf(city, item.countryCode, item, item.regionCode), {
             ...item,
