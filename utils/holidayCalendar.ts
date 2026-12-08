@@ -11,6 +11,8 @@ export interface HolidayAnswer {
     source: string;
     holidays: { date: string; name: string; localName?: string; regional?: boolean }[];
     regionalSkipped?: number;
+    coverage?: 'reported' | 'partial';
+    stale?: boolean;
 }
 
 export interface CountryOption { code: string; name: string }
@@ -48,6 +50,7 @@ export const buildConfig = (answer: HolidayAnswer, countryName: string, now = ne
     return {
         id, countryCode: code, countryName, ...(region ? { region, regionName: regionName || region } : {}), year: answer.year,
         holidays: [...holidays, ...custom].sort((a, b) => a.date.localeCompare(b.date)), updatedAt: now.toISOString(),
+        provider: { source: answer.source, coverage: answer.coverage ?? 'reported', stale: Boolean(answer.stale) },
     };
 };
 
@@ -115,11 +118,13 @@ export const answerFromNager = (rows: unknown, year: number, countryCode: string
     for (const r of rows as Record<string, any>[]) {
         const date = typeof r?.date === 'string' ? r.date.slice(0, 10) : '';
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !date.startsWith(String(year))) continue;
-        const types: string[] = Array.isArray(r.types) && r.types.length ? r.types : ['Public'];
-        if (!types.includes('Public')) continue;
-        const counties: string[] = Array.isArray(r.counties) ? r.counties.map((c: unknown) => String(c).toUpperCase()) : [];
-        const nationwide = r.global !== false && counties.length === 0;
-        const mine = !nationwide && Boolean(want) && counties.includes(want);
+        if (r.countryCode && r.countryCode !== countryCode.toUpperCase()) continue;
+        const types = r.holidayTypes ?? r.types;
+        if (!Array.isArray(types) || !types.includes('Public')) continue;
+        const codes = r.subdivisionCodes ?? r.counties;
+        const subdivisions: string[] = Array.isArray(codes) ? codes.map((c: unknown) => String(c).toUpperCase()) : [];
+        const nationwide = (r.nationalHoliday ?? r.global) === true && subdivisions.length === 0;
+        const mine = !nationwide && Boolean(want) && subdivisions.includes(want);
         if (!nationwide && !mine) { regional++; continue; }
         const name = String(r.name || r.localName || 'Public holiday');
         const key = `${date}|${name}`;
@@ -128,5 +133,10 @@ export const answerFromNager = (rows: unknown, year: number, countryCode: string
         holidays.push({ date, name, localName: String(r.localName || name), ...(mine ? { regional: true } : {}) });
     }
     holidays.sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
-    return holidays.length ? { countryCode: countryCode.toUpperCase(), ...(want ? { region: want } : {}), year, source: 'nager', holidays, regionalSkipped: regional } : null;
+    if (!holidays.length) return null;
+    return {
+        countryCode: countryCode.toUpperCase(), ...(want ? { region: want } : {}), year,
+        source: 'nager', holidays, regionalSkipped: regional,
+        coverage: want && !holidays.some(h => h.regional) ? 'partial' : 'reported',
+    };
 };

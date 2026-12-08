@@ -1,8 +1,8 @@
 import type { CustomEvent, EntitlementType, LeaveEntry, LeaveSpan, Trip, User } from '../types';
 import {
-    balancesFor, dayWeight, isRestDay, leaveContext, memberLeaveDays, tripDates, yearOfISO, type HolidayDay,
+    balancesFor, isRestDay, leaveContext, leavePortions, leaveYearOf, memberLeaveDays, portionDays, tripDates, yearOfISO, yearStartOf, type HolidayDay,
 } from './calendarModel';
-import { countsAsLeave, defaultState, hasLeaveType, newLeaveId } from './leaveEntry';
+import { countsAsLeave, defaultState, hasLeaveType, hasLegacyInferredApproval, newLeaveId } from './leaveEntry';
 
 /**
  * Leave meets trips: what a trip costs in leave, and whether the leave is there. Since leave Phase 1 a trip's leave
@@ -29,7 +29,7 @@ export interface PlanInput {
 
 /** `covered`: another leave entry of the member already takes the day. */
 export type DayKind = 'leave' | 'half' | 'weekend' | 'holiday' | 'worked' | 'covered';
-export interface DayCell { iso: string; kind: DayKind; weight: number; /** The holiday's or the other leave's name. */ label?: string }
+export interface DayCell { iso: string; kind: DayKind; weight: number; portions?: number; /** The holiday's or the other leave's name. */ label?: string }
 
 export interface OptionYear { year: number; cost: number; /** Days the type has left that year without this trip; null when it has no policy or no limit. */ remaining: number | null; after: number | null }
 export interface TypeOption {
@@ -77,11 +77,12 @@ export const linkedLeave = (trip: Pick<Trip, 'id'>, user: Pick<User, 'id'>, leav
 const suggestable = (e: EntitlementType) => e.category !== 'Sick' && e.category !== 'Unpaid';
 
 /** Leave the member already has on each date from other entries: the weight taken and the entry's name. */
-export type Covered = Map<string, { weight: number; label: string }>;
+export type Covered = Map<string, { portions: number; label: string }>;
 
 /** What the member's other leave entries already take, day by day (`skip` left out). */
-export const coveredDays = (skip: ReadonlySet<string>, user: Pick<User, 'id'>, leave: LeaveEntry[], ctx: ReturnType<typeof leaveContext>, today: string): Covered => {
-    const others = leave.filter(e => !skip.has(e.id));
+export const coveredDays = (skip: ReadonlySet<string>, user: Pick<User, 'id' | 'leaveApproval'>, leave: LeaveEntry[], ctx: ReturnType<typeof leaveContext>, today: string): Covered => {
+    const others = leave.filter(e => !skip.has(e.id) && e.state !== 'requested' &&
+        (!user.leaveApproval || !hasLegacyInferredApproval(e) || e.endDate < today));
     const byId = new Map(others.map(e => [e.id, e]));
     const out: Covered = new Map();
     // Every counting entry claims its days, with or without a type: give typeless ones a stand-in so they are seen.
@@ -89,9 +90,9 @@ export const coveredDays = (skip: ReadonlySet<string>, user: Pick<User, 'id'>, l
     memberLeaveDays(user, stand, ctx, today).forEach(d => {
         const e = byId.get(d.entryId);
         // A split's days are not dated, so only dated days are known to overlap.
-        if (!e || e.allocations?.length) return;
-        const slot = out.get(d.iso) || { weight: 0, label: e.name || 'Time off' };
-        slot.weight += d.days;
+        if (!e || !d.portions) return;
+        const slot = out.get(d.iso) || { portions: 0, label: e.name || 'Time off' };
+        slot.portions |= d.portions;
         out.set(d.iso, slot);
     });
     return out;
@@ -103,14 +104,14 @@ export const dayCells = (span: LeaveSpan, workingDays: number[], holidays: Holid
     const names = new Map(holidays.filter(h => h.counted).map(h => [h.observed, h.name]));
     const excluded = new Set(span.excludedDates || []);
     return tripDates(span).map(iso => {
-        const full = dayWeight(span, iso, ctx);
-        if (excluded.has(iso)) return { iso, kind: 'worked' as const, weight: full };
-        if (isRestDay(iso, ctx)) return { iso, kind: 'weekend' as const, weight: full };
-        if (ctx.offDays.has(iso)) return { iso, kind: 'holiday' as const, weight: full, label: names.get(iso) ?? 'Company day off' };
+        if (excluded.has(iso)) return { iso, kind: 'worked' as const, weight: 0 };
+        if (isRestDay(iso, ctx)) return { iso, kind: 'weekend' as const, weight: 0 };
+        if (ctx.offDays.has(iso)) return { iso, kind: 'holiday' as const, weight: 0, label: names.get(iso) ?? 'Company day off' };
         const other = covered?.get(iso);
-        const weight = Math.max(0, Math.min(full, 1 - (other?.weight ?? 0)));
-        if (other && weight <= 0) return { iso, kind: 'covered' as const, weight: 0, label: other.label };
-        return { iso, kind: weight > 0 && weight < 1 ? ('half' as const) : ('leave' as const), weight };
+        const portions = leavePortions(span, iso, ctx) & ~(other?.portions ?? 0);
+        const weight = portionDays(portions);
+        if (other && weight === 0) return { iso, kind: 'covered' as const, weight: 0, label: other.label };
+        return { iso, kind: weight === 0.5 ? ('half' as const) : ('leave' as const), weight, portions };
     });
 };
 
@@ -121,9 +122,17 @@ export const planLeave = ({ trip, user, leave, entitlements, today, workingDays,
     const covered = coveredDays(skip, user, leave, ctx, today);
     // With linked leave the plan shows its days (they may differ from the trip's); without, the trip's as full days.
     const spans: LeaveSpan[] = linked.length ? linked : [{ startDate: trip.startDate, endDate: trip.endDate || trip.startDate }];
-    const seen = new Set<string>();
-    const days = spans.flatMap(s => dayCells(s, workingDays, holidays, covered, events)).filter(d => (seen.has(d.iso) ? false : (seen.add(d.iso), true)))
-        .sort((a, b) => a.iso.localeCompare(b.iso));
+    const distinct = new Map<string, DayCell>();
+    for (const cell of spans.flatMap(s => dayCells(s, workingDays, holidays, covered, events))) {
+        const previous = distinct.get(cell.iso);
+        if (!previous) distinct.set(cell.iso, cell);
+        else if (cell.portions || previous.portions) {
+            const portions = (cell.portions ?? 0) | (previous.portions ?? 0);
+            const weight = portionDays(portions);
+            distinct.set(cell.iso, { iso: cell.iso, kind: weight === 0.5 ? 'half' : 'leave', weight, portions });
+        }
+    }
+    const days = [...distinct.values()].sort((a, b) => a.iso.localeCompare(b.iso));
     const skipped = { weekend: 0, holiday: 0, worked: 0, covered: 0 };
     days.forEach(d => { if (d.kind === 'weekend' || d.kind === 'holiday' || d.kind === 'worked' || d.kind === 'covered') skipped[d.kind] += 1; });
     const cost = days.reduce((n, d) => n + d.weight, 0);
@@ -131,16 +140,26 @@ export const planLeave = ({ trip, user, leave, entitlements, today, workingDays,
     days.forEach(d => byYear.set(yearOfISO(d.iso), (byYear.get(yearOfISO(d.iso)) || 0) + d.weight));
     const years = [...byYear.entries()].sort((a, b) => a[0] - b[0]).map(([year, c]) => ({ year, cost: c })).filter(y => y.cost > 0);
 
-    const base = leave.filter(e => !skip.has(e.id));
-    const balances = new Map(years.map(y => [y.year, balancesFor({ user, leave: base, entitlements, today, ctx }, y.year)]));
+    const base = { user, leave: leave.filter(e => !skip.has(e.id)), entitlements, today, ctx };
+    const balances = new Map<number, ReturnType<typeof balancesFor>>();
     const options: TypeOption[] = entitlements.map(entitlement => {
-        const rows: OptionYear[] = years.map(y => {
-            const b = balances.get(y.year)?.find(x => x.entitlement.id === entitlement.id);
-            const remaining = b && b.remaining !== null && !b.unlimited ? b.remaining : null;
-            return { year: y.year, cost: y.cost, remaining, after: remaining === null ? null : remaining - y.cost };
+        const byPolicyYear = new Map<number, number>();
+        for (const day of days) {
+            if (day.weight === 0) continue;
+            const year = leaveYearOf(day.iso, yearStartOf(entitlement));
+            byPolicyYear.set(year, (byPolicyYear.get(year) ?? 0) + day.weight);
+        }
+        let unlimitedYears = 0;
+        const rows: OptionYear[] = Array.from(byPolicyYear, ([year, cost]) => {
+            const list = balances.get(year) ?? balancesFor(base, year);
+            balances.set(year, list);
+            const b = list.find(x => x.entitlement.id === entitlement.id);
+            if (b?.unlimited) unlimitedYears++;
+            const remaining = b?.remaining ?? null;
+            return { year, cost, remaining, after: remaining === null ? null : remaining - cost };
         });
-        const unlimited = Boolean(balances.get(years[0]?.year ?? 0)?.find(x => x.entitlement.id === entitlement.id)?.unlimited);
-        const tracked = unlimited || rows.some(r => r.remaining !== null);
+        const unlimited = rows.length > 0 && unlimitedYears === rows.length;
+        const tracked = rows.length > 0 && rows.filter(r => r.remaining !== null).length + unlimitedYears === rows.length;
         const shortBy = Math.max(0, ...rows.map(r => (r.after !== null && r.after < 0 ? -r.after : 0)));
         return { entitlement, years: rows, unlimited, tracked, covers: shortBy === 0, shortBy };
     });
@@ -210,7 +229,7 @@ export const leaveStatus = (input: PlanInput): TripLeaveStatus => {
 
 /**
  * The leave entry that puts a trip's days on one leave type for a member: the existing linked entry changed to that
- * type (its own dates kept), or a new one over the trip's dates. A confirmed trip starts as approved leave.
+ * type (its own dates kept), or a new one over the trip's dates. Trip status never verifies employer approval.
  */
 export const linkedEntryFor = (trip: Trip, user: User, entitlementId: string, existing?: LeaveEntry): LeaveEntry => existing
     ? { ...existing, entitlementId, allocations: undefined }
@@ -221,7 +240,7 @@ export const linkedEntryFor = (trip: Trip, user: User, entitlementId: string, ex
         startDate: trip.startDate,
         endDate: trip.endDate || trip.startDate,
         entitlementId,
-        state: trip.status === 'Upcoming' || trip.status === 'Past' ? 'approved' : defaultState(user),
+        state: !user.leaveApproval && (trip.status === 'Upcoming' || trip.status === 'Past') ? 'approved' : defaultState(user),
         tripId: trip.id,
     };
 

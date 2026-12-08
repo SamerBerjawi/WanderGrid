@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { User } from '../../../types';
-import type { LeaveSummary, TypeBalance } from '../../../utils/calendarModel';
+import { leaveYearLabel, leaveYearRange, type LeaveSummary, type TypeBalance } from '../../../utils/calendarModel';
+import { formatDateRange } from '../../../utils/formatters';
 import { ENTITLEMENT_ACCENT } from '../../../utils/dashboardModel';
 import { SpendingRing, type SpendingCategory } from '../../kokonutui/spending-ring';
 import { RpChip, RpEmpty } from '../ui';
@@ -49,7 +50,7 @@ export const LeaveBalances: React.FC<{
             </div>
 
             {years.length > 1 ? (
-                <div className="-m-3 flex gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Year">
+                <div className="-m-3 flex gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Leave year">
                     {years.map(y => <RpChip key={y} selected={y === year} onClick={() => onYear(y)} className="rp-tabular">{y}</RpChip>)}
                 </div>
             ) : null}
@@ -75,6 +76,7 @@ export const LeaveBalances: React.FC<{
                 <ul className="flex flex-col gap-1.5">
                     {balances.map(b => {
                         const over = b.remaining !== null && b.remaining < 0;
+                        const range = leaveYearRange(b.year, b.yearStart);
                         return (
                             <li key={b.entitlement.id} className="rounded-rp-inset bg-rp-inset px-3 py-2">
                                 <div className="flex min-h-7 items-center gap-2">
@@ -88,6 +90,11 @@ export const LeaveBalances: React.FC<{
                                         <span className="rp-tabular text-sm font-medium text-rp-ink">{days(b.remaining)} left</span>
                                     ) : null}
                                 </div>
+                                {b.yearStart !== 1 ? (
+                                    <p className="mt-0.5 pl-5 text-xs text-rp-muted">
+                                        Leave year {leaveYearLabel(b.year, b.yearStart)} · {formatDateRange(range.from, range.to)}
+                                    </p>
+                                ) : null}
                                 <p className="rp-tabular mt-0.5 pl-5 text-xs text-rp-muted">
                                     {b.total !== null ? (b.allowance !== null ? `${b.allowance} a year` : `${days(b.total)} in all`) : 'No allowance'}
                                     {b.carryOver > 0 ? ` + ${days(b.carryOver)} carried over` : ''}

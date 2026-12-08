@@ -1,7 +1,7 @@
 import React from 'react';
 import type { CustomEvent, EntitlementType, LeaveEntry, LeaveSpan, Trip, User } from '../../../types';
 import { dayWeight, isRestDay, type CalendarItem, type LeaveContext } from '../../../utils/calendarModel';
-import { stateLabel } from '../../../utils/leaveEntry';
+import { leaveStateLabel } from '../../../utils/leaveEntry';
 import { formatDate, formatDateRange } from '../../../utils/formatters';
 import SmoothDrawer from '../../kokonutui/smooth-drawer';
 import { ArrowUpRight, Flag, PencilSimple, Plus, Star, Suitcase, SunHorizon, Trash } from '../../ui/hugeicons';
@@ -90,13 +90,14 @@ const DayBody: React.FC<{
             {items.filter(i => !i.folded).map(item => {
                 if (item.kind === 'holiday' && item.holiday) {
                     const h = item.holiday;
+                    const members = h.memberIds?.map(id => users.find(u => u.id === id)?.name).filter(Boolean).join(', ');
                     return (
                         <li key={item.key} className="flex items-start gap-3 rounded-rp-inset bg-rp-inset px-3 py-3">
                             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rp-ochre/15 text-rp-ochre"><Flag size={18} aria-hidden /></span>
                             <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-medium text-rp-ink">{h.name}</span>
                                 <span className="block text-xs text-rp-muted">
-                                    {h.countryName} · {h.counted ? 'Day off' : 'Not a day off'}
+                                    {h.countryName} · {h.counted ? 'Day off' : 'Not a day off'}{members ? ` for ${members}` : ''}
                                     {h.observed !== h.date ? ` · Observed instead of ${formatDate(h.date, 'weekday-short')}` : ''}
                                 </span>
                             </span>
@@ -128,7 +129,7 @@ const DayBody: React.FC<{
                                     <span className="block truncate text-sm font-medium text-rp-ink">{item.title}</span>
                                     <span className="rp-tabular block text-xs text-rp-muted">{formatDateRange(e.startDate, e.endDate || e.startDate)}</span>
                                 </span>
-                                <span className={cn('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium', tripChip(item))}>{stateLabel(e.state, users.find(u => u.id === e.memberId))}</span>
+                                <span className={cn('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium', tripChip(item))}>{leaveStateLabel(e, users.find(u => u.id === e.memberId))}</span>
                             </div>
                             <LeaveLines item={item} iso={iso} users={users} entitlements={entitlements} contextFor={contextFor} />
                             <div className="flex flex-wrap gap-2 pl-[3.25rem]">
@@ -158,7 +159,7 @@ const DayBody: React.FC<{
                             <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rp-surface text-rp-ink"><ItemIcon item={item} size={18} /></span>
                             <span className="min-w-0 flex-1">
                                 <span className="block truncate text-sm font-medium text-rp-ink">{trip.name}</span>
-                                <span className="rp-tabular block text-xs text-rp-muted">{formatDateRange(trip.startDate, trip.endDate || trip.startDate)}{item.leave ? ' · leave booked' : ''}</span>
+                                <span className="rp-tabular block text-xs text-rp-muted">{formatDateRange(trip.startDate, trip.endDate || trip.startDate)}{item.leave ? ' · linked leave' : ''}</span>
                             </span>
                             <span className={cn('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium', tripChip(item))}>{STATE_LABEL[item.state]}</span>
                         </div>
@@ -175,7 +176,7 @@ const DayBody: React.FC<{
                                     <div className="flex items-center gap-2">
                                         <SunHorizon size={16} className="shrink-0 text-rp-ochre" aria-hidden />
                                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-rp-ink">{l.title === trip.name ? 'Leave' : l.title}</span>
-                                        <span className={cn('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium', tripChip(l))}>{stateLabel(e.state, users.find(u => u.id === e.memberId))}</span>
+                                        <span className={cn('inline-flex h-6 shrink-0 items-center rounded-full px-2.5 text-xs font-medium', tripChip(l))}>{leaveStateLabel(e, users.find(u => u.id === e.memberId))}</span>
                                     </div>
                                     <LeaveLines item={l} iso={iso} users={users} entitlements={entitlements} contextFor={contextFor} nested showWho={who.length > 1} />
                                     {canEditLeave(e.memberId) ? (

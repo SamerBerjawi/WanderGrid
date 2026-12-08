@@ -1,5 +1,5 @@
 import type { EntitlementType, LeaveEntry, LeaveReminderKind, User } from '../types';
-import { addDaysISO, balancesFor, daysBetween, memberLeaveDays, summarise, tripDates, yearOfISO, type LeaveContext, type TypeBalance } from './calendarModel';
+import { addDaysISO, balancesFor, daysBetween, isRestDay, memberAvailability, memberLeaveDays, summarise, yearOfISO, type LeaveContext, type TypeBalance } from './calendarModel';
 import { countsAsLeave } from './leaveEntry';
 
 /**
@@ -55,26 +55,43 @@ export interface TimeOff {
 }
 
 /**
- * What the year's leave bought: each run of leave days is widened to the weekends, holidays and company days next to it
- * (so a Friday off before a weekend is three days away), and the runs are added up once each.
+ * Count booked leave and the days off it connects. Part days contribute time but cannot join
+ * a continuous full-day break. Historical numbers stop before today and exclude pending requests.
  */
-export const timeOffBought = (user: User, leave: LeaveEntry[], ctx: LeaveContext, today: string, year: number): TimeOff => {
-    const days = memberLeaveDays(user, leave.filter(countsAsLeave), ctx, today).filter(d => yearOfISO(d.iso) === year);
-    const leaveDays = days.reduce((n, d) => n + d.days, 0);
-    // Every day the member is not at work because of leave, a weekend or a holiday, starting from the leave days.
+export const timeOffBought = (
+    user: User, leave: LeaveEntry[], ctx: LeaveContext, today: string, year: number, mode: 'actual' | 'forecast' = 'forecast',
+): TimeOff => {
+    const startDate = `${year}-01-01`;
+    const yearEnd = `${year}-12-31`;
+    const endDate = mode === 'actual' && today <= yearEnd ? addDaysISO(today, -1) : yearEnd;
+    if (endDate < startDate) return { leaveDays: 0, daysOff: 0, longest: 0 };
+    const booked = leave.filter(e => (e.state === 'approved' || e.state === 'planned' || !e.state) && e.memberId === user.id);
+    const leaveDays = memberLeaveDays(user, booked, ctx, today)
+        .filter(d => d.iso >= startDate && d.iso <= endDate).reduce((n, d) => n + d.days, 0);
+    if (leaveDays <= 0) return { leaveDays, daysOff: 0, longest: 0 };
+
     const away = new Set<string>();
-    const dated = new Set(leave.filter(e => e.memberId === user.id && countsAsLeave(e)).flatMap(e => tripDates(e).filter(d => !(e.excludedDates || []).includes(d))));
-    const rest = (iso: string) => ctx.offDays.has(iso) || (!ctx.workingDays.includes(new Date(`${iso}T00:00:00Z`).getUTCDay()) && !ctx.workDays?.has(iso));
-    dated.forEach(iso => { if (yearOfISO(iso) === year) away.add(iso); });
-    [...away].forEach(iso => {
-        for (let d = addDaysISO(iso, -1); rest(d) && !away.has(d) && yearOfISO(d) === year; d = addDaysISO(d, -1)) away.add(d);
-        for (let d = addDaysISO(iso, 1); rest(d) && !away.has(d) && yearOfISO(d) === year; d = addDaysISO(d, 1)) away.add(d);
-    });
-    const sorted = [...away].sort();
+    let partDays = 0;
+    for (const day of memberAvailability(user, booked, ctx, today, { startDate, endDate })) {
+        if (!day.working) continue;
+        const covered = day.confirmed + day.conditional;
+        if (covered === 1) away.add(day.iso);
+        else partDays += covered;
+    }
+    const rest = (iso: string) => ctx.offDays.has(iso) || isRestDay(iso, ctx);
+    for (const iso of [...away]) {
+        for (let d = addDaysISO(iso, -1); d >= startDate && !away.has(d) && rest(d); d = addDaysISO(d, -1)) away.add(d);
+        for (let d = addDaysISO(iso, 1); d <= endDate && !away.has(d) && rest(d); d = addDaysISO(d, 1)) away.add(d);
+    }
     let longest = 0;
     let run = 0;
-    sorted.forEach((d, i) => { run = i > 0 && daysBetween(sorted[i - 1], d) === 1 ? run + 1 : 1; longest = Math.max(longest, run); });
-    return { leaveDays, daysOff: leaveDays > 0 ? sorted.length : 0, longest: leaveDays > 0 ? longest : 0 };
+    let previous: string | undefined;
+    for (const iso of [...away].sort()) {
+        run = previous && daysBetween(previous, iso) === 1 ? run + 1 : 1;
+        longest = Math.max(longest, run);
+        previous = iso;
+    }
+    return { leaveDays, daysOff: away.size + partDays, longest };
 };
 
 /** "You've enjoyed 32 days off using only 18 leave days." (null when there is nothing worth saying) */

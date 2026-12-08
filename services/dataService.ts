@@ -194,8 +194,8 @@ function localRecords<T>(key: string): T[] {
   return pendingWrites.get(key) ?? JSON.parse(localStorage.getItem(key) || '[]');
 }
 
-function persistRecords(key: string, records: unknown[]) {
-  if (!safeStorage.setItem(key, JSON.stringify(records))) throw new Error('Unable to save the flight move on this device. Free some space and retry.');
+function persistRecords(key: string, records: unknown[], action = 'the flight move') {
+  if (!safeStorage.setItem(key, JSON.stringify(records))) throw new Error(`Unable to save ${action} on this device. Free some space and retry.`);
   memoryCache[key] = records;
   pendingWrites.delete(key);
 }
@@ -1544,12 +1544,12 @@ class DataService {
       upsertFlights?: any[];
       deleteFlights?: string[];
       upsertLeave?: LeaveEntry[];
-      deleteLeave?: string[];
+      deleteLeave?: (string | { id: string; version: number })[];
       idempotencyKey?: string;
       guardDeleteEmptyTripIds?: string[];
     },
-    options: { skipGeocoding?: boolean } = {}
-  ): Promise<void> {
+    options: { skipGeocoding?: boolean; strictLeaveVersions?: boolean } = {}
+  ): Promise<{ leave?: Record<string, number> }> {
     const newTrips = await Promise.all((changes.newTrips || []).map(t => this.prepareNewTrip(t)));
     // `skipGeocoding`: the caller changed text only and the stored coordinates must stay as they are.
     const updatedTrips = options.skipGeocoding ? (changes.upsertTrips || []) : await Promise.all((changes.upsertTrips || []).map(t => this.processGeocoding(t)));
@@ -1558,7 +1558,7 @@ class DataService {
       deleteTrips: changes.deleteTrips || [],
       upsertFlights: (changes.upsertFlights || []).map(f => this.rebaseVersion('flights', f)),
       deleteFlights: changes.deleteFlights || [],
-      upsertLeave: (changes.upsertLeave || []).map(e => this.rebaseVersion('leave', e)),
+      upsertLeave: (changes.upsertLeave || []).map(e => options.strictLeaveVersions ? e : this.rebaseVersion('leave', e)),
       deleteLeave: changes.deleteLeave || [],
       ...(changes.idempotencyKey ? { idempotencyKey: changes.idempotencyKey } : {}),
       ...(changes.guardDeleteEmptyTripIds?.length ? { guardDeleteEmptyTripIds: changes.guardDeleteEmptyTripIds } : {}),
@@ -1569,16 +1569,45 @@ class DataService {
         for (const t of payload.upsertTrips) this.rememberVersion('trips', t.id, t.version, result.versions?.trips?.[t.id]);
         for (const f of payload.upsertFlights) this.rememberVersion('flights', f.id, f.version, result.versions?.flights?.[f.id]);
         for (const e of payload.upsertLeave) this.rememberVersion('leave', e.id, e.version, result.versions?.leave?.[e.id]);
-        return;
+        return result.versions ?? {};
       }
+      throw new Error('The server did not confirm the changes.');
     }
+    const leaveVersions = this.applyLocalLeaveBatch(payload.upsertLeave, payload.deleteLeave);
     // Dev localStorage fallback has no transactions; apply the steps in a loss-safe order (writes first).
     if (payload.upsertTrips.length) await this.localFetch('/trips/bulk', { method: 'POST', body: JSON.stringify(payload.upsertTrips) });
     if (payload.upsertFlights.length) await this.localFetch('/flights/bulk', { method: 'POST', body: JSON.stringify(payload.upsertFlights) });
-    if (payload.upsertLeave.length) await this.localFetch('/leave/bulk', { method: 'POST', body: JSON.stringify(payload.upsertLeave.map(e => this.stampLocal(e))) });
     for (const id of payload.deleteTrips) await this.localFetch(`/trips/${id}`, { method: 'DELETE' });
     for (const id of payload.deleteFlights) await this.localFetch(`/flights/${id}`, { method: 'DELETE' });
-    for (const id of payload.deleteLeave) await this.localFetch(`/leave/${id}`, { method: 'DELETE' });
+    return { leave: leaveVersions };
+  }
+
+  private applyLocalLeaveBatch(
+    upserts: LeaveEntry[], deletes: (string | { id: string; version: number })[],
+  ): Record<string, number> {
+    if (!upserts.length && !deletes.length) return {};
+    this.convertLocalLeave(false);
+    const byId = new Map(localRecords<LeaveEntry>('wandergrid_leave').map(entry => [entry.id, entry]));
+    const versions: Record<string, number> = {};
+    for (const entry of upserts) {
+      const existing = byId.get(entry.id);
+      if (entry.version != null && entry.version !== (existing?.version ?? 0)) {
+        throw new Error('Leave changed. Reload before trying again.');
+      }
+      const saved = this.stampLocal({ ...entry, version: existing?.version });
+      byId.set(saved.id, saved);
+      versions[saved.id] = saved.version!;
+    }
+    for (const item of deletes) {
+      const id = typeof item === 'string' ? item : item.id;
+      if (typeof item !== 'string' && byId.get(id)?.version !== item.version) {
+        throw new Error('Leave changed. Reload before trying again.');
+      }
+      byId.delete(id);
+    }
+    persistRecords('wandergrid_leave', [...byId.values()], 'leave changes');
+    window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['leave'] } }));
+    return versions;
   }
 
   async addTrips(newTrips: Trip[]): Promise<void> {

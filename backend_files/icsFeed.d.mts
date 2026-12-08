@@ -25,7 +25,9 @@ export interface FeedContext {
     airportTz?: (iata: string) => string | undefined;
     airportName?: (iata: string) => string;
     entitlementName?: (id?: string) => string | undefined;
-    holidayCalendars?: Array<{ id: string; countryName?: string; year?: number; holidays?: Array<{ id?: string; name: string; date: string }> }>;
+    holidayWorkingDays?: number[];
+    holidayWeekendRule?: 'none' | 'monday' | 'lieu';
+    holidayCalendars?: Array<{ id: string; countryName?: string; year?: number; holidays?: Array<{ id?: string; name: string; date: string; isIncluded?: boolean }> }>;
     /** The person's leave entries, for the Leave layer. */
     leave?: Array<Record<string, any>>;
     /** Their leave entries linked to a trip (defaults to a lookup in `leave`). */

@@ -31,6 +31,7 @@ function leaveFromTrip(trip) {
     if (!standalone && !hasTripLeave(trip)) return [];
     const members = [...new Set((Array.isArray(trip.participants) ? trip.participants : []).filter(p => typeof p === 'string' && p))];
     if (members.length === 0 && trip.createdBy) members.push(trip.createdBy);
+    const state = stateOfTrip(trip);
     return members.map(memberId => clean({
         id: standalone && members.length === 1 ? trip.id : `leave:${trip.id}:${memberId}`,
         memberId,
@@ -43,7 +44,8 @@ function leaveFromTrip(trip) {
         startPortion: trip.startPortion,
         endPortion: trip.endPortion,
         excludedDates: trip.excludedDates,
-        state: stateOfTrip(trip),
+        state,
+        approvalSource: state === 'approved' ? 'legacy-trip' : undefined,
         tripId: standalone ? undefined : trip.id,
         note: standalone ? (trip.notes || trip.description) : undefined,
         createdBy: trip.createdBy,

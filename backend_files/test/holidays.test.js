@@ -62,13 +62,13 @@ describe('holiday calendars', () => {
     clearUpstreamCache();
     const fromCodes = await listRegions('DE', { year: 2026, fetchImpl: route({
       'Subdivisions': { status: 404, body: [] },
-      'nager.at': { body: [{ date: '2026-01-06', name: 'Epiphany', global: false, counties: ['DE-BY', 'DE-BW'], types: ['Public'] }] },
+      'nagerholidays.com': { body: [{ date: '2026-01-06', name: 'Epiphany', nationalHoliday: false, subdivisionCodes: ['DE-BY', 'DE-BW'], holidayTypes: ['Public'] }] },
     }) });
     assert.deepEqual(fromCodes.regions, [{ code: 'DE-BW', name: 'DE-BW' }, { code: 'DE-BY', name: 'DE-BY' }]);
   });
 
   test('answers from Nager.Date, sorted and de-duplicated', async () => {
-    const fetchImpl = route({ 'nager.at': { body: [
+    const fetchImpl = route({ '/api/v4/Holidays/BE/2026': { body: [
       { date: '2026-12-25', name: 'Christmas Day', global: true, types: ['Public'] },
       { date: '2026-01-01', name: "New Year's Day", global: true, types: ['Public'] },
       { date: '2026-01-01', name: "New Year's Day", global: true, types: ['Public'] },
@@ -80,9 +80,25 @@ describe('holiday calendars', () => {
     assert.deepEqual(r.holidays.map(h => h.date), ['2026-01-01', '2026-12-25']);
   });
 
+  test('uses OpenHolidays when the national Nager result omits the selected region', async () => {
+    const fetchImpl = route({
+      '/api/v4/Holidays/DE/2026': { body: [{ date: '2026-01-01', name: 'Example national day', countryCode: 'DE', nationalHoliday: true, holidayTypes: ['Public'] }] },
+      'openholidaysapi.org': { body: [
+        { startDate: '2026-01-01', nationwide: true, name: [{ language: 'EN', text: 'National alias' }] },
+        { startDate: '2026-03-16', nationwide: false, subdivisions: [{ code: 'DE-BY' }], name: [{ language: 'EN', text: 'Example regional day' }] },
+      ] },
+    });
+    const r = await listHolidays(2026, 'DE', { region: 'DE-BY', fetchImpl });
+    assert.equal(r.source, 'nager+openholidays');
+    assert.deepEqual(r.holidays.map(h => h.name), ['Example national day', 'Example regional day']);
+    assert.equal(r.coverage, 'reported');
+    const absent = await listHolidays(2026, 'DE', { region: 'DE-BE', fetchImpl });
+    assert.equal(absent.coverage, 'partial');
+  });
+
   test('falls back to OpenHolidays when Nager.Date is down', async () => {
     const fetchImpl = route({
-      'nager.at': { status: 503, body: {} },
+      'nagerholidays.com': { status: 503, body: {} },
       'openholidaysapi.org': { body: [{ startDate: '2026-01-01', endDate: '2026-01-01', type: 'Public', nationwide: true, name: [{ language: 'EN', text: 'New Year' }] }] },
     });
     const r = await listHolidays(2026, 'DE', { fetchImpl });
@@ -91,11 +107,11 @@ describe('holiday calendars', () => {
   });
 
   test('reports 502 when no provider can be reached and 404 when both know nothing', async () => {
-    const down = await listHolidays(2026, 'FR', { fetchImpl: route({ 'nager.at': new Error('offline'), 'openholidaysapi.org': new Error('offline') }) });
+    const down = await listHolidays(2026, 'FR', { fetchImpl: route({ 'nagerholidays.com': new Error('offline'), 'openholidaysapi.org': new Error('offline') }) });
     assert.equal(down.ok, false);
     assert.equal(down.status, 502);
     clearUpstreamCache();
-    const none = await listHolidays(2026, 'ZZ', { fetchImpl: route({ 'nager.at': { status: 404, body: {} }, 'openholidaysapi.org': { body: [] } }) });
+    const none = await listHolidays(2026, 'ZZ', { fetchImpl: route({ 'nagerholidays.com': { status: 404, body: {} }, 'openholidaysapi.org': { body: [] } }) });
     assert.equal(none.status, 404);
   });
 
@@ -107,7 +123,7 @@ describe('holiday calendars', () => {
   });
 
   test('lists countries sorted by name', async () => {
-    const r = await listCountries({ fetchImpl: route({ 'nager.at': { body: [{ countryCode: 'NL', name: 'Netherlands' }, { countryCode: 'BE', name: 'Belgium' }] } }) });
+    const r = await listCountries({ fetchImpl: route({ '/api/v4/Countries/Available': { body: [{ countryCode: 'NL', name: 'Netherlands' }, { countryCode: 'BE', name: 'Belgium' }] } }) });
     assert.deepEqual(r.countries.map(c => c.code), ['BE', 'NL']);
   });
 });

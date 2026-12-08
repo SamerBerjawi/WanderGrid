@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { EntitlementType, Trip, User } from '../../types';
 import {
     balancesFor, carryOverInto, countedDays, dayWeight, holidayDays, layoutWeek, leaveContext, memberLeaveDays, monthMatrix, observedDate, summarise,
-    buildItems, gridItems, type BalanceInput, type CalendarItem,
+    buildItems, type BalanceInput, type CalendarItem,
 } from '../../utils/calendarModel';
 import { leaveFromTrip, tripWithoutLeave } from '../../utils/leaveEntry';
 
@@ -134,10 +134,10 @@ describe('week layout', () => {
         const longer = { ...inside, id: 'longer', startDate: '2026-10-02' };
         const other = { ...inside, id: 'other', tripId: undefined };
         const items = buildItems({ trips: [tripWithoutLeave(raw)], leave: [inside, longer, other], holidays: [], events: [] }, { memberIds: [], leaveOnly: false, query: '' }, '2026-10-01');
-        expect(gridItems(items).map(i => i.id).sort()).toEqual(['longer', 'other', 'x']);
+        expect(items.map(i => i.id).sort()).toEqual([inside.id, 'longer', 'other', 'x'].sort());
         expect(items.find(i => i.id === inside.id)?.folded).toBe(true);
         // With trips hidden (leave only), the leave shows on its own.
-        expect(gridItems(buildItems({ trips: [tripWithoutLeave(raw)], leave: [inside], holidays: [], events: [] }, { memberIds: [], leaveOnly: true, query: '' }, '2026-10-01')).map(i => i.id)).toEqual([inside.id]);
+        expect(buildItems({ trips: [tripWithoutLeave(raw)], leave: [inside], holidays: [], events: [] }, { memberIds: [], leaveOnly: true, query: '' }, '2026-10-01').map(i => i.id)).toEqual([inside.id]);
     });
 
     it('shows an idea muted and a request as pending, and leaves out refusals', () => {

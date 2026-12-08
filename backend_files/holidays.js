@@ -1,16 +1,7 @@
-/**
- * Public holiday lookups for the calendar's "Add a country calendar".
- *
- * Primary source: Nager.Date (no key, ~100 countries). Fallback: OpenHolidays (no key, Europe-focused, carries
- * regional data). Either answer is normalised to the same shape, only nationwide public holidays are kept
- * (regional and bank/school days would be wrong to switch on for everyone), and results are cached for a
- * day by `fetchUpstream` (serve-stale when a provider is down), so a calendar is one upstream call per
- * country and year, ever.
- */
-
+/** Public holiday lookups, using Nager.Date Community v4 and OpenHolidays with the shared upstream cache. */
 const { fetchUpstream } = require('./upstream');
 
-const NAGER = 'https://date.nager.at/api/v3';
+const NAGER = 'https://nagerholidays.com/api/v4';
 const OPEN_HOLIDAYS = 'https://openholidaysapi.org';
 const DAY_MS = 24 * 3600 * 1000;
 const COUNTRY_CODE = /^[A-Za-z]{2}$/;
@@ -22,9 +13,14 @@ const REGION_CODE = /^[A-Za-z]{2}-[A-Za-z0-9]{1,4}$/;
 const isValidRegion = (region, code) => REGION_CODE.test(String(region || '')) && (!code || String(region).toUpperCase().startsWith(`${String(code).toUpperCase()}-`));
 
 const upstream = (key, url, fetchImpl, ttlMs = DAY_MS) =>
-    fetchUpstream({ key, url, ttlMs, staleMs: 30 * DAY_MS, timeoutMs: 6000, maxBytes: 1024 * 1024, hostGate: { minIntervalMs: 100 }, ...(fetchImpl ? { fetchImpl } : {}) });
+    fetchUpstream({ key, url, ttlMs, staleMs: 30 * DAY_MS, timeoutMs: 3500, maxBytes: 1024 * 1024, hostGate: { minIntervalMs: 100 }, ...(fetchImpl ? { fetchImpl } : {}) });
 
-const isoDay = s => (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : null);
+const isoDay = value => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}/.test(value)) return null;
+    const iso = value.slice(0, 10);
+    const parsed = new Date(`${iso}T00:00:00Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === iso ? iso : null;
+};
 
 const addDays = (iso, n) => {
     const d = new Date(`${iso}T00:00:00Z`);
@@ -36,6 +32,11 @@ const addDays = (iso, n) => {
  * Nager.Date rows to ours: nationwide public holidays, plus, when a region is given, the public holidays of that region
  * (marked `regional`). Other regions' days are left out and counted.
  */
+const nagerCodes = row => row?.subdivisionCodes ?? row?.counties ?? [];
+const nagerYear = (code, year, fetchImpl) => upstream(
+    `holidays:nager:v4:${code}:${year}`, `${NAGER}/Holidays/${code}/${year}`, fetchImpl,
+);
+
 function fromNager(rows, year, code, region) {
     if (!Array.isArray(rows)) return null;
     const want = region ? String(region).toUpperCase() : '';
@@ -44,11 +45,14 @@ function fromNager(rows, year, code, region) {
     for (const r of rows) {
         const date = isoDay(r?.date);
         if (!date || !date.startsWith(String(year))) continue;
-        const types = Array.isArray(r.types) && r.types.length ? r.types : ['Public'];
+        if (r.countryCode && r.countryCode !== code) continue;
+        const types = r.holidayTypes ?? r.types;
+        if (!Array.isArray(types) || types.length === 0) continue;
         if (!types.includes('Public')) continue;
-        const counties = Array.isArray(r.counties) ? r.counties.map(c => String(c).toUpperCase()) : [];
-        const nationwide = r.global !== false && counties.length === 0;
-        const mine = !nationwide && want && counties.includes(want);
+        const codes = nagerCodes(r);
+        const subdivisions = Array.isArray(codes) ? codes.map(c => String(c).toUpperCase()) : [];
+        const nationwide = (r.nationalHoliday ?? r.global) === true && subdivisions.length === 0;
+        const mine = !nationwide && want && subdivisions.includes(want);
         if (!nationwide && !mine) { regional++; continue; }
         holidays.push({ date, name: String(r.name || r.localName || 'Public holiday'), localName: String(r.localName || r.name || ''), ...(mine ? { regional: true } : {}) });
     }
@@ -97,18 +101,30 @@ async function listHolidays(year, countryCode, { fetchImpl, region } = {}) {
     const code = String(countryCode).toUpperCase();
     const reg = region ? String(region).toUpperCase() : undefined;
 
-    const nager = await upstream(`holidays:nager:${year}:${code}`, `${NAGER}/PublicHolidays/${year}/${code}`, fetchImpl);
-    if (nager.ok) {
-        const parsed = fromNager(nager.data, year, code, reg);
-        if (parsed && parsed.holidays.length > 0) return { ok: true, countryCode: code, region: reg, year, source: 'nager', holidays: tidy(parsed.holidays), regionalSkipped: parsed.regionalSkipped };
-    }
+    const response = (parsed, source, stale) => ({
+        ok: true, countryCode: code, region: reg, year, source,
+        holidays: tidy(parsed.holidays), regionalSkipped: parsed.regionalSkipped,
+        coverage: reg && !parsed.holidays.some(h => h.regional) ? 'partial' : 'reported',
+        stale: Boolean(stale),
+    });
+    const nager = await nagerYear(code, year, fetchImpl);
+    const primary = nager.ok ? fromNager(nager.data, year, code, reg) : null;
+    const hasPrimary = Boolean(primary?.holidays.length);
+    if (!reg && hasPrimary && !nager.stale) return response(primary, 'nager', false);
 
     const url = `${OPEN_HOLIDAYS}/PublicHolidays?countryIsoCode=${code}&languageIsoCode=EN&validFrom=${year}-01-01&validTo=${year}-12-31`;
     const fallback = await upstream(`holidays:open:${year}:${code}`, url, fetchImpl);
-    if (fallback.ok) {
-        const parsed = fromOpenHolidays(fallback.data, year, reg);
-        if (parsed && parsed.holidays.length > 0) return { ok: true, countryCode: code, region: reg, year, source: 'openholidays', holidays: tidy(parsed.holidays), regionalSkipped: parsed.regionalSkipped };
+    const secondary = fallback.ok ? fromOpenHolidays(fallback.data, year, reg) : null;
+    if (reg && hasPrimary && !primary.holidays.some(h => h.regional)) {
+        const regional = secondary?.holidays.filter(h => h.regional) ?? [];
+        if (regional.length) return response({
+            ...primary, holidays: [...primary.holidays, ...regional],
+        }, 'nager+openholidays', nager.stale || fallback.stale);
     }
+    if (secondary?.holidays.length && (!hasPrimary || (nager.stale && !fallback.stale))) {
+        return response(secondary, 'openholidays', fallback.stale);
+    }
+    if (hasPrimary) return response(primary, 'nager', nager.stale);
 
     // Nager answers 404 for a country it does not know; both empty means there is nothing to add.
     const answered = (nager.ok || nager.status === 404) && (fallback.ok || fallback.status === 404);
@@ -119,7 +135,7 @@ async function listHolidays(year, countryCode, { fetchImpl, region } = {}) {
 
 /** @returns {Promise<{ ok: true, countries: Array<{ code: string, name: string }> } | { ok: false, status: number, error: string }>} */
 async function listCountries({ fetchImpl } = {}) {
-    const nager = await upstream('holidays:nager:countries', `${NAGER}/AvailableCountries`, fetchImpl, 7 * DAY_MS);
+    const nager = await upstream('holidays:nager:v4:countries', `${NAGER}/Countries/Available`, fetchImpl, 7 * DAY_MS);
     if (nager.ok && Array.isArray(nager.data) && nager.data.length > 0) {
         const countries = nager.data.filter(c => isValidCountryCode(c?.countryCode) && c.name).map(c => ({ code: String(c.countryCode).toUpperCase(), name: String(c.name) }));
         if (countries.length > 0) return { ok: true, countries: countries.sort((a, b) => a.name.localeCompare(b.name)) };
@@ -149,10 +165,14 @@ async function listRegions(countryCode, { fetchImpl, year = new Date().getFullYe
             .filter(r => isValidRegion(r.code, code) && r.name);
         if (regions.length > 0) return { ok: true, regions: regions.sort((a, b) => a.name.localeCompare(b.name)) };
     }
-    const nager = await upstream(`holidays:nager:${year}:${code}`, `${NAGER}/PublicHolidays/${year}/${code}`, fetchImpl);
+    const nager = await nagerYear(code, year, fetchImpl);
     if (nager.ok && Array.isArray(nager.data)) {
         const codes = new Set();
-        nager.data.forEach(r => (Array.isArray(r?.counties) ? r.counties : []).forEach(c => { if (isValidRegion(c, code)) codes.add(String(c).toUpperCase()); }));
+        for (const row of nager.data) {
+            const subdivisions = nagerCodes(row);
+            if (!Array.isArray(subdivisions)) continue;
+            for (const c of subdivisions) if (isValidRegion(c, code)) codes.add(c.toUpperCase());
+        }
         return { ok: true, regions: [...codes].sort().map(c => ({ code: c, name: c })) };
     }
     return nager.status === 404 || open.status === 404 ? { ok: true, regions: [] } : { ok: false, status: 502, error: 'The holiday services could not be reached. Try again later.' };
@@ -170,7 +190,7 @@ const handleHolidays = async (req, res) => {
     const r = await listHolidays(Number(req.params.year), req.params.countryCode, { region });
     if (!r.ok) return res.status(r.status).json({ error: r.error });
     res.setHeader('Cache-Control', 'private, max-age=3600');
-    return res.json({ countryCode: r.countryCode, region: r.region, year: r.year, source: r.source, holidays: r.holidays, regionalSkipped: r.regionalSkipped });
+    return res.json({ countryCode: r.countryCode, region: r.region, year: r.year, source: r.source, holidays: r.holidays, regionalSkipped: r.regionalSkipped, coverage: r.coverage, stale: r.stale });
 };
 const handleRegions = async (req, res) => {
     const r = await listRegions(req.params.countryCode);

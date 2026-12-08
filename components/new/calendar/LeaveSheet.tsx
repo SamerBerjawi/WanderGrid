@@ -3,7 +3,7 @@ import type { EntitlementType, LeaveEntry, LeaveState, Trip, User } from '../../
 import {
     balancesFor, countedDays, entryCost, isRestDay, leaveOverlaps, skippedDays, tripDates, weekdayOf, WEEKDAY_SHORT, type LeaveContext,
 } from '../../../utils/calendarModel';
-import { defaultState, hasLeaveType, newLeaveId, stateLabel, statesFor } from '../../../utils/leaveEntry';
+import { defaultState, hasLeaveType, hasLegacyInferredApproval, newLeaveId, stateLabel, statesFor } from '../../../utils/leaveEntry';
 import { formatDateRange } from '../../../utils/formatters';
 import { isRealTrip } from '../../../utils/tripKind';
 import HoldButton from '../../kokonutui/hold-button';
@@ -24,7 +24,7 @@ import { RpDateRangePicker } from '../DateFields';
  */
 
 export type LeaveTarget =
-    | { kind: 'new'; date?: string; endDate?: string; memberId?: string; tripId?: string; entitlementId?: string }
+    | { kind: 'new'; date?: string; endDate?: string; excludedDates?: string[]; memberId?: string; tripId?: string; entitlementId?: string }
     | { kind: 'edit'; entry: LeaveEntry };
 
 type Mode = NonNullable<LeaveEntry['durationMode']>;
@@ -38,6 +38,7 @@ interface Draft {
     startDate: string;
     endDate: string;
     state: LeaveState;
+    approvalSource?: LeaveEntry['approvalSource'];
     tripId?: string;
     entitlementId?: string;
     allocations: NonNullable<LeaveEntry['allocations']>;
@@ -54,6 +55,7 @@ const draftFor = (target: LeaveTarget, me: string, today: string, users: User[],
         const e = target.entry;
         return {
             id: e.id, memberId: e.memberId, name: e.name || '', startDate: e.startDate, endDate: e.endDate || e.startDate, state: e.state || 'planned',
+            approvalSource: hasLegacyInferredApproval(e) ? 'legacy-trip' : undefined,
             tripId: e.tripId, entitlementId: e.entitlementId, allocations: (e.allocations || []).map(a => ({ ...a })),
             durationMode: e.durationMode ?? 'all_full', startPortion: e.startPortion ?? 'full', endPortion: e.endPortion ?? 'full',
             excluded: [...(e.excludedDates || [])], note: e.note || '', version: e.version,
@@ -67,8 +69,8 @@ const draftFor = (target: LeaveTarget, me: string, today: string, users: User[],
     const member = users.find(u => u.id === memberId);
     return {
         id: newLeaveId(), memberId, name: trip?.name ?? '', startDate: start, endDate: end,
-        state: end < today ? 'approved' : trip?.status === 'Upcoming' ? 'approved' : defaultState(member),
-        tripId: trip?.id, entitlementId: target.entitlementId, allocations: [], durationMode: 'all_full', startPortion: 'full', endPortion: 'full', excluded: [], note: '',
+        state: trip && member?.leaveApproval ? defaultState(member) : end < today || trip?.status === 'Upcoming' ? 'approved' : defaultState(member),
+        tripId: trip?.id, entitlementId: target.entitlementId, allocations: [], durationMode: 'all_full', startPortion: 'full', endPortion: 'full', excluded: target.excludedDates ?? [], note: '',
     };
 };
 
@@ -81,6 +83,7 @@ const toEntry = (d: Draft): LeaveEntry => {
         startDate: d.startDate,
         endDate: d.endDate && d.endDate >= d.startDate ? d.endDate : d.startDate,
         state: d.state,
+        approvalSource: d.state === 'approved' ? d.approvalSource : undefined,
         tripId: d.tripId || undefined,
         entitlementId: split ? d.allocations[0].entitlementId : d.entitlementId,
         allocations: split ? d.allocations : undefined,

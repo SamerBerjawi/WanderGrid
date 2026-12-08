@@ -1,4 +1,5 @@
 import { Flag, Star, SunHorizon, Suitcase, type Icon } from '../../ui/hugeicons';
+import { hasLegacyInferredApproval } from '../../../utils/leaveEntry';
 import type { CalendarItem, ItemState, LeaveColor } from '../../../utils/calendarModel';
 
 /**
@@ -85,6 +86,7 @@ export const itemIcon = (item: CalendarItem): Icon => {
 export const itemWords = (item: CalendarItem): string => {
     if (item.kind === 'holiday') return `${item.title}, public holiday${item.muted ? ', not a day off' : ''}`;
     if (item.kind === 'event') return `${item.title}, event`;
+    if (item.kind === 'leave' && item.entry && hasLegacyInferredApproval(item.entry)) return `${item.title}, leave, inferred approval`;
     if (item.kind === 'leave') return `${item.title}, leave${item.pending ? ', requested' : item.muted ? ', an idea' : `, ${STATE_LABEL[item.state].toLowerCase()}`}`;
-    return `${item.title}, trip, ${STATE_LABEL[item.state].toLowerCase()}${item.leave ? ', leave booked' : ''}`;
+    return `${item.title}, trip, ${STATE_LABEL[item.state].toLowerCase()}${item.leave ? ', linked leave' : ''}`;
 };

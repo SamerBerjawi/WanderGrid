@@ -164,6 +164,7 @@ describe('applying', () => {
         const fresh = linkedEntryFor(t, user(), 'annual');
         expect(fresh).toMatchObject({ memberId: 'u1', tripId: 'k', startDate: '2026-03-02', endDate: '2026-03-06', entitlementId: 'annual', state: 'planned' });
         expect(linkedEntryFor({ ...t, status: 'Upcoming' }, user(), 'annual').state).toBe('approved');
+        expect(linkedEntryFor({ ...t, status: 'Upcoming' }, user({ leaveApproval: true }), 'annual').state).toBe('requested');
         expect(linkedEntryFor(t, user({ leaveApproval: true }), 'annual').state).toBe('requested');
         const own = { ...fresh, startDate: '2026-03-03', allocations: [{ entitlementId: 'sick', days: 1 }] };
         expect(linkedEntryFor(t, user(), 'sick', own)).toMatchObject({ id: fresh.id, startDate: '2026-03-03', entitlementId: 'sick', allocations: undefined });
@@ -198,5 +199,17 @@ describe('a workspace with no leave types yet', () => {
         expect(defaultAnnualType({ allowance: 0 }).accrual.amount).toBe(25);
         expect(defaultAnnualType().accrual.amount).toBe(25);
         expect(defaultAnnualType().id).not.toBe(defaultAnnualType().id);
+    });
+});
+
+it('checks the cost against the entitlement year, independently of the calendar-year summary', () => {
+    const trip = { id: 'spring', startDate: '2026-03-30', endDate: '2026-04-02' } as Trip;
+    const plan = planLeave(input(trip, {
+        user: user({ policies: [policy('annual', 2025, 1), policy('annual', 2026, 25)] }),
+        entitlements: [{ ...annual, yearStartMonth: 4 }],
+    }));
+    expect(plan.years).toEqual([{ year: 2026, cost: 4 }]);
+    expect(plan.options[0]).toMatchObject({
+        shortBy: 1, years: [{ year: 2025, cost: 2, remaining: 1 }, { year: 2026, cost: 2, remaining: 25 }],
     });
 });

@@ -168,3 +168,30 @@ test('a warmed feed cannot survive removal of its account', async () => {
     await srv.pool.query('DELETE FROM users WHERE id = $1', [admin.user.id]);
     assert.equal((await srv.api('GET', path)).status, 404);
 });
+
+test('holiday subscriptions share observed dates and keep stable UIDs across entitlement years', async () => {
+    const owner = admin.user;
+    const configured = await srv.api('PUT', `/api/users/${encodeURIComponent(owner.id)}`, {
+        token: admin.token, body: { ...owner, holidayCalendars: ['BE'], holidayWeekendRule: 'monday' },
+    });
+    assert.equal(configured.status, 200);
+    for (const [year, date, name, id] of [
+        [2028, '2028-12-31', 'Synthetic year-end day', 'year-end'],
+        [2029, '2029-01-01', 'Synthetic new-year day', 'new-year'],
+    ]) {
+        const saved = await srv.api('POST', '/api/configs', {
+            token: admin.token,
+            body: { id: `BE-${year}`, year, countryCode: 'BE', countryName: 'Fixture',
+                holidays: [{ id, date, name, countryCode: 'BE', isIncluded: true }] },
+        });
+        assert.equal(saved.status, 201);
+    }
+    const token = await tokenOf();
+    const response = await srv.api('GET', `/api/calendar/${token}/feed.ics?holidays=1`, { raw: true });
+    assert.equal(response.status, 200);
+    const events = response.text.split('BEGIN:VEVENT');
+    const observed = events.find(event => event.includes('UID:holiday-BE-2028-year-end@wandergrid.app'));
+    assert.ok(observed);
+    assert.match(observed, /DTSTART;VALUE=DATE:20290102/);
+    assert.match(observed, /DTEND;VALUE=DATE:20290103/);
+});

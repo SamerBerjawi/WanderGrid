@@ -264,8 +264,9 @@ export const YearReview: React.FC<Props> = ({ open, onClose, trips, legs, today,
         if (me) {
             const ctx = rules.contextFor(me);
             const f = leaveFigures(me, leaveEntries, types, year, today, ctx);
-            const bought = timeOffSentence(timeOffBought(me, leaveEntries, ctx, today, year), year > Number(today.slice(0, 4)));
-            leave = { days: f.onTrips + f.planned, allowance: f.allowance, left: year === Number(today.slice(0, 4)) ? f.left : 0, bought };
+            const forecast = year > Number(today.slice(0, 4));
+            const bought = timeOffSentence(timeOffBought(me, leaveEntries, ctx, today, year, forecast ? 'forecast' : 'actual'), forecast);
+            leave = { days: f.onTrips + (forecast ? f.planned : 0), allowance: f.allowance, left: year === Number(today.slice(0, 4)) ? f.left : 0, bought };
         }
         return buildReview({ year, today, trips, legs, flights, home, leave });
     }, [year, users, trips, types, legs, flights, home, today, rules, leaveEntries]);

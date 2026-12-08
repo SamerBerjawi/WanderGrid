@@ -70,6 +70,26 @@ test('a trip and its leave change together in one batch', async () => {
     assert.equal(trips.json.some(t => t.id === 't2'), false, 'the trip was not saved without its leave');
 });
 
+test('a calendar batch cannot undo a leave draft after the member changes it', async () => {
+    const memberId = partner.user.id;
+    const token = partner.token;
+    const drafts = [entry('draft-a', memberId, { state: 'draft' }), entry('draft-b', memberId, { state: 'draft' })];
+    const batch = body => srv.api('POST', '/api/batch', { token, body });
+    const applied = await batch({ upsertLeave: drafts });
+    assert.equal(applied.status, 200);
+    const edit = await srv.api('PUT', '/api/leave/draft-b', {
+        token, body: { ...drafts[1], version: applied.json.versions.leave['draft-b'], state: 'requested' },
+    });
+    assert.equal(edit.status, 200);
+
+    const deleteLeave = drafts.map(({ id }) => ({ id, version: applied.json.versions.leave[id] }));
+    const undo = await batch({ deleteLeave });
+    assert.equal(undo.status, 409);
+    const read = await srv.api('GET', '/api/leave', { token });
+    assert.deepEqual(read.json.map(e => [e.id, e.state]).sort(), [['draft-a', 'draft'], ['draft-b', 'requested']]);
+    assert.equal((await batch({ deleteLeave: [deleteLeave[0]] })).status, 200);
+});
+
 test('deleting a member deletes their leave', async () => {
     const pid = partner.user.id;
     await srv.api('POST', '/api/leave', { token: partner.token, body: entry('l1', pid) });
@@ -89,8 +109,9 @@ test('restoring an older backup moves leave off its trips', async () => {
     };
     const done = await srv.restore(admin.token, backup);
     assert.equal(done.json.status, 'Completed', JSON.stringify(done.json));
-    const leave = (await srv.api('GET', '/api/leave', { token: admin.token })).json.map(e => e.id).sort();
-    assert.deepEqual(leave, ['leave-old', `leave:rome:${pid}`]);
+    const leave = (await srv.api('GET', '/api/leave', { token: admin.token })).json;
+    assert.deepEqual(leave.map(e => e.id).sort(), ['leave-old', `leave:rome:${pid}`]);
+    assert.equal(leave.find(e => e.tripId === 'rome').approvalSource, 'legacy-trip');
     const trips = (await srv.api('GET', '/api/trips', { token: admin.token })).json;
     assert.deepEqual(trips.map(t => t.id), ['rome']);
     assert.equal(trips[0].entitlementId, undefined);

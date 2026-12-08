@@ -28,6 +28,18 @@ describe('what leave bought', () => {
     });
 });
 
+it('separates historical and forecast time off and never promotes one half to a full day', () => {
+    const leave = [
+        entry('morning', '2026-10-09', '2026-10-09', { durationMode: 'all_am' }),
+        entry('weekend', '2026-10-16', '2026-10-16'),
+        entry('request', '2026-10-23', '2026-10-23', { state: 'requested' }),
+    ];
+    expect(timeOffBought(user(), leave, ctx, '2026-10-12', 2026, 'actual'))
+        .toEqual({ leaveDays: 0.5, daysOff: 0.5, longest: 0 });
+    expect(timeOffBought(user(), leave, ctx, '2026-10-12', 2026, 'forecast'))
+        .toEqual({ leaveDays: 1.5, daysOff: 3.5, longest: 3 });
+});
+
 describe('the years and the months', () => {
     it('lists each year with its forecast flag', () => {
         const u = user({ policies: [policy(2025, {}), policy(2026)] });

@@ -949,17 +949,23 @@ app.get('/api/calendar/:token/feed.ics', async (req, res) => {
                 leave = lv.map(r => r.data);
             }
             let holidayCalendars = [];
-            // The calendars the person follows, every year: a country or a region (`holidayCalendars`), else the saved
-            // calendars they followed one year at a time before.
+            let holidayWorkingDays = [1, 2, 3, 4, 5];
             const keyOfId = (id) => String(id || '').replace(/-\d{4}$/, '').toUpperCase();
-            const followed = Array.isArray(user.holidayCalendars) ? user.holidayCalendars.map(k => String(k).toUpperCase()) : (Array.isArray(user.holidayConfigIds) ? user.holidayConfigIds.map(keyOfId) : []);
+            const followed = Array.isArray(user.holidayCalendars)
+                ? user.holidayCalendars.map(k => String(k).toUpperCase())
+                : (Array.isArray(user.holidayConfigIds) ? user.holidayConfigIds.map(keyOfId) : []);
             if (options.holidays && followed.length > 0) {
-                const { rows: cfg } = await pool.query(`SELECT data FROM configs`);
-                holidayCalendars = cfg.map(r => r.data).filter(c => c && followed.includes(String(c.region || c.countryCode || '').toUpperCase()));
+                const [{ rows: cfg }, workspace] = await Promise.all([
+                    pool.query('SELECT data FROM configs'), readWorkspaceSettings(),
+                ]);
+                holidayCalendars = cfg.map(r => r.data).filter(c => c &&
+                    followed.includes(String(c.region || c.countryCode || '').toUpperCase()));
+                if (Array.isArray(user.workingDays) && user.workingDays.length) holidayWorkingDays = user.workingDays;
+                else if (Array.isArray(workspace?.workingDays) && workspace.workingDays.length) holidayWorkingDays = workspace.workingDays;
             }
 
             // DTSTAMP/LAST-MODIFIED come from the records (updatedAt), never from the clock, so an unchanged feed is byte-identical.
-            const newest = [...trips, ...leave].reduce((m, t) => Math.max(m, Date.parse(t.updatedAt) || 0), 0);
+            const newest = [...trips, ...leave, ...holidayCalendars].reduce((m, t) => Math.max(m, Date.parse(t.updatedAt) || 0), 0);
             const generatedAt = newest || FEED_PLACEHOLDER_TIME;
             const body = buildFeed(trips, options, {
                 now: generatedAt, baseUrl,
@@ -967,6 +973,8 @@ app.get('/api/calendar/:token/feed.ics', async (req, res) => {
                 airportName: (iata) => memoryAirports.get(iata)?.airport_name || '',
                 entitlementName: (id) => entitlements.get(id) || '',
                 holidayCalendars,
+                holidayWorkingDays,
+                holidayWeekendRule: user.holidayWeekendRule,
                 leave,
             });
             entry = { body, etag: `"${crypto.createHash('sha1').update(body).digest('hex')}"`, modified: new Date(generatedAt).toUTCString(), expires: Date.now() + FEED_CACHE_MS };
