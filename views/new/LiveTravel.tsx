@@ -17,6 +17,7 @@ import { errorMessage, toast } from '../../services/toast';
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bed, BookOpen, CalendarBlank, Check, Compass, DownloadSimple, MapPin, Receipt, Ticket, Train, X } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 import { WeatherChip } from '../../components/new/WeatherChip';
+import { TravelTicketFiles } from '../../components/new/trip/TravelTicketFiles';
 import '../../components/new/new.css';
 
 const button = 'inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted disabled:opacity-40';
@@ -335,7 +336,8 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
                                     ))}
                                 </ul>
                             ) : <p className="text-sm text-rp-muted">No booking references saved from this day on.</p>}
-                            <p className="text-xs text-rp-muted">From the trip's own bookings. Ticket files such as boarding passes are not kept yet.</p>
+                            <p className="text-xs text-rp-muted">From the trip's own bookings.</p>
+                            <TravelTicketFiles memberId={memberId} tripId={tripId} online={online} />
                         </section>
                         {pack?.placesKept?.length ? (
                             <section aria-labelledby="travel-places" className={cn(panel, 'flex flex-col gap-2')}>

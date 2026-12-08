@@ -231,8 +231,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-29 | 3 | — (added 2026-12-08) | Build Trip Studio packs in the app | Trip Studio phases 1-4 (merged), WG-06 Discover | L | IN_REVIEW | 2026-12-08 | Added and approved by the user (2026-12-08 20:46 UTC, "let's go with your recommendation"); D-34; plan: Claude Doc "Trip Studio: build a pack in the app (plan)"; five PRs: #203 `7326462`, #204 `5cdbb6e`, #205 `2a68250`, #206, #207; awaiting the user's sign-off (never DONE without it) |
-| WG-30 | 6 | — (added 2026-12-08) | Close the remaining gaps: heritage data, attachment storage (C-06) | WG-24, WG-09, WG-14, WG-15, WG-18, WG-21 (merged) | L | IN_PROGRESS | 2026-12-08 | Added at the user's request (2026-12-08 21:52 UTC, "let's close the remaining gaps for now"); D-35; storage = mounted folder (the user's card); PR 1 `feat/wg-30-heritage` |
+| WG-29 | 3 | — (added 2026-12-08) | Build Trip Studio packs in the app | Trip Studio phases 1-4 (merged), WG-06 Discover | L | IN_REVIEW | 2026-12-08 | Added and approved by the user (2026-12-08 20:46 UTC, "let's go with your recommendation"); D-34; plan: Claude Doc "Trip Studio: build a pack in the app (plan)"; five PRs: #203 `7326462`, #204 `5cdbb6e`, #205 `2a68250`, #206 `8773ef2`, #207 `5a6f4e1`; awaiting the user's sign-off (never DONE without it) |
+| WG-30 | 6 | — (added 2026-12-08) | Close the remaining gaps: heritage data, attachment storage (C-06) | WG-24, WG-09, WG-14, WG-15, WG-18, WG-21 (merged) | L | IN_REVIEW | 2026-12-08 | Added at the user's request (2026-12-08 21:52 UTC, "let's close the remaining gaps for now"); D-35, UI decisions 379 and 380; storage = mounted folder (the user's card); three PRs: #208 `f9c854a`, #209 (storage), PR 3 (use it); awaiting the user's sign-off (never DONE without it) |
 
 Effort is relative, not a time estimate: S = small, M = moderate, L = large, XL = major architectural/engineering work. Re-estimate after inspection. External integrations are optional at runtime; dependencies on their interfaces are not requirements to install those services or have live credentials.
 
@@ -620,7 +620,7 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 - [x] PR 1: heritage designations on places from Wikidata P1435 (`places/heritageCore.mjs`, `POST /api/places/heritage`, read on request, only Wikidata ids sent, 30-day reuse, carried by merges), stamps Heritage hunter and World Heritage, "Check on Wikidata" in the Achievements sheet (UI decision 379).
 - [x] PR 2: attachment storage (C-06): `attachments` table, files in `ATTACHMENTS_DIR` (a mounted folder) by `storage_key`, size and type allow-lists, sniffed type, checksum, owner-only download, deleted with their entity, not in backups unless chosen.
-- [ ] PR 3: use it: booking originals on import (WG-09), workout originals (WG-21), ticket files in Travel mode and offline copies (WG-14/15), journal photos (WG-18).
+- [x] PR 3: use it: booking originals on import (WG-09), workout originals (WG-21), ticket files in Travel mode and offline copies (WG-14/15), journal photos (WG-18).
 
 **Acceptance:** heritage stamps count only designations Wikidata lists for places the member went to; files are private to the member who added them (fellow travellers and admins included: each traveller keeps their own tickets, and a boarding pass names its passenger), bounded, checksum-backed, downloadable only through authorized routes, deleted with their entity, and kept out of backups unless chosen.
 
@@ -1178,7 +1178,7 @@ No implementation blockers have been verified at initial drafting; the static re
 | Blocker ID | Package | Description | Owner / required decision | Next action | Status |
 |---|---|---|---|---|---|
 | B-01 | WG-03 and later place/map work | Local checkout carried uncommitted Map 2.0 work on `feat/map-2-0` | User / Map 2.0 owner (R-D15) | Resolved 2026-12-07: merged as #166; local checkout on clean `main` | CLOSED |
-| B-02 | WG-09, WG-14, WG-15, WG-18, WG-19, WG-21, WG-25, WG-26 | No attachment/file storage exists; these depend on C-06 | User agrees C-06 (R-D06) | Storage built in WG-30 PR 2; the dependent packages use it in WG-30 PR 3 | IN PROGRESS |
+| B-02 | WG-09, WG-14, WG-15, WG-18, WG-19, WG-21, WG-25, WG-26 | No attachment/file storage exists; these depend on C-06 | User agrees C-06 (R-D06) | Resolved 2026-12-08: storage built in WG-30 PR 2 and used by WG-09/14/15/18/21 in PR 3 (WG-19/25/26 skipped) | CLOSED |
 | B-03 | WG-00 regression item | Docker fresh install/upgrade, `SMOKE_TEST.md` and NAS/phone performance not runnable from the agent sandbox | User (NAS access) | Run `SMOKE_TEST.md` on the NAS image when convenient, or accept CI + pg-mem baseline | OPEN |
 
 ## 10. Execution log and handoff
@@ -1513,6 +1513,14 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - PR 2 (`feat/wg-30-attachments`): `attachments/attachmentCore.mjs` (kinds trip/activity/journal, type read from the bytes: PDF, JPEG, PNG, WebP, HEIC, Wallet pass, e-mail, FIT, GPX, TCX, gzipped tracks; each kind takes its own types; 25 MB a file, 40 per item, 2 GB per member; safe names; key `aa/bb/<id>`) and `attachments/attachments.js` (`/api/attachments`: status, list, upload as the raw body, download with its checksum checked, label, delete; `.tmp` then rename, mode 600; sweep at start and every ten minutes for files whose item or owner is gone and stray files); table `attachments` (wiped with the rest, not in the JSON backup); `ATTACHMENTS_DIR` plus a volume in `docker-compose.yml`; not reachable with personal API tokens; R-D06 decided; tests `api/attachments.test.js` (8)
 - Choices made under the standing authorization: (1) files are private to the member who added them, fellow travellers and admins included (a boarding pass names its passenger; each traveller keeps their own); adding one to a trip needs write access to the trip; (2) "not in backups unless chosen": the database backups never carry files; the folder is backed up on its own (`docs/OPERATIONS.md`); (3) files are not reachable with personal API tokens (no approved scope)
 - Next action: PR 3 (use the storage in bookings, workouts, Travel mode, offline copies and the journal)
+
+### 2026-12-08 — WG-30 — PR 3 built; IN_REVIEW
+
+- PR 3 (`feat/wg-30-use-attachments`): `services/attachments.ts` (client, same byte rules before sending), `components/new/AttachmentList.tsx` (UI decision 380) on the trip Bookings tab, the workout card (original files, WG-21), an opened journal entry (photos, WG-18) and Travel mode (ticket files, WG-14); booking import keeps the original files with the trip (WG-09, on by default, summary names what was not kept); `services/offlineFiles.ts` keeps a trip's PDFs, images and Wallet passes (up to 60 MB) in a Cache Storage cache of the account's own with the offline copy, opened offline in Travel mode, removed with the copy and on sign-out (WG-15)
+- Choices made under the standing authorization: (1) workout originals are added on the card, not copied by the bulk importers (a Strava export holds hundreds of files; the member keeps the ones they care about); (2) booking files are kept per trip, not per item (a confirmation often covers several items); (3) a journal entry takes photos once saved (the server checks the entry exists); (4) offline copies skip e-mails (not openable on a phone) and anything past 60 MB per trip
+- Tests: `e2e/golden/attachments.spec.ts` (3 tests, desktop and phone: pass import keeps its file, journal photo with a refused PDF, Travel mode ticket opened offline), `workout-trip.spec.ts` adds an original GPX; axe 0 findings light and dark on the file lists
+- B-02 closed. WG-30 state: IN_PROGRESS → IN_REVIEW
+- Next action: the user's review and sign-off; the storage volume on the server (`ATTACHMENTS_HOST_DIR`, writable by uid 1000)
 
 ### Entry template (copy for each transition or material checkpoint)
 

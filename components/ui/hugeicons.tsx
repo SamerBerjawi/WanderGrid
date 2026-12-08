@@ -7,6 +7,7 @@
 import React from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import {
+    Attachment01Icon,
   Add01Icon,
   AddSquareIcon,
   Airplane01Icon,
@@ -335,6 +336,7 @@ export const Export = make(Share08Icon, 'Export');
 export const Eye = make(ViewIcon, 'Eye');
 export const EyeSlash = make(ViewOffIcon, 'EyeSlash');
 export const FileText = make(File01Icon, 'FileText');
+export const Paperclip = make(Attachment01Icon, 'Paperclip');
 export const FilmSlate = make(Video01Icon, 'FilmSlate');
 export const FilmStrip = make(FilmRoll01Icon, 'FilmStrip');
 export const FirstAid = make(HospitalBed01Icon, 'FirstAid');

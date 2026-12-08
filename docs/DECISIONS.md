@@ -28,6 +28,9 @@ _Nothing open._
   40 per item, 2 GB per member; SHA-256 checked on every download; private to the member who added them (fellow
   travellers and admins included); swept when their trip, workout, journal entry or owner is gone. Not in the JSON
   backup or the database dump: the folder is backed up on its own. Not reachable with personal API tokens.
+- **Use (PR 3):** booking import keeps its original files with the trip; trips, workouts and journal entries list
+  their files (UI decision 380); Travel mode shows ticket files, and an offline copy keeps a trip's PDFs, images and
+  Wallet passes (up to 60 MB) on the device in a cache of the account's own, removed with the copy and on sign-out.
 
 ### D-34 Destination packs can be built in the app from open sources, by written rules the admin reviews
 - **Context:** WG-29 (added 2026-12-08 at the owner's request). Packs were built offline from a hand-written

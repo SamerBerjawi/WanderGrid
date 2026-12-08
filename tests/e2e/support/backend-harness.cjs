@@ -83,6 +83,8 @@ process.env.PORT = API_PORT;
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'postgres://e2e@memory/e2e';
 process.env.NODE_ENV = process.env.NODE_ENV || 'production';
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'e2e_test_secret_not_for_production';
+// Attached files (WG-30) go to a throwaway folder.
+process.env.ATTACHMENTS_DIR = process.env.ATTACHMENTS_DIR || require('fs').mkdtempSync(path.join(require('os').tmpdir(), 'wg-e2e-files-'));
 // The pack builder (WG-29) reads the made-up Fakeland (backend test fixture) instead of Wikivoyage, Wikidata,
 // Commons, Overpass and Open-Meteo, with no pacing waits, so a build finishes in a moment.
 {
