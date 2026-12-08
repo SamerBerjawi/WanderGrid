@@ -1,6 +1,6 @@
 # WanderGrid — Master Development Roadmap
 
-> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged 2026-12-07 as #169–#171, awaiting sign-off); WG-04 IN_REVIEW (slices 4a–4c built 2026-12-07, local branches, awaiting push and sign-off)  
+> **Status:** In execution. WG-00 DONE (2026-12-07); WG-02 DONE (2026-12-07). WG-03 IN_REVIEW (merged as #169–#171); WG-04 IN_REVIEW (merged as #172–#175 on 2026-12-08); both await sign-off. WG-05 READY (plan awaiting approval)  
 > **Prepared:** 2026-12-07  
 > **Suggested repository path:** `docs/WANDERGRID_MASTER_ROADMAP.md`  
 > **Baseline reviewed:** [`abe3cfe66dfe8c689deb173ff0080478504584eb`](https://github.com/SamerBerjawi/WanderGrid/tree/abe3cfe66dfe8c689deb173ff0080478504584eb)  
@@ -205,8 +205,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-01 | 1 | A01, A09 | API platform & module registry | WG-00 | L | BACKLOG | — | — |
 | WG-02 | 1 | A13 | Geospatial architecture evaluation | WG-00 | M | DONE | 2026-12-07 | `docs/SPATIAL_EVALUATION.md`, `tools/spatial-bench/`, D-16 decided; branch `feat/wg-02-spatial-bench` (PR, not merged); signed off by the user 2026-12-07 21:07 UTC |
 | WG-03 | 2 | P01 | Canonical Places Library | WG-00, WG-02 | XL | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 21:13 UTC; merged as #169 (3a), #170 (3b), #171 (3c), `main` `8037f7a`; item 6 partly open (no UI load test); awaiting sign-off |
-| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-07 | Approved 2026-12-07 23:07 UTC; 4a `feat/wg-04a-visits`, 4b `feat/wg-04b-visits-ui`, 4c `feat/wg-04c-collections-ui` (stacked, local, not pushed); D-18, UI decisions 361–362 |
-| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | BACKLOG | — | — |
+| WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-07 23:07 UTC; merged 2026-12-08 as #172 (roadmap) `85ab0aa`, #173 (4a) `800efcb`, #174 (4b) `7e5f7f8`, #175 (4c) `05fb158`; D-18, UI decisions 361–362; awaiting sign-off |
+| WG-05 | 2 | P04 | Universal place capture | WG-03 | L | READY | 2026-12-08 | Plan in §7 WG-05; awaiting approval and decisions (1)–(4) |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | BACKLOG | — | — |
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | BACKLOG | — | — |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
@@ -488,6 +488,30 @@ Checks (2026-12-07, at 4c): `npx tsc --noEmit` clean; `npm run lint:tokens` 237 
 - [ ] Test malformed links, unsafe archive entries, invalid coordinates, empty rows, same-name places, repeated imports and partial upstream failure.
 
 **Acceptance:** A supported shared map link or list of locations can be saved into the canonical library/collection with correct references; repeating the import cannot create duplicates.
+
+**Investigation and plan (2026-12-08, GitHub `main` `012f985`, after Flights 2.0 #176; READY, awaiting approval):**
+
+*What exists today.* Places are saved one at a time through the place picker (WG-03), from a geocoder search, a trip item's position or a Studio/Map result. `services/geocoding.ts` `normalizeGoogleMapsLocation` pulls a place *name* out of a Google Maps link for trip fields (no coordinates, no short links, no Apple Maps). No coordinate parser (decimal/DMS), no Plus Code support, no CSV/KML/KMZ place import (KML is only written, by `utils/mapExports.ts`). Zip reading exists (`utils/zipEntries.ts`, `services/zipReader.ts`, D-12) and `fflate` is a dependency. The page CSP stops the browser from fetching other sites, so short links (`maps.app.goo.gl`) can only be expanded on the server. `public/manifest.json` has no `share_target`. Collections (WG-04) can receive places.
+
+*Proposed design (follows C-01, C-07, D-14, D-16, D-17).*
+- **Shared core** `backend_files/places/captureCore.mjs` (+ `.d.mts`, pure, used by the server, the app and tests): `parseCoordinates` (decimal and DMS, N/S/E/W letters or signs, comma/space separated; always latitude first unless the letters say otherwise; out-of-range or ambiguous input is refused, never swapped); `decodePlusCode` / `recoverPlusCode` (full Open Location Codes decoded; a short code needs a locality, geocoded first, then recovered to the nearest match, per the published algorithm, written here, no new dependency); `parseMapLink` for Google Maps (`@lat,lng`, `!3d…!4d…`, `?q=lat,lng`, `?q=`/`/place/Name`, `query_place_id` → a `google` place id ref), Apple Maps (`ll=`, `q=`, `address=`, `coordinate=`), OpenStreetMap (`mlat/mlon`, `#map=`) and `geo:` URIs, each returning name, position and provider refs it can read from the URL itself; anything else is "not a supported link". `parsePlaceCsv` (RFC 4180 quotes, header detection for name, lat/lon, address, category, note, tags; ≤ 2,000 rows) and `parseKml` (Placemark name, description and Point only; a document with a DOCTYPE or entity is refused; ≤ 5 MB text).
+- **KMZ** unzipped in the browser with the existing zip reader: only the first `.kml` entry is read, entries over 10 MB or archives over 20 MB or 1,000 entries are refused, nothing is written to disk.
+- **Short links** through one server route `POST /api/places/resolve-link`: HTTPS only; start host on an allowlist (`maps.app.goo.gl`, `goo.gl`, `maps.apple.com`, `maps.apple`); `redirect: 'manual'`, at most 5 hops, each `Location` re-checked against the allowlist (adding `www.google.<tld>/maps`, `maps.google.<tld>`); the host's DNS answers must all be public (no loopback, private, link-local or metadata addresses); 5 s timeout, no cookies, no credentials, no request body; only the final URL is returned, never page content (no scraping). Members only, rate-limited.
+- **Names** (a pasted list, or CSV rows without coordinates) go through the existing place search one by one (throttled, ≤ 200 per batch); the top candidate is shown with its confidence and other candidates to pick from; low-confidence rows start unchecked. Nothing is guessed silently.
+- **Import preview** (one sheet for paste and file): each row with its parsed position or candidates, then WG-03 matching against saved places: `same` → link to it (no new place), `maybe` → the member decides, `new` → create. Optional target: a manual collection (existing or new). Save writes row by row; a row that fails stays listed with its error and can be retried, saved rows stay saved (documented partial result, like the WG-03 backfill). Repeating an import finds every saved row as `same` (provider id or position + name), so it adds nothing.
+- **Provenance:** places gain an optional `capture` field `{ kind: 'link' | 'coordinates' | 'pluscode' | 'name' | 'csv' | 'kml', at, file? }` (validated in `placeProblem`; no new column); provider refs only as ids (D-14: a Google `place_id` may be stored, nothing else from Google).
+- **Share target:** `manifest.json` `share_target` (GET `/atlas?tab=places&capture=1&url=&text=&title=`) opens the capture sheet prefilled where the platform supports it (Android Chrome, desktop Chrome/Edge installed app); elsewhere (iOS Safari) "Paste a link" with the clipboard button is the fallback, said in the sheet.
+- **UI:** "Add places" on the Places tab (beside "Save a place") opens the capture sheet: Paste (link, coordinates, Plus Code, or one name per line) and File (CSV, KML, KMZ). Reuses `RpSheet`, the picker's row style and the backfill grouping.
+
+*Slices.* **5a** core parsers + `resolve-link` route + `capture` field, unit and API tests (malformed links, redirect to a disallowed host, private-IP host, loop/too many hops, timeouts, DMS/decimal edge cases, Plus Code full/short, CSV quoting/empty rows, KML with DOCTYPE, oversized input). **5b** capture sheet: paste and file import, preview, matching, collection target, partial-failure retry; e2e desktop + phone (with a stubbed short-link resolver). **5c** share target in the manifest + prefilled sheet, docs; e2e for the prefilled route.
+
+*Out of scope.* Scraping place pages, Google/Apple API lookups (WG-06), GPX/GeoJSON import (activities already import GPX), Takeout "Saved places" JSON (could follow as a small add-on), syncing lists from Google or Apple.
+
+*Risks.* Map link formats change: parsing is tolerant and unknown forms fail clearly; tests pin the known forms. Google terms: only what the shared URL itself holds is read; a `place_id` is the only Google identifier stored (D-14). SSRF through the resolver: allowlist per hop, DNS check, no body read, timeouts (tested). Geocoder limits on long name lists: throttled and capped.
+
+*Tests and acceptance.* As in the checklist: unit (core), API (resolver safety, `capture` validation, repeated import idempotence through the existing places API), e2e (paste a Google link with coordinates → saved into a collection; import a CSV twice → second run adds nothing; a malformed link fails clearly). Checks: tsc, token lint, unit, backend (pg-mem + Postgres), build, e2e, axe on the new sheet.
+
+*Decisions needed.* (1) Expand short links on the server with the allowlisted resolver (recommended), or accept only links that already contain coordinates or a name. (2) Record capture provenance on the place (`capture` field, recommended), or not at all. (3) Name lists: top candidate pre-selected only when confident, otherwise the member picks (recommended), or always pick by hand. (4) Build 5a → 5b → 5c continuously with tests per slice like WG-04 (recommended), or with a check-in after each slice.
 
 ### Phase 3 — Travel discovery engine
 
@@ -1019,6 +1043,12 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: §7 WG-04 "Checks"
 - Limitations: Studio "Add from a collection" has no e2e; collections are personal only (sharing deferred by decision 2)
 - Next action and decision required: user allows pushing the four branches and opening their PRs (roadmap docs, 4a, 4b, 4c), then signs off WG-04 (and WG-03, still IN_REVIEW)
+
+### 2026-12-08 — WG-04 merged; Flights 2.0 merged; WG-05 planned
+- WG-04: merged on the user's "yes merge them" (2026-12-08 09:09 UTC): #172 `85ab0aa`, #173 `800efcb`, #174 `7e5f7f8`, #175 `05fb158`; `main` tree identical to the tested `ec878b0`. Stays IN_REVIEW until the user signs off (WG-03 likewise)
+- The user's Flights 2.0 PR #176 (outside this roadmap): main merged into it keeping both sides (tables in `dbSchema.js`/`schema.sql`), an e2e test changed to look at the visible flight row; merged 2026-12-08 on the user's "merge" (`012f985`)
+- WG-05: BACKLOG → READY; plan in §7 WG-05; decisions (1)–(4) asked; roadmap only (branch `docs/wg-05-plan`)
+- Next action: user approves WG-05 before any code
 
 ### Entry template (copy for each transition or material checkpoint)
 
