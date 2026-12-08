@@ -66,6 +66,18 @@ function readPartsInZone(utcMs: number, timeZone: string) {
     };
 }
 
+export function formatFlightClock(utcMs: number | null, place: string, explicitZone?: string): string | undefined {
+    if (utcMs === null) return undefined;
+    const zone = resolveZoneForPlace(place, explicitZone);
+    if (zone) {
+        try {
+            const { hour, minute } = readPartsInZone(utcMs, zone);
+            return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+        } catch { /* Fall back to the explicitly labelled UTC clock for invalid saved zones. */ }
+    }
+    return `${new Date(utcMs).toISOString().slice(11, 16)} UTC`;
+}
+
 /**
  * Looks up the IANA timezone for an airport/place code cleanly without external calls.
  */
@@ -333,6 +345,17 @@ export function getFlightEstimatedArrivalUtcMs(flight: Partial<Transport>): numb
     if (!date) return null;
     const tz = resolveZoneForPlace(flight.destination || '', flight.arrivalTimezone);
     return parseLocalDateTimeInZone(date, flight.estimatedArrivalTime, tz).utcMs;
+}
+
+/** Actual gate performance requires a recorded clock on both sides of the comparison. */
+export function getActualGateDelayMinutes(flight: Transport, gate: 'departure' | 'arrival'): number | null {
+    const arrival = gate === 'arrival';
+    const utc = arrival ? flight.scheduledArrivalUtc : flight.scheduledDepartureUtc;
+    const clock = arrival ? flight.arrivalTime : flight.departureTime;
+    if (!Number.isFinite(Date.parse(utc || '')) && !VALID_TIME_RE.test(clock?.trim() || '')) return null;
+    const scheduled = arrival ? getFlightArrivalUtcMs(flight) : getFlightDepartureUtcMs(flight);
+    const actual = arrival ? getFlightActualArrivalUtcMs(flight) : getFlightActualDepartureUtcMs(flight);
+    return scheduled === null || actual === null ? null : (actual - scheduled) / 60_000;
 }
 
 /**

@@ -67,7 +67,7 @@ Measured via `node scripts/run-flights-bench.mjs` (`Node v24.18.0`, `darwin arm6
 Applied non-destructively via `initDb()` on startup (or verified offline via `cd backend_files && npm run schema`):
 - `flight_monitors`: Durable monitor queue per canonical flight instance with adaptive `next_check_at`, `lease_until` (coordinated via `FOR UPDATE SKIP LOCKED`), `attempt_count`, `paused`, and `subscriber_refs`.
 - `flight_events`: Persistent change timeline (`event_type`, gate/delay/status diffs, `occurrence_key` deduplication for A→B→A transitions, PNR-redacted, per-user `read_at`/`dismissed_at`).
-- `aviation_provider_usage`: Per-provider daily (`YYYY-MM-DD`) and monthly (`YYYY-MM`) atomic call counters for zero-overspend quota enforcement.
+- `aviation_provider_usage`: Per-provider daily (`YYYY-MM-DD`) and monthly (`YYYY-MM`) usage counters. Requests check usage before calling the provider and record the attempt afterward.
 - `aviation_enrichment_jobs`: Background bulk backfill job state and progress tracking.
 
 ### Environment & Configuration Reference
@@ -106,3 +106,11 @@ Executed cleanly after final edits on `2026-12-08`:
 - `cd backend_files && node --test test/*.test.js` — **35 suites, 219/219 tests passed, 0 failures** (includes `aviationSecurity.test.js` 3/3, `aviationPlanning.test.js` 3/3, `icsFeed.test.js` 20/20)
 - `npx vite build` — **Built cleanly in 12.44s** (non-mutating production bundle + PWA precache)
 - `node scripts/run-flights-bench.mjs` — **Completed cleanly** (50k `groupMs`: `222.37 ms`)
+
+
+## 7. December 8 follow-up on the Flights 2.1 branch
+
+- Manual checks claim the selected monitor through the normal lease path. A check respects a lease already held by a worker and preserves the user's paused setting.
+- Monitor observations update locked, versioned records in a transaction with the event and monitor snapshot writes. The worker checks that each subscribed record still refers to the same flight instance. It prefers a matching instance ID and otherwise requires an unambiguous dated schedule on the same route.
+- The number-and-date lookup and background worker now share provider policy. Disabling ADSBdb blocks its route fallback in that lookup. Usage is still checked before the request and counted afterward, so concurrent requests can exceed a limit. Direct provider proxies remain separate from this policy path. Treat strict spending caps as open until a shared pre-call reservation covers those routes.
+- Workspace-wide flight events still share read and dismissed state. Per-user state applies to events addressed to an individual account. Live provider and real PostgreSQL concurrency behavior require separate verification.

@@ -171,3 +171,80 @@
 .rp-root { --rp-dot-ink: 255 255 255; }
 :root.dark .rp-root { --rp-dot-ink: 24 26 26; }
 .rp-hue-dot { color: rgb(var(--rp-dot-ink)); }
+
+/* Flights 2.1 semantic aviation palette & editorial surfaces (FUI-002) */
+:root, .rp-root {
+  --av-passport: 34 22 92;
+  --av-passport-mid: 58 38 142;
+  --av-passport-accent: 132 102 245;
+  --av-passport-gold: 245 198 76;
+  --av-delay: 118 24 22;
+  --av-delay-deep: 66 12 12;
+  --av-delay-amber: 246 196 52;
+  --av-delay-bar: 224 72 60;
+  --av-aircraft-sky: 214 230 250;
+  --av-aircraft-blueprint: 38 102 186;
+  --av-aircraft-bar: 45 128 245;
+  --av-signage: 248 206 60;
+  --av-signage-ink: 20 22 24;
+  --av-early: 22 146 82;
+  --av-late: 208 56 48;
+}
+:root.dark, :root.dark .rp-root {
+  --av-passport: 24 14 66;
+  --av-passport-mid: 42 26 106;
+  --av-passport-accent: 152 124 252;
+  --av-passport-gold: 248 206 96;
+  --av-delay: 96 18 16;
+  --av-delay-deep: 52 9 9;
+  --av-delay-amber: 250 204 68;
+  --av-delay-bar: 238 86 72;
+  --av-aircraft-sky: 24 44 74;
+  --av-aircraft-blueprint: 22 64 128;
+  --av-aircraft-bar: 78 152 252;
+  --av-signage: 246 202 52;
+  --av-signage-ink: 20 22 24;
+  --av-early: 58 204 122;
+  --av-late: 242 96 82;
+}
+
+.av-passport-cover {
+  background: linear-gradient(175deg, rgb(var(--av-passport-mid)) 0%, rgb(var(--av-passport)) 100%);
+  color: #ffffff;
+}
+.av-delay-cover {
+  background: linear-gradient(180deg, rgb(var(--av-delay)) 0%, rgb(var(--av-delay-deep)) 100%);
+  color: #ffffff;
+}
+.av-aircraft-cover {
+  background: linear-gradient(180deg, rgb(var(--av-aircraft-sky)) 0%, rgb(var(--rp-surface)) 100%);
+}
+.av-blueprint-grid {
+  background-color: rgb(var(--av-aircraft-blueprint));
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.12) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.12) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: #ffffff;
+}
+.av-flap-cell {
+  position: relative;
+  background: rgb(var(--av-delay-deep));
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+}
+.av-flap-cell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: rgb(0 0 0 / 0.5);
+}
+.av-dot-matrix {
+  background: rgb(var(--av-delay-deep));
+  border: 1px solid rgb(255 255 255 / 0.14);
+  letter-spacing: 0.12em;
+  font-variant-numeric: tabular-nums;
+}

@@ -55,7 +55,7 @@ export const NextFlight: React.FC<{
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-rp-ink text-rp-on-ink"><span className="rp-tabular text-xs font-semibold">{status.state === 'travelling' ? 'Now' : days <= 0 ? 'Today' : days}</span></span>
                 <span className="flex min-w-0 flex-col">
                     <span className="flex items-center gap-2 text-sm font-semibold text-rp-ink">
-                        <RpCarrierLogo provider={t.provider} identifier={t.identifier} src={t.logoUrl} brandfetchApiKey={brandfetchApiKey} carriers={carriers} fallback={Airplane} iconClassName="text-rp-rust" size="sm" className="size-6 rounded-md" />
+                        <RpCarrierLogo provider={t.provider} identifier={t.identifier} src={t.logoUrl} brandfetchApiKey={brandfetchApiKey} carriers={carriers} fallback={Airplane} iconClassName="text-rp-rust" size="sm" className="size-6 rounded-lg" />
                         <span className="truncate">{t.identifier ? `${t.identifier} · ` : ''}<span className="text-rp-muted font-normal">Next flight {countdown(getFlightDepartureUtcDate(t).getTime())}</span></span>
                     </span>
                     <span className="rp-tabular flex items-center gap-1.5 text-base font-semibold text-rp-ink">{placeCode(t.origin)} <ArrowRight size={14} className="text-rp-rust" aria-hidden /> {placeCode(t.destination)}

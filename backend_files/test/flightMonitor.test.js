@@ -92,11 +92,14 @@ describe('runMonitorCycle with multi-worker lease locking & post-flight completi
                             return { rows: [] };
                         }
                         if (sql.includes('FROM flight_monitors') && sql.includes('FOR UPDATE SKIP LOCKED')) {
-                            const [isoNow, limit] = params;
+                            const [isoNow, limit, instanceId] = params;
                             const due = [];
                             for (const m of monitors.values()) {
                                 if (lockedIds.has(m.instance_id)) continue;
-                                if (m.status === 'active' && !m.paused && (!m.next_check_at || m.next_check_at <= isoNow) && (!m.lease_until || m.lease_until <= isoNow)) {
+                                const eligible = instanceId
+                                    ? m.instance_id === instanceId
+                                    : m.status === 'active' && !m.paused && (!m.next_check_at || m.next_check_at <= isoNow);
+                                if (eligible && (!m.lease_until || m.lease_until <= isoNow)) {
                                     lockedIds.add(m.instance_id);
                                     heldByClient.push(m.instance_id);
                                     due.push({ ...m });
@@ -149,6 +152,27 @@ describe('runMonitorCycle with multi-worker lease locking & post-flight completi
         };
     }
 
+    test('a manual check polls only its target and respects an existing lease without resuming polling', async () => {
+        const pool = createMockPool();
+        const now = Date.parse('2026-12-08T10:00:00Z');
+        pool.monitors.set('other', { instance_id: 'other', flight_number: 'KL200', status: 'active' });
+        pool.monitors.set('target', {
+            instance_id: 'target', flight_number: 'KL100', status: 'active', paused: true,
+            lease_until: new Date(now + 60_000).toISOString(),
+        });
+        const lookups = [];
+        const resolver = async number => {
+            lookups.push(number);
+            return { candidates: [] };
+        };
+        const options = { pool, resolver, now, limit: 1, instanceId: 'target' };
+        assert.equal((await runMonitorCycle(options)).checked, 0);
+        pool.monitors.get('target').lease_until = null;
+        assert.equal((await runMonitorCycle(options)).checked, 1);
+        assert.deepEqual(lookups, ['KL100']);
+        assert.equal(pool.monitors.get('target').paused, true);
+    });
+
     test('completes post-flight reconciliation while browser closed & prevents multi-worker double-poll', async () => {
         const pool = createMockPool();
         const instanceId = 'KL100|AMS|LHR|2026-12-08|0900';
@@ -188,6 +212,13 @@ describe('runMonitorCycle with multi-worker lease locking & post-flight completi
                 candidates: [{
                     source: 'aerodatabox',
                     confidence: 'schedule',
+                    status: 'cancelled',
+                    flightInstanceId: 'KL100|AMS|LHR|2026-12-07|0900',
+                    departure: { iata: 'AMS', scheduledLocal: '2026-12-07T09:00' },
+                    arrival: { iata: 'LHR' },
+                }, {
+                    source: 'aerodatabox',
+                    confidence: 'schedule',
                     status: 'landed',
                     flightIata: 'KL100',
                     flightInstanceId: instanceId,
@@ -199,11 +230,19 @@ describe('runMonitorCycle with multi-worker lease locking & post-flight completi
         };
 
         const now = Date.parse('2026-12-08T10:05:00Z');
+        const { withNextVersion } = require('../records.js')({ pool });
+        const withTransaction = fn => fn({
+            query(sql, params) {
+                if (/^SELECT id, data FROM flights/.test(sql)) assert.match(sql, /FOR UPDATE/);
+                return pool.query(sql, params);
+            },
+        });
         const [r1, r2] = await Promise.all([
-            runMonitorCycle({ pool, workerId: 'worker-a', now, resolver: mockResolver }),
-            runMonitorCycle({ pool, workerId: 'worker-b', now, resolver: mockResolver }),
+            runMonitorCycle({ pool, withTransaction, withNextVersion, workerId: 'worker-a', now, resolver: mockResolver }),
+            runMonitorCycle({ pool, withTransaction, withNextVersion, workerId: 'worker-b', now, resolver: mockResolver }),
         ]);
 
+        assert.equal(pool.flights.get('f1').version, 1);
         assert.equal(providerCalls, 1);
         assert.equal(r1.checked + r2.checked, 1);
         assert.equal(pool.monitors.get(instanceId).status, 'completed');

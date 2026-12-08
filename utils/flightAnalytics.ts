@@ -2,7 +2,7 @@ import type { Transport, User } from '../types';
 import { getCoordinatesSync } from '../services/geocoding';
 import { resolveSegmentPassengers } from './flightScope';
 import { computeFlightMetrics } from './flightMetrics';
-import { computeFlightDelayMinutes } from './flightTime';
+import { getActualGateDelayMinutes } from './flightTime';
 import { detectDisruptions } from './flightDisruptions';
 import { formatDate } from './formatters';
 import {
@@ -226,6 +226,7 @@ export function computeAdvancedBreakdowns(records: JourneyRecord[], now = Date.n
 export interface PunctualityReport {
     totalEvaluatedEligible: number;
     sampleSize: number;
+    anyLateCount: number;
     unverifiedCount: number;
     cancelledCount: number;
     divertedCount: number;
@@ -261,17 +262,15 @@ export function computePunctualityAnalytics(
         const f = r.flight;
         const st = journeyStatus(f, now);
         if (st.state === 'cancelled') { cancelledCount++; continue; }
-        if (f.operationalStatus === 'diverted') divertedCount++;
-        if (st.state !== 'done') continue;
+        if (f.operationalStatus === 'diverted') { divertedCount++; continue; }
+        if (st.state !== 'done' || f.operationalStatus === 'returned') continue;
 
-        // Strictly require actual arrival to measure gate/arrival punctuality — never use estimated or missing as on-time
-        const hasActualArrival = Boolean(f.actualArrivalTime || f.actualArrivalUtc);
-        if (!hasActualArrival) {
+        const delay = getActualGateDelayMinutes(f, 'arrival');
+        if (delay === null) {
             unverifiedCount++;
             continue;
         }
 
-        const delay = computeFlightDelayMinutes(f);
         delays.push(delay);
         if (delay <= -5) buckets.early++;
         else if (delay < thresholdMinutes) buckets.onTime++;
@@ -286,7 +285,7 @@ export function computePunctualityAnalytics(
     const medianDelayMin = sorted.length === 0
         ? null
         : sorted.length % 2 === 1
-            ? sorted[(sorted.length - 1) / 2]
+            ? Math.round(sorted[(sorted.length - 1) / 2])
             : Math.round((sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2);
 
     const netDelayMin = delays.reduce((s, d) => s + d, 0);
@@ -296,6 +295,7 @@ export function computePunctualityAnalytics(
     return {
         totalEvaluatedEligible: totalEligible,
         sampleSize: delays.length,
+        anyLateCount: delays.filter(d => d > 0).length,
         unverifiedCount,
         cancelledCount,
         divertedCount,
@@ -304,8 +304,8 @@ export function computePunctualityAnalytics(
         thresholdMinutes,
         meanDelayMin: delays.length > 0 ? Math.round(netDelayMin / delays.length) : null,
         medianDelayMin,
-        totalPositiveDelayMin,
-        netDelayMin,
+        totalPositiveDelayMin: Math.round(totalPositiveDelayMin),
+        netDelayMin: Math.round(netDelayMin),
         buckets,
         disclaimer: 'Historical on-time rate includes only completed flights with verified actual arrival timestamps and is not a predictive guarantee for future schedules.',
     };

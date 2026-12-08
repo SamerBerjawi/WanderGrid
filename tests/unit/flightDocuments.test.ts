@@ -108,4 +108,17 @@ describe('DOC-02 Flighty, myFlightradar24 CSV & track exports', () => {
         const gpx = exportFlightsTrackGpx([r]);
         expect(gpx).toContain('<trkpt lat="52.31" lon="4.76" />');
     });
+
+    it('does not bridge a recorded gap in bulk track exports', () => {
+        const r = record(flight('gap', 'AMS', 'LHR', '2026-12-08', '09:00', '2026-12-08', '09:30', {
+            trackTelemetry: [
+                { lat: 52.3, lng: 4.76 }, { lat: 52.3, lng: 4.7 },
+                { lat: 52.3, lng: 4.6, segmentStart: true }, { lat: 52.3, lng: 4.5 },
+            ],
+        }));
+        const [feature] = JSON.parse(exportFlightsTrackGeoJson([r])).features;
+        expect(feature.geometry.type).toBe('MultiLineString');
+        expect(feature.geometry.coordinates.map((line: unknown[]) => line.length)).toEqual([2, 2]);
+        expect(exportFlightsTrackGpx([r]).match(/<trkseg>/g)).toHaveLength(2);
+    });
 });

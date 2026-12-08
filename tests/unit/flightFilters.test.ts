@@ -115,10 +115,11 @@ describe('URL state & privacy guarantees', () => {
         expect(parsed.filter.query).toBeUndefined();
     });
 
-    it('redacts PNR confirmation codes from safeFlightSummaryText', () => {
-        const txt = safeFlightSummaryText(sample[0].flight);
+    it('redacts booking codes and seats from the default shared summary', () => {
+        const txt = safeFlightSummaryText({ ...sample[0].flight, seatNumber: '14A' });
         expect(txt).toContain('SN 123');
         expect(txt).toContain('BRU → NRT');
         expect(txt).not.toContain('PNR991');
+        expect(txt).not.toContain('14A');
     });
 });

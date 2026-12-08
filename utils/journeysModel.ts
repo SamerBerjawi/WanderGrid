@@ -8,6 +8,7 @@ import { getCarrierName, getCityName, getFlightStatusTags, parseLocalDateInTimez
 import {
     compareDepartureMs,
     computeFlightDelayMinutes,
+    getFlightActualArrivalUtcMs,
     getFlightArrivalUtcMs,
     getFlightDepartureUtcMs,
     getFlightEstimatedArrivalUtcMs,
@@ -146,7 +147,8 @@ export const journeyStatus = (t: Transport, now = Date.now()): JourneyStatus => 
     const dep = depMs(t);
     const arr = arrMs(t);
     const estArr = getFlightEstimatedArrivalUtcMs(t);
-    const effectiveArr = t.actualArrivalTime ? arr : (estArr ?? (delay > 0 && Number.isFinite(arr) ? arr + delay * 60_000 : arr));
+    const actualArrival = flight ? getFlightActualArrivalUtcMs(t) : null;
+    const effectiveArr = actualArrival ?? (estArr ?? (delay > 0 && Number.isFinite(arr) ? arr + delay * 60_000 : arr));
 
     if (t.operationalStatus === 'diverted') {
         return {
@@ -162,7 +164,7 @@ export const journeyStatus = (t: Transport, now = Date.now()): JourneyStatus => 
     if (t.operationalStatus === 'returned') {
         return { state: 'done', label: 'Returned', delay, operationalState: 'returned', bookingState, confidence: 'verified' };
     }
-    if (t.operationalStatus === 'landed' || t.operationalStatus === 'arrived' || Boolean(t.actualArrivalTime) || Boolean(t.userConfirmedFlown)) {
+    if (t.operationalStatus === 'landed' || t.operationalStatus === 'arrived' || (flight ? actualArrival !== null : Boolean(t.actualArrivalTime)) || Boolean(t.userConfirmedFlown)) {
         return {
             state: 'done',
             label: flight ? 'Landed' : 'Arrived',

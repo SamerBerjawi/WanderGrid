@@ -27,7 +27,7 @@ const loadLand = () => {
     return landCache;
 };
 
-const RouteSvg: React.FC<{ land: FeatureCollection<Geometry> | null; routes: RouteLine[]; pins: { lng: number; lat: number }[]; marker?: { lng: number; lat: number }; track?: [number, number][]; width: number; height: number; label: string; maxZoom: number }> = ({ land, routes, pins, marker, track, width, height, label, maxZoom }) => {
+const RouteSvg: React.FC<{ land: FeatureCollection<Geometry> | null; routes: RouteLine[]; pins: { lng: number; lat: number }[]; marker?: { lng: number; lat: number }; tracks: [number, number][][]; dashedRoutes?: boolean; width: number; height: number; label: string; maxZoom: number }> = ({ land, routes, pins, marker, tracks, dashedRoutes, width, height, label, maxZoom }) => {
     const { path, project, lines, points, flown } = useMemo(() => {
         const projection = geoNaturalEarth1();
         const pad = 14;
@@ -35,12 +35,13 @@ const RouteSvg: React.FC<{ land: FeatureCollection<Geometry> | null; routes: Rou
         const pts: [number, number][] = routes.flatMap(r => [r.from, ...(r.via || []), r.to]);
         if (marker) pts.push([marker.lng, marker.lat]);
         pins.forEach(p => pts.push([p.lng, p.lat]));
+        const observed: Geometry = { type: 'MultiLineString', coordinates: tracks };
         const unique = new Set(pts.map(p => p.join(',')));
         // Frame what is flown; with one place (or none) show the whole world.
-        if (unique.size >= 2) {
+        if (unique.size >= 2 || tracks.length > 0) {
             // Fit the arcs themselves (they bulge past the end points), not just the airports.
             const geometries: any[] = routes.map(r => ({ type: 'LineString', coordinates: r.path && r.path.length > 1 ? r.path : [r.from, ...(r.via || []), r.to] }));
-            if (track && track.length > 1) geometries.push({ type: 'LineString', coordinates: track });
+            if (tracks.length) geometries.push(observed);
             if (marker) geometries.push({ type: 'Point', coordinates: [marker.lng, marker.lat] });
             pins.forEach(p => geometries.push({ type: 'Point', coordinates: [p.lng, p.lat] }));
             projection.fitExtent(extent, { type: 'GeometryCollection', geometries });
@@ -62,19 +63,19 @@ const RouteSvg: React.FC<{ land: FeatureCollection<Geometry> | null; routes: Rou
             // A traced road has thousands of vertices: keep what a pixel or so of the screen can show.
             lines: routes.map(r => ({ d: p({ type: 'LineString', coordinates: r.path && r.path.length > 2 ? simplifyPath(r.path, 0.6 / (projection.scale() * Math.PI / 180)) : r.path && r.path.length > 1 ? r.path : [r.from, ...(r.via || []), r.to] }) || '', count: r.count, label: r.label })),
             points: [...seen.values()],
-            flown: track && track.length > 1 ? p({ type: 'LineString', coordinates: track }) || '' : '',
+            flown: tracks.length ? p(observed) || '' : '',
         };
-    }, [routes, pins, marker, track, width, height]);
+    }, [routes, pins, marker, tracks, width, height, maxZoom]);
 
     const maxCount = Math.max(1, ...routes.map(r => r.count));
     const m = marker ? project([marker.lng, marker.lat]) : null;
     return (
         <svg width={width} height={height} role="img" aria-label={label} className="pointer-events-none block select-none">
             {land ? <g className="fill-rp-line dark:fill-rp-inset">{land.features.map((f, i) => <path key={i} d={path(f) || ''} />)}</g> : null}
-            <g fill="none" stroke="rgb(var(--rp-rust))" strokeLinecap="round">
+            <g fill="none" stroke="rgb(var(--rp-rust))" strokeLinecap="round" strokeDasharray={dashedRoutes ? "5 4" : undefined}>
                 {lines.map((l, i) => <path key={i} d={l.d} strokeWidth={1 + (l.count / maxCount) * 1.6} strokeOpacity={0.45 + (l.count / maxCount) * 0.4} />)}
             </g>
-            {flown ? <path d={flown} fill="none" stroke="rgb(var(--rp-ink))" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /> : null}
+            {flown ? <path data-testid="observed-route-path" d={flown} fill="none" stroke="rgb(var(--rp-ink))" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" /> : null}
             <g fill="rgb(var(--rp-ink))" stroke="rgb(var(--rp-surface))" strokeWidth={1.5}>
                 {points.map(pt => { const q = project(pt); return q ? <circle key={pt.join(',')} cx={q[0]} cy={q[1]} r={3} /> : null; })}
             </g>
@@ -91,8 +92,9 @@ const RouteSvg: React.FC<{ land: FeatureCollection<Geometry> | null; routes: Rou
     );
 };
 
-export const RoutesMap: React.FC<{ routes: RouteLine[]; /** Places that are not ends of a route: stays and stops, drawn as ochre dots. */ pins?: { lng: number; lat: number }[]; marker?: { lng: number; lat: number }; /** The route actually flown, as [longitude, latitude] pairs, drawn as a solid line over the planned arc. */ track?: [number, number][]; className?: string; label?: string; /** How far in the map may zoom, as a multiple of the whole world; 3.2 keeps flights at continent level, short land and sea routes ask for more. */ maxZoom?: number }> = ({ routes: plain, pins = EMPTY, marker, track, className, label, maxZoom = 3.2 }) => {
+export const RoutesMap: React.FC<{ routes: RouteLine[]; /** Places that are not ends of a route: stays and stops, drawn as ochre dots. */ pins?: { lng: number; lat: number }[]; marker?: { lng: number; lat: number }; /** The route actually flown, as [longitude, latitude] pairs, drawn as a solid line over the planned arc. */ track?: [number, number][]; trackSegments?: [number, number][][]; dashedRoutes?: boolean; className?: string; label?: string; /** How far in the map may zoom, as a multiple of the whole world; 3.2 keeps flights at continent level, short land and sea routes ask for more. */ maxZoom?: number }> = ({ routes: plain, pins = EMPTY, marker, track, trackSegments, dashedRoutes, className, label, maxZoom = 3.2 }) => {
     const routes = plain;
+    const tracks = useMemo(() => (trackSegments ?? (track ? [track] : [])).filter(segment => segment.length >= 2), [track, trackSegments]);
     const [land, setLand] = useState<FeatureCollection<Geometry> | null>(null);
     useEffect(() => { let live = true; loadLand().then(l => { if (live) setLand(l); }).catch(() => undefined); return () => { live = false; }; }, []);
     // Land and sea legs follow their traced road, rail or lane once it is known; until then (and when there is none) the arc.
@@ -102,7 +104,7 @@ export const RoutesMap: React.FC<{ routes: RouteLine[]; /** Places that are not 
     const summary = label ?? `Map of ${routes.length} ${routes.length === 1 ? 'route' : 'routes'}`;
     return (
         <div className={cn('relative w-full overflow-hidden', className)}>
-            <ParentSize className="h-full">{({ width, height }) => (width > 0 && height > 0 ? <RouteSvg land={land} routes={drawn} pins={pins} marker={marker} track={track} width={width} height={height} label={summary} maxZoom={maxZoom} /> : null)}</ParentSize>
+            <ParentSize className="h-full">{({ width, height }) => (width > 0 && height > 0 ? <RouteSvg land={land} routes={drawn} pins={pins} marker={marker} tracks={tracks} dashedRoutes={dashedRoutes} width={width} height={height} label={summary} maxZoom={maxZoom} /> : null)}</ParentSize>
         </div>
     );
 };

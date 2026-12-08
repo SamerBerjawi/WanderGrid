@@ -393,7 +393,7 @@ async function reconcileMonitorsFromStore(pool, now = Date.now()) {
 /**
  * Atomically claims due monitors using row locks (`FOR UPDATE SKIP LOCKED`) so concurrent workers never double-poll.
  */
-async function claimDueMonitors(pool, workerId, now = Date.now(), limit = 10) {
+async function claimDueMonitors(pool, workerId, now = Date.now(), limit = 10, instanceId) {
     const client = await pool.connect();
     const isoNow = new Date(now).toISOString();
     const leaseUntil = new Date(now + LEASE_DURATION_MS).toISOString();
@@ -401,14 +401,14 @@ async function claimDueMonitors(pool, workerId, now = Date.now(), limit = 10) {
         await client.query('BEGIN');
         const { rows } = await client.query(
             `SELECT * FROM flight_monitors
-             WHERE status = 'active'
-               AND paused = FALSE
-               AND (next_check_at IS NULL OR next_check_at <= $1)
+             WHERE ${instanceId
+                 ? 'instance_id = $3'
+                 : "status = 'active' AND paused = FALSE AND (next_check_at IS NULL OR next_check_at <= $1)"}
                AND (lease_until IS NULL OR lease_until <= $1)
              ORDER BY priority DESC, next_check_at ASC
              LIMIT $2
              FOR UPDATE SKIP LOCKED`,
-            [isoNow, limit]
+            instanceId ? [isoNow, limit, instanceId] : [isoNow, limit]
         );
         if (rows.length > 0) {
             const ids = rows.map(r => r.instance_id);
@@ -431,44 +431,47 @@ async function claimDueMonitors(pool, workerId, now = Date.now(), limit = 10) {
 
 function matchBestCandidate(candidates, monitor) {
     if (!Array.isArray(candidates) || candidates.length === 0) return null;
-    const exact = candidates.find(c =>
-        (!monitor.origin || c.departure?.iata === monitor.origin)
+    const sameRoute = candidates.filter(c =>
+        c.confidence !== 'route-only'
+        && (!monitor.origin || c.departure?.iata === monitor.origin)
         && (!monitor.destination || c.arrival?.iata === monitor.destination)
     );
-    if (exact) return exact;
-    // Never write a mismatched route sector silently; only accept route-only when origin+dest missing or matching
-    return null;
+    const identified = sameRoute.find(c => c.flightInstanceId === monitor.instance_id);
+    if (identified) return identified;
+    const savedClock = String(monitor.instance_id).match(/\|([0-9]{4})$/)?.[1];
+    const dated = sameRoute.filter(c => {
+        const scheduled = c.departure?.scheduledLocal;
+        return scheduled?.slice(0, 10) === monitor.departure_date
+            && (!savedClock || scheduled.slice(11, 16).replace(':', '') === savedClock);
+    });
+    return dated.length === 1 ? dated[0] : null;
 }
 
-async function applyObservationToSubscribers(pool, refs, candidate, nextSnapshot, events, { instanceId, nowIso }) {
+async function applyObservationToSubscribers(client, refs, candidate, events, { instanceId, nowIso, withNextVersion }) {
     const obs = candidateToObservation(candidate, { fetchedAt: nowIso });
+    if (!obs) return 0;
     const touchedUsers = new Set();
+    let eventsCreated = 0;
+    const orderedRefs = normalizeSubscriberList(refs).filter(ref => ref?.flightId)
+        .sort((a, b) => String(a.tripId || '').localeCompare(String(b.tripId || '')) || a.flightId.localeCompare(b.flightId));
 
-    for (const ref of normalizeSubscriberList(refs)) {
-        if (!ref || !ref.flightId) continue;
+    for (const ref of orderedRefs) {
+        const independent = !ref.tripId || ref.tripId === 'unassigned';
+        const table = independent ? 'flights' : 'trips';
+        const id = independent ? ref.flightId : ref.tripId;
+        const { rows } = await client.query(`SELECT id, data FROM ${table} WHERE id = $1 FOR UPDATE`, [id]);
+        const record = rows[0]?.data;
+        const flight = independent ? record : record?.transports?.find(t => t.id === ref.flightId);
+        if (!flight || buildCanonicalInstanceId(flight) !== instanceId) continue;
 
-        if (!ref.tripId || ref.tripId === 'unassigned') {
-            const { rows } = await pool.query('SELECT id, data FROM flights WHERE id = $1', [ref.flightId]);
-            if (rows.length > 0 && obs) {
-                const { flight: merged } = mergeFlightObservations(rows[0].data, obs, { nowIso });
-                await pool.query('UPDATE flights SET data = $1 WHERE id = $2', [JSON.stringify(merged), ref.flightId]);
-            }
-        } else {
-            const { rows } = await pool.query('SELECT id, data FROM trips WHERE id = $1', [ref.tripId]);
-            if (rows.length > 0 && obs) {
-                const trip = rows[0].data;
-                let changed = false;
-                const nextTransports = (trip.transports || []).map(t => {
-                    if (t.id !== ref.flightId) return t;
-                    changed = true;
-                    return mergeFlightObservations(t, obs, { nowIso }).flight;
-                });
-                if (changed) {
-                    const nextTrip = { ...trip, transports: nextTransports };
-                    await pool.query('UPDATE trips SET data = $1 WHERE id = $2', [JSON.stringify(nextTrip), ref.tripId]);
-                }
-            }
-        }
+        const { flight: merged } = mergeFlightObservations(flight, obs, { nowIso });
+        const updated = independent ? merged : {
+            ...record,
+            transports: record.transports.map(t => t.id === ref.flightId ? merged : t),
+        };
+        await client.query(`UPDATE ${table} SET data = $1 WHERE id = $2`, [
+            JSON.stringify(withNextVersion(table, updated, record)), id,
+        ]);
 
         const userIds = Array.isArray(ref.userIds) && ref.userIds.length > 0 ? ref.userIds : ['workspace'];
         for (const uid of userIds) {
@@ -476,7 +479,7 @@ async function applyObservationToSubscribers(pool, refs, candidate, nextSnapshot
             touchedUsers.add(`${uid}|${ref.flightId}`);
             for (const ev of events) {
                 const id = `fev_${crypto.randomUUID()}`;
-                await pool.query(
+                await client.query(
                     `INSERT INTO flight_events
                        (id, instance_id, flight_id, trip_id, user_id, event_type, severity, title, detail, old_value, new_value, source, occurrence_key, created_at)
                      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
@@ -497,9 +500,11 @@ async function applyObservationToSubscribers(pool, refs, candidate, nextSnapshot
                         nowIso,
                     ]
                 );
+                eventsCreated++;
             }
         }
     }
+    return eventsCreated;
 }
 
 /**
@@ -518,12 +523,15 @@ async function runMonitorCycle({
     aviationstackKey = '',
     fetchImpl,
     limit = 10,
+    instanceId,
+    withTransaction,
+    withNextVersion,
 } = {}) {
     if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
         return { checked: 0, updated: 0, eventsCreated: 0, archived: 0 };
     }
 
-    const due = await claimDueMonitors(pool, workerId, now, limit);
+    const due = await claimDueMonitors(pool, workerId, now, limit, instanceId);
     let updated = 0;
     let eventsCreated = 0;
     let archived = 0;
@@ -552,13 +560,6 @@ async function runMonitorCycle({
                     seq: now,
                 });
 
-                await applyObservationToSubscribers(pool, refs, candidate, nextSnap, events, {
-                    instanceId: mon.instance_id,
-                    nowIso,
-                });
-                eventsCreated += events.length;
-                updated++;
-
                 // Determine adaptive next schedule using updated snapshot/timing
                 const synthFlight = {
                     mode: 'Flight',
@@ -573,24 +574,32 @@ async function runMonitorCycle({
                 const nextInterval = computeNextCheckIntervalMs(synthFlight, now);
                 const nextStatus = nextInterval == null ? 'completed' : 'active';
                 const nextCheckAt = nextInterval == null ? null : new Date(now + nextInterval).toISOString();
+                eventsCreated += await withTransaction(async client => {
+                    const count = await applyObservationToSubscribers(client, refs, candidate, events, {
+                        instanceId: mon.instance_id,
+                        nowIso,
+                        withNextVersion,
+                    });
+                    await client.query(
+                        `UPDATE flight_monitors
+                         SET status = $1,
+                             next_check_at = $2,
+                             last_checked_at = $3,
+                             last_success_at = $3,
+                             lease_until = NULL,
+                             lease_owner = NULL,
+                             attempt_count = 0,
+                             last_error = NULL,
+                             last_provider = $4,
+                             last_snapshot = $5,
+                             updated_at = $3
+                         WHERE instance_id = $6`,
+                        [nextStatus, nextCheckAt, nowIso, candidate.source, JSON.stringify(nextSnap), mon.instance_id]
+                    );
+                    return count;
+                });
+                updated++;
                 if (nextStatus === 'completed') archived++;
-
-                await pool.query(
-                    `UPDATE flight_monitors
-                     SET status = $1,
-                         next_check_at = $2,
-                         last_checked_at = $3,
-                         last_success_at = $3,
-                         lease_until = NULL,
-                         lease_owner = NULL,
-                         attempt_count = 0,
-                         last_error = NULL,
-                         last_provider = $4,
-                         last_snapshot = $5,
-                         updated_at = $3
-                     WHERE instance_id = $6`,
-                    [nextStatus, nextCheckAt, nowIso, candidate.source, JSON.stringify(nextSnap), mon.instance_id]
-                );
             } else {
                 const attempts = Number(mon.attempt_count || 0) + 1;
                 const backoffMs = Math.min(6 * 3600_000, 15 * 60_000 * Math.pow(2, Math.min(attempts, 4)));

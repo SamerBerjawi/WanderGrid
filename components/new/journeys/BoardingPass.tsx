@@ -82,7 +82,7 @@ export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; c
     );
 
     const details: [string, React.ReactNode, Icon?][] = [
-        ['Confirmation', t.confirmationCode, BookingTicket],
+        ['Confirmation', t.confirmationCode ? (revealNumbers ? t.confirmationCode : '••••••') : undefined, BookingTicket],
         ['Seat', [t.seatNumber, t.seatType && t.seatType.toLowerCase()].filter(Boolean).join(' · '), Seat],
         ['Class', t.travelClass],
         ['Departure', gate(t.departureTerminal, t.departureGate)],
@@ -98,7 +98,20 @@ export const BoardingPass: React.FC<{ t: Transport; brandfetchApiKey?: string; c
         <div className="flex h-full flex-col gap-3 p-4">
             <div className="flex items-center justify-between gap-2">
                 <span className="text-2xs font-semibold uppercase tracking-[0.14em] text-rp-muted">Booking</span>
-                <span className="rp-tabular text-xs text-rp-muted">{placeCode(t.origin, t.mode)} → {placeCode(t.destination, t.mode)}</span>
+                <div className="flex items-center gap-2">
+                    {(t.confirmationCode || miles.length > 0) ? (
+                        <button
+                            type="button"
+                            onClick={e => { e.stopPropagation(); setRevealNumbers(r => !r); }}
+                            aria-label={revealNumbers ? 'Mask sensitive booking details' : 'Reveal sensitive booking details'}
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-2xs font-medium text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                        >
+                            {revealNumbers ? <EyeSlash size={11} aria-hidden /> : <Eye size={11} aria-hidden />}
+                            {revealNumbers ? 'Hide' : 'Show'}
+                        </button>
+                    ) : null}
+                    <span className="rp-tabular text-xs text-rp-muted">{placeCode(t.origin, t.mode)} → {placeCode(t.destination, t.mode)}</span>
+                </div>
             </div>
             {shown.length ? (
                 <dl className="grid grid-cols-3 gap-x-3 gap-y-3">
