@@ -19,7 +19,8 @@ export type SeasonStatus = 'in' | 'edge' | 'out' | 'unknown';
 export interface PackSource { id: string; name: string; url: string; license: string; attribution?: string | null; retrieved?: string | null }
 export interface SourceRef { id: string; fields?: string[]; ref?: string | null; url?: string | null; retrieved?: string | null; revision?: number | string | null }
 export interface PackImage { file: string; author?: string | null; credit?: string | null; license: string; ratio?: number | null }
-export interface Range { min: number; typical: number; max: number; basis?: 'editorial' | 'sourced'; unit?: string }
+export declare const RANGE_BASES: readonly ['editorial', 'sourced', 'rule'];
+export interface Range { min: number; typical: number; max: number; basis?: 'editorial' | 'sourced' | 'rule'; rule?: string; unit?: string }
 export interface Link { label: string; url: string }
 /** An editor's pick: an article elsewhere worth reading (link only). */
 export interface Pick { site: string; title: string; url: string }

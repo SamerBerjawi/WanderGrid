@@ -1,0 +1,237 @@
+/**
+ * The destination-pack builder (docs/TRIP_STUDIO.md section 3, decision D-13; WG-29 shares it with the server).
+ *
+ * Pure and deterministic: the same inputs give byte-identical output. It never reads files or the network; the command
+ * line (tools/trip-studio/build_pack.mjs) and the in-app builder pass it the same inputs:
+ *   packJson   the pack manifest with its `build` block (countryCode, timezone, localLabel, dropNameSuffix)
+ *   curated    destinations and places (Wikidata ids, categories, summaries, estimates). An entry with
+ *              `basis: "rule"` was picked and estimated by the builder's rules: its summary is Wikidata's description,
+ *              its estimates carry `basis: "rule"` and the rule's id, and it credits `wandergrid-rules`.
+ *   seasons    season and event windows, each with its source (optional)
+ *   picks      editor's picks by curated id (optional)
+ *   wikidata   the Wikidata/Commons snapshot ({ retrieved, fields, rows, heritageLabels })
+ *   climate    monthly normals by destination key (optional)
+ *   hours      OpenStreetMap opening hours by Wikidata id (optional)
+ * A destination may carry its own `countryCode` and `timezone`: a region pack spans several countries and zones.
+ */
+import { validatePack, PACK_FORMAT, IMAGE_LICENSE } from './packCore.mjs';
+
+/**
+ * Builds and validates a pack. Throws on inputs that do not fit together (an unknown id, a missing snapshot row).
+ * @returns {{ doc: object, json: string, result: ReturnType<typeof validatePack>, droppedImages: string[] }}
+ */
+export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, picks, wikidata, climate: climateFile, hours }) {
+    const { build = {}, ...meta } = packJson;
+    const curated = { variants: [], experiences: [], events: [], activities: [], ...curatedIn };
+    // A destination may name its own country and time zone (region packs span several); the build block gives the default.
+    const COUNTRY = /^[A-Z]{2}$/;
+    for (const d of curated.destinations) {
+        if (!COUNTRY.test(d.countryCode || build.countryCode || '') || !(d.timezone || build.timezone)) {
+            throw new Error(`destination ${d.id}: needs a countryCode and timezone (its own, or pack.json build.countryCode and build.timezone)`);
+        }
+        if (!meta.countries?.includes(d.countryCode || build.countryCode)) throw new Error(`destination ${d.id}: country ${d.countryCode || build.countryCode} is not in pack.json countries`);
+    }
+    // The snapshot column with the local-language label ("ja", "ar"…); none means no local name.
+    const localOf = (r) => (build.localLabel ? r[build.localLabel] || null : null);
+    // Words dropped from the end of an English label when the curated entry gives no name (Japan: " Temple").
+    const dropSuffix = build.dropNameSuffix ? new RegExp(`${build.dropNameSuffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : null;
+    const wd = wikidata;
+    const climateIn = climateFile || { destinations: {} };
+    // Opening hours from OpenStreetMap (ODbL), by Wikidata id. Optional: without the file every place's hours stay unknown.
+    // Editor's picks: hand-picked article links by curated id (optional file).
+    const picksIn = picks || { destinations: {}, places: {} };
+    const picksOf = (table, id) => (picksIn[table] && picksIn[table][id] ? { picks: picksIn[table][id] } : {});
+    const hoursIn = hours || { retrieved: null, hours: {} };
+    const seasonsIn = seasonsFile || { seasons: [] };
+
+    const P = meta.id;
+    const pid = (...parts) => [P, ...parts].join(':');
+
+    // Snapshot rows by QID.
+    const rows = new Map(wd.rows.map(r => [r[0], Object.fromEntries(wd.fields.map((f, i) => [f, r[i]]))]));
+    const need = (qid, what) => {
+        const r = rows.get(qid);
+        if (!r) throw new Error(`${what}: ${qid} is not in the Wikidata snapshot`);
+        return r;
+    };
+
+    const wikidataSource = (r, fields) => ({ id: 'wikidata', fields, ref: r.qid, revision: r.rev, retrieved: wd.retrieved, url: `https://www.wikidata.org/wiki/${r.qid}` });
+    // An image whose licence asks for a credit but whose author Commons does not state is left out (a placeholder shows).
+    const FREE_OF_CREDIT = /^(CC0|Public domain)$/i;
+    const droppedImages = [];
+    const imageOf = (r) => {
+        if (!r.image) return null;
+        // Only licences the pack format accepts (free licences met by a credit); others (GFDL, Free Art…) are left out.
+        // The pack format refuses file names with path characters ("/", "\\", ".."), even when Commons allows them.
+        if (/[/\\]|\.\./.test(r.image)) { droppedImages.push(`${r.image} (file name the pack format refuses)`); return null; }
+        if (!IMAGE_LICENSE.test(r.license || '')) { droppedImages.push(`${r.image} (licence ${r.license || 'unknown'})`); return null; }
+        if (!r.artist && !FREE_OF_CREDIT.test(r.license || '')) { droppedImages.push(`${r.image} (no author stated for its licence)`); return null; }
+        return { file: r.image, author: r.artist || null, license: r.license, ratio: r.ratio ?? null };
+    };
+    const heritageOf = (r) => (r.heritage ? r.heritage.split(' ').map(q => wd.heritageLabels[q]).filter(Boolean) : []);
+    const linksOf = (r) => [
+        ...(r.wikivoyage ? [{ label: 'Wikivoyage', url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(r.wikivoyage.replace(/ /g, '_'))}` }] : []),
+        ...(r.wikipedia ? [{ label: 'Wikipedia', url: `https://en.wikipedia.org/wiki/${encodeURIComponent(r.wikipedia.replace(/ /g, '_'))}` }] : []),
+    ];
+    // A place picked and estimated by the pack builder's rules (WG-29) says so: its summary is Wikidata's description and its
+    // estimates come from named rules, never from an editor.
+    const byRule = (a) => a.basis === 'rule';
+    const sourcesFor = (r, { coords = true, image = true, rule = false } = {}) => {
+        const fields = ['name', 'localName', 'website', 'heritage', ...(coords && r.lat !== null ? ['lat', 'lon'] : [])];
+        const list = [wikidataSource(r, fields)];
+        if (image && r.image) list.push({ id: 'commons', fields: ['image'], ref: `File:${r.image}`, url: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.image.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
+        if (rule) {
+            list[0].fields.push('summary');
+            list.push({ id: 'wandergrid-rules', fields: ['categories', 'duration', 'priority', 'hiddenGem', 'stay', 'setting'] });
+        } else list.push({ id: 'wandergrid-editorial', fields: ['summary', 'categories', 'duration', 'priority', 'hiddenGem', 'setting', 'booking', 'suitability.notes'] });
+        return list;
+    };
+    const range = (a, unit, rule) => ({ min: a[0], typical: a[1], max: a[2], basis: rule ? 'rule' : 'editorial', ...(rule ? { rule } : {}), ...(unit ? { unit } : {}) });
+    const suitability = (notes) => ({ stroller: 'unknown', wheelchair: 'unknown', minAge: null, notes: notes || [] });
+
+    // --- Destinations ---
+    const destinations = curated.destinations.map(d => {
+        const r = need(d.qid, `destination ${d.id}`);
+        return {
+            id: pid(d.id),
+            name: d.name || r.en,
+            localName: localOf(r),
+            countryCode: d.countryCode || build.countryCode,
+            region: d.region,
+            timezone: d.timezone || build.timezone,
+            lat: r.lat,
+            lon: r.lon,
+            kind: d.kind,
+            stay: range(d.nights, 'nights', byRule(d) ? d.rules?.nights || 'nights' : null),
+            dayTripFrom: (d.dayTripFrom || []).map(x => pid(x)),
+            tags: d.tags,
+            summary: d.summary,
+            image: imageOf(r),
+            wikidata: r.qid,
+            website: r.web || null,
+            links: linksOf(r),
+            sources: sourcesFor(r, { rule: byRule(d) }),
+            ...picksOf('destinations', d.id),
+        };
+    });
+    const destIds = new Set(destinations.map(d => d.id));
+    for (const id of Object.keys(picksIn.destinations || {})) if (!curated.destinations.some(d => d.id === id)) throw new Error(`picks.json: unknown destination ${id}`);
+    for (const id of Object.keys(picksIn.places || {})) if (![...curated.activities, ...curated.experiences, ...curated.events].some(a => a.id === id)) throw new Error(`picks.json: unknown place ${id}`);
+
+    // --- Seasons ---
+    const SOURCE_URL = Object.fromEntries(meta.sources.map(s => [s.id, s.url]));
+    const seasons = seasonsIn.seasons.map(s => ({
+        id: pid(s.id),
+        kind: s.kind,
+        label: s.label,
+        destinationIds: s.dest.map(x => pid(x)),
+        window: s.window,
+        confidence: s.confidence,
+        note: s.note,
+        sources: [{ id: s.source, ref: s.ref, url: SOURCE_URL[s.source] || null }],
+    }));
+    const seasonIds = new Set(seasons.map(s => s.id));
+    const sid = (x) => { const id = pid(x); if (!seasonIds.has(id)) throw new Error(`unknown season ${x}`); return id; };
+
+    const osmSource = (h) => ({ id: 'osm', fields: ['openingHours'], ref: h.ref, url: `https://www.openstreetmap.org/${h.ref}`, retrieved: hoursIn.retrieved });
+
+    // --- Places ---
+    const places = [];
+    const placeFrom = (a, kind, extra = {}) => {
+        const r = need(a.qid, `place ${a.id}`);
+        const destId = pid(a.dest);
+        if (!destIds.has(destId)) throw new Error(`place ${a.id}: unknown destination ${a.dest}`);
+        // Concepts and events without a point of their own are not put on the map at their article's coordinates.
+        const ownPoint = kind === 'site' && r.lat !== null;
+        return {
+            id: pid(a.dest, a.id),
+            destinationId: destId,
+            kind,
+            parentId: null,
+            concept: !!a.concept,
+            name: a.name || (dropSuffix ? r.en.replace(dropSuffix, '') : r.en).replace(/^(\w)/, c => c.toUpperCase()),
+            localName: localOf(r),
+            categories: a.cats,
+            summary: a.summary,
+            lat: ownPoint ? r.lat : null,
+            lon: ownPoint ? r.lon : null,
+            duration: range(a.dur, undefined, byRule(a) ? a.rules?.duration || 'duration' : null),
+            setting: a.setting || null,
+            priority: a.priority || 'standard',
+            hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) ? 'rule' : 'editorial', ...(byRule(a) ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
+            booking: a.booking || null,
+            // Only a site's own OSM object gives hours: an experience or an event at the same Wikidata item does not.
+            openingHours: kind === 'site' && hoursIn.hours[r.qid] ? { osm: hoursIn.hours[r.qid].osm, source: 'osm' } : null,
+            price: a.price || null,
+            seasons: [],
+            events: (a.events || []).map(sid),
+            suitability: suitability(a.suitabilityNotes),
+            heritage: heritageOf(r),
+            website: r.web || null,
+            image: imageOf(r),
+            wikidata: r.qid,
+            links: linksOf(r),
+            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
+            ...picksOf('places', a.id),
+            ...extra,
+        };
+    };
+    for (const a of curated.activities) places.push(placeFrom(a, a.kind === 'experience' ? 'experience' : 'site'));
+    for (const e of curated.experiences) places.push(placeFrom({ ...e, priority: e.priority || 'standard' }, 'experience'));
+    for (const e of curated.events) {
+        const p = placeFrom(e, 'event');
+        p.seasons = [sid(e.season)];
+        places.push(p);
+    }
+    const byLocal = new Map(curated.activities.map(a => [a.id, a]));
+    for (const v of curated.variants) {
+        const parent = byLocal.get(v.of);
+        if (!parent) throw new Error(`variant ${v.id}: unknown site ${v.of}`);
+        const parentPlace = places.find(p => p.id === pid(parent.dest, parent.id));
+        const season = seasons.find(s => s.id === sid(v.season));
+        places.push({
+            ...parentPlace,
+            id: pid(parent.dest, v.id),
+            kind: 'variant',
+            parentId: parentPlace.id,
+            name: `${season.label.replace(/ in .*$/, '')} at ${parentPlace.name}`,
+            categories: [...new Set([...v.cats, ...parentPlace.categories.filter(c => c !== 'iconic')])],
+            summary: v.summary,
+            duration: range(v.dur),
+            priority: 'highlight',
+            hiddenGem: null,
+            seasons: [season.id],
+            events: [],
+            sources: [...parentPlace.sources.filter(s => s.id !== 'wandergrid-editorial'), { id: 'wandergrid-editorial', fields: ['summary', 'categories', 'duration'] }],
+        });
+    }
+
+    // --- Climate normals ---
+    const climate = Object.entries(climateIn.destinations).map(([key, c]) => ({
+        destinationId: pid(key),
+        period: climateIn.period,
+        kind: 'reanalysis-normal',
+        grid: { lat: c.lat, lon: c.lon, elevation: c.elev },
+        months: c.months.map(m => ({ tmax: m[0], tmin: m[1], precip: m[2], wetDays: m[3], daylightH: m[4] })),
+        sources: [{ id: 'open-meteo', ref: `ERA5 via Open-Meteo historical API, ${climateIn.period}, grid ${c.lat}, ${c.lon}`, retrieved: c.retrieved || climateIn.retrieved }],
+    }));
+
+    places.sort((a, b) => (a.id < b.id ? -1 : 1));
+    destinations.sort((a, b) => (a.id < b.id ? -1 : 1));
+    seasons.sort((a, b) => (a.id < b.id ? -1 : 1));
+    climate.sort((a, b) => (a.destinationId < b.destinationId ? -1 : 1));
+
+    const doc = {
+        format: PACK_FORMAT,
+        schema_version: '1.0.0',
+        pack: { ...meta, builtAt: meta.version.replace(/\./g, '-').slice(0, 10) },
+        destinations,
+        places,
+        seasons,
+        climate,
+    };
+
+    const json = `${JSON.stringify(doc, null, 1)}\n`;
+    const result = validatePack(doc, { byteLength: new TextEncoder().encode(json).length });
+    return { doc, json, result, droppedImages: [...new Set(droppedImages)] };
+}

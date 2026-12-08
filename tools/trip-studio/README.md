@@ -14,10 +14,18 @@ Each country is one folder (`japan/`, `lebanon/`) with the same files. Nothing i
 
 | Key | Example | Meaning |
 | --- | --- | --- |
-| `countryCode` | `"LB"` | ISO 3166-1 alpha-2 code of every destination |
-| `timezone` | `"Asia/Beirut"` | IANA time zone of every destination |
+| `countryCode` | `"LB"` | ISO 3166-1 alpha-2 code of every destination that does not name its own |
+| `timezone` | `"Asia/Beirut"` | IANA time zone of every destination that does not name its own |
 | `localLabel` | `"ar"` | Snapshot column holding the local-language name (leave out for none) |
 | `dropNameSuffix` | `" Temple"` | Optional English suffix dropped from a Wikidata label when `curated.json` gives no `name` |
+
+A region pack spans several countries: each destination in `curated.json` may carry its own `countryCode` and
+`timezone`, and every country it names must be in `pack.json` `countries`.
+
+The building itself is `backend_files/tripStudio/packBuildCore.mjs` (`buildPack`), shared with the in-app pack builder
+(WG-29, D-34); this script only reads the folder and writes the result. An entry with `basis: "rule"` (made by the
+in-app builder's rules) takes its summary from Wikidata, gets `basis: "rule"` and the rule id from its `rules` map on
+its estimates, and credits the `wandergrid-rules` source instead of the editorial overlay.
 
 Names that differ from Wikidata's English label go in `curated.json` (`name`), and so does a dated official price
 (`price`, with its source id).

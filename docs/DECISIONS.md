@@ -12,6 +12,20 @@ _Nothing open._
 
 ## Decided
 
+### D-34 Destination packs can be built in the app from open sources, by written rules the admin reviews
+- **Context:** WG-29 (added 2026-12-08 at the owner's request). Packs were built offline from a hand-written
+  `curated.json` and snapshots fetched by hand; the owner wants the app to build them itself, including region packs
+  across several countries (Basque Country, New York, Lapland).
+- **Options:** A) live recommendations only, like AdventureLog (Google Places topped up with Overpass, scored per
+  request); B) a server job that builds a draft pack from Wikivoyage, Wikidata, Commons, OpenStreetMap and Open-Meteo
+  by written rules, reviewed and published by an admin; C) keep hand-built packs only.
+- **Decision (2026-12-08, the owner):** B, with A's useful parts added to Discover (notability score, Overpass mirror
+  cooldown). Summaries are Wikidata's description (CC0), rewritable by the admin. Region packs are in scope: a
+  destination carries its own country and time zone. Every rule-made value says `basis: "rule"` with the rule's id
+  and credits the `wandergrid-rules` source; facts no source gives stay empty. One builder core
+  (`tripStudio/packBuildCore.mjs`) serves the command line and the server; the bundled packs must rebuild
+  byte-identical through it. Five PRs, merged one by one under the standing authorization.
+
 ### D-33 New achievement stamps count only actual evidence the member owns
 - **Context:** WG-24 (M08), re-scoped without WG-23. New stamps were asked for heritage, nature, outdoor milestones,
   repeat visits and family travel; they must reflect real evidence and recount deterministically.

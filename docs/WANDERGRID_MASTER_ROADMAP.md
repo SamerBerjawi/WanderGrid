@@ -226,11 +226,12 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-32, UI decision 376; merged #197 as `0f8d488`; original files wait for R-D06; awaiting sign-off |
 | WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | IN_REVIEW | 2026-12-08 | Built under the standing authorization, re-scoped without WG-23; D-33, UI decision 377; branch `feat/wg-24-achievements`, one PR; awaiting sign-off |
+| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | IN_REVIEW | 2026-12-08 | Built under the standing authorization, re-scoped without WG-23; D-33, UI decision 377; merged #199 as `40772d0`; awaiting sign-off |
 | WG-25 | 8 | A07 | Portable trip archives | WG-04, WG-09, WG-18, WG-21, stable media interfaces | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-28 | 8 | A14 | Contextual help center | Stable released/approved features; docs throughout | M | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
+| WG-29 | 3 | — (added 2026-12-08) | Build Trip Studio packs in the app | Trip Studio phases 1-4 (merged), WG-06 Discover | L | IN_PROGRESS | 2026-12-08 | Added and approved by the user (2026-12-08 20:46 UTC, "let's go with your recommendation"); D-34; plan: Claude Doc "Trip Studio: build a pack in the app (plan)"; five PRs, PR 1 `feat/wg-29-pack-core` |
 
 Effort is relative, not a time estimate: S = small, M = moderate, L = large, XL = major architectural/engineering work. Re-estimate after inspection. External integrations are optional at runtime; dependencies on their interfaces are not requirements to install those services or have live credentials.
 
@@ -595,6 +596,22 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 **Checks:** see the execution log entry "WG-07 — planned, built, IN_REVIEW".
 
 **Acceptance status:** places near a hotel (with routed walking times), inside a map view and along a road route, from library, packs and (on request, within limits) OpenStreetMap and Wikipedia; routed detours shown apart from straight-line distance, with "pending", "no route" and "not available" kept distinct; additions are linked candidate activities on an existing trip. Not done: tag and "practical suitability" filters beyond category and visited state (no such data in the sources yet); confidence per result beyond sources and reasons; opening hours are shown only as OSM's raw text (no season logic); dense-city and sparse-destination behaviour measured only with made-up data (the container cannot reach Overpass or the routers, so real answers will first be seen on the NAS); detours for rail and sea legs.
+
+#### WG-29 — Build Trip Studio packs in the app (added 2026-12-08)
+
+**Reuse:** Trip Studio pack format and installer (`packCore.mjs`, `/api/studio/packs`), `tools/trip-studio/build_pack.mjs`, `fetchUpstream` with host gates, `jobs.js`, WG-06 Discover sources and Overpass handling, StudioMap.
+
+**Why:** packs were built offline from a hand-written `curated.json` and snapshots fetched by hand. The user asked for the app to build them itself from the sources it already uses, including region packs across several countries. Compared with AdventureLog (live Google Places topped up with Overpass, scored per request, nothing stored): WG-06 Discover already plays that role; packs add a stable, reviewed set with durations, nights, day trips, climate and seasons that the planner needs.
+
+- [x] PR 1: one builder core (`tripStudio/packBuildCore.mjs`) for the command line and the server; destinations may carry their own country and time zone (region packs); estimates may carry `basis: "rule"` with a rule id; the bundled packs rebuild byte-identical.
+- [ ] PR 2: selection rules (`packRulesCore.mjs`: destinations from Wikivoyage "Cities"/"Other destinations" or Wikidata population, places from Wikivoyage See/Do listings with Wikidata ids plus nearby Wikidata items, ranked by language links and OSM notability; categories, durations, nights, priority, day trips by fixed tables) and source fetchers (`packSources.js`) tested on made-up recorded answers.
+- [ ] PR 3: build job (one at a time, progress, cancel, Open-Meteo spaced), admin-only `studio_pack_drafts` table (in backups), draft API (build, read, edit overlay, rebuild, publish through the existing installer, delete).
+- [ ] PR 4: admin screens: Build a pack (country or Wikivoyage region), review with map (switch off, add by Wikidata id, edit nights/durations/priority/summary, add a season window), publish, rebuild with a list of changes; "Estimated by rule" labels.
+- [ ] PR 5: Discover ranking with an OSM notability score (Wikidata/Wikipedia link, website, hours, photos, distance) and a 2-minute cooldown for a failing Overpass mirror.
+
+**Acceptance:** an admin builds, reviews and publishes a pack for a country or a multi-country region without files or the command line; every pick and estimate names its rule or source; facts no source gives (prices, crowds, festival dates) stay empty unless the admin adds them with a source; edits survive a rebuild; the bundled packs still rebuild byte-identical; tests use made-up data only.
+
+**Decisions (the user, 2026-12-08):** summaries from Wikidata's description, rewritable in review (A); tracked here as WG-29 (A); region packs in scope (B); five PRs merged one by one under the standing authorization (A, with the Discover PR added on the user's go).
 
 ### Phase 4 — Advanced trip planning
 
@@ -1457,6 +1474,14 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: vitest new `tests/unit/achievementsEvidence.test.ts` (places once each through merges; skipped, cancelled and future visits left out; same-day repeats are not returns; recount after a deleted visit; travelling together with members or companions, payer-only, unknown participants, cancelled and future trips; workouts only when Moves is on and only the member's own; existing 14 stamp ids unchanged); `achievements.test.ts` and `atlas20Phase5.test.ts` unchanged and passing; e2e new `golden/achievements-evidence.spec.ts` (desktop + mobile: nature visit and hike shown with what they count from; deleting the visit takes the stamp down). Local full runs: tsc clean, lint:tokens clean, vitest 1197/1197, e2e 132/132 (backend unchanged)
 - Review/PR/commit references: branch `feat/wg-24-achievements`
 - Next action: merge once CI is green; every remaining non-skipped package is then IN_REVIEW and waits for the user's sign-off
+
+### 2026-12-08 — WG-29 — added, planned, approved; PR 1 built
+
+- New package at the user's request ("plan that build a pack in the app feature"); plan in the Claude Doc "Trip Studio: build a pack in the app (plan)"; the user's decisions A, A, B, A and "let's go with your recommendation" (2026-12-08 20:46 UTC) after comparing AdventureLog's approach
+- WG-29 state: (new) → APPROVED → IN_PROGRESS; D-34
+- Also: Samer's PRs #200, #192 and #198 merged at his request after merging main and bumping versions; #198's e2e build ran out of memory, fixed by giving the e2e production build a 4 GB heap
+- PR 1 (`feat/wg-29-pack-core`): `packBuildCore.mjs` (`buildPack`), `build_pack.mjs` now a wrapper, per-destination country and time zone, `basis: "rule"` + `rule` id in the validator, "Estimated by rule" in the place sheet; Japan and Lebanon rebuild byte-identical (test)
+- Next action: merge PR 1 once CI is green; then PR 2 (rules and fetchers)
 
 ### Entry template (copy for each transition or material checkpoint)
 
