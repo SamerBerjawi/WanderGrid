@@ -507,7 +507,10 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                     {tab === 'map' ? (
                         <RoutePlanner
                             trip={trip}
-                            onSave={async (transports, locations) => { await data.patch(trip.id, { transports, locations }); }}
+                            onSave={async (transports, locations) => {
+                                const saved = await data.patch(trip.id, { transports, locations }, { optimistic: false });
+                                if (!saved) throw new Error('This trip is no longer available.');
+                            }}
                             onFocus={seg => {
                                 void seg;
                                 scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });

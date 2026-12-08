@@ -14,6 +14,7 @@ import ParticleButton from '../../kokonutui/particle-button';
 import { LEG_PLACES, legText, modeLook } from '../trips/transportModes';
 import { cn } from '../../../utils/cn';
 import { RpDatePicker } from '../DateFields';
+import { errorMessage, toast } from '../../../services/toast';
 
 /**
  * The route planner (UI_UX_DESIGN_REFERENCE.md decision 56): the main journey from place to place on
@@ -96,8 +97,13 @@ const Estimate: React.FC<{ seg: RouteSegment }> = ({ seg }) => {
 /* ------------------------------------------------------------------ */
 
 const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (transports: Transport[], locations: LocationEntry[]) => Promise<void>; onFocus?: (seg: RouteSegment) => void }> = ({ trip, initial, onSave, onFocus }) => {
-    const [sectors, setSectors] = useState<RouteSector[]>(initial);
-    const dirty = useMemo(() => JSON.stringify(sectors) !== JSON.stringify(initial), [sectors, initial]);
+    const [draft, setDraft] = useState<RouteSector[] | null>(null);
+    const [saving, setSaving] = useState(false);
+    const sectors = draft ?? initial;
+    const dirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(initial);
+    const setSectors = (update: (list: RouteSector[]) => RouteSector[]) => {
+        setDraft(previous => update(previous ?? initial));
+    };
     const fallbackDate = trip.startDate || '';
     const journeys = sectors.filter(s => s.kind === 'journey');
     const dayTrips = sectors.filter(s => s.kind === 'daytrip');
@@ -134,8 +140,21 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
     const removeStop = (sectorId: string, segId: string) => setSector(sectorId, s => retitle(s, chainDayTrip({ ...s, segments: s.segments.filter(x => x.id !== segId) })));
 
     const save = async () => {
-        const { transports, locations } = compileRoute(trip, sectors);
-        await onSave(transports, locations);
+        setSaving(true);
+        try {
+            if (sectors.some(s => s.segments.some(seg => !seg.origin.trim() || !seg.destination.trim() || !seg.date))) {
+                throw new Error('Fill in the date and both places for each leg, or remove the incomplete leg.');
+            }
+            const { transports, locations } = compileRoute(trip, sectors);
+            await onSave(transports, locations);
+            setDraft(null);
+            toast.success('Route saved', { key: 'route-save' });
+        } catch (e) {
+            toast.error(errorMessage(e, "Couldn't save the route. Try again."), { key: 'route-save' });
+            throw e;
+        } finally {
+            setSaving(false);
+        }
     };
 
     const journey = journeys[0];
@@ -143,7 +162,7 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
     return (
         <div className="flex flex-col gap-3 lg:gap-6">
             {/* The main journey */}
-            <section className={CARD}>
+            <section className={CARD} inert={saving}>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <h2 className="flex items-center gap-2 text-base font-medium text-rp-ink"><Path size={18} className="text-rp-muted" aria-hidden /> Journey</h2>
                     <button type="button" onClick={() => (journey ? addLeg(journey.id) : setSectors(l => [{ id: 'journey', title: 'Journey', kind: 'journey', segments: [nextSegment({ id: 'journey', title: 'Journey', kind: 'journey', segments: [] }, fallbackDate)] }, ...l]))} className={GHOST}>
@@ -214,7 +233,7 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
             </section>
 
             {/* Day trips */}
-            <section className={CARD}>
+            <section className={CARD} inert={saving}>
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
                     <h2 className="flex items-center gap-2 text-base font-medium text-rp-ink"><CalendarBlank size={18} className="text-rp-green" aria-hidden /> Day trips <span className="rp-tabular text-sm text-rp-muted">{dayTrips.length}</span></h2>
                     <button type="button" onClick={() => addDayTrip(trip.location ? { name: trip.location, lat: trip.coordinates?.lat, lng: trip.coordinates?.lng } : { name: '' }, fallbackDate)} className={GHOST}>
@@ -287,7 +306,7 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
                 <div className="sticky bottom-[calc(96px+env(safe-area-inset-bottom,0px))] z-raised flex items-center justify-between gap-3 rounded-full bg-rp-ink py-1.5 pr-1.5 pl-5 text-rp-on-ink rp-shadow-float md:bottom-4">
                     <span className="text-sm">Unsaved route changes</span>
                     <div className="flex items-center gap-2">
-                        <button type="button" onClick={() => setSectors(initial)} className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium outline-none hover:bg-rp-on-ink/15 focus-visible:ring-2 focus-visible:ring-current">Discard</button>
+                        <button type="button" disabled={saving} onClick={() => setDraft(null)} className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium outline-none hover:bg-rp-on-ink/15 focus-visible:ring-2 focus-visible:ring-current disabled:opacity-50">Discard</button>
                         <ParticleButton onClick={save} pendingLabel="Saving" successLabel="Saved" errorLabel="Try again" variant="mustard">Save route</ParticleButton>
                     </div>
                 </div>
@@ -296,12 +315,10 @@ const RouteEditor: React.FC<{ trip: Trip; initial: RouteSector[]; onSave: (trans
     );
 };
 
-/** Loads the trip's route and remounts the editor when the saved route changes. */
+/** Loads the saved route. The editor keeps its draft across trip refreshes. */
 export const RoutePlanner: React.FC<{ trip: Trip; onSave: (transports: Transport[], locations: LocationEntry[]) => Promise<void>; onFocus?: (seg: RouteSegment) => void }> = ({ trip, onSave, onFocus }) => {
     const initial = useMemo(() => loadRoute(trip), [trip.transports, trip.locations, trip.startDate]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    const key = useMemo(() => JSON.stringify(initial.map(s => [s.id, s.segments.map(g => [g.id, g.origin, g.destination, g.date, g.mode, g.originLat, g.destLat])])), [initial]);
-    return <RouteEditor key={key} trip={trip} initial={initial} onSave={onSave} onFocus={onFocus} />;
+    return <RouteEditor key={trip.id} trip={trip} initial={initial} onSave={onSave} onFocus={onFocus} />;
 };
 
 export default RoutePlanner;
