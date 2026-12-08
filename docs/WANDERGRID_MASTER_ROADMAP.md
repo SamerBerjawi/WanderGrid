@@ -212,8 +212,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; merged as PR #184 (`8bcc62f`); checks in §7 WG-07; awaiting sign-off |
 | WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; merged as PR #185 (`d84d8ca`); checks in §7 WG-08; awaiting sign-off |
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; merged as PR #186 (`10ad4e9`); corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
-| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; branch `feat/wg-10-date-shift`, one PR; R-D08 and R-D16 decided; awaiting sign-off |
-| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
+| WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; merged as PR #187 (`cde41f8`); R-D08 and R-D16 decided; awaiting sign-off |
+| WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; branch `feat/wg-11-city-walk`, one PR; awaiting sign-off |
 | WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | BACKLOG | — | — |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
@@ -689,13 +689,29 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** canonical POIs, provider discovery, walking route capability and deterministic planner.
 
-- [ ] Support themes (historic architecture, photography, street food, hidden gems, gardens, family walks), start/end, available time, walking distance, visit durations and optional locked stops.
-- [ ] Optimize walking order with actual pedestrian routing where supported; account for hours, seasonal availability, breaks, accessibility and uncertain facts. Never fabricate route metrics.
-- [ ] Offer route preview, per-stop reasoning, alternatives, total walking vs visit time, map and GPX export if supported.
-- [ ] Save as ordinary trip activities or a reusable planned walk, with stable place IDs and a review before committing.
-- [ ] Test too-short time budget, closed stops, disconnected pedestrian routes, inaccessible segments, locked stops and fallback behavior.
+- [x] Support themes (historic architecture, photography, street food, hidden gems, gardens, family walks), start/end, available time, walking distance, visit durations and optional locked stops.
+- [~] Optimize walking order with actual pedestrian routing where supported; account for hours, seasonal availability, breaks, accessibility and uncertain facts. Never fabricate route metrics.
+- [x] Offer route preview, per-stop reasoning, alternatives, total walking vs visit time, map and GPX export if supported.
+- [~] Save as ordinary trip activities or a reusable planned walk, with stable place IDs and a review before committing.
+- [~] Test too-short time budget, closed stops, disconnected pedestrian routes, inaccessible segments, locked stops and fallback behavior.
 
 **Acceptance:** A user can build a feasible themed walk, inspect its route and time assumptions and add it to an ordinary itinerary without a second trip model.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* WG-06/07 discovery (`GET /api/discover`: library, packs, and on request OSM and Wikipedia, with categories, tiers, OSM tag, raw `opening_hours`, `wheelchair`, pack visit minutes), `saveResult` (link a result to the places library), the route store with a `foot` profile (`/api/proxy/routes/resolve`, cached, `pending` while queued), the Studio planner's opening-day reader, and the WG-08 trip Map tab.
+
+*Design (D-26).* `utils/cityWalk.ts` (themes, fit, greedy selection + 2-opt, budgets with breaks, alternatives, routed legs, clock times, activities, GPX), `services/discovery.ts` `resolveRoutes`, `components/new/trip/CityWalkSheet.tsx`, and a walk overlay on the Map tab's map.
+
+*Choices made under the standing authorization:* (1) no stored "planned walk" type: a walk becomes ordinary activities (the roadmap's either/or; avoids a second model); (2) order by straight-line estimate, then route each leg, rather than optimising on routed times (public router fair use; one request per leg, cached); (3) routed legs use the router's distance at the walker's 4.5 km/h, not the router's own time; (4) live OSM/Wikipedia only on the member's request, as in WG-06; (5) "seasonal availability" is covered only by OSM opening days on the walk's date (no other seasonal data exists in the sources).
+
+**Build (2026-12-08):** `utils/cityWalk.ts`, `components/new/trip/CityWalkSheet.tsx`, `components/new/trip/TripPlanMap.tsx` ("Plan a walk", walk overlay), `services/discovery.ts` (`resolveRoutes`).
+
+**Checks:** see the execution log entry "WG-11 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a themed walk within time and distance, with per-stop reasons, alternatives, walking vs visit time, estimates and assumptions labelled, a map preview and GPX, added to a day as ordinary unbooked activities linked to library places after the member reviews the list. Not done: optimising order on routed times; hour-level opening checks (day-level only); accessibility beyond OSM's `wheelchair` tag on places (no data on path segments, so inaccessible segments are not detected); disconnected pedestrian routes show as "no route" legs that stay estimates rather than being re-planned; a reusable stored walk; real-router results (the container cannot reach the routers, so only estimates were seen here).
 
 #### WG-12 — Hiking & outdoor planner (T05)
 
@@ -1244,8 +1260,17 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Decisions: D-25 (R-D08 and R-D16 decided); UI decision 369; five choices listed in §7 WG-10
 - Completed checklist items: WG-10 items 1, 2 and 4; items 3 and 5 partly (opening hours not checked; trip-form path not in e2e)
 - Tests and actual results: vitest new `tests/unit/tripShiftPlan.test.ts` (16: C-03 reasons, zero-day, forward with fixed/approved kept and outside/gap/season checks, backward with ticked fixed items and re-asked leave, items-only after a form save, legs out of order, DST clock change on an overnight leg (EU 28 Mar 2027), leap day and year end, past, apply with history and leave, expired/changed/missing refused, undo keeps a later edit, undo restores dropped flown-day fields, path read/write, history cap, form-save preset); `tests/unit/leaveEntry.test.ts` (approved leave no longer follows the form); e2e new `golden/move-dates.spec.ts` (desktop + mobile: preview, booked stay unticked, gap check, nothing saved before confirm, move, Undo restores). Full-suite figures are in the PR description
-- Review/PR/commit references: branch `feat/wg-10-date-shift`
+- Review/PR/commit references: branch `feat/wg-10-date-shift`, PR #187, merged as `cde41f8`
 - Next action: merge once CI is green; then WG-11 (City Walk Builder)
+
+### 2026-12-08 — WG-10 merged; WG-11 — planned, built, IN_REVIEW
+- WG-10: CI green on PR #187 (test, backend-postgres, e2e, build-and-push); squash-merged as `cde41f8` under the standing authorization
+- WG-11 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-26; UI decision 370; five choices listed in §7 WG-11
+- Completed checklist items: WG-11 items 1 and 3; items 2, 4 and 5 partly (see §7)
+- Tests and actual results: vitest new `tests/unit/cityWalk.test.ts` (9: theme fit and budget, closed-that-day left out, assumed vs sourced visit times, step-free, gardens and hidden gems, too-short budget, locked stop that cannot fit, locked closed stop kept, 2-opt order, routed legs at the walker's pace with pending legs kept as estimates and over-budget note, alternatives, tentative unbooked activities with times and place links, GPX escaping, search radius); e2e new `golden/city-walk.spec.ts` (desktop + mobile: walk from the stay, theme filter, estimate and assumed labels, take a stop out, add to the day with place links and tentative times). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-11-city-walk`
+- Next action: merge once CI is green; then WG-12 (hiking and outdoor planner)
 
 ### Entry template (copy for each transition or material checkpoint)
 

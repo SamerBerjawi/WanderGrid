@@ -12,6 +12,27 @@ _Nothing open._
 
 ## Decided
 
+### D-26 City walks are built in the app from discovery results and saved as ordinary activities
+- **Context:** WG-11 (T04). A themed walk needs candidate places, a walking order, honest times and a way into the
+  itinerary without a second trip model.
+- **Options:** A) a server walk planner with its own endpoint; B) a pure app module over WG-06 discovery results and
+  the existing route store (`/api/proxy/routes/resolve`, road mode, `foot` profile); C) a stored "planned walk"
+  record type.
+- **Decision (2026-12-08, under the owner's standing authorization):** B, no C for now. `utils/cityWalk.ts`: six themes
+  (historic architecture, photography, street food, hidden gems, gardens, family) as discovery categories plus the OSM
+  tags that fit best; places closed on the walk's day (OSM `opening_hours`, read by the Studio planner's
+  `readOpeningHours`/`openOnDate`) or marked `wheelchair=no` with "step-free only" are left out and listed; kept
+  ("locked") stops always stay, and are reported when they cannot fit. Stops are chosen greedily by theme fit per
+  added minute within the time and distance budgets (walking + visits + 15-minute breaks every 2 h), then ordered by
+  2-opt between a fixed start and end. Leg figures are estimates (straight line × 1.3 at 4.5 km/h) until the route
+  store answers per leg; a routed leg uses the router's distance at the walker's pace. Visit minutes come from the
+  source (Trip Studio packs) or are typical values marked "assumed". Alternatives: different stops (best unlocked
+  half left out) and shorter (60 % of time and distance). GPX 1.1 export (stops as waypoints, routed lines where
+  known). Adding saves each stop to the places library (as discovery does) and puts it on the day as an activity
+  with a tentative time, `bookingStatus: 'unbooked'` and `order`, so it is flexible for WG-10 shifts. No backend or
+  schema change. Street food is thin on OpenStreetMap through discovery (markets and food courts only), and
+  pedestrian routing depends on the public router being reachable from the server.
+
 ### D-25 Date shifting as a previewed proposal; one proposal contract (C-03, C-04)
 - **Context:** WG-10 (T03). PR #164 made the trip form move every dated item with a start-date change, booked legs,
   stays and approved leave included, with no preview, no conflict list and no undo (R-D16). The roadmap wants one
