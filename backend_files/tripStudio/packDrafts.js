@@ -89,6 +89,11 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
         running.set(draft.id, ctrl);
         const src = createPackSources({ fetchImpl: (...a) => state.fetch(...a), sleep: (ms) => state.sleep(ms), now: () => state.now() });
         let lastWrite = 0;
+        // Progress writes are not awaited by the build, so they are chained and the final write waits for them: on a
+        // real database a late progress write would otherwise land after the result and leave the draft "building".
+        let progressWrite = Promise.resolve();
+        let finished = false;
+        const settle = async () => { finished = true; await progressWrite; };
         (async () => {
             const previous = draft.gathered || null;
             try {
@@ -98,13 +103,15 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
                     onProgress: (step, done, total) => {
                         if (state.now() - lastWrite < 1000) return;
                         lastWrite = state.now();
-                        writeDraft({ ...draft, status: 'building', progress: { step, done, total } }).catch(() => {});
+                        progressWrite = progressWrite.then(() => (finished ? null : writeDraft({ ...draft, status: 'building', progress: { step, done, total } }))).catch(() => {});
                     },
                 });
+                await settle();
                 const gathered = { curated: g.curated, report: g.report, wikidata: g.wikidata, hours: g.hours, climate: g.climate, climateByQid: g.climateByQid, climateMissing: g.climateMissing, extraRows: previous?.extraRows || [] };
                 const current = (await readDraft(draft.id)) || draft;
                 await writeDraft({ ...current, scope: g.scope, status: 'ready', progress: null, error: null, warnings: g.warnings, gathered, builtAt: new Date(state.now()).toISOString(), changes: changesBetween(previous, gathered), requests: src.requests() });
             } catch (err) {
+                await settle();
                 const current = (await readDraft(draft.id)) || draft;
                 const cancelled = ctrl.signal.aborted;
                 await writeDraft({
