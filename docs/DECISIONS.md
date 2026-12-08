@@ -12,6 +12,22 @@ _Nothing open._
 
 ## Decided
 
+### D-28 Live trip mode is Travel mode on the trip-local day, with answers as WG-04 visits
+- **Context:** WG-14 (L01, L05). Travellers need today's items, the next commitment and their tickets fast, and a way
+  to say what they did without the clock deciding for them or the trip's bookings changing.
+- **Options:** A) a new Today page with its own day state stored on the trip; B) extend Travel mode and record
+  answers as WG-04 visits (owner-only, linked to the trip item and its place); C) mark items done inside the trip.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. `utils/liveDay.ts` works out "today" in the
+  trip's zone (the stay over that night, else the stop covering the date, else the device's date), the state of each
+  item for the member (Coming up, Not confirmed once its time has passed, Went, Skipped, Cancelled for a cancelled or
+  refunded leg, No time set) and why it is fixed (C-03 `fixedReason`) or that it is flexible. Nothing is confirmed by
+  the clock. Went and Skipped create a visit (`source: 'trip'`, the trip zone as `timezone`) for activities and stays
+  linked to a place; "Change answer" deletes it. The trip itself is never written. Tickets are read from the trip's
+  own legs, stays and booked activities (no second booking store). The dashboard lists the member's trips under way
+  with "Open today". `services/liveVisits.ts` keeps a per-account device copy of the trip's answers so they read
+  offline; it is the interface WG-15's bundle takes over. Answering needs a connection. Ticket files wait for the
+  attachment contract (C-06).
+
 ### D-27 Planned hikes are their own owner-only records, with elevation from the file or Open-Meteo on request
 - **Context:** WG-12 (T05). A hike plan needs a route, honest figures (distance, climb, time, difficulty) and links to
   a trip day and to the workout that later followed it, without becoming a recorded activity.

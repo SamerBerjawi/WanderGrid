@@ -214,9 +214,9 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-24, UI decision 368; merged as PR #186 (`10ad4e9`); corpus 9/16 → 16/16; attachment retention waits for R-D06; awaiting sign-off |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-25, UI decision 369; merged as PR #187 (`cde41f8`); R-D08 and R-D16 decided; awaiting sign-off |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-26, UI decision 370; merged #189 as c806115; awaiting sign-off |
-| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; branch `feat/wg-12-hike-planner`, one PR; awaiting sign-off |
+| WG-12 | 4 | T05 | Hiking & outdoor planner | WG-07, existing activity/routing foundation | L–XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-27, UI decision 371; merged #190 as 46de681; awaiting sign-off |
 | WG-13 | 4 | T06 | EV road trip planner | WG-07, existing road routing | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | BACKLOG | — | — |
+| WG-14 | 5 | L01, L05 | Live Trip Mode & tickets | WG-04, WG-09, attachment contract | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-28, UI decision 372; branch `feat/wg-14-live-trip`, one PR; awaiting sign-off |
 | WG-15 | 5 | L02 | Offline packs enhancement | WG-03, WG-14, attachment contract | L | BACKLOG | — | — |
 | WG-16 | 5 | L03 | Offline editing & synchronization | WG-04, WG-15, versioned write contract | XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
@@ -763,13 +763,29 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** current-trip detection, itinerary, next-flight cards, bookings and boarding-pass views. The new mode is a mobile-first view of ordinary trips.
 
-- [ ] Build a Today view based on trip-local dates and traveler context: next action, chronological items, local weather if available, flexible vs fixed, completed/skipped/unconfirmed states and navigation shortcuts.
-- [ ] Mark actual visits explicitly and associate them to planned activity/place/member. Support skip/cancel and manual corrections; do not confirm solely on elapsed dates.
-- [ ] Provide unified ticket/booking/document access by referencing existing reservation records and authorized attachments, including boarding passes and wallet/PDF files where supported. No second booking database.
-- [ ] Include essentials, accommodation/contact information, upcoming transfers, nearby discovery and links to journal/expenses when available; optional modules must not block core use.
-- [ ] Prepare storage interfaces for WG-15; test across time zones, overnight legs, multiple simultaneous trips, canceled items, permissions, poor connectivity and accessible mobile navigation.
+- [~] Build a Today view based on trip-local dates and traveler context: next action, chronological items, local weather if available, flexible vs fixed, completed/skipped/unconfirmed states and navigation shortcuts.
+- [x] Mark actual visits explicitly and associate them to planned activity/place/member. Support skip/cancel and manual corrections; do not confirm solely on elapsed dates.
+- [~] Provide unified ticket/booking/document access by referencing existing reservation records and authorized attachments, including boarding passes and wallet/PDF files where supported. No second booking database.
+- [~] Include essentials, accommodation/contact information, upcoming transfers, nearby discovery and links to journal/expenses when available; optional modules must not block core use.
+- [~] Prepare storage interfaces for WG-15; test across time zones, overnight legs, multiple simultaneous trips, canceled items, permissions, poor connectivity and accessible mobile navigation.
 
 **Acceptance:** A traveler can open the current day quickly, find the next activity and reservation, navigate, and confirm or skip visits without altering booked facts.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Travel mode (`views/new/LiveTravel.tsx`, route `/travel/:id`, "Travel mode" on the trip page and in offline packs): day navigation, the next timed commitment (`utils/liveTravel.ts`, zone-aware), tonight's stay, the day's items with booking references, seats, gates and directions, and the offline trip pack. It used the device's date. WG-04 visits (`visited` / `skipped` / `canceled`, linked to a trip item and a place, owner-only) and the trip page's "Did you go?" prompts. WG-09 parses boarding passes and wallet passes into legs but no files are kept (attachment contract C-06 is still open).
+
+*Design (D-28).* Travel mode becomes the Today view instead of a second page: `utils/liveDay.ts` (trip-local today, item states, fixed/flexible, next action, tickets, transfers ahead, trips under way), `services/liveVisits.ts` (device copy of the member's answers for a trip: the read interface WG-15 takes over), answers through the WG-04 visits API, and a "Trips under way" banner on the dashboard with "Open today".
+
+*Choices made under the standing authorization:* (1) "today" is the date in the trip's zone (the stay over that night, else the stop), else the device's; (2) only items linked to a place (activities and stays) can be answered, because a visit belongs to a place; other past activities say how to link one; legs are never "visited"; (3) answering needs a connection (offline editing, WG-16, is skipped); answers are readable offline from the device copy; (4) tickets list the trip's own legs, stays and booked activities with references, seats and gates; no files, since none are stored yet; (5) "nearby discovery" and "expenses" link to the trip's Map and Costs tabs rather than repeating them; no journal link until WG-18; (6) weather is the existing forecast chip for tonight's stay, online only.
+
+**Build (2026-12-08):** `utils/liveDay.ts`, `services/liveVisits.ts`, `views/new/LiveTravel.tsx` (trip-local today, state and fixed/flexible badges, Went / Skipped / Change answer, transfers in the next 48 hours, Tickets and bookings, links to the trip map and costs, weather), `views/new/DashboardNew.tsx` ("Trips under way").
+
+**Checks:** see the execution log entry "WG-14 — planned, built, IN_REVIEW".
+
+**Acceptance status:** the dashboard opens today's trip in one tap (several trips under way each get a row); Travel mode opens on the trip-local day with the next commitment, the stay, the day's items as Coming up / Not confirmed / Went / Skipped / Cancelled / No time set and Fixed (why) or Flexible, directions, transfers in the next 48 hours and the member's tickets; "Went" and "Skipped" write WG-04 visits for place-linked items and never change the trip; answers can be changed. Not done: ticket files (boarding pass images, wallet and PDF files: no attachment storage, C-06), accommodation phone or e-mail (the stay record has none; website and address are shown), a journal link (WG-18), answering offline, items without a place cannot be answered, and a screen-reader pass on a real phone.
 
 #### WG-15 — Offline travel packs enhancement (L02)
 
@@ -1300,6 +1316,17 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Limitations: Open-Meteo and the routers are not reachable from the build container, so real elevation and path following were only seen through test doubles
 - Review/PR/commit references: branch `feat/wg-12-hike-planner`
 - Next action: merge once CI is green; then WG-14
+
+### 2026-12-08 — WG-12 merged; WG-14 — planned, built, IN_REVIEW
+- WG-12: CI green on PR #190 (test, backend-postgres, e2e, build-and-push); squash-merged as `46de681` under the standing authorization
+- WG-14 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-28; UI decision 372; six choices listed in §7 WG-14
+- Completed checklist items: WG-14 item 2; items 1, 3, 4 and 5 partly (see §7)
+- Migration: none (answers are WG-04 visits; the device copy is localStorage)
+- Tests and actual results: vitest new `tests/unit/liveDay.test.ts` (6: trip-local date across the date line and without a zone, no confirmation by the clock, skipped and visited answers, items without a place, fixed vs flexible, cancelled legs, other travellers' legs, overnight leg arrival, next action skipping plans, tickets and transfers, several trips under way, cancelled trips); e2e new `golden/live-today.spec.ts` (desktop + mobile: dashboard "Open today" at a Tokyo morning from a Brussels evening, Not confirmed, Fixed · Booked, tickets, Went writes a visit with the trip zone and leaves the paid activity unchanged, Change answer, Skipped); `golden/live-travel.spec.ts` (offline) still passes. Local full runs: tsc clean, lint:tokens clean, vitest 1172/1172, e2e 122/122 (backend unchanged)
+- Limitations: no ticket files (C-06); answering needs a connection
+- Review/PR/commit references: branch `feat/wg-14-live-trip`
+- Next action: merge once CI is green; then WG-15 (offline packs)
 
 ### Entry template (copy for each transition or material checkpoint)
 
