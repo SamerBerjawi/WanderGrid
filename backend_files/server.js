@@ -42,6 +42,7 @@ const { registerProviderRoutes: registerStudioProviderRoutes } = require('./trip
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
 const registerAviationRoutes = require('./aviationRoutes');
+const { registerAtlasRegionRoutes } = require('./atlasRegions');
 const createInitDb = require('./dbSchema');
 const fxRates = require('./fxRates');
 const { getAirportCoordsMap } = require('./airportCoords');
@@ -1055,6 +1056,7 @@ for (const [path, table] of [['visits', 'visits'], ['collections', 'collections'
     app.delete(`/api/${path}/:id`, store.deleteResource(table));
 }
 registerCollectionRoutes(app, { pool, sendError });
+registerAtlasRegionRoutes(app, { sendError, requireAdmin, fetchUpstream, EXTERNAL_FETCH_TIMEOUT_MS });
 // Discover nearby (WG-06): library, packs, and OpenStreetMap/Wikipedia on request; see discovery/discovery.js.
 registerDiscoveryRoutes(app, { pool, sendError, BoundedMap, routeService });
 

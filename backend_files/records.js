@@ -164,7 +164,19 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           if (r.mode !== undefined && r.mode !== null && r.mode !== '' && !TRANSPORT_MODES.includes(r.mode)) return `mode must be one of ${TRANSPORT_MODES.join(', ')}`;
           return null;
       },
-      visited: (r) => (!isStringOrMissing(r.type, 50) || !isStringOrMissing(r.code, 100) ? 'type/code must be text' : null),
+      visited: (r) => {
+          if (!isStringOrMissing(r.type, 50) || !isStringOrMissing(r.code, 100)) return 'type/code must be text';
+          if (r.type && !['country', 'city'].includes(r.type)) return 'type must be country or city';
+          if (r.privacy !== undefined && r.privacy !== null && !['workspace', 'private'].includes(r.privacy)) return 'privacy must be workspace or private';
+          if (r.entityKind !== undefined && r.entityKind !== null && !['country', 'region', 'city', 'poi', 'group'].includes(r.entityKind)) return 'entityKind is not valid';
+          if (!isNumberInRange(r.lat, -90, 90) || !isNumberInRange(r.lng, -180, 180)) return 'lat/lng must be finite coordinates in [-90..90] and [-180..180]';
+          if (!isStringOrMissing(r.name, 500) || !isStringOrMissing(r.countryCode, 50) || !isStringOrMissing(r.regionCode, 50) || !isStringOrMissing(r.notes, 20000)) return 'field exceeds text limit';
+          if (!isArrayOrMissing(r.residenceStatuses) || !isArrayOrMissing(r.visitEvents) || !isArrayOrMissing(r.residenceIntervals) || !isArrayOrMissing(r.tags) || !isArrayOrMissing(r.aliases)) return 'list fields must be arrays';
+          if (!isPlainObjectOrMissing(r.wishlistMeta) || !isPlainObjectOrMissing(r.rejectionFingerprints)) return 'wishlistMeta and rejectionFingerprints must be objects';
+          if (r.rating !== undefined && r.rating !== null && !(Number.isFinite(r.rating) && r.rating >= 1 && r.rating <= 5)) return 'rating must be between 1 and 5';
+          if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
+          return null;
+      },
       configs: (r) => (!isArrayOrMissing(r.holidays) ? 'holidays must be a list' : null),
       leave: (r) => {
           if (typeof r.memberId !== 'string' || !r.memberId) return 'memberId is required';
@@ -314,9 +326,14 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           prepareUpdate: (incoming, existing) => ({ ...incoming, mode: incoming.mode || 'Flight', ownerId: existing.ownerId }),
       },
   };
-  // Atlas entries follow the same ownership rule as flights, without the flight-only mode default.
+  // Atlas entries default to household-readable unless marked `privacy: 'private'`, in which case only their
+  // owner may read or mutate them (`ATL-11`, `AT-18`).
   OWNERSHIP.visited = {
       ...OWNERSHIP.flights,
+      canRead: (rec, user) => rec.privacy === 'private' ? (!!user && !!rec.ownerId && rec.ownerId === user.id) : true,
+      canWrite: (rec, user) => rec.privacy === 'private'
+          ? (!!user && !!rec.ownerId && rec.ownerId === user.id)
+          : (isAdminUser(user) || (!!rec.ownerId && rec.ownerId === user.id)),
       prepareNew: (rec, user) => ({ ...rec, ownerId: user.id }),
       prepareUpdate: (incoming, existing) => ({ ...incoming, ownerId: existing.ownerId }),
   };
@@ -475,6 +492,10 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       if (table === 'studio_drafts' || table === 'saved_places' || table === 'visits' || table === 'collections') {
         params.push(req.user ? req.user.id : '');
         conditions.push(`(data->>'ownerId') = $${params.length}`);
+      }
+      if (table === 'visited') {
+        params.push(req.user ? req.user.id : '');
+        conditions.push(`((data->>'privacy') IS NULL OR (data->>'privacy') <> 'private' OR (data->>'ownerId') = $${params.length})`);
       }
 
       let query = `SELECT data FROM ${table}`;

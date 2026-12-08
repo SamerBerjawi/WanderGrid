@@ -930,25 +930,137 @@ export type SportActivityMapItem = SportActivitySummary & { mapTrack?: string };
 
 export type CountryResidenceStatus = 'lived_past' | 'lived_current' | 'visited' | 'layover' | 'wishlist';
 
+export type AtlasDatePrecision = 'day' | 'month' | 'year' | 'unknown';
+export type AtlasPlaceKind = 'country' | 'region' | 'city' | 'poi' | 'group';
+export type AtlasVisitKind = 'visit' | 'residence' | 'overnight' | 'day_trip' | 'transit' | 'passed_through' | 'unconfirmed';
+export type AtlasConfirmationState = 'confirmed' | 'candidate' | 'rejected';
+export type AtlasEvidenceSourceKind =
+  | 'manual'
+  | 'trip'
+  | 'stay'
+  | 'activity'
+  | 'flight_arrival'
+  | 'flight_connection'
+  | 'ground_transport'
+  | 'import'
+  | 'places_visit';
+export type AtlasWishlistLifecycle = 'saved' | 'roadmap' | 'planned' | 'fulfilled' | 'archived';
+export type AtlasCountingStandardId =
+  | 'un_members'
+  | 'un_plus_observers'
+  | 'countries_territories'
+  | 'constituent_nations'
+  | 'custom_collection';
+export type AtlasPrivacyScope = 'workspace' | 'private';
+
+export interface AtlasEvidenceLink {
+  id: string;
+  sourceKind: AtlasEvidenceSourceKind;
+  sourceId: string;
+  tripId?: string;
+  itemId?: string;
+  label: string;
+  date?: string;
+  endDate?: string;
+  precision?: AtlasDatePrecision;
+  travelerIds?: string[];
+  fingerprint: string;
+  reason: string;
+}
+
+export interface AtlasVisitEvent {
+  id: string;
+  placeKey: string;
+  canonicalPlaceId?: string;
+  placeKind: AtlasPlaceKind;
+  kind: AtlasVisitKind;
+  confirmation: AtlasConfirmationState;
+  precision: AtlasDatePrecision;
+  startDate?: string;
+  endDate?: string;
+  timezone?: string;
+  participants?: string[];
+  evidence: AtlasEvidenceLink[];
+  provenance: 'manual' | 'derived' | 'imported' | 'migrated';
+  confidence?: 'high' | 'medium' | 'low';
+  note?: string;
+  rating?: number;
+  tags?: string[];
+  manualLock?: boolean;
+  version?: number;
+}
+
+export interface AtlasResidenceInterval {
+  id: string;
+  placeKey: string;
+  startDate?: string;
+  endDate?: string;
+  openEnded?: boolean;
+  precision: AtlasDatePrecision;
+  participants?: string[];
+  note?: string;
+}
+
+export interface AtlasWishlistMeta {
+  priority?: 'high' | 'medium' | 'low';
+  targetYear?: number;
+  targetWindow?: string;
+  durationDays?: number;
+  budgetAmount?: number;
+  budgetCurrency?: string;
+  intendedTravelers?: string[];
+  linkedTripIds?: string[];
+  linkedExperiences?: string[];
+  lifecycle: AtlasWishlistLifecycle;
+  notes?: string;
+  revisitIntent?: boolean;
+  createdAt?: string;
+  fulfilledAt?: string;
+}
+
 export interface VisitedItem {
   id: string;
   /** Set by the server on create; a record without one is managed by an admin. */
   ownerId?: string;
+  /** Optimistic concurrency token maintained by the backend store. */
+  version?: number;
+  updatedAt?: string;
+  /** Member privacy scope (`private` isolates direct API reads & exports to ownerId). */
+  privacy?: AtlasPrivacyScope;
   type: 'country' | 'city';
+  entityKind?: AtlasPlaceKind;
+  canonicalPlaceId?: string;
   code: string;
   name: string;
   countryCode?: string;
   countryName?: string;
+  countryCodes?: string[];
+  regionCode?: string;
+  regionName?: string;
   lat?: number;
   lng?: number;
   visitDate?: string;
+  visitPrecision?: AtlasDatePrecision;
   isManual?: boolean;
+  manualLock?: boolean;
   notes?: string;
   isTransit?: boolean;
   residenceStatus?: CountryResidenceStatus;
   residenceStatuses?: CountryResidenceStatus[];
   /** Country the user explicitly cleared on the map: kept as a marker so trips don't re-mark it as visited. */
   excluded?: boolean;
+  /** Additive Atlas 2.0 visit episodes, residence spells, wishlist metadata, & reconciliation suppressions. */
+  visitEvents?: AtlasVisitEvent[];
+  residenceIntervals?: AtlasResidenceInterval[];
+  wishlistMeta?: AtlasWishlistMeta;
+  rejectedEvidenceKeys?: string[];
+  rejectionFingerprints?: Record<string, string>;
+  tags?: string[];
+  rating?: number;
+  favorite?: boolean;
+  aliases?: string[];
+  redirectIds?: string[];
+  atlasSchemaVersion?: number;
 }
 
 export const getResidenceStatuses = (item?: {
@@ -981,18 +1093,17 @@ export const toggleCountryResidenceStatus = (
   if (isCurrentlySelected) {
     return currentStatuses.filter(s => s !== targetStatus);
   } else {
-    // Group A (pre-exploration): 'wishlist', 'layover'
-    // Group B (stay / explored): 'visited', 'lived_past', 'lived_current'
-    // Wishlist & layover can be selected together.
-    // Visited & lived can be selected together.
-    // But Group A and Group B cannot be mixed (cannot select wishlist & lived, or layover & visited).
-    if (targetStatus === 'wishlist' || targetStatus === 'layover') {
+    // Wishlist can coexist with visited/lived states (return aspiration).
+    // Layover (transit-only) still clears visited/lived states unless explicit history is kept in visitEvents.
+    if (targetStatus === 'wishlist') {
+      return [...currentStatuses, targetStatus];
+    }
+    if (targetStatus === 'layover') {
       const filtered = currentStatuses.filter(s => s !== 'visited' && s !== 'lived_past' && s !== 'lived_current');
       return [...filtered, targetStatus];
-    } else {
-      const filtered = currentStatuses.filter(s => s !== 'wishlist' && s !== 'layover');
-      return [...filtered, targetStatus];
     }
+    const filtered = currentStatuses.filter(s => s !== 'layover');
+    return [...filtered, targetStatus];
   }
 };
 

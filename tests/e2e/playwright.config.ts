@@ -1,6 +1,9 @@
 import { defineConfig } from '@playwright/test';
 
 const REPO = '../..';
+const API_PORT = process.env.E2E_API_PORT || '3001';
+const CONTROL_PORT = process.env.E2E_CONTROL_PORT || '3099';
+const PREVIEW_PORT = process.env.E2E_PREVIEW_PORT || '4173';
 
 export default defineConfig({
   testDir: '.',
@@ -13,7 +16,7 @@ export default defineConfig({
   expect: { timeout: 8_000 },
   reporter: [['list'], ['json', { outputFile: 'test-results/results.json' }]],
   use: {
-    baseURL: 'http://localhost:4173',
+    baseURL: `http://localhost:${PREVIEW_PORT}`,
     channel: 'chrome', // use the locally installed Google Chrome; no browser download needed
     serviceWorkers: 'block', // the PWA service worker would otherwise cache between tests
     trace: 'retain-on-failure',
@@ -26,18 +29,19 @@ export default defineConfig({
   webServer: [
     {
       command: 'node support/backend-harness.cjs',
-      url: 'http://localhost:3099/health',
-      env: { E2E_RATE_LIMIT_MAX: '100000', E2E_BLOCK_EXTERNAL: '1' },
+      url: `http://localhost:${CONTROL_PORT}/health`,
+      env: { E2E_API_PORT: API_PORT, E2E_CONTROL_PORT: CONTROL_PORT, E2E_RATE_LIMIT_MAX: '100000', E2E_BLOCK_EXTERNAL: '1' },
       timeout: 60_000,
       reuseExistingServer: false,
       stdout: 'ignore',
       stderr: 'pipe',
     },
     {
-      // Production build (no localStorage fallback), served by vite preview which proxies /api -> :3001.
-      command: `npx vite build --outDir tests/e2e/.dist --emptyOutDir --logLevel error && npx vite preview --outDir tests/e2e/.dist --port 4173 --strictPort`,
+      // Production build (no localStorage fallback), served by vite preview which proxies /api -> API_PORT.
+      command: `npx vite build --outDir tests/e2e/.dist --emptyOutDir --logLevel error && npx vite preview --outDir tests/e2e/.dist --port ${PREVIEW_PORT} --strictPort`,
       cwd: REPO,
-      url: 'http://localhost:4173',
+      env: { VITE_API_TARGET: `http://localhost:${API_PORT}` },
+      url: `http://localhost:${PREVIEW_PORT}`,
       timeout: 240_000,
       reuseExistingServer: false,
     },

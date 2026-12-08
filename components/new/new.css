@@ -60,6 +60,29 @@
   --rp-plum: 200 142 186;
 }
 
+/* Atlas 2.0 editorial tokens on :root so portaled sheets and drawers share them. */
+:root, .rp-root {
+  --at-forest: 21 68 56;
+  --at-emerald: 28 118 89;
+  --at-gold: 194 139 42;
+  --at-gold-soft: 244 233 206;
+  --at-passport-bg: 26 42 40;
+  --at-passport-ink: 246 239 224;
+  --at-upcoming: 63 118 176;
+  --at-transit: 148 116 74;
+}
+
+:root.dark, :root.dark .rp-root {
+  --at-forest: 52 132 108;
+  --at-emerald: 54 166 124;
+  --at-gold: 228 176 78;
+  --at-gold-soft: 56 45 24;
+  --at-passport-bg: 18 28 27;
+  --at-passport-ink: 244 236 218;
+  --at-upcoming: 114 166 224;
+  --at-transit: 196 156 102;
+}
+
 .rp-tabular {
   font-variant-numeric: tabular-nums;
 }
