@@ -35,6 +35,8 @@ import { DocumentsSheet } from '../../components/new/trip/DocumentsSheet';
 import { checkTrip, summarise, tripCountries } from '../../utils/entryCheck';
 import { TripCanvas } from '../../components/new/trip/TripCanvas';
 const TripHeroMap = lazy(() => import('../../components/new/trip/TripMapPanel'));
+// The planning map (WG-08) brings MapLibre: it loads when the tab is first opened.
+const TripPlanMap = lazy(() => import('../../components/new/trip/TripPlanMap'));
 // The importer and exporter carry the file checks (zod); they load when first opened.
 const TripImportSheet = lazy(() => import('../../components/new/trips/TripImportSheet'));
 const TripExportSheet = lazy(() => import('../../components/new/trips/TripExportSheet'));
@@ -68,11 +70,12 @@ interface TripNewProps {
     onOpenStudio?: (draftId: string) => void;
 }
 
-type TabId = 'itinerary' | 'canvas' | 'map' | 'bookings' | 'costs' | 'gear' | 'notes';
+type TabId = 'itinerary' | 'canvas' | 'plan' | 'map' | 'bookings' | 'costs' | 'gear' | 'notes';
 const TAB_KEY = 'wandergrid_trip_new_tab';
 const TAB_PILL: Record<TabId, { bg: string; text: string; icon: string }> = {
     itinerary: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard', icon: 'text-rp-ochre' },
     canvas: { bg: 'bg-rp-green', text: 'text-rp-paper', icon: 'text-rp-green' },
+    plan: { bg: 'bg-rp-sea', text: 'text-rp-paper', icon: 'text-rp-sea' },
     map: { bg: 'bg-rp-sea', text: 'text-rp-paper', icon: 'text-rp-sea' },
     bookings: { bg: 'bg-rp-rust', text: 'text-rp-paper', icon: 'text-rp-rust' },
     costs: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-ink' },
@@ -82,7 +85,7 @@ const TAB_PILL: Record<TabId, { bg: string; text: string; icon: string }> = {
 const readTab = (): TabId => {
     try {
         const v = localStorage.getItem(TAB_KEY);
-        return v === 'canvas' || v === 'map' || v === 'bookings' || v === 'costs' || v === 'gear' || v === 'notes' ? v : 'itinerary';
+        return v === 'canvas' || v === 'plan' || v === 'map' || v === 'bookings' || v === 'costs' || v === 'gear' || v === 'notes' ? v : 'itinerary';
     } catch { return 'itinerary'; }
 };
 
@@ -277,6 +280,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     const tabItems = ([
         { id: 'itinerary', title: 'Itinerary', icon: CalendarBlank },
         { id: 'canvas', title: 'Canvas', icon: Kanban },
+        { id: 'plan', title: 'Map', icon: MapTrifold },
         { id: 'map', title: 'Route', icon: Path },
         { id: 'bookings', title: 'Bookings', icon: Ticket },
         { id: 'costs', title: 'Costs', icon: Receipt },
@@ -478,6 +482,15 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                 <section aria-label={tabItems.find(t => t.id === tab)?.title}>
                     {tab === 'itinerary' ? <><TripVisitPrompts trip={trip} /><ItineraryPanel trip={trip} brandfetchApiKey={data.brandfetchApiKey} onEdit={edit} /></> : null}
                     {tab === 'canvas' ? <TripCanvas trip={trip} brandfetchApiKey={data.brandfetchApiKey} onEdit={edit} onMoveActivity={moveActivity} onMoveTransport={moveTransport} onMoveStay={moveStay} /> : null}
+                    {tab === 'plan' ? (
+                        <Suspense fallback={<div className="h-[50vh] rounded-rp-card bg-rp-surface rp-shadow-rest" aria-busy="true" />}>
+                            <TripPlanMap trip={trip} onEdit={edit} onOpenRoute={() => changeTab('map')}
+                                onSaveActivities={async (next, message, before) => {
+                                    await data.patch(trip.id, { activities: next });
+                                    undo.show(message, () => attempt(async () => { await data.patch(trip.id, { activities: before }); }));
+                                }} />
+                        </Suspense>
+                    ) : null}
                     {tab === 'map' ? (
                         <RoutePlanner
                             trip={trip}
