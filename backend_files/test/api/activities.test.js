@@ -209,3 +209,22 @@ test('deleting one source keeps a workout another source also recorded, under th
     assert.equal(all[1].alsoFrom, undefined);
     assert.equal(all[1].track, '??_ibE_ibE');
 });
+
+test('WG-21: a trip link is checked, kept on edit and in the list, and survives removing the stored source', async () => {
+    const link = { tripId: 'trip-made-up', day: '2026-05-02', placeIds: ['place-1'], linkedAt: '2026-05-03T10:00:00.000Z' };
+    const bad = async (trip) => (await srv.api('POST', '/api/activities', { token: partner.token, body: activity(`bad-${Math.random()}`, { trip }) })).status;
+    assert.equal(await bad({ day: '2026-05-02', linkedAt: link.linkedAt }), 400, 'no trip id');
+    assert.equal(await bad({ ...link, day: 'May 2' }), 400, 'bad day');
+    assert.equal(await bad({ ...link, placeIds: Array.from({ length: 21 }, (_, i) => `p${i}`) }), 400, 'too many places');
+    assert.equal(await bad({ ...link, extra: 1 }), 400, 'unknown field');
+    assert.equal(await bad({ ...link, linkedAt: 'yesterday' }), 400, 'bad time');
+    const merged = activity('export-1', { source: 'export', trip: link, alsoFrom: [{ id: 'apple-1', source: 'apple', sport: 'Run', startTime: '2026-05-02T07:30:05Z', distanceM: 5000 }] });
+    const created = await srv.api('POST', '/api/activities', { token: partner.token, body: merged });
+    assert.equal(created.status, 201, JSON.stringify(created.json));
+    const list = await srv.api('GET', '/api/activities?fields=summary', { token: partner.token });
+    assert.deepEqual(list.json[0].trip, link);
+    const removed = await srv.api('POST', '/api/activities/delete', { token: partner.token, body: { ids: ['export-1'], source: 'export' } });
+    assert.equal(removed.json.kept, 1);
+    const after = await srv.api('GET', '/api/activities/apple-1', { token: partner.token });
+    assert.deepEqual(after.json.trip, link, 'the link moves with the workout to the remaining source');
+});

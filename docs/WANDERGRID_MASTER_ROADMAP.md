@@ -222,8 +222,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-17 | 5 | L04 | Dynamic itinerary replanning | WG-10, WG-14, Studio planner | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-30, UI decision 374; merged #195 as `9a862c4`; awaiting sign-off |
 | WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-31, UI decision 375; branch `feat/wg-20-dawarich`, one PR; awaiting sign-off |
-| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | BACKLOG | — | — |
+| WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-31, UI decision 375; merged #196 as `a749ca4`; awaiting sign-off |
+| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-32, UI decision 376; branch `feat/wg-21-activity-trips`, one PR; original files wait for R-D06; awaiting sign-off |
 | WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | BACKLOG | — | — |
@@ -919,12 +919,28 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 **Reuse:** existing GPX/FIT/TCX/Strava/Apple Health import, activity merge/dedup, streams and H3 tracks. Do not rebuild existing parsers or add unselected Strava/Wanderer features.
 
 - [ ] Add opt-in original-file preservation under the shared attachment contract, checksum, format/source metadata, storage limits and explicit deletion/export permissions. Original files may contain GPS and fitness data; preserve current privacy.
-- [ ] Associate a recorded workout with a trip/day/place and optionally a planned route (WG-12 when available). Match by date/time/geometry, offer review, never fabricate a visit or workout.
-- [ ] Preserve canonical activity ID, edited fields, source-copy/merge semantics and existing import compatibility; re-import remains idempotent across sources.
-- [ ] Provide source-file export where available and explain missing originals for older records; ensure removal of a source does not incorrectly remove other merged sources.
-- [ ] Test multiple sources of same workout, file limits, archive safety, large tracks, permissions, activity/source deletion and migration.
+- [x] Associate a recorded workout with a trip/day/place and optionally a planned route (WG-12 when available). Match by date/time/geometry, offer review, never fabricate a visit or workout.
+- [x] Preserve canonical activity ID, edited fields, source-copy/merge semantics and existing import compatibility; re-import remains idempotent across sources.
+- [~] Provide source-file export where available and explain missing originals for older records; ensure removal of a source does not incorrectly remove other merged sources.
+- [~] Test multiple sources of same workout, file limits, archive safety, large tracks, permissions, activity/source deletion and migration.
 
 **Acceptance:** Existing imports continue to work; authorized originals and normalized tracks can be retrieved, linked to a trip and deduplicated without losing prior edits.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* Imports of Strava exports, single FIT/GPX/TCX files and Apple Health exports run in the browser and send finished activities; a re-import skips activities already stored (by id, including the ids of merged sources) and only adds missing streams; duplicates across sources are merged into one activity (`alsoFrom`, `filledFrom`, D-12); removing one source promotes the next (`withoutSource`, app and server copies). The Strava sync also skips known ids. Activities have no user-edited fields today and no link to trips. WG-12 planned routes already carry `activityId` ("done, linked to a recorded hike"). No file storage exists (C-06, R-D06 OPEN).
+
+*Design (D-32).* A member-set `trip` link on the activity (`{tripId, day, placeIds, linkedAt}`), validated by the server and carried through merges and source removal; `utils/activityTrip.ts` (trips holding the workout day, places the route passed, planned routes followed, GPX of the stored route); `components/new/activities/ActivityTrip.tsx` ("Trip and route" on the activity card).
+
+*Choices made under the standing authorization:* (1) original files are not kept: R-D06 (attachment contract) is still open and keeping them needs a storage volume in the deployment, which this authorization does not cover; the card says so and points to the source; (2) "retrieved" is met by a GPX of WanderGrid's own copy (resampled streams with time, height and heart rate, else the simplified track), labelled as not the original; (3) trips are offered when the workout's day (its own zone, else the trip's zone, else UTC) falls within a trip the member takes part in; archived trips are not offered; overlapping trips are all offered and the member picks; (4) places are offered when the route passes within 150 m of that day's place-linked items; ticking them stores the place ids on the link and records no visit; (5) a planned route covering at least 60% is offered as "followed" and uses WG-12's existing `activityId` link (one source of truth); (6) the link is the only user-edited field, and it is kept by re-imports (which never overwrite), merges and source removal; (7) the trip page does not list linked workouts yet.
+
+**Build (2026-12-08):** `types.ts` (`ActivityTripLink`), `backend_files/records.js` (validator), `backend_files/activityMatch.js` and `utils/activityMerge.ts` (link kept on promotion), `utils/activityTrip.ts`, `components/new/activities/ActivityTrip.tsx`, `components/new/activities/ActivityDetail.tsx`.
+
+**Checks:** see the execution log entry "WG-21 — planned, built, IN_REVIEW".
+
+**Acceptance status:** existing imports work unchanged; a recorded workout during a trip is offered on its card and the member links it to the trip and day, with the places the route passed that they tick, and marks the planned route it followed; nothing becomes a visit; the link survives re-imports, merges with other sources and removing a source; WanderGrid's copy of the route downloads as GPX. Not done: original-file preservation and download (waits for R-D06 / C-06 and a storage volume), a list of linked workouts on the trip page, archive-safety and file-limit tests beyond the existing import tests (no new parser or archive code was added).
 
 #### WG-22 — Automatic daily recaps (M04)
 
@@ -1405,6 +1421,16 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: backend new `test/locationCore.test.js` (parsing of numbers, strings, WKT and milliseconds; duplicates, poor fixes, spikes and hidden areas dropped and counted; gaps and flights split the line and stay out of the distance; stops, suggestions on the trip-local day, rejected stops never suggested; hidden areas typed as lines) and `test/api/dawarich.test.js` (admin allow-list, file and other hosts refused, wrong key refused, key never returned or put in an address; sync window and masking, per-member separation, reject, delete, disconnect removes tracks); e2e new `golden/recorded-route.spec.ts` (desktop + mobile, against a made-up Dawarich server on the test machine: admin allows the host while connecting, read the route, summary counts, confirm one suggestion as a visit, turn one down, key not returned, delete). Local full runs: tsc clean, lint:tokens clean, vitest 1182/1182, backend 555/555 (pg-mem), e2e 128/128
 - Review/PR/commit references: branch `feat/wg-20-dawarich`
 - Next action: merge once CI is green; then WG-21 (activity import enhancements)
+
+### 2026-12-08 — WG-20 merged; WG-21 — planned, built, IN_REVIEW
+- WG-20: CI green on PR #196 (test, backend-postgres, e2e); squash-merged as `a749ca4` under the standing authorization
+- WG-21 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-32; UI decision 376; seven choices listed in §7 WG-21; R-D06 stays OPEN (original files not kept)
+- Completed checklist items: WG-21 items 2 and 3; items 4 and 5 partly; item 1 not started (R-D06)
+- Migration: none; `trip` is a new optional field on activity records
+- Tests and actual results: vitest new `tests/unit/activityTrip.test.ts` (workout day by zone, trips offered incl. overlapping and not others' or archived, places along the route, link limits, planned routes followed and not ones linked elsewhere, GPX with and without streams, escaping); `activityMerge.test.ts` (link kept through merge and source removal, app and server copies); `activityImport.test.ts` (re-import of a linked workout adds streams and keeps the link); backend `test/api/activities.test.js` (link validation, kept in the summary list, moves to the remaining source on removal); e2e new `golden/workout-trip.spec.ts` (desktop + mobile: offer, link with a place, no visit created, planned route marked as followed, GPX download name). Local full runs: tsc clean, lint:tokens clean, vitest 1192/1192, backend 556/556 (pg-mem), e2e 130/130
+- Review/PR/commit references: branch `feat/wg-21-activity-trips`
+- Next action: merge once CI is green; then WG-24 (achievements, re-scoped without WG-23)
 
 ### Entry template (copy for each transition or material checkpoint)
 

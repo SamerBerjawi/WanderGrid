@@ -12,6 +12,19 @@ _Nothing open._
 
 ## Decided
 
+### D-32 A recorded workout links to a trip by the member's choice; original files wait for the attachment contract
+- **Context:** WG-21 (M05). Workouts recorded on a trip should be tied to it (day, places, the planned route) and
+  their route retrievable, without fabricating visits and without losing the link when sources are re-imported,
+  merged or removed. Keeping original files needs the attachment contract (R-D06), still open.
+- **Options:** A) automatic linking by date; B) suggestions the member confirms, stored as a `trip` field on the
+  activity; C) a separate link table.
+- **Decision (2026-12-08, under the owner's standing authorization):** B. Trips whose dates hold the workout day are
+  offered, with that day's place-linked items the route passed within 150 m; the member picks the trip and any
+  places, stored as `{tripId, day, placeIds (max 20), linkedAt}`; no visit is written. A planned route covered at
+  least 60% is offered and linked through WG-12's existing `activityId`. The link is kept by re-imports (which never
+  overwrite), merges and source removal (app and server). The route downloads as a GPX of WanderGrid's own copy,
+  labelled as not the original. Original files are not kept until R-D06 is decided.
+
 ### D-31 Dawarich history is read per member, on request, cleaned and kept owner-only
 - **Context:** WG-20 (M03). Members who record their own location with Dawarich want to compare where they went with
   the plan and turn real stops into visits, without WanderGrid tracking anyone or exposing raw history.

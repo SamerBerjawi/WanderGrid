@@ -100,6 +100,7 @@ const promoted = (act, c) => {
     if (name) next.name = name;
     if (act.timezone) next.timezone = act.timezone;
     if (act.shared) next.shared = act.shared;
+    if (act.trip) next.trip = act.trip; // the member's own link (WG-21) stays with the workout
     return next;
 };
 

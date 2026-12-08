@@ -220,6 +220,15 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
           }
           const sourcesProblem = activitySourcesProblem(r);
           if (sourcesProblem) return sourcesProblem;
+          // WG-21 (D-32): the member's link to a trip; places are place ids they chose (at most 20).
+          if (r.trip !== undefined && r.trip !== null) {
+              const t = r.trip;
+              if (typeof t !== 'object' || Array.isArray(t) || typeof t.tripId !== 'string' || !t.tripId || t.tripId.length > 200) return 'trip must have a tripId';
+              if (typeof t.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(t.day)) return 'trip.day must be a YYYY-MM-DD date';
+              if (t.placeIds !== undefined && (!Array.isArray(t.placeIds) || t.placeIds.length > 20 || !t.placeIds.every(id => typeof id === 'string' && id && id.length <= 200))) return 'trip.placeIds must be a list of place ids (max 20)';
+              if (typeof t.linkedAt !== 'string' || !ISO_DATE_TIME.test(t.linkedAt)) return 'trip.linkedAt must be an ISO date-time';
+              if (Object.keys(t).some(k => !['tripId', 'day', 'placeIds', 'linkedAt'].includes(k))) return 'trip has an unknown field';
+          }
           if (r.shared !== undefined && r.shared !== null && typeof r.shared !== 'boolean') return 'shared must be true or false';
           if (hasDangerousKey(r)) return 'keys named __proto__, constructor or prototype are not allowed';
           return null;
