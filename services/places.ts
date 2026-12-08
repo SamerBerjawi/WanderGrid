@@ -1,9 +1,11 @@
 // Places client (WG-03). With a server it reads /api/places and /api/saved-places; in dev local mode it answers from
 // localStorage (services/placesLocal.ts) with the same shapes and the same matching core (backend_files/places).
 import type { Comparison, PlaceLike, PlaceRecord, SavedPlaceRecord } from '../backend_files/places/placeCore.mjs';
+import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
+import type { CollectionRecord } from '../backend_files/places/collectionCore.mjs';
 import { dataService } from './dataService';
 
-export type { Comparison, PlaceLike, PlaceRecord, SavedPlaceRecord };
+export type { Comparison, PlaceLike, PlaceRecord, SavedPlaceRecord, VisitRecord, CollectionRecord };
 export type PlaceMatch = Comparison & { place: PlaceRecord };
 export interface NearbyPlace { place: PlaceRecord; distanceM: number }
 
@@ -14,7 +16,9 @@ const local = () => (import.meta.env.PROD ? Promise.reject(new Error('Local mode
 export class PlacesApiError extends Error {
     status: number;
     placeId?: string;
-    constructor(message: string, status: number, placeId?: string) { super(message); this.status = status; this.placeId = placeId; }
+    /** On a 409 for a trip item that already has a visit: that visit. */
+    visitId?: string;
+    constructor(message: string, status: number, placeId?: string, visitId?: string) { super(message); this.status = status; this.placeId = placeId; this.visitId = visitId; }
 }
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -32,7 +36,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
         const text = await res.text();
         let body: any = null;
         try { body = text ? JSON.parse(text) : null; } catch { /* not JSON */ }
-        if (!res.ok) throw new PlacesApiError(body?.error || `Request failed (${res.status})`, res.status, body?.placeId);
+        if (!res.ok) throw new PlacesApiError(body?.error || `Request failed (${res.status})`, res.status, body?.placeId, body?.visitId);
         return body as T;
     } finally {
         clearTimeout(timer);
@@ -98,8 +102,50 @@ export const places = {
         if (!useServer()) { await (await local()).localDeleteSaved(id); return; }
         await api(`/saved-places/${encodeURIComponent(id)}`, { method: 'DELETE' });
     },
+
+    /* Visits and collections (WG-04): the member's own. */
+    async visits(): Promise<VisitRecord[]> {
+        if (!useServer()) return (await local()).localVisits();
+        return api('/visits');
+    },
+    /** A 409 with `visitId` means the trip item already has that visit: update it instead. */
+    async createVisit(visit: VisitRecord): Promise<VisitRecord> {
+        if (!useServer()) return (await local()).localSaveVisit(visit, true);
+        return api('/visits', json('POST', visit));
+    },
+    async saveVisit(visit: VisitRecord): Promise<VisitRecord> {
+        if (!useServer()) return (await local()).localSaveVisit(visit, false);
+        return api(`/visits/${encodeURIComponent(visit.id)}`, json('PUT', visit));
+    },
+    async deleteVisit(id: string): Promise<void> {
+        if (!useServer()) { await (await local()).localDeleteVisit(id); return; }
+        await api(`/visits/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    async collections(): Promise<CollectionRecord[]> {
+        if (!useServer()) return (await local()).localCollections();
+        return api('/collections');
+    },
+    async createCollection(collection: CollectionRecord): Promise<CollectionRecord> {
+        if (!useServer()) return (await local()).localSaveCollection(collection, true);
+        return api('/collections', json('POST', collection));
+    },
+    async saveCollection(collection: CollectionRecord): Promise<CollectionRecord> {
+        if (!useServer()) return (await local()).localSaveCollection(collection, false);
+        return api(`/collections/${encodeURIComponent(collection.id)}`, json('PUT', collection));
+    },
+    async deleteCollection(id: string): Promise<void> {
+        if (!useServer()) { await (await local()).localDeleteCollection(id); return; }
+        await api(`/collections/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    },
+    /** The collection's places as the server works them out (the app also works them out itself with the same core). */
+    async collectionPlaces(id: string): Promise<PlaceRecord[]> {
+        if (!useServer()) return (await local()).localCollectionPlaces(id);
+        return api(`/collections/${encodeURIComponent(id)}/places`);
+    },
 };
 
 const uuid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`);
 export const newPlaceId = () => `place-${uuid()}`;
 export const newSavedPlaceId = () => `saved-${uuid()}`;
+export const newVisitId = () => `visit-${uuid()}`;
+export const newCollectionId = () => `collection-${uuid()}`;

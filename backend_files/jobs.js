@@ -95,7 +95,7 @@ module.exports = function registerJobRoutes(app, {
       const backup = await withTransaction(async (client) => {
           // A move between collections must appear entirely before or entirely after this export.
           await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places', 'visits', 'collections'];
           const snapshot = {};
           for (let i = 0; i < tables.length; i++) {
               const table = tables[i];
@@ -177,7 +177,7 @@ module.exports = function registerJobRoutes(app, {
           return res.status(400).json({ error: 'Validation failed: Backup payload must be a JSON object' });
       }
       
-      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places'];
+      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places', 'visits', 'collections'];
       for (const table of tables) {
           if (data[table] !== undefined) {
               if (!Array.isArray(data[table])) {
@@ -384,6 +384,13 @@ module.exports = function registerJobRoutes(app, {
               if (mode === 'replace') await client.query('TRUNCATE TABLE saved_places');
               await bulkUpsert(client, 'saved_places', data.saved_places);
           }
+          // Visits and collections (WG-04) come back with the places they point to.
+          for (const table of ['visits', 'collections']) {
+              if (selected.places !== false && data[table] && Array.isArray(data[table])) {
+                  if (mode === 'replace') await client.query(`TRUNCATE TABLE ${table}`);
+                  await bulkUpsert(client, table, data[table]);
+              }
+          }
 
           // 5. RESTORE CALENDAR / EVENTS / ENTITLEMENTS / CONFIGS
           if (selected.calendar !== false) {
@@ -442,7 +449,7 @@ module.exports = function registerJobRoutes(app, {
   app.post('/api/wipe', requireAdmin, async (req, res) => {
       try {
           await withTransaction(async (client) => {
-              const tables = ['map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'settings'];
+              const tables = ['map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'visits', 'collections', 'settings'];
               for (const table of tables) {
                   await client.query(`TRUNCATE TABLE ${table} CASCADE`);
               }

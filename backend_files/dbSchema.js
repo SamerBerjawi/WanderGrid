@@ -13,7 +13,7 @@ module.exports = function createInitDb({ pool, onReady }) {
         try {
           // We use a generic structure where 'data' contains the JSON object
           // and 'id' is extracted for easier lookups.
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'saved_places'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'saved_places', 'visits', 'collections'];
           
           for (const table of tables) {
             await client.query(`
@@ -189,6 +189,8 @@ module.exports = function createInitDb({ pool, onReady }) {
           await client.query("CREATE INDEX IF NOT EXISTS idx_places_lat_lon ON places (lat, lon)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_place_refs_place ON place_refs (place_id)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_saved_places_owner ON saved_places ((data->>'ownerId'))");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_visits_owner_place ON visits ((data->>'ownerId'), (data->>'placeId'))");
+          await client.query("CREATE INDEX IF NOT EXISTS idx_collections_owner ON collections ((data->>'ownerId'))");
           await client.query("CREATE INDEX IF NOT EXISTS idx_catalog_entities_pack_kind ON catalog_entities (pack_id, kind)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_catalog_entities_destination ON catalog_entities (destination_id)");
           await client.query("CREATE INDEX IF NOT EXISTS idx_activities_owner_start ON activities ((data->>'ownerId'), (data->>'startTime'))");

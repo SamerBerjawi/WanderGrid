@@ -59,6 +59,13 @@ function activitySourcesProblem(r) {
 // loaded once at startup; the server answers requests only after the database is ready, long after this resolves.
 let placeCore = null;
 const placeCoreLoading = import('./places/placeCore.mjs').then((m) => { placeCore = m; });
+// Visits and collections (WG-04) have their own pure cores beside placeCore.
+let visitCore = null;
+let collectionCore = null;
+const visitCoreLoading = Promise.all([
+  import('./places/visitCore.mjs').then((m) => { visitCore = m; }),
+  import('./places/collectionCore.mjs').then((m) => { collectionCore = m; }),
+]);
 const PLACE_LINK = /^place-[0-9a-z][0-9a-z-]{5,80}$/;
 
 module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_PATTERN }) {
@@ -233,6 +240,9 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       },
       // A member's own note, tags and rating on a shared place (WG-03, places/placeCore.mjs).
       saved_places: (r) => (placeCore ? placeCore.savedPlaceProblem(r) : 'the server is still starting'),
+      // A member's own visits and collections (WG-04, places/visitCore.mjs and collectionCore.mjs).
+      visits: (r) => (visitCore ? visitCore.visitProblem(r) : 'the server is still starting'),
+      collections: (r) => (collectionCore ? collectionCore.collectionProblem(r) : 'the server is still starting'),
       users: (r) => {
           if (!isStringOrMissing(r.name, 200)) return 'name must be text (max 200 characters)';
           if (r.email !== undefined && r.email !== null && (typeof r.email !== 'string' || (r.email && !EMAIL_PATTERN.test(r.email.trim())))) return 'email is not valid';
@@ -345,6 +355,9 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
   };
   // Saved places (WG-03) are personal too: what someone keeps, rates or notes about a place is theirs alone.
   OWNERSHIP.saved_places = OWNERSHIP.studio_drafts;
+  // Visits and collections (WG-04) are personal in the same way (C-02).
+  OWNERSHIP.visits = OWNERSHIP.studio_drafts;
+  OWNERSHIP.collections = OWNERSHIP.studio_drafts;
   // A list view needs the summary, not every track and cell list (an activity can be over a megabyte).
   const activitySummary = (rec) => {
       const { track, cells, streams, ...rest } = rec;
@@ -459,7 +472,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         conditions.push(`((data->>'ownerId') = $${params.length} OR (data->>'shared') = 'true')`);
       }
 
-      if (table === 'studio_drafts' || table === 'saved_places') {
+      if (table === 'studio_drafts' || table === 'saved_places' || table === 'visits' || table === 'collections') {
         params.push(req.user ? req.user.id : '');
         conditions.push(`(data->>'ownerId') = $${params.length}`);
       }
@@ -559,13 +572,15 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
         // Creating never overwrites an existing record; updates go through PUT /:id.
         const { rows } = await client.query(`SELECT 1 FROM ${table} WHERE id = $1`, [resource.id]);
         if (rows.length > 0) throw new HttpError(409, `A record with id ${resource.id} already exists`);
+        // One visit per member per trip item (WG-04): answering "Did you go?" twice updates instead of adding a copy.
+        if (table === 'visits' && resource.tripId && resource.itemId && req.user) await assertOneVisitPerItem(client, { ...resource, ownerId: req.user.id });
         if (table === 'trips') await client.query('DELETE FROM trip_shares WHERE trip_id = $1', [resource.id]);
         created = withNextVersion(table, OWNERSHIP[table] ? OWNERSHIP[table].prepareNew(resource, req.user) : resource, null);
         await client.query(`INSERT INTO ${table} (id, data) VALUES ($1, $2)`, [created.id, JSON.stringify(created)]);
       });
       res.status(201).json(created);
     } catch (err) {
-      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...(err.visitId ? { visitId: err.visitId } : {}) });
       if (err.code === '23505') return res.status(409).json({ error: `A record with id ${resource.id} already exists` });
       sendError(res, err, 500, `Failed to create ${table}`);
     }
@@ -586,10 +601,19 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       });
       res.json(saved);
     } catch (err) {
-      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+      if (err instanceof HttpError) return res.status(err.status).json({ error: err.message, ...(err.visitId ? { visitId: err.visitId } : {}) });
       sendError(res, err, 500, `Failed to update ${table}`);
     }
   };
+
+  // A member has at most one visit per trip item (WG-04); the 409 names the visit to update instead.
+  async function assertOneVisitPerItem(client, visit) {
+    const { rows } = await client.query(
+      "SELECT id FROM visits WHERE data->>'ownerId' = $1 AND data->>'tripId' = $2 AND data->>'itemId' = $3 AND id <> $4",
+      [String(visit.ownerId || ''), String(visit.tripId), String(visit.itemId), String(visit.id)],
+    );
+    if (rows.length > 0) throw Object.assign(new HttpError(409, 'This trip item already has a visit'), { visitId: rows[0].id });
+  }
 
   // Single-record variant of guardedBulkUpsert that returns the stored record.
   async function guardedBulkUpsertOne(client, table, record, user) {
@@ -604,6 +628,7 @@ module.exports = function createRecordStore({ pool, sendError, HttpError, EMAIL_
       else if (!policy.canWrite(existing, user)) throw forbidden();
       else prepared = policy.prepareUpdate(record, existing, user);
     }
+    if (table === 'visits' && prepared.tripId && prepared.itemId) await assertOneVisitPerItem(client, prepared);
     prepared = withNextVersion(table, prepared, existing);
     await client.query(
       `INSERT INTO ${table} (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = $2`,
