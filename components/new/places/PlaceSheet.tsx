@@ -6,7 +6,12 @@ import type { PlacesData } from '../../../hooks/usePlaces';
 import { errorMessage, toast } from '../../../services/toast';
 import { RpChip, RpSection, RpSheet } from '../ui';
 import { RP_FIELD, RpField } from '../fields';
-import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, MapPin, PencilSimple, Star, Suitcase } from '../../ui/hugeicons';
+import { ArrowSquareOut, ArrowsMerge, BookmarkSimple, CalendarCheck, MapPin, PencilSimple, Plus, Star, Suitcase } from '../../ui/hugeicons';
+import type { VisitRecord } from '../../../backend_files/places/visitCore.mjs';
+import { formatDate } from '../../../utils/formatters';
+import { VisitSheet } from './VisitSheet';
+import { VisitPrompt } from './VisitPrompt';
+import { OUTCOME_ICON, OUTCOME_LABEL, visitDateLabel } from './visitUi';
 import { openPage } from '../../../utils/appNavigation';
 import { CATEGORY_LABEL, VERDICT_LABEL, whereOf } from './placeUi';
 import { cn } from '../../../utils/cn';
@@ -40,9 +45,11 @@ export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => vo
     const [category, setCategory] = useState<PlaceCategory | undefined>();
     const [dupes, setDupes] = useState<PlaceMatch[]>([]);
     const [busy, setBusy] = useState(false);
+    const [visitEdit, setVisitEdit] = useState<VisitRecord | 'new' | null>(null);
 
     useEffect(() => {
         if (!place) return;
+        setVisitEdit(null);
         setNote(mine?.note || '');
         setTags((mine?.tags || []).join(', '));
         setRating(mine?.rating);
@@ -54,7 +61,13 @@ export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => vo
     }, [place?.id, place?.version, mine?.version]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!place) return <RpSheet open={false} onClose={onClose} title="">{null}</RpSheet>;
+    // Adding or editing a visit takes over the sheet; closing it comes back here.
+    if (visitEdit) return <VisitSheet place={place} visit={visitEdit === 'new' ? null : visitEdit} onClose={() => setVisitEdit(null)} data={data} />;
     const uses = data.uses.get(place.id) || [];
+    const visits = data.visitsByPlace.get(place.id) || [];
+    const prompts = data.status.prompts.filter(i => i.placeId === place.id);
+    const planned = data.status.planned.filter(i => i.placeId === place.id);
+    const tripName = (id?: string | null) => (id ? data.trips.find(t => t.id === id)?.name : undefined);
 
     const run = async (fn: () => Promise<unknown>, failure: string) => {
         setBusy(true);
@@ -107,6 +120,48 @@ export const PlaceSheet: React.FC<{ place: PlaceRecord | null; onClose: () => vo
                     </div>
                     <RpField label="Note">{id => <textarea id={id} value={note} onChange={e => setNote(e.target.value)} rows={2} maxLength={2000} className={cn(RP_FIELD, 'resize-none py-2.5')} />}</RpField>
                     <RpField label="Tags (comma separated)">{id => <input id={id} value={tags} onChange={e => setTags(e.target.value)} className={RP_FIELD} placeholder="coffee, rainy day" autoComplete="off" />}</RpField>
+                </RpSection>
+
+                <RpSection
+                    title="My visits (only you see these)"
+                    icon={CalendarCheck}
+                    action={<button type="button" onClick={() => setVisitEdit('new')} className="inline-flex min-h-11 items-center gap-1 px-2 text-xs font-medium text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"><Plus size={14} aria-hidden /> Add a visit</button>}
+                >
+                    {prompts.length ? (
+                        <div className="pt-2">
+                            <p className="text-xs font-medium text-rp-muted">Did you go?</p>
+                            <ul>{prompts.map(i => <VisitPrompt key={`${i.tripId}/${i.itemId}`} item={i} placeName={place.name} onAnswer={data.answer} />)}</ul>
+                        </div>
+                    ) : null}
+                    {planned.length ? (
+                        <ul className="flex flex-col gap-1 py-2" aria-label="Planned">
+                            {planned.map(i => (
+                                <li key={`${i.tripId}/${i.itemId}`} className="text-sm text-rp-ink">
+                                    Planned · {formatDate(i.date, 'short-with-year')} · <span className="text-rp-muted">{i.tripName}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : null}
+                    {visits.length ? (
+                        <ul className="flex flex-col gap-1 py-1">
+                            {visits.map(v => {
+                                const IconC = OUTCOME_ICON[v.outcome];
+                                const trip = tripName(v.tripId);
+                                return (
+                                    <li key={v.id}>
+                                        <button type="button" onClick={() => setVisitEdit(v)} className="flex min-h-11 w-full items-center gap-3 rounded-rp-tile px-2 text-left outline-none hover:bg-rp-line/60 focus-visible:ring-2 focus-visible:ring-rp-muted" aria-label={`Edit visit: ${OUTCOME_LABEL[v.outcome]}, ${visitDateLabel(v)}`}>
+                                            <IconC size={16} className={v.outcome === 'visited' ? 'shrink-0 text-rp-green' : 'shrink-0 text-rp-muted'} aria-hidden />
+                                            <span className="flex min-w-0 flex-1 flex-col">
+                                                <span className="truncate text-sm font-medium text-rp-ink">{visitDateLabel(v)}</span>
+                                                <span className="truncate text-xs text-rp-muted">{[OUTCOME_LABEL[v.outcome], trip, v.note].filter(Boolean).join(' · ')}</span>
+                                            </span>
+                                            {v.rating ? <span className="flex shrink-0 items-center gap-0.5 text-xs text-rp-ink rp-tabular"><Star size={14} weight="fill" className="text-rp-ochre" aria-hidden />{v.rating}<span className="sr-only"> of 5</span></span> : null}
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    ) : !prompts.length && !planned.length ? <p className="py-2 text-sm text-rp-muted">No visits yet. Add one, or link this place from a trip.</p> : null}
                 </RpSection>
 
                 <RpSection title={uses.length ? `Used in ${uses.length} ${uses.length === 1 ? 'trip item' : 'trip items'}` : 'Not used in a trip yet'} icon={Suitcase}>

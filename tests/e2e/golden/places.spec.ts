@@ -35,7 +35,9 @@ test('the Places tab lists a place with the trip that uses it, and keeps my rati
   await expect(tile).toContainText('1 trip item');
   await tile.click();
   const sheet = page.getByRole('dialog', { name: PLACE.name }).or(page.locator('[role="dialog"]').filter({ hasText: 'My notes' })).first();
-  await expect(sheet.getByText(TRIP.name)).toBeVisible();
+  await expect(sheet.getByRole('button', { name: new RegExp(TRIP.name) })).toBeVisible();
+  // WG-04: an upcoming linked item is shown as planned, not as a visit.
+  await expect(sheet.getByLabel('Planned')).toContainText(TRIP.name);
   await sheet.getByRole('button', { name: '4 of 5' }).click();
   await sheet.getByLabel('Note').fill('Go early');
   await sheet.getByRole('button', { name: /Add to my places/ }).click();
