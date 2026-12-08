@@ -12,6 +12,18 @@ _Nothing open._
 
 ## Decided
 
+### D-33 New achievement stamps count only actual evidence the member owns
+- **Context:** WG-24 (M08), re-scoped without WG-23. New stamps were asked for heritage, nature, outdoor milestones,
+  repeat visits and family travel; they must reflect real evidence and recount deterministically.
+- **Options:** A) count planned trip items as well; B) count confirmed visits, trips that name the member with
+  another traveller, and the member's own workouts; C) store awarded stamps.
+- **Decision (2026-12-08, under the owner's standing authorization):** B, computed each time like the existing
+  stamps (nothing stored). Been there, Into the wild (places marked Nature), Old favourites (same place, another
+  date) count the member's "went" visits up to today, through place merges; Better together counts past trips
+  naming the member and another traveller or a travelling companion; Trail miles and Summit seeker count the
+  member's own workouts only when Moves is on for them. Each says what it is counted from. Heritage/UNESCO and
+  national parks wait for a designation field; no sustainability stamp.
+
 ### D-32 A recorded workout links to a trip by the member's choice; original files wait for the attachment contract
 - **Context:** WG-21 (M05). Workouts recorded on a trip should be tied to it (day, places, the planned route) and
   their route retrievable, without fabricating visits and without losing the link when sources are re-imported,

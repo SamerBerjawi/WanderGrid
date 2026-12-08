@@ -223,10 +223,10 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-18 | 6 | M01 | Travel journal | WG-04, WG-14 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-30, UI decision 374; merged #195 as `9a862c4`; awaiting sign-off |
 | WG-19 | 6 | M02 | Immich integration | WG-01, WG-18, attachment/media contract | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-20 | 6 | M03 | Dawarich integration | WG-01, WG-04, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-31, UI decision 375; merged #196 as `a749ca4`; awaiting sign-off |
-| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-32, UI decision 376; branch `feat/wg-21-activity-trips`, one PR; original files wait for R-D06; awaiting sign-off |
+| WG-21 | 6 | M05 | Activity import enhancements | WG-03, attachment contract | M–L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-32, UI decision 376; merged #197 as `0f8d488`; original files wait for R-D06; awaiting sign-off |
 | WG-22 | 6 | M04 | Automatic daily recaps | WG-04, WG-18, integration interfaces from WG-19/20/21 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-23 | 7 | M07 | Regional Atlas | WG-02, WG-04 | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
-| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | BACKLOG | — | — |
+| WG-24 | 7 | M08 | Travel achievements enhancement | WG-04, WG-23 (skipped: re-scope without regional coverage when planned), existing achievements | M | IN_REVIEW | 2026-12-08 | Built under the standing authorization, re-scoped without WG-23; D-33, UI decision 377; branch `feat/wg-24-achievements`, one PR; awaiting sign-off |
 | WG-25 | 8 | A07 | Portable trip archives | WG-04, WG-09, WG-18, WG-21, stable media interfaces | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-26 | 8 | M09 | Travel Book & Field Guide | WG-04, WG-14, WG-18, WG-25 schemas | L | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
 | WG-27 | 8 | A03 | Optional AI approval & undo | WG-01, WG-10, WG-17, Studio AI contract | L–XL | SKIPPED | 2026-12-08 | Skipped by the user (2026-12-08 10:39 UTC) |
@@ -976,12 +976,28 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** deterministic `utils/achievements.ts` stamps, levels, dashboards and member passports.
 
-- [ ] Inventory existing achievement rules and avoid duplicates. Add approved new categories for regional coverage, heritage/UNESCO, nature/national parks, outdoor milestones, repeat visits and family travel.
-- [ ] Define eligibility, source evidence, thresholds and denominator for each stamp. Preserve meaningful distinction between planned and actual; support member/family aggregation only with correct participation data.
-- [ ] Recompute from underlying records after edits/deletion; avoid permanent inaccurate awards or double counting. Keep sustainability achievements grounded in measurable behavior, not invented emissions.
-- [ ] Integrate with existing achievements view, dashboard and passport, test boundary cases, old records, optional module disabled and cross-member privacy.
+- [~] Inventory existing achievement rules and avoid duplicates. Add approved new categories for regional coverage, heritage/UNESCO, nature/national parks, outdoor milestones, repeat visits and family travel.
+- [x] Define eligibility, source evidence, thresholds and denominator for each stamp. Preserve meaningful distinction between planned and actual; support member/family aggregation only with correct participation data.
+- [x] Recompute from underlying records after edits/deletion; avoid permanent inaccurate awards or double counting. Keep sustainability achievements grounded in measurable behavior, not invented emissions.
+- [~] Integrate with existing achievements view, dashboard and passport, test boundary cases, old records, optional module disabled and cross-member privacy.
 
 **Acceptance:** New stamps appear consistently, reflect real evidence and can be recalculated deterministically; existing achievements continue to work.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC; re-scoped without WG-23 as recorded on 2026-12-08):**
+
+*What existed.* `utils/achievements.ts` builds 14 stamps (continents, countries, trips, nights, month streak, distance, longest flight, aircraft types, airlines, big hubs, rail km, sea crossings, equator crossings, polar places) from countries, trips, legs and flights, each with levels; nothing is stored, so every count is recomputed when the sheet opens. The Atlas shows them in the Achievements sheet (dock button) and the Passport tab; passport country stamps (`buildPassportStamps`) come from confirmed country visits. The dashboard does not show stamps. Places carry a category (`nature` among them) but no heritage or protected-area designation.
+
+*Design (D-33).* `buildEvidenceStamps` in the same module, counted from the member's own WG-04 visits, their trips that name another traveller, and (only when Moves is on for them) their own workouts; the existing `useAchievements` hook loads those and the sheet shows what each new stamp is counted from.
+
+*Choices made under the standing authorization:* (1) regional coverage is out (WG-23 skipped); (2) heritage/UNESCO is not built: no place carries a heritage designation and inferring one from names or pack text would invent evidence; it needs a designation field (for example from Wikidata P1435 at capture) first; (3) "nature" counts places the member went to that are marked Nature, not national parks specifically (no protected-area data); (4) new stamps count actual evidence only: visits marked "went" up to today (skipped, cancelled and future ones never count), places resolved through merges so one place counts once, a return is the same place on another date; (5) "travelling together" counts past, not cancelled trips whose participants list names the member and another traveller, or a travelling (not payer-only) companion; trips that name no participants are not counted (no participation data); (6) workout stamps (km hiked or walked, metres climbed) use only the member's own activities, and are left out when Moves is off for the workspace or hidden by the member; (7) when visits or workouts cannot be read the stamps from them are left out, not shown as zero; (8) no sustainability stamp (no measured behaviour to count); (9) the existing 14 stamps are unchanged.
+
+**Build (2026-12-08):** `utils/achievements.ts` (`buildEvidenceStamps`, `basis`), `hooks/useAchievements.ts`, `components/new/atlas/AchievementsSheet.tsx`.
+
+**Checks:** see the execution log entry "WG-24 — planned, built, IN_REVIEW".
+
+**Acceptance status:** six new stamps (Been there, Into the wild, Old favourites, Better together, Trail miles, Summit seeker) appear in the Achievements sheet and the Passport tab beside the existing ones, say what they are counted from, and are recounted from the records each time (deleting a visit lowers them); existing stamps are unchanged. Not done: heritage/UNESCO and national-park stamps (no designation data), regional coverage (WG-23 skipped), stamps on the dashboard, and family aggregation across members (each member sees their own; visits and workouts are owner-only).
 
 ### Phase 8 — Publishing, portability & optional intelligence
 
@@ -1431,6 +1447,16 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: vitest new `tests/unit/activityTrip.test.ts` (workout day by zone, trips offered incl. overlapping and not others' or archived, places along the route, link limits, planned routes followed and not ones linked elsewhere, GPX with and without streams, escaping); `activityMerge.test.ts` (link kept through merge and source removal, app and server copies); `activityImport.test.ts` (re-import of a linked workout adds streams and keeps the link); backend `test/api/activities.test.js` (link validation, kept in the summary list, moves to the remaining source on removal); e2e new `golden/workout-trip.spec.ts` (desktop + mobile: offer, link with a place, no visit created, planned route marked as followed, GPX download name). Local full runs: tsc clean, lint:tokens clean, vitest 1192/1192, backend 556/556 (pg-mem), e2e 130/130
 - Review/PR/commit references: branch `feat/wg-21-activity-trips`
 - Next action: merge once CI is green; then WG-24 (achievements, re-scoped without WG-23)
+
+### 2026-12-08 — WG-21 merged; WG-24 — planned, built, IN_REVIEW
+- WG-21: CI green on PR #197 (test, backend-postgres, e2e); squash-merged as `0f8d488` under the standing authorization
+- WG-24 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC), re-scoped without WG-23
+- Decisions: D-33; UI decision 377; nine choices listed in §7 WG-24
+- Completed checklist items: WG-24 items 2 and 3; items 1 and 4 partly (see §7)
+- Migration: none (stamps are computed, nothing is stored)
+- Tests and actual results: vitest new `tests/unit/achievementsEvidence.test.ts` (places once each through merges; skipped, cancelled and future visits left out; same-day repeats are not returns; recount after a deleted visit; travelling together with members or companions, payer-only, unknown participants, cancelled and future trips; workouts only when Moves is on and only the member's own; existing 14 stamp ids unchanged); `achievements.test.ts` and `atlas20Phase5.test.ts` unchanged and passing; e2e new `golden/achievements-evidence.spec.ts` (desktop + mobile: nature visit and hike shown with what they count from; deleting the visit takes the stamp down). Local full runs: tsc clean, lint:tokens clean, vitest 1197/1197, e2e 132/132 (backend unchanged)
+- Review/PR/commit references: branch `feat/wg-24-achievements`
+- Next action: merge once CI is green; every remaining non-skipped package is then IN_REVIEW and waits for the user's sign-off
 
 ### Entry template (copy for each transition or material checkpoint)
 

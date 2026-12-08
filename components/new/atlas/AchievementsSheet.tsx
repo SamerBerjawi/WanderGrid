@@ -1,19 +1,20 @@
 import React from 'react';
 import type { Stamp, StampAccent, StampIcon } from '../../../utils/achievements';
 import { levelName, nextUp, singular, totalsOf } from '../../../utils/achievements';
-import { Airplane, AirplaneTilt, Boat, Buildings, CalendarCheck, Flag, Globe, Moon, Path, Planet, Snowflake, Sun, Suitcase, Train, Trophy, type Icon } from '../../ui/hugeicons';
+import { Airplane, AirplaneTilt, ArrowsClockwise, Boat, Buildings, CalendarCheck, Flag, Globe, MapPin, Moon, Mountains, Path, Planet, Snowflake, Sun, Suitcase, Train, Tree, Trophy, Users, Walking, type Icon } from '../../ui/hugeicons';
 import { RpEmpty, RpSection, RpSheet } from '../ui';
 import { cn } from '../../../utils/cn';
 
 /**
  * Achievements: the stamps you have earned, in the look of a passport page (a dashed border, a slight tilt, a
  * round mark) and what is closest to the next level. Counted by utils/achievements.ts from the trips, flights
- * and places already in the app, never entered by hand.
+ * and places already in the app, never entered by hand. Stamps from visits and workouts say what they count (WG-24).
  */
 
 const ICON: Record<StampIcon, Icon> = {
     continents: Globe, countries: Flag, aircraft: AirplaneTilt, airlines: Airplane, hubs: Buildings, streak: CalendarCheck, distance: Path,
     longest: Planet, rail: Train, sea: Boat, equator: Sun, polar: Snowflake, trips: Suitcase, nights: Moon,
+    places: MapPin, nature: Tree, repeat: ArrowsClockwise, together: Users, hiking: Walking, climb: Mountains,
 };
 
 const ACCENT: Record<StampAccent, { text: string; fill: string; soft: string; border: string }> = {
@@ -33,7 +34,7 @@ const Bar: React.FC<{ stamp: Stamp }> = ({ stamp }) => (
     </span>
 );
 
-const describe = (s: Stamp): string => `${s.title}: ${s.level > 0 ? `level ${s.level} of ${s.tiers.length}` : 'not earned yet'}. ${n(s.value)} ${s.counts}${s.next !== null ? `; ${n(s.next - s.value)} more for the next level` : '; the top level'}.`;
+const describe = (s: Stamp): string => `${s.title}: ${s.level > 0 ? `level ${s.level} of ${s.tiers.length}` : 'not earned yet'}. ${n(s.value)} ${s.counts}${s.next !== null ? `; ${n(s.next - s.value)} more for the next level` : '; the top level'}.${s.basis ? ` Counted from ${s.basis}.` : ''}`;
 
 const StampCard: React.FC<{ stamp: Stamp; index: number }> = ({ stamp, index }) => {
     const a = ACCENT[stamp.accent];
@@ -63,6 +64,7 @@ const StampCard: React.FC<{ stamp: Stamp; index: number }> = ({ stamp, index }) 
             <div className="flex flex-col gap-1" aria-hidden>
                 <Bar stamp={stamp} />
                 <span className="rp-tabular text-2xs text-rp-muted">{stamp.next !== null ? `${n(stamp.next - stamp.value)} to level ${levelName(stamp.level + 1)}` : 'Top level'}</span>
+                {stamp.basis ? <span className="text-2xs text-rp-muted">From {stamp.basis}</span> : null}
             </div>
         </li>
     );
