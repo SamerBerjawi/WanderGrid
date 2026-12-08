@@ -4,7 +4,7 @@ import { RpChip, RpEmpty, RpSection, RpSheet } from '../ui';
 import HoldButton from '../../kokonutui/hold-button';
 import ParticleButton from '../../kokonutui/particle-button';
 import ActionSearchBar, { type CommandItem } from '../../kokonutui/command-palette';
-import { Airplane, ArrowUpRight, Buildings, Car, Check, Globe, MapPin, Suitcase } from '../../ui/hugeicons';
+import { Airplane, ArrowUpRight, Buildings, Car, Check, Eye, Globe, Lock, MapPin, Star, Suitcase } from '../../ui/hugeicons';
 import { COUNTRY_REGION_MAP, getFlagEmoji } from '../../../services/geoData';
 import { canonicalCountryName, UK_CONSTITUENTS } from '../../../services/countryRegistry';
 import { formatDate, formatDateRange } from '../../../utils/formatters';
@@ -14,6 +14,9 @@ import { STATUS_OPTIONS, toneOf } from './atlasStatus';
 import { FlagBadge, RpChipLabel, ToneChip } from './AtlasParts';
 import { NamePlaceSheet } from './NamePlaceSheets';
 import { isUnknownPlaceName } from '../../../services/cityRegistry';
+import { getCountryRegions, resolveRegionForPlace } from '../../../utils/atlasRegions';
+import type { AtlasPrivacyScope, AtlasVisitEvent } from '../../../types';
+import { VisitEventEditor } from './VisitEventEditor';
 import { cn } from '../../../utils/cn';
 import { RpDatePicker } from '../DateFields';
 
@@ -187,6 +190,12 @@ export const CitySheet: React.FC<{ city: VisitedItem | null; onClose: () => void
     const [name, setName] = useState('');
     const [visitDate, setVisitDate] = useState('');
     const [notes, setNotes] = useState('');
+    const [regionCode, setRegionCode] = useState('');
+    const [rating, setRating] = useState<number | undefined>(undefined);
+    const [tags, setTags] = useState<string[]>([]);
+    const [tagInput, setTagInput] = useState('');
+    const [privacy, setPrivacy] = useState<AtlasPrivacyScope>('workspace');
+    const [visitEvents, setVisitEvents] = useState<AtlasVisitEvent[]>([]);
     const [matching, setMatching] = useState(false);
 
     useEffect(() => {
@@ -195,11 +204,35 @@ export const CitySheet: React.FC<{ city: VisitedItem | null; onClose: () => void
         setName(city.name);
         setVisitDate(city.visitDate || '');
         setNotes(city.notes || '');
+        const resolved = resolveRegionForPlace({
+            countryCode: city.countryCode,
+            regionCode: city.regionCode,
+            regionName: city.regionName,
+            name: city.name,
+            lat: city.lat,
+            lng: city.lng,
+        });
+        setRegionCode(city.regionCode || (resolved.status === 'resolved' ? resolved.region?.code || '' : ''));
+        setRating(city.rating);
+        setTags(city.tags || []);
+        setTagInput('');
+        setPrivacy(city.privacy === 'private' ? 'private' : 'workspace');
+        setVisitEvents(city.visitEvents || []);
     }, [city]);
 
     if (!city) return <RpSheet open={false} onClose={onClose} title="">{null}</RpSheet>;
     // A place with no usable name is named from its coordinates and the records it comes from.
     if (isUnknownPlaceName(city.name) || matching || !data.storedIds.has(city.id)) return <NamePlaceSheet city={city} onClose={() => { setMatching(false); onClose(); }} data={data} />;
+
+    const countryRegions = getCountryRegions(city.countryCode || '');
+    const selectedRegion = countryRegions.subdivisions.find(r => r.code === regionCode);
+
+    const addTag = () => {
+        const next = tagInput.trim();
+        if (!next || tags.includes(next)) { setTagInput(''); return; }
+        setTags(t => [...t, next]);
+        setTagInput('');
+    };
 
     const save = async () => {
         const nameChanged = name.trim() !== city.name;
@@ -209,6 +242,12 @@ export const CitySheet: React.FC<{ city: VisitedItem | null; onClose: () => void
             countryName: city.countryName || '',
             visitDate: visitDate || undefined,
             notes: notes.trim() || undefined,
+            regionCode: regionCode || undefined,
+            regionName: selectedRegion?.name || undefined,
+            rating,
+            tags,
+            privacy,
+            visitEvents,
             // A renamed city is geocoded again.
             lat: nameChanged ? undefined : city.lat,
             lng: nameChanged ? undefined : city.lng,
@@ -221,7 +260,7 @@ export const CitySheet: React.FC<{ city: VisitedItem | null; onClose: () => void
             open
             onClose={onClose}
             title={city.name}
-            subtitle={city.countryName || undefined}
+            subtitle={[city.countryName, selectedRegion?.name].filter(Boolean).join(' · ') || undefined}
             footer={
                 <>
                     <HoldButton onHoldComplete={async () => { await data.remove(city); onClose(); }} resetAfter={0}>
@@ -233,20 +272,99 @@ export const CitySheet: React.FC<{ city: VisitedItem | null; onClose: () => void
                 </>
             }
         >
-            <RpSection title="Details" icon={Buildings}>
-                <Field label="City">
-                    {id => <input id={id} value={name} onChange={e => setName(e.target.value)} className={FIELD} autoComplete="off" />}
-                </Field>
-                <button type="button" onClick={() => setMatching(true)} className="my-1 inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">
-                    <MapPin size={16} aria-hidden /> Match to a place
-                </button>
-                <Field label="Date">
-                    {id => <RpDatePicker label="Date" id={id} value={visitDate} onChange={setVisitDate} clearable />}
-                </Field>
-                <Field label="Notes">
-                    {id => <textarea id={id} value={notes} onChange={e => setNotes(e.target.value)} rows={3} className={cn(FIELD, 'resize-none py-2.5')} />}
-                </Field>
-            </RpSection>
+            <div className="space-y-4">
+                <RpSection title="Details" icon={Buildings}>
+                    <Field label="City">
+                        {id => <input id={id} value={name} onChange={e => setName(e.target.value)} className={FIELD} autoComplete="off" />}
+                    </Field>
+                    <div className="flex flex-wrap items-center justify-between gap-2 my-1">
+                        <button type="button" onClick={() => setMatching(true)} className="inline-flex min-h-10 items-center gap-2 rounded-full bg-rp-inset px-4 text-xs font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">
+                            <MapPin size={14} aria-hidden /> Match to a place
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setPrivacy(p => (p === 'private' ? 'workspace' : 'private'))}
+                            aria-pressed={privacy === 'private'}
+                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink"
+                        >
+                            {privacy === 'private' ? <Lock size={13} /> : <Eye size={13} />}
+                            {privacy === 'private' ? 'Private' : 'Shared'}
+                        </button>
+                    </div>
+                    {countryRegions.supported ? (
+                        <Field label={countryRegions.label}>
+                            {id => (
+                                <select
+                                    id={id}
+                                    value={regionCode}
+                                    onChange={e => setRegionCode(e.target.value)}
+                                    className={FIELD}
+                                >
+                                    <option value="">Unassigned / Resolve automatically</option>
+                                    {countryRegions.subdivisions.map(r => (
+                                        <option key={r.code} value={r.code}>{r.name} ({r.code})</option>
+                                    ))}
+                                </select>
+                            )}
+                        </Field>
+                    ) : null}
+                    <Field label="Date">
+                        {id => <RpDatePicker label="Date" id={id} value={visitDate} onChange={setVisitDate} clearable />}
+                    </Field>
+                    <div className="flex items-center gap-1.5 py-1">
+                        <span className="text-xs font-medium text-rp-muted mr-1">Rating:</span>
+                        {[1, 2, 3, 4, 5].map(n => (
+                            <button
+                                key={n}
+                                type="button"
+                                aria-label={`Rate city ${n} star${n > 1 ? 's' : ''}`}
+                                onClick={() => setRating(r => (r === n ? undefined : n))}
+                                className={cn('p-1 rounded transition-colors', (rating || 0) >= n ? 'text-at-gold' : 'text-rp-muted/40')}
+                            >
+                                <Star size={14} weight={(rating || 0) >= n ? 'fill' : 'regular'} />
+                            </button>
+                        ))}
+                    </div>
+                    <Field label="Tags">
+                        {() => (
+                            <div className="space-y-1.5">
+                                {tags.length > 0 ? (
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {tags.map(t => (
+                                            <button key={t} type="button" onClick={() => setTags(cur => cur.filter(x => x !== t))} className="rounded-full bg-rp-inset border border-rp-line px-2.5 py-0.5 text-xs text-rp-ink">
+                                                {t} ×
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : null}
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        value={tagInput}
+                                        onChange={e => setTagInput(e.target.value)}
+                                        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
+                                        placeholder="Add tag..."
+                                        className={cn(FIELD, 'flex-1')}
+                                    />
+                                    <button type="button" onClick={addTag} className="rounded-full border border-rp-line px-3 text-xs font-medium text-rp-ink">Add</button>
+                                </div>
+                            </div>
+                        )}
+                    </Field>
+                    <Field label="Notes">
+                        {id => <textarea id={id} value={notes} onChange={e => setNotes(e.target.value)} rows={3} className={cn(FIELD, 'resize-none py-2.5')} />}
+                    </Field>
+                </RpSection>
+
+                <RpSection title="Visit History" icon={Globe}>
+                    <VisitEventEditor
+                        placeKey={city.id}
+                        placeKind="city"
+                        events={visitEvents}
+                        onEventsChange={setVisitEvents}
+                    />
+                </RpSection>
+            </div>
         </RpSheet>
     );
 };

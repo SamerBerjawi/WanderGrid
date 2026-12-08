@@ -1,4 +1,7 @@
-import { CountryResidenceStatus, Trip, VisitedItem, getResidenceStatuses } from '../types';
+import {
+    AtlasPrivacyScope, AtlasResidenceInterval, AtlasVisitEvent, AtlasWishlistMeta,
+    CountryResidenceStatus, Trip, VisitedItem, getResidenceStatuses,
+} from '../types';
 import { getRegion } from '../services/geoData';
 import { cleanCityName, formatPlaceName, resolvePlaceName, getCoordinates, airportRow } from '../services/geocoding';
 import { cityKey, isUnknownPlaceName, mergeCityRecords, splitCombinedPlaces, type AirportInfo } from '../services/cityRegistry';
@@ -290,6 +293,13 @@ export interface CountryDraft {
     statuses: CountryResidenceStatus[];
     visitDate?: string;
     notes?: string;
+    visitEvents?: AtlasVisitEvent[];
+    residenceIntervals?: AtlasResidenceInterval[];
+    wishlistMeta?: AtlasWishlistMeta;
+    tags?: string[];
+    rating?: number;
+    favorite?: boolean;
+    privacy?: AtlasPrivacyScope;
 }
 
 /** The record to store for a country, reusing an existing record for the same country (and optional owner). */
@@ -315,6 +325,13 @@ export const countryRecordFor = (
             name: canonicalCountryName(code, draft.name),
             visitDate: draft.visitDate,
             notes: draft.notes,
+            ...(draft.visitEvents !== undefined ? { visitEvents: draft.visitEvents } : {}),
+            ...(draft.residenceIntervals !== undefined ? { residenceIntervals: draft.residenceIntervals } : {}),
+            ...(draft.wishlistMeta !== undefined ? { wishlistMeta: draft.wishlistMeta } : {}),
+            ...(draft.tags !== undefined ? { tags: draft.tags } : {}),
+            ...(draft.rating !== undefined ? { rating: draft.rating } : {}),
+            ...(draft.favorite !== undefined ? { favorite: draft.favorite } : {}),
+            ...(draft.privacy !== undefined ? { privacy: draft.privacy } : {}),
             isTransit: !list.some(s => s === 'visited' || s.startsWith('lived_')) && list.includes('layover'),
             residenceStatus: list[0],
             residenceStatuses: list,
@@ -333,6 +350,12 @@ export interface CityDraft {
     lat?: number;
     lng?: number;
     regionCode?: string;
+    regionName?: string;
+    visitEvents?: AtlasVisitEvent[];
+    tags?: string[];
+    rating?: number;
+    favorite?: boolean;
+    privacy?: AtlasPrivacyScope;
 }
 
 /** The record to store for a city, geocoding it only when coordinates are not finite (`ATL-20`). */
@@ -355,7 +378,13 @@ export const cityRecordFor = async (draft: CityDraft, editing?: VisitedItem): Pr
         name: draft.name,
         countryCode: normCode,
         countryName: draft.countryName,
-        ...(draft.regionCode ? { regionCode: draft.regionCode } : {}),
+        ...(draft.regionCode !== undefined ? { regionCode: draft.regionCode } : {}),
+        ...(draft.regionName !== undefined ? { regionName: draft.regionName } : {}),
+        ...(draft.visitEvents !== undefined ? { visitEvents: draft.visitEvents } : {}),
+        ...(draft.tags !== undefined ? { tags: draft.tags } : {}),
+        ...(draft.rating !== undefined ? { rating: draft.rating } : {}),
+        ...(draft.favorite !== undefined ? { favorite: draft.favorite } : {}),
+        ...(draft.privacy !== undefined ? { privacy: draft.privacy } : {}),
         lat,
         lng,
         visitDate: draft.visitDate,

@@ -134,3 +134,42 @@ test('AT-27: migration 0007_atlas_2_0_metadata upgrades legacy rows cleanly and 
   const countAfterRerun = queries.filter(q => q.sql.startsWith('UPDATE')).length;
   assert.equal(countAfterRerun, countBeforeRerun);
 });
+
+test('A20-035: region packs API lists built-in packs, requires admin to refresh, and verifies upstream checksum', async () => {
+  const listRes = await srv.api('GET', '/api/atlas/regions/packs', { token: bob.token });
+  assert.equal(listRes.status, 200);
+  assert.ok(Array.isArray(listRes.json.packs));
+  assert.ok(listRes.json.packs.some(p => p.countryCode === 'US' && p.subdivisionCount === 51));
+  assert.ok(listRes.json.packs.some(p => p.countryCode === 'JP' && p.subdivisionCount === 47));
+
+  // Partner Bob (non-Admin) cannot trigger admin refresh
+  const forbidden = await srv.api('POST', '/api/atlas/regions/packs/US/refresh', { token: bob.token });
+  assert.equal(forbidden.status, 403);
+
+  // Admin Ann gets 400 on invalid code, 404 on unsupported country
+  const badCode = await srv.api('POST', '/api/atlas/regions/packs/123/refresh', { token: ann.token });
+  assert.equal(badCode.status, 400);
+  const missingCode = await srv.api('POST', '/api/atlas/regions/packs/AQ/refresh', { token: ann.token });
+  assert.equal(missingCode.status, 404);
+
+  // Inject mocked fetcher verifying checksum & allowlisted URL
+  srv.app.locals.regionPackFetcher = async () => ({
+    boundaryID: 'USA-ADM1-TEST',
+    boundaryYearRepresented: '2025',
+    simplifiedGeometryGeoJSON: 'https://www.geoboundaries.org/test/usa.geojson',
+  });
+  const okRefresh = await srv.api('POST', '/api/atlas/regions/packs/US/refresh', { token: ann.token });
+  assert.equal(okRefresh.status, 200);
+  assert.equal(okRefresh.json.status, 'verified');
+  assert.ok(okRefresh.json.pack.checksumSha256);
+  assert.equal(okRefresh.json.pack.boundaryYear, '2025');
+
+  // Rejects non-allowlisted geometry URL from compromised upstream payload
+  srv.app.locals.regionPackFetcher = async () => ({
+    boundaryID: 'BAD',
+    simplifiedGeometryGeoJSON: 'http://169.254.169.254/latest/meta-data/',
+  });
+  const blocked = await srv.api('POST', '/api/atlas/regions/packs/JP/refresh', { token: ann.token });
+  assert.equal(blocked.status, 400);
+  delete srv.app.locals.regionPackFetcher;
+});

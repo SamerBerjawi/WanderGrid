@@ -89,6 +89,16 @@ export default {
           navy: 'rgb(var(--rp-navy) / <alpha-value>)',
           plum: 'rgb(var(--rp-plum) / <alpha-value>)',
         },
+        at: {
+          forest: 'rgb(var(--at-forest) / <alpha-value>)',
+          emerald: 'rgb(var(--at-emerald) / <alpha-value>)',
+          gold: 'rgb(var(--at-gold) / <alpha-value>)',
+          'gold-soft': 'rgb(var(--at-gold-soft) / <alpha-value>)',
+          'passport-bg': 'rgb(var(--at-passport-bg) / <alpha-value>)',
+          'passport-ink': 'rgb(var(--at-passport-ink) / <alpha-value>)',
+          upcoming: 'rgb(var(--at-upcoming) / <alpha-value>)',
+          transit: 'rgb(var(--at-transit) / <alpha-value>)',
+        },
         // Blue shades are variable-driven (--blue-* in styles.css)
         blue: {
           50: 'rgb(var(--blue-50) / <alpha-value>)',
@@ -138,6 +148,7 @@ export default {
       borderRadius: {
         // New pages: page cards, deal/trip cards and modals, inset panels
         'rp-card': '28px',
+        'rp-sheet': '28px',
         'rp-tile': '22px',
         'rp-inset': '16px',
         'xl': '12px',

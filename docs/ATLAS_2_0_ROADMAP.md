@@ -157,13 +157,13 @@ Gate: future travel never counted as visits; transit distinct; repeat visits pre
 
 | ID | Task | Status |
 |---|---|---|
-| A20-021 | Redesign Atlas landing page, navigation and responsive layout. | TODO |
-| A20-022 | Upgrade world choropleth, legends, selectable display modes and geographical progress. | TODO |
-| A20-023 | Build rich country profiles and visit history interactions. | TODO |
-| A20-024 | Build city/place profiles using existing place detail infrastructure. | TODO |
-| A20-025 | Add unified search, status/region/member/date filters, saved filters and grid/list views. | TODO |
-| A20-026 | Add accessible visit editing, favorites, tags, ratings, notes and source drill-down. | TODO |
-| A20-027 | Preserve wishlist deck, unknown naming, merge tools, deep links and existing advanced workflows. | TODO |
+| A20-021 | Redesign Atlas landing page, navigation and responsive layout. | DONE |
+| A20-022 | Upgrade world choropleth, legends, selectable display modes and geographical progress. | DONE |
+| A20-023 | Build rich country profiles and visit history interactions. | DONE |
+| A20-024 | Build city/place profiles using existing place detail infrastructure. | DONE |
+| A20-025 | Add unified search, status/region/member/date filters, saved filters and grid/list views. | DONE |
+| A20-026 | Add accessible visit editing, favorites, tags, ratings, notes and source drill-down. | DONE |
+| A20-027 | Preserve wishlist deck, unknown naming, merge tools, deep links and existing advanced workflows. | DONE |
 
 Design six coherent subviews: World Explorer, Countries & Regions, Cities & Places, Travel Passport, Bucket List, Travel Insights. Use existing shell/navigation rather than new top-level app sections. Group related views on narrow screens; keep context and selected scope on navigation/back. Avoid excessive card nesting and duplicated statistics. World landing: large tasteful map, exploration headline, region progress, recent confirmed visits, upcoming separately, relevant next actions. Map status colors distinguish visited/residence/transit/upcoming/planned/wishlist/unknown with accessible legend; multiple statuses exposed in profile. Alternative color modes: visit frequency, time spent, first/last visit year and selected member. Neutral no-data state. Reuse AtlasMap or shared map capabilities as appropriate; no new renderer unless justified by existing limitations. Map selection and list focus stay synchronized; keyboard-accessible list is equivalent to map selection. This is a place coverage map, not a transport route map. No map sharing feature.
 
@@ -177,12 +177,12 @@ Gate: representative country/city visit editing works end to end; map/list/filte
 
 | ID | Task | Status |
 |---|---|---|
-| A20-030 | Add versioned administrative hierarchy and source crosswalks. | TODO |
-| A20-031 | Implement region resolution for known place coordinates/identities (not GPS tracks). | TODO |
-| A20-032 | Build regional scratch maps and drill-down for supported countries. | TODO |
-| A20-033 | Add regional coverage metrics, hierarchy navigation and list fallback. | TODO |
-| A20-034 | Implement region data manager, local caches, provenance and on-demand regional imports. | TODO |
-| A20-035 | Handle multi-parent, overseas, border, transcontinental and disputed cases neutrally. | TODO |
+| A20-030 | Add versioned administrative hierarchy and source crosswalks. | DONE |
+| A20-031 | Implement region resolution for known place coordinates/identities (not GPS tracks). | DONE |
+| A20-032 | Build regional scratch maps and drill-down for supported countries. | DONE |
+| A20-033 | Add regional coverage metrics, hierarchy navigation and list fallback. | DONE |
+| A20-034 | Implement region data manager, local caches, provenance and on-demand regional imports. | DONE |
+| A20-035 | Handle multi-parent, overseas, border, transcontinental and disputed cases neutrally. | DONE |
 
 Support examples: US states, Japanese prefectures, Italian regions, Spanish autonomous communities, French regions including documented overseas treatment. Do not force identical administrative depth across countries. Show supported levels and dataset version, denominator and coverage. Point-in-polygon for a canonical place is valid geographic enrichment, not GPS tracking. Validate coordinates and boundary ambiguity; a visit to a city may roll up to its established administrative parents, but a country visit without known region does not establish all regions. For border points and contested or overlapping boundaries use explicit candidate review or policy; do not silently assign. Keep regional and sovereign totals separate. Use existing geographic datasets first, then regional boundary packs with simplified display geometry separate from precise resolution geometry. No global heavyweight graph or dataset download by default; storage budgets and update controls. On-demand server-side regional data does not imply offline Atlas access.
 
@@ -365,6 +365,7 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 |---|---|---|---|
 | 0 — Audit & Baseline | `5bbc9c3` (`origin/main` @ `a5b2747`, macOS arm64, Node `v24.18.0`) | Verified `ATL-01`..`ATL-20`; inventoried Atlas/Places/Trips/Flights/Map/backend; baseline `tsc` (0), `lint:tokens` (`248`), `vitest` (`139/139`, `1044`), backend (`492`); bench `10k` `12.29ms` mergePlan, `50k` `93.43ms`; captured 6 Light/Dark screenshots (`1440`/`768`/`390`). Budget: `<=200ms` @ `10k`. | DONE |
 | 1 — Correctness & Visit Engine | `feat/atlas-2-0` | Implemented `types.ts`, `utils/atlasStandards.ts`, `utils/atlasIdentity.ts`, `utils/atlasVisitEngine.ts`, `services/geoData.ts`, `services/countryRegistry.ts`, `services/cityRegistry.ts`, `utils/atlasMergePlan.ts`, `utils/atlasModel.ts`, `hooks/useAtlasData.ts`, `backend_files/records.js`, `backend_files/migrations/0007_atlas_2_0_metadata.js`. Checks: `npx tsc --noEmit` (0 errors), `npm run lint:tokens` (`248 files clean`), `npm test -- --run` (`140/140` files, `1058/1058` tests passed), `cd backend_files && npm test` (`496` pass, `0` fail), `npx vite build` ok. Bench: `10k` `2.9ms`/`37.4ms`/`86.48ms` (within `200ms` budget). | DONE; proceed to Phase 2 & 3 (`A20-021`..`A20-035`) |
+| 2 & 3 — Atlas UI/UX, World Explorer & Regional Hierarchy | `feat/atlas-2-0` | Added editorial tokens (`new.css`, `tailwind.config.js`), 6-subview `AtlasNew.tsx` (`explorer`/`countries`/`cities`/`bucketlist`/`passport`/`insights`), 4-mode `AtlasMap.tsx` (`status`/`frequency`/`time`/`year`), `VisitEventEditor.tsx`, `CountryProfileSheet.tsx`, upgraded `CitySheet`, `utils/atlasRegions.ts` (10 country catalogs, ambiguous border prompts, overseas toggle, city-to-region rollup), `RegionalScratchMap.tsx`, and `backend_files/atlasRegions.js` (`/api/atlas/regions/packs`). Checks: `tsc` (0), `lint:tokens` (`251 files clean`), `vitest` (`141/141` files, `1063/1063` tests), `backend_files` (`497` pass, `0` fail, `1` PG skipped), `vite build` ok, Playwright `golden/atlas20.spec.ts` (`2 passed` across `1440`, `768`, `390` + Light/Dark + `JP` profile `1 of 47 visited`). | DONE; proceed to Phase 4 (`A20-040`..`A20-046`) |
 
 ### Architecture and product decisions
 
@@ -407,6 +408,7 @@ Maintain these sections in this document as work proceeds. Do not fabricate base
 - Remaining issues and risks:
 - **2026-12-08 — Phase 0 (`A20-001`..`A20-005`)**: Isolated worktree `.claude/worktrees/atlas-2-0` on `feat/atlas-2-0` (`a5b2747`); baseline checks & benchmark run cleanly; captured 6 Light/Dark baseline screenshots via Playwright on isolated ports (`3005`/`3195`/`4175`). Next: Phase 1 (`A20-010`..`A20-020`).
 - **2026-12-08 — Phase 1 (`A20-010`..`A20-020`, `ATL-01`..`ATL-20`)**: Implemented Atlas 2.0 domain types, counting standards, canonical identity, Visit History & Evidence Engine, lossless version-aware merge/undo, backend validation/private isolation, and migration `0007`. All 140 frontend suites (`1058` tests) & `496` backend tests passed. Next: Phase 2 & 3 (`A20-021`..`A20-035`).
+- **2026-12-08 — Phases 2 & 3 (`A20-021`..`A20-027`, `A20-030`..`A20-035`)**: Delivered 6-subview `AtlasNew.tsx` workspace, 4-mode `AtlasMap.tsx`, `CountryProfileSheet.tsx`, `VisitEventEditor.tsx`, upgraded `CitySheet`, versioned 10-country `atlasRegions.ts`, `RegionalScratchMap.tsx`, and `/api/atlas/regions/packs`. Verified `141/141` frontend tests (`1063`), `497` backend tests, `vite build`, and Playwright screenshots (`1440`, `768`, `390` + Light/Dark). Next: Phase 4 (`A20-040`..`A20-046`).
 
 ## 10. Final deliverables and definition of done
 

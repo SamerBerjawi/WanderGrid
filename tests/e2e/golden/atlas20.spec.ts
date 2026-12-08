@@ -30,6 +30,10 @@ test('Atlas baseline & visual QA at 1440, 768, and 390 in light and dark mode', 
   })).ok()).toBeTruthy();
   expect((await request.post('/api/visited', {
     headers,
+    data: { id: 'city_tokyo_jp', type: 'city', code: 'Tokyo', name: 'Tokyo', countryCode: 'JP', countryName: 'Japan', lat: 35.68, lng: 139.77, isManual: true },
+  })).ok()).toBeTruthy();
+  expect((await request.post('/api/visited', {
+    headers,
     data: { id: 'country_PT', type: 'country', code: 'PT', name: 'Portugal', residenceStatus: 'wishlist', isManual: true },
   })).ok()).toBeTruthy();
 
@@ -51,6 +55,15 @@ test('Atlas baseline & visual QA at 1440, 768, and 390 in light and dark mode', 
     await setTheme(page, true);
     await saveShot(page, testInfo, `${vp.tag}-atlas-dark.png`);
   }
+
+  // Interactive Stage A checks: counting standard switch + CountryProfileSheet w/ RegionalScratchMap
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/atlas?country=JP');
+  await expect(page.getByRole('heading', { name: 'Japan' })).toBeVisible({ timeout: 20_000 });
+  await setTheme(page, false);
+  await page.waitForTimeout(420);
+  await expect(page.getByText('1 of 47 visited')).toBeVisible({ timeout: 10_000 });
+  await saveShot(page, testInfo, '1440-country-profile-light.png');
 
   expect(pageErrors).toEqual([]);
 });

@@ -4,7 +4,7 @@ import {
     ChoroplethChart, ChoroplethFeature, ChoroplethGraticule, ChoroplethPoints, useChoroplethInteraction, useChoroplethZoom,
     type ChoroplethFeatureData, type ChoroplethFeatureProperties,
 } from '../../bklit/choropleth';
-import { readRpPalette, rpTokensReady, css, type RpPalette } from '../map/mapPalette';
+import { readRpPalette, rpTokensReady, css, mix, type RpPalette } from '../map/mapPalette';
 import { ArrowsIn, Minus, Plus } from '../../ui/hugeicons';
 import { RpIconButton } from '../ui';
 import { getFlagEmoji } from '../../../services/geoData';
@@ -67,11 +67,29 @@ const useCoarsePointer = () => {
     return coarse;
 };
 
+export type AtlasMapMode = 'status' | 'frequency' | 'time' | 'year';
+
+export interface CountryMapMetric {
+    visitCount?: number;
+    days?: number;
+    firstYear?: number;
+    lastYear?: number;
+    hasUpcoming?: boolean;
+}
+
 export interface AtlasMapProps {
     /** Tone per country code. */
     tones: Record<string, AtlasTone>;
     counts: Record<AtlasTone, number>;
     onCountryClick: (code: string, name: string) => void;
+    /** Choropleth colouring mode (`A20-022`). */
+    mode?: AtlasMapMode;
+    /** Optional per-country visit metrics for frequency/time/year/upcoming display. */
+    countryMetrics?: Record<string, CountryMapMetric>;
+    /** Selected country code synchronized with list focus. */
+    selectedCode?: string | null;
+    /** Active counting standard short label displayed alongside the legend. */
+    standardLabel?: string;
     /** Cities to mark on the map (empty to hide them). */
     cities?: { id: string; lat: number; lng: number; name: string }[];
     /** The legend's name for the pins (Cities by default; the Places tab shows places). */
@@ -80,12 +98,72 @@ export interface AtlasMapProps {
     className?: string;
 }
 
-const Tooltip: React.FC<{ tones: Record<string, AtlasTone> }> = ({ tones }) => {
+const featureFill = (
+    code: string,
+    mode: AtlasMapMode,
+    byFeature: Record<string, AtlasTone>,
+    metrics: Record<string, CountryMapMetric> | undefined,
+    palette: RpPalette,
+): string => {
+    const tone = byFeature[code] ?? null;
+    const m = metrics?.[code];
+
+    if (mode === 'frequency') {
+        const visits = m?.visitCount ?? (tone === 'visited' || tone === 'lived' ? 1 : 0);
+        if (visits >= 4) return css(palette.green, 0.98);
+        if (visits >= 2) return css(palette.green, 0.7);
+        if (visits >= 1) return css(palette.green, 0.42);
+        return css(palette.line, 0.35);
+    }
+
+    if (mode === 'time') {
+        const days = m?.days ?? 0;
+        const teal = mix(palette.green, palette.ink, 0.25);
+        if (days >= 21) return css(teal, 0.98);
+        if (days >= 7) return css(teal, 0.7);
+        if (days >= 1) return css(teal, 0.42);
+        if (tone === 'visited' || tone === 'lived') return css(palette.mustard, 0.45);
+        return css(palette.line, 0.35);
+    }
+
+    if (mode === 'year') {
+        const y = m?.lastYear ?? m?.firstYear;
+        if (y !== undefined) {
+            if (y >= 2024) return css(palette.green, 0.95);
+            if (y >= 2020) return css(mix(palette.green, palette.mustard, 0.45), 0.85);
+            if (y >= 2015) return css(palette.mustard, 0.78);
+            return css(palette.rust, 0.65);
+        }
+        if (tone === 'visited' || tone === 'lived') return css(palette.mustard, 0.5);
+        return css(palette.line, 0.35);
+    }
+
+    if (!tone && m?.hasUpcoming) {
+        return css(mix(palette.ink, palette.mustard, 0.35), 0.35);
+    }
+    return css(toneFill(tone, palette));
+};
+
+const Tooltip: React.FC<{
+    tones: Record<string, AtlasTone>;
+    mode: AtlasMapMode;
+    countryMetrics?: Record<string, CountryMapMetric>;
+}> = ({ tones, mode, countryMetrics }) => {
     const { tooltipData } = useChoroplethInteraction();
     const { zoom } = useChoroplethZoom();
     if (!tooltipData) return null;
     const code = featureCode(tooltipData.feature);
     const tone = tones[code];
+    const m = countryMetrics?.[code];
+    let suffix: string | null = tone ? TONE_LABEL[tone] : m?.hasUpcoming ? 'Upcoming' : null;
+    if (mode === 'frequency' && m?.visitCount) suffix = `${m.visitCount} ${m.visitCount === 1 ? 'visit' : 'visits'}`;
+    else if (mode === 'time') {
+        if (m?.days) suffix = `${m.days}d`;
+        else if (tone === 'visited' || tone === 'lived') suffix = 'Duration unknown';
+    } else if (mode === 'year') {
+        if (m?.lastYear) suffix = String(m.lastYear);
+        else if (tone === 'visited' || tone === 'lived') suffix = 'Undated';
+    }
     const point = zoom ? zoom.applyToPoint({ x: tooltipData.x, y: tooltipData.y }) : { x: tooltipData.x, y: tooltipData.y };
     return (
         <div
@@ -95,7 +173,7 @@ const Tooltip: React.FC<{ tones: Record<string, AtlasTone> }> = ({ tones }) => {
         >
             <span aria-hidden className="mr-1.5">{getFlagEmoji(code)}</span>
             {featureName(tooltipData.feature)}
-            {tone ? <span className="ml-1.5 opacity-70">· {TONE_LABEL[tone]}</span> : null}
+            {suffix ? <span className="ml-1.5 opacity-75">· {suffix}</span> : null}
         </div>
     );
 };
@@ -113,7 +191,19 @@ const ZoomControls: React.FC = () => {
     );
 };
 
-export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClick, cities, onCityClick, className, pinsLabel = 'Cities' }) => {
+export const AtlasMap: React.FC<AtlasMapProps> = ({
+    tones,
+    counts,
+    onCountryClick,
+    mode = 'status',
+    countryMetrics,
+    selectedCode,
+    standardLabel,
+    cities,
+    onCityClick,
+    className,
+    pinsLabel = 'Cities',
+}) => {
     const rootRef = useRef<HTMLDivElement>(null);
     const palette = usePalette(rootRef);
     const coarse = useCoarsePointer();
@@ -136,6 +226,21 @@ export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClic
         });
         return out;
     }, [tones]);
+
+    const normalizedMetrics = useMemo(() => {
+        if (!countryMetrics) return undefined;
+        const out: Record<string, CountryMapMetric> = {};
+        Object.entries(countryMetrics).forEach(([raw, m]) => {
+            out[normalizeCountryCode(raw)] = m;
+        });
+        return out;
+    }, [countryMetrics]);
+
+    const selectedNorm = selectedCode ? normalizeCountryCode(selectedCode) : null;
+    const upcomingOnlyCount = useMemo(() => {
+        if (!normalizedMetrics) return 0;
+        return Object.entries(normalizedMetrics).filter(([c, m]) => !byFeature[c] && m.hasUpcoming).length;
+    }, [normalizedMetrics, byFeature]);
 
     const legend: AtlasTone[] = ['visited', 'lived', 'wishlist', 'layover'];
 
@@ -161,9 +266,9 @@ export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClic
                     >
                         <ChoroplethGraticule stroke={css(palette.line, 0.6)} strokeWidth={0.4} step={[30, 30]} />
                         <ChoroplethFeature
-                            getFeatureColor={f => css(toneFill(byFeature[featureCode(f)] ?? null, palette))}
+                            getFeatureColor={f => featureFill(featureCode(f), mode, byFeature, normalizedMetrics, palette)}
                             stroke={css(palette.surface)}
-                            strokeWidth={0.5}
+                            strokeWidth={0.55}
                             fadedOpacity={0.55}
                             onFeatureClick={f => { const code = featureCode(f); if (code) onCountryClick(code, featureName(f)); }}
                         />
@@ -177,7 +282,7 @@ export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClic
                                 onPointClick={onCityClick ? p => onCityClick(p.id) : undefined}
                             />
                         ) : null}
-                        <Tooltip tones={byFeature} />
+                        <Tooltip tones={byFeature} mode={mode} countryMetrics={normalizedMetrics} />
                         {!coarse ? <ZoomControls /> : null}
                     </ChoroplethChart>
                 ) : (
@@ -185,27 +290,75 @@ export const AtlasMap: React.FC<AtlasMapProps> = ({ tones, counts, onCountryClic
                         {failed ? "Couldn't load the world map." : <span className="sr-only">Loading the world map</span>}
                     </div>
                 )}
-            </div>
-            <ul className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 px-1" aria-label="Map legend">
-                {legend.map(tone => {
-                    const IconC = TONE_ICON[tone];
-                    return (
-                    <li key={tone} className="flex items-center gap-1.5 text-xs text-rp-muted">
-                        <span aria-hidden className={cn('size-2.5 rounded-full', TONE_DOT[tone])} />
-                        <IconC size={14} aria-hidden className="ml-0.5" />
-                        <span className="text-rp-ink">{TONE_LABEL[tone]}</span>
-                        <span className="rp-tabular">{counts[tone]}</span>
-                    </li>
-                    );
-                })}
-                {cities && cities.length > 0 ? (
-                    <li className="flex items-center gap-1.5 text-xs text-rp-muted">
-                        <span aria-hidden className="size-2.5 rounded-full bg-rp-rust" />
-                        <span className="text-rp-ink">{pinsLabel}</span>
-                        <span className="rp-tabular">{cities.length}</span>
-                    </li>
+                {selectedNorm ? (
+                    <div className="pointer-events-none absolute left-3 top-3 rounded-full bg-rp-ink/90 px-2.5 py-1 text-xs font-medium text-rp-on-ink rp-shadow-ink">
+                        <span aria-hidden className="mr-1">{getFlagEmoji(selectedNorm)}</span>
+                        Selected: {selectedNorm}
+                    </div>
                 ) : null}
-            </ul>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                <ul className="flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Map legend">
+                    {mode === 'status' ? (
+                        <>
+                            {legend.map(tone => {
+                                const IconC = TONE_ICON[tone];
+                                return (
+                                    <li key={tone} className="flex items-center gap-1.5 text-xs text-rp-muted">
+                                        <span aria-hidden className={cn('size-2.5 rounded-full', TONE_DOT[tone])} />
+                                        <IconC size={14} aria-hidden className="ml-0.5" />
+                                        <span className="text-rp-ink">{TONE_LABEL[tone]}</span>
+                                        <span className="rp-tabular">{counts[tone]}</span>
+                                    </li>
+                                );
+                            })}
+                            {upcomingOnlyCount > 0 ? (
+                                <li className="flex items-center gap-1.5 text-xs text-rp-muted">
+                                    <span aria-hidden className="size-2.5 rounded-full bg-at-upcoming/60" />
+                                    <span className="text-rp-ink">Upcoming</span>
+                                    <span className="rp-tabular">{upcomingOnlyCount}</span>
+                                </li>
+                            ) : null}
+                        </>
+                    ) : mode === 'frequency' ? (
+                        <>
+                            <li className="text-xs font-medium text-rp-ink">Visits:</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-green/40" /> 1</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-green/70" /> 2–3</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-green" /> 4+</li>
+                        </>
+                    ) : mode === 'time' ? (
+                        <>
+                            <li className="text-xs font-medium text-rp-ink">Duration:</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-sea/45" /> 1–6d</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-sea/70" /> 7–20d</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-sea" /> 21d+</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-mustard/55" /> Unknown</li>
+                        </>
+                    ) : (
+                        <>
+                            <li className="text-xs font-medium text-rp-ink">Latest visit:</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-green" /> 2024+</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-sea" /> 2020–23</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-plum" /> 2015–19</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-navy/60" /> Pre-2015</li>
+                            <li className="flex items-center gap-1.5 text-xs text-rp-muted"><span className="size-2.5 rounded-full bg-rp-mustard/70" /> Undated</li>
+                        </>
+                    )}
+                    {cities && cities.length > 0 ? (
+                        <li className="flex items-center gap-1.5 text-xs text-rp-muted">
+                            <span aria-hidden className="size-2.5 rounded-full bg-rp-rust" />
+                            <span className="text-rp-ink">{pinsLabel}</span>
+                            <span className="rp-tabular">{cities.length}</span>
+                        </li>
+                    ) : null}
+                </ul>
+                {standardLabel ? (
+                    <span className="rounded-full border border-rp-line bg-rp-inset px-2.5 py-0.5 text-xs font-medium text-rp-muted">
+                        {standardLabel}
+                    </span>
+                ) : null}
+            </div>
         </div>
     );
 };

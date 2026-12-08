@@ -576,6 +576,13 @@ export const computeResidenceDuration = (
     return { days: knownDays, unknownCount: unknownDurationCount, activeAsOfDate };
 };
 
+export const formatPartialVisitDate = (date?: string, precision: AtlasDatePrecision = 'day'): string => {
+    if (!date || precision === 'unknown') return 'Date unknown';
+    if (precision === 'year') return date.slice(0, 4);
+    if (precision === 'month') return date.slice(0, 7);
+    return date.slice(0, 10);
+};
+
 /**
  * Groups raw evidence links for one traveler + place into independent visit episodes (`AT-05`, `AT-06`, `AT-07`).
  * - Evidence items separated by a gap (> 1 day) or by a foreign re-entry boundary become separate visit episodes.
