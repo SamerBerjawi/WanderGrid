@@ -95,7 +95,7 @@ module.exports = function registerJobRoutes(app, {
       const backup = await withTransaction(async (client) => {
           // A move between collections must appear entirely before or entirely after this export.
           await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
-          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places', 'visits', 'collections', 'planned_routes'];
+          const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries'];
           const snapshot = {};
           for (let i = 0; i < tables.length; i++) {
               const table = tables[i];
@@ -177,7 +177,7 @@ module.exports = function registerJobRoutes(app, {
           return res.status(400).json({ error: 'Validation failed: Backup payload must be a JSON object' });
       }
       
-      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places', 'visits', 'collections', 'planned_routes'];
+      const tables = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries'];
       for (const table of tables) {
           if (data[table] !== undefined) {
               if (!Array.isArray(data[table])) {
@@ -375,6 +375,12 @@ module.exports = function registerJobRoutes(app, {
               await bulkUpsert(client, 'planned_routes', data.planned_routes);
           }
 
+          // Journal entries (WG-18) travel with trips.
+          if ((selected.flights !== false || selected.roadTrips !== false) && data.journal_entries && Array.isArray(data.journal_entries)) {
+              if (mode === 'replace') await client.query('TRUNCATE TABLE journal_entries');
+              await bulkUpsert(client, 'journal_entries', data.journal_entries);
+          }
+
           // 4c. RESTORE TRIP STUDIO DRAFTS (D-13). Catalog packs are not in backups: they are reinstalled from the pack.
           if (selected.studioDrafts !== false && data.studio_drafts && Array.isArray(data.studio_drafts)) {
               if (mode === 'replace') await client.query('TRUNCATE TABLE studio_drafts');
@@ -454,7 +460,7 @@ module.exports = function registerJobRoutes(app, {
   app.post('/api/wipe', requireAdmin, async (req, res) => {
       try {
           await withTransaction(async (client) => {
-              const tables = ['api_tokens', 'map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'visits', 'collections', 'planned_routes', 'settings'];
+              const tables = ['api_tokens', 'map_shares', 'trip_shares', 'users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'visited', 'leave', 'activities', 'studio_drafts', 'places', 'place_refs', 'saved_places', 'visits', 'collections', 'planned_routes', 'journal_entries', 'settings'];
               for (const table of tables) {
                   await client.query(`TRUNCATE TABLE ${table} CASCADE`);
               }

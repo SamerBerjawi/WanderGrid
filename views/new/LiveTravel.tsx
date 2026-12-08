@@ -9,11 +9,12 @@ import { LIVE_STATE_TEXT, liveItems, ticketsOf, transfersAhead, tripToday, type 
 import { getAirport } from '../../services/airportIndex';
 import { places as placesApi, newVisitId } from '../../services/places';
 import { liveVisits } from '../../services/liveVisits';
+import { journalAvailable, requestQuickEntry } from '../../services/journal';
 import { visitFromPrompt, type VisitOutcome, type VisitRecord } from '../../backend_files/places/visitCore.mjs';
 import { isProposed } from '../../utils/tripPlan';
 import { formatDate } from '../../utils/formatters';
 import { errorMessage, toast } from '../../services/toast';
-import { ArrowLeft, ArrowRight, ArrowUpRight, Bed, CalendarBlank, Check, Compass, DownloadSimple, MapPin, Receipt, Ticket, Train, X } from '../../components/ui/hugeicons';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Bed, BookOpen, CalendarBlank, Check, Compass, DownloadSimple, MapPin, Receipt, Ticket, Train, X } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 import { WeatherChip } from '../../components/new/WeatherChip';
 import '../../components/new/new.css';
@@ -135,7 +136,7 @@ function Tonight({ stay, online }: { stay: Accommodation; online: boolean }) {
 }
 
 export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tripId: string; onBack: () => void }) {
-    const openTripTab = (tab: 'plan' | 'costs') => {
+    const openTripTab = (tab: 'plan' | 'costs' | 'journal') => {
         try { localStorage.setItem('wandergrid_trip_new_tab', tab); } catch { /* the trip opens on its last tab */ }
         onBack();
     };
@@ -353,6 +354,7 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
                         <nav aria-label="More for this trip" className={cn(panel, 'flex flex-wrap gap-2')}>
                             <button type="button" className={button} disabled={!online} onClick={() => openTripTab('plan')}><Compass size={16} aria-hidden /> Nearby on the trip map</button>
                             <button type="button" className={button} disabled={!online} onClick={() => openTripTab('costs')}><Receipt size={16} aria-hidden /> Expenses</button>
+                            {journalAvailable() ? <button type="button" className={button} disabled={!online} onClick={() => { requestQuickEntry(tripId, day); openTripTab('journal'); }}><BookOpen size={16} aria-hidden /> Write in your journal</button> : null}
                         </nav>
                     </>
                 )}
