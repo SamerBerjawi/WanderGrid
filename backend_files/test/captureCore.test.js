@@ -220,9 +220,13 @@ test('dedupe inside one capture: same id, or same name within 25 m', async () =>
         { name: 'Shop', address: '1 Fake Street' },
         { name: 'Shop', address: '1 fake street' },
         { name: 'Tower', error: 'bad row' },
+        { lat: 30, lon: 40 },
+        { lat: 30.00001, lon: 40 }, // the same unnamed position twice
+        { needsResolve: true, input: 'https://maps.app.goo.gl/A' },
+        { needsResolve: true, input: 'https://maps.app.goo.gl/B' }, // not known yet: both kept
     ];
     const out = c.dedupeCaptureItems(items, { distanceM: haversineM });
-    assert.deepEqual(out.map(i => i.name), ['Tower', 'Tower', 'Park', 'Shop', 'Tower']);
+    assert.deepEqual(out.map(i => i.name ?? i.input ?? `${i.lat}`), ['Tower', 'Tower', 'Park', 'Shop', 'Tower', '30', 'https://maps.app.goo.gl/A', 'https://maps.app.goo.gl/B']);
 });
 
 test('capture provenance is validated', () => {

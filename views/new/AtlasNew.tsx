@@ -26,6 +26,7 @@ import { PlacesPanel } from '../../components/new/places/PlacesPanel';
 import { PlaceSheet } from '../../components/new/places/PlaceSheet';
 import { PlacePickerSheet } from '../../components/new/places/PlacePickerSheet';
 import { BackfillSheet } from '../../components/new/places/BackfillSheet';
+import { CaptureSheet } from '../../components/new/places/CaptureSheet';
 import { TONE_LABEL, toneOf, type AtlasTone } from '../../components/new/atlas/atlasStatus';
 import { openPage } from '../../utils/appNavigation';
 import {
@@ -114,6 +115,8 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const [placeId, setPlaceId] = useState<string | null>(null);
     const [savingPlace, setSavingPlace] = useState(false);
     const [backfillOpen, setBackfillOpen] = useState(false);
+    // Add places from links, coordinates, lists and files (WG-05).
+    const [captureOpen, setCaptureOpen] = useState(false);
 
     const changeTab = (next: Tab) => {
         setTab(next);
@@ -377,7 +380,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                     : <RpEmpty title="No countries yet" action={<EmptyActions hasHistory={data.hasHistory} onScan={() => setScanOpen(true)} onAdd={() => setAdding('visited')} />}>Add the countries you've been to, or find them in your trips.</RpEmpty>}
                             />
                         ) : tab === 'places' ? (
-                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} onFind={() => setBackfillOpen(true)} />
+                            <PlacesPanel data={places} query={query} onOpen={p => setPlaceId(p.id)} onAdd={() => setSavingPlace(true)} onFind={() => setBackfillOpen(true)} onCapture={() => setCaptureOpen(true)} />
                         ) : tab === 'layovers' ? (
                             <CountryGroups
                                 view="grid"
@@ -442,6 +445,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
             <PlaceSheet place={placeId ? places.byId.get(placeId) || null : null} onClose={() => setPlaceId(null)} data={places} />
             <PlacePickerSheet open={savingPlace} onClose={() => setSavingPlace(false)} data={places} seed={savingPlace ? { name: '' } : null} mode="save" onPicked={p => setPlaceId(p.id)} />
             <BackfillSheet open={backfillOpen} onClose={() => setBackfillOpen(false)} data={places} />
+            <CaptureSheet open={captureOpen} onClose={() => setCaptureOpen(false)} data={places} />
             <MergeDrawer open={mergeOpen} onOpenChange={setMergeOpen} review={data.cleanup.review} merge={data.merge} />
         </div>
     );
