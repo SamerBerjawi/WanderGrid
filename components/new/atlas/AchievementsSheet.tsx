@@ -1,9 +1,11 @@
 import React from 'react';
 import type { Stamp, StampAccent, StampIcon } from '../../../utils/achievements';
 import { levelName, nextUp, singular, totalsOf } from '../../../utils/achievements';
-import { Airplane, AirplaneTilt, ArrowsClockwise, Boat, Buildings, CalendarCheck, Flag, Globe, MapPin, Moon, Mountains, Path, Planet, Snowflake, Sun, Suitcase, Train, Tree, Trophy, Users, Walking, type Icon } from '../../ui/hugeicons';
+import { Airplane, AirplaneTilt, ArrowsClockwise, Bank, Boat, Buildings, GlobeHemisphereWest, CalendarCheck, Flag, Globe, MapPin, Moon, Mountains, Path, Planet, Snowflake, Sun, Suitcase, Train, Tree, Trophy, Users, Walking, type Icon } from '../../ui/hugeicons';
 import { RpEmpty, RpSection, RpSheet } from '../ui';
 import { cn } from '../../../utils/cn';
+import type { HeritageCheck } from '../../../hooks/useAchievements';
+import { errorMessage, toast } from '../../../services/toast';
 
 /**
  * Achievements: the stamps you have earned, in the look of a passport page (a dashed border, a slight tilt, a
@@ -15,6 +17,7 @@ const ICON: Record<StampIcon, Icon> = {
     continents: Globe, countries: Flag, aircraft: AirplaneTilt, airlines: Airplane, hubs: Buildings, streak: CalendarCheck, distance: Path,
     longest: Planet, rail: Train, sea: Boat, equator: Sun, polar: Snowflake, trips: Suitcase, nights: Moon,
     places: MapPin, nature: Tree, repeat: ArrowsClockwise, together: Users, hiking: Walking, climb: Mountains,
+    heritage: Bank, 'world-heritage': GlobeHemisphereWest,
 };
 
 const ACCENT: Record<StampAccent, { text: string; fill: string; soft: string; border: string }> = {
@@ -70,7 +73,29 @@ const StampCard: React.FC<{ stamp: Stamp; index: number }> = ({ stamp, index }) 
     );
 };
 
-export const AchievementsSheet: React.FC<{ open: boolean; onClose: () => void; stamps: Stamp[]; loading: boolean; failed: boolean }> = ({ open, onClose, stamps, loading, failed }) => {
+/** WG-30: places the member went to whose heritage status Wikidata has not been asked about lately. */
+const HeritageRow: React.FC<{ heritage: HeritageCheck }> = ({ heritage }) => {
+    if (!heritage.available || (!heritage.pending && !heritage.checking)) return null;
+    const run = async () => {
+        try {
+            const read = await heritage.run();
+            toast.success(read ? `Heritage checked for ${read} place${read === 1 ? '' : 's'}` : 'Nothing new to check');
+        } catch (e) { toast.error(errorMessage(e, 'Wikidata could not be reached. Try again later.')); }
+    };
+    return (
+        <div className="flex flex-col gap-2 rounded-rp-tile bg-rp-inset px-4 py-3">
+            <p className="text-sm text-rp-ink">
+                {heritage.pending} place{heritage.pending === 1 ? '' : 's'} you went to {heritage.pending === 1 ? 'has' : 'have'} a Wikidata id not checked for heritage designations yet.
+            </p>
+            <p className="text-xs text-rp-muted">Only their Wikidata ids are sent to Wikidata. What it lists counts for Heritage hunter and World Heritage.</p>
+            <button type="button" disabled={heritage.checking} onClick={() => void run()} className="inline-flex min-h-11 items-center gap-2 self-start rounded-full bg-rp-ink px-4 text-sm font-medium text-rp-on-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted disabled:opacity-50">
+                <Bank size={16} aria-hidden /> {heritage.checking ? 'Checking…' : 'Check on Wikidata'}
+            </button>
+        </div>
+    );
+};
+
+export const AchievementsSheet: React.FC<{ open: boolean; onClose: () => void; stamps: Stamp[]; loading: boolean; failed: boolean; heritage?: HeritageCheck }> = ({ open, onClose, stamps, loading, failed, heritage }) => {
     const totals = totalsOf(stamps);
     const up = nextUp(stamps, 3);
     // Earned stamps first (highest level first), then the ones still to earn.
@@ -90,6 +115,8 @@ export const AchievementsSheet: React.FC<{ open: boolean; onClose: () => void; s
                             </span>
                         </div>
                     </div>
+
+                    {heritage ? <HeritageRow heritage={heritage} /> : null}
 
                     {up.length ? (
                         <RpSection title="Next up" icon={Trophy}>

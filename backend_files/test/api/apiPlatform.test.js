@@ -239,6 +239,8 @@ test('the OpenAPI document lists exactly the token routes, and real responses ma
     await check('POST', '/discover/area', '/discover/area', { area: { kind: 'route', line: [[19.99, 9.99], [20.01, 10.01]], bufferM: 500 } }, 200);
     await check('POST', '/discover/area', '/discover/area', { area: { kind: 'box', s: 10, n: 9, w: 20, e: 21 } }, 400);
     await check('POST', '/places/match', '/places/match', { name: 'Made-up tower', lat: 10, lon: 20 }, 200);
+    await check('POST', '/places/heritage', '/places/heritage', { ids: [place.id] }, 200); // no Wikidata id: nothing is read
+    await check('POST', '/places/heritage', '/places/heritage', { ids: [] }, 400);
     await check('PUT', '/places/{id}', `/places/${place.id}`, { ...place, name: 'Made-up tower (old)' }, 200);
     const saved = await check('POST', '/saved-places', '/saved-places', { id: 'saved-aaaaaaaa-0001', placeId: place.id, note: 'Nice' }, 201);
     await check('GET', '/saved-places', '/saved-places', undefined, 200);

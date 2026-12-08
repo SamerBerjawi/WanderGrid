@@ -46,7 +46,10 @@ const SCHEMAS = {
     Place: record('A place in the shared library (D-17).', ['id', 'name', 'lat', 'lon'], {
         name: { type: 'string' }, lat: { type: 'number' }, lon: { type: 'number' }, category: { type: 'string' },
         countryCode: { type: 'string' }, locality: { type: 'string' }, mergedInto: { type: ['string', 'null'] },
+        designations: { type: 'array', description: 'Heritage designations read from Wikidata (P1435)', items: { type: 'object', required: ['qid', 'label', 'worldHeritage', 'source', 'read'], properties: { qid: { type: 'string' }, label: { type: 'string' }, worldHeritage: { type: 'boolean' }, source: { type: 'string' }, read: { type: 'string', format: 'date' } } } },
+        designationsRead: { type: ['string', 'null'], format: 'date' },
     }),
+    HeritageRead: { type: 'object', required: ['read', 'skipped', 'places'], properties: { read: { type: 'integer' }, skipped: { type: 'integer' }, places: { type: 'array', items: ref('Place') } } },
     PlaceNear: { type: 'object', required: ['place', 'distanceM'], properties: { place: ref('Place'), distanceM: { type: 'number' } } },
     PlaceMatches: {
         type: 'object', required: ['matches'],
@@ -148,6 +151,7 @@ const ROUTES = {
         body: ref('DiscoveryAreaQuery'), response: ref('Discovery'),
     },
     'POST /api/places': { summary: 'Add a place to the library', tag: 'Places', body: ref('Place'), status: 201, response: ref('Place') },
+    'POST /api/places/heritage': { summary: 'Read heritage designations from Wikidata for these places (only their Wikidata ids are sent; read within 30 days is skipped unless force)', tag: 'Places', body: { type: 'object', required: ['ids'], properties: { ids: { type: 'array', items: { type: 'string' }, maxItems: 100 }, force: { type: 'boolean' } } }, response: ref('HeritageRead') },
     'PUT /api/places/:id': { summary: 'Edit a place (send the version you read)', tag: 'Places', body: ref('Place'), response: ref('Place'), conflict: true },
     'GET /api/saved-places': { summary: 'Your saved places', tag: 'Places', response: list('SavedPlace') },
     'POST /api/saved-places': { summary: 'Save a place', tag: 'Places', body: ref('SavedPlace'), status: 201, response: ref('SavedPlace') },

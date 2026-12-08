@@ -32,6 +32,7 @@ const registerStravaRoutes = require('./strava');
 const registerJobRoutes = require('./jobs');
 const registerTripStudioRoutes = require('./tripStudio/routes');
 const registerPlaceRoutes = require('./places/routes');
+const registerHeritageRoutes = require('./places/heritage');
 const { registerElevationRoute } = require('./outdoor/elevation');
 const registerDawarichRoutes = require('./dawarich/dawarich');
 const registerCollectionRoutes = require('./places/collections');
@@ -1055,6 +1056,7 @@ ready.then(() => {
 // Places (WG-03): shared place identities, nearby search, match preview and merge (places/routes.js), and each
 // member's own saved places (owner-only, generic record routes).
 registerPlaceRoutes(app, { pool, sendError, withTransaction: store.withTransaction, HttpError });
+registerHeritageRoutes(app, { pool, sendError, withTransaction: store.withTransaction, HttpError });
 // Place capture (WG-05): expands short map links (allowlisted hosts, public addresses only; places/linkResolver.js).
 registerLinkRoute(app, { sendError });
 app.get('/api/saved-places', store.getResources('saved_places'));

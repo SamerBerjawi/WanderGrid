@@ -1,7 +1,7 @@
 // WG-24 (D-33): stamps from confirmed visits, travelling together and recorded workouts. All records are made up.
 import { describe, expect, it } from 'vitest';
 import type { SportActivitySummary, Trip } from '../../types';
-import { buildEvidenceStamps, buildStamps } from '../../utils/achievements';
+import { buildEvidenceStamps, buildStamps, heritageToCheck } from '../../utils/achievements';
 
 const TODAY = '2026-11-20';
 const place = (id: string, over: Record<string, unknown> = {}) => ({ id, name: id, lat: 0, lon: 0, ...over });
@@ -69,5 +69,28 @@ describe('existing stamps', () => {
         expect(ids).toEqual(['continents', 'countries', 'trips', 'nights', 'streak', 'distance', 'longest', 'aircraft', 'airlines', 'hubs', 'rail', 'sea', 'equator', 'polar']);
         const newIds = buildEvidenceStamps(input({ activities: [] })).map(s => s.id);
         expect(newIds.filter(id => ids.includes(id))).toEqual([]);
+    });
+});
+
+describe('heritage stamps (WG-30)', () => {
+    const d = (qid: string, label: string) => ({ qid, label, worldHeritage: qid === 'Q9259', source: 'wikidata', read: '2026-11-01' });
+    const wd = (q: string) => [{ provider: 'wikidata', externalId: q }];
+    const places = [
+        place('p-castle', { refs: wd('Q99100001'), designations: [d('Q99199001', 'Made-up monument'), d('Q9259', 'World Heritage Site')], designationsRead: '2026-11-01' }),
+        place('p-church', { refs: wd('Q99100002'), designations: [d('Q99199001', 'Made-up monument')], designationsRead: '2026-11-01' }),
+        place('p-mill', { refs: wd('Q99100003') }),
+        place('p-hut', { refs: wd('Q99100004'), designationsRead: '2026-09-01' }),
+        place('p-cafe'),
+        place('p-gate', { refs: wd('Q99100005'), designations: [d('Q9259', 'World Heritage Site')], designationsRead: '2026-11-01' }),
+    ] as any;
+    const visits = [visit('v1', 'p-castle', '2026-03-02'), visit('v2', 'p-church', '2026-03-02'), visit('v3', 'p-mill', '2026-03-03'), visit('v4', 'p-hut', '2026-03-03'), visit('v5', 'p-cafe', '2026-03-03'), visit('v6', 'p-gate', '2026-03-04', 'skipped')] as any;
+    it('count only designations Wikidata gave, at places the member went to', () => {
+        const stamps = buildEvidenceStamps(input({ visits, places }));
+        expect(of(stamps, 'heritage')!.value).toBe(2);
+        expect(of(stamps, 'world-heritage')!.value).toBe(1);
+        expect(of(stamps, 'world-heritage')!.basis).toMatch(/World Heritage/);
+    });
+    it('lists the places to check: went to, with a Wikidata id, never read or read over 30 days ago', () => {
+        expect(heritageToCheck(visits, places, TODAY).sort()).toEqual(['p-hut', 'p-mill']);
     });
 });

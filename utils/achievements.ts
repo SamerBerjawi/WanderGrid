@@ -16,7 +16,7 @@ import { isFlightLeg } from './legMode';
  */
 
 export type StampIcon = 'continents' | 'countries' | 'aircraft' | 'airlines' | 'hubs' | 'streak' | 'distance' | 'longest' | 'rail' | 'sea' | 'equator' | 'polar' | 'trips' | 'nights'
-    | 'places' | 'nature' | 'repeat' | 'together' | 'hiking' | 'climb';
+    | 'places' | 'nature' | 'repeat' | 'together' | 'hiking' | 'climb' | 'heritage' | 'world-heritage';
 export type StampAccent = 'green' | 'navy' | 'plum' | 'rust' | 'sea' | 'ochre';
 
 export interface Stamp {
@@ -183,6 +183,17 @@ const wentTo = (visits: VisitRecord[], places: PlaceRecord[], today: string): Ar
         .map(v => { const place = resolve(v.placeId); return { place, placeId: place?.id || v.placeId, date: v.date }; });
 };
 
+/** Places the member went to whose heritage designations have not been read from Wikidata lately (WG-30). */
+export const heritageToCheck = (visits: VisitRecord[], places: PlaceRecord[], today: string, days = 30): string[] => {
+    const ids = new Set<string>();
+    for (const w of wentTo(visits, places, today)) {
+        const p = w.place;
+        if (!p || !p.refs?.some(r => r.provider === 'wikidata')) continue;
+        if (!p.designationsRead || (Date.parse(today) - Date.parse(p.designationsRead)) / 86400000 >= days) ids.add(p.id);
+    }
+    return [...ids];
+};
+
 export const buildEvidenceStamps = ({ today, memberId, visits, places, trips, activities }: EvidenceInput): Stamp[] => {
     const went = wentTo(visits, places, today);
     const distinct = new Set(went.map(w => w.placeId));
@@ -190,12 +201,17 @@ export const buildEvidenceStamps = ({ today, memberId, visits, places, trips, ac
     const days = new Map<string, Set<string>>();
     for (const w of went) days.set(w.placeId, (days.get(w.placeId) || new Set()).add(w.date));
     const repeat = [...days.values()].filter(d => d.size >= 2).length;
+    // WG-30: designations Wikidata gives for the place (P1435), read on request; nothing is inferred from names.
+    const heritage = new Set(went.filter(w => w.place?.designations?.length).map(w => w.placeId));
+    const world = new Set(went.filter(w => w.place?.designations?.some(d => d.worldHeritage)).map(w => w.placeId));
     const together = realTrips(trips).filter(t => t.startDate <= today && memberId && Array.isArray(t.participants) && t.participants.includes(memberId)
         && (t.participants.length >= 2 || (t.companions || []).some(c => !c.isPayerOnly))).length;
     const out = [
         stamp({ id: 'places', title: 'Been there', counts: 'places you went to', icon: 'places', accent: 'green', unit: 'places', value: distinct.size, tiers: [10, 25, 50, 100, 250], basis: VISITS_BASIS }),
         stamp({ id: 'nature', title: 'Into the wild', counts: 'nature places you went to', icon: 'nature', accent: 'green', unit: 'nature places', value: nature.size, tiers: [1, 5, 15, 40], basis: `${VISITS_BASIS} at places marked Nature` }),
         stamp({ id: 'repeat', title: 'Old favourites', counts: 'places you went back to on another day', icon: 'repeat', accent: 'plum', unit: 'places', value: repeat, tiers: [1, 3, 10, 25], basis: VISITS_BASIS }),
+        stamp({ id: 'heritage', title: 'Heritage hunter', counts: 'listed heritage places you went to', icon: 'heritage', accent: 'ochre', unit: 'heritage places', value: heritage.size, tiers: [1, 5, 15, 40], basis: `${VISITS_BASIS} at places with a heritage designation on Wikidata` }),
+        stamp({ id: 'world-heritage', title: 'World Heritage', counts: 'UNESCO World Heritage places you went to', icon: 'world-heritage', accent: 'sea', unit: 'World Heritage places', value: world.size, tiers: [1, 3, 10, 25], basis: `${VISITS_BASIS} at places Wikidata lists as World Heritage` }),
         stamp({ id: 'together', title: 'Better together', counts: 'trips you took with someone else on the trip', icon: 'together', accent: 'ochre', unit: 'trips together', value: together, tiers: [1, 5, 10, 25], basis: 'trips that name you and another traveller' }),
     ];
     if (activities) {
