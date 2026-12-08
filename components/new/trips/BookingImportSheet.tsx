@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Transport, Trip } from '../../../types';
 import { dataService } from '../../../services/mockDb';
 import { errorMessage } from '../../../services/toast';
-import { parseBookings, type ParseResult, type ParsedBooking } from '../../../utils/bookingParser';
+import { bookingKey, parseBookings, type ParseResult, type ParsedBooking } from '../../../utils/bookingParser';
 import { pdfToText } from '../../../services/pdfText';
 import { candidateToLeg, lookupFlight } from '../../../services/flightLookup';
 import { addToTrip, bookingSpan, describeBookings, destinationOf, matchTrip, newTripFrom, placeLabel, planItems, type BookingChanges } from '../../../utils/bookingImport';
@@ -43,7 +43,7 @@ interface BookingReceipt {
 const BTN = 'inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
 const NEW = '__new__';
 const AUTO = '__auto__';
-const ACCEPT = '.eml,.html,.htm,.txt,.mht,.pdf,application/pdf';
+const ACCEPT = '.eml,.html,.htm,.txt,.mht,.pdf,application/pdf,.pkpass,application/vnd.apple.pkpass';
 
 const readText = (file: File) => new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -59,8 +59,19 @@ const readBuffer = (file: File) => new Promise<ArrayBuffer>((resolve, reject) =>
     reader.readAsArrayBuffer(file);
 });
 const isPdf = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+const isPass = (file: File) => file.type === 'application/vnd.apple.pkpass' || /\.pkpass$/i.test(file.name);
+/** An Apple Wallet pass is a zip: its pass.json is what the parser reads (WG-09). */
+const readPass = async (file: File): Promise<string> => {
+    const { openZip } = await import('../../../services/zipReader');
+    const zip = await openZip(file);
+    const entry = zip.entries.find(e => e.name === 'pass.json');
+    if (!entry) throw new Error(`${file.name} is not a Wallet pass (no pass.json).`);
+    return new TextDecoder().decode(await zip.read(entry));
+};
 
 const today = () => new Date().toISOString().slice(0, 10);
+/** Joins the files read: a line no confirmation contains, so each file (a pass.json above all) is parsed on its own. */
+const PASS_SEPARATOR = '\n\u241E\n';
 
 const isIncomplete = (b: ParsedBooking) => b.kind === 'transport' && Boolean(b.incomplete);
 const blankFlight = (): ParsedBooking => ({
@@ -145,6 +156,7 @@ export const BookingImportSheet: React.FC<{
     const [fileBody, setFileBody] = useState('');
     const [dragging, setDragging] = useState(false);
     const [bookings, setBookings] = useState<ParsedBooking[]>([]);
+    const [cancelled, setCancelled] = useState(0);
     const [subject, setSubject] = useState<string | undefined>();
     const [target, setTarget] = useState<string>(NEW);
     const [choice, setChoice] = useState<string>(AUTO);
@@ -155,7 +167,7 @@ export const BookingImportSheet: React.FC<{
     const [independent, setIndependent] = useState<Transport[]>([]);
     const [error, setError] = useState('');
 
-    const reset = () => { setReceipt(null); setStep(0); setText(''); setPastedHtml(''); setFileName(''); setFileBody(''); setBookings([]); setSubject(undefined); setTarget(NEW); setChoice(AUTO); setManual(false); setLookups({}); setName(''); setExcluded(new Set()); setError(''); };
+    const reset = () => { setReceipt(null); setStep(0); setText(''); setPastedHtml(''); setFileName(''); setFileBody(''); setBookings([]); setCancelled(0); setSubject(undefined); setTarget(NEW); setChoice(AUTO); setManual(false); setLookups({}); setName(''); setExcluded(new Set()); setError(''); };
     const close = () => { reset(); onClose(); };
 
     // Independent flights in the log: a booked flight that is already there moves into the trip.
@@ -179,14 +191,15 @@ export const BookingImportSheet: React.FC<{
         try {
             const parts: string[] = [];
             for (const file of files) {
-                if (isPdf(file)) {
+                if (isPass(file)) parts.push(await readPass(file));
+                else if (isPdf(file)) {
                     const text = await pdfToText(await readBuffer(file));
                     if (!text.trim()) throw new Error(`${file.name} has no text to read (it may be a scan). Try the confirmation email instead.`);
                     parts.push(text);
                 } else parts.push(await readText(file));
             }
             setFileName(files.map(f => f.name).join(', '));
-            setFileBody(parts.join('\n\n'));
+            setFileBody(parts.join(PASS_SEPARATOR));
         } catch (e) {
             setError(errorMessage(e, "That file couldn't be read."));
         }
@@ -197,8 +210,17 @@ export const BookingImportSheet: React.FC<{
         const sources = fileBody ? [fileBody] : [pastedHtml, text].filter(s => s.trim());
         let result: ParseResult = { bookings: [] };
         for (const s of sources) {
-            result = parseBookings(s, today());
-            if (result.bookings.length) break;
+            // Several Wallet passes are several JSON documents: each is read on its own and the bookings joined.
+            const docs = s.split(PASS_SEPARATOR);
+            const parsed = docs.map(d => parseBookings(d, today()));
+            const seenKeys = new Set<string>();
+            result = { bookings: parsed.flatMap(r => r.bookings).filter(b => { const k = bookingKey(b); if (seenKeys.has(k)) return false; seenKeys.add(k); return true; }), subject: parsed.find(r => r.subject)?.subject, cancelled: parsed.reduce((n, r) => n + (r.cancelled || 0), 0) || undefined };
+            if (result.bookings.length || result.cancelled) break;
+        }
+        setCancelled(result.cancelled || 0);
+        if (!result.bookings.length && result.cancelled) {
+            setError(`That is a cancellation: ${result.cancelled === 1 ? 'the booking it cancels was' : `the ${result.cancelled} bookings it cancels were`} not added. Remove the item from the trip yourself if it is there.`);
+            return;
         }
         if (!result.bookings.length) {
             setError("No bookings found in that. Try the whole email, a PDF of the ticket, or save the email as a file (in Gmail: ⋮ › Download message; in Apple Mail: File › Save As › Raw Message Source). You can also add the flight by hand below.");
@@ -348,7 +370,7 @@ export const BookingImportSheet: React.FC<{
                     </>
                 ) : step === 0 ? (
                     <>
-                        <p className="text-sm text-rp-muted">Flights, trains, buses, ferries, car hire, hotels and restaurant or event bookings are read from the confirmation email or PDF ticket and added to the trip they belong to.</p>
+                        <p className="text-sm text-rp-muted">Flights, trains, buses, ferries, car hire, hotels and restaurant or event bookings are read from the confirmation email, a PDF ticket, an Apple Wallet pass or a boarding-pass barcode's text, and added to the trip they belong to.</p>
                         <div
                             onDragOver={e => { e.preventDefault(); setDragging(true); }}
                             onDragLeave={() => setDragging(false)}
@@ -361,7 +383,7 @@ export const BookingImportSheet: React.FC<{
                             >
                                 {fileName ? <FileText size={22} className="text-rp-muted" aria-hidden /> : <UploadSimple size={22} className="text-rp-muted" aria-hidden />}
                                 <span className="text-sm font-medium text-rp-ink">{fileName || (mobile ? 'Choose the email or PDF' : 'Drop the email or PDF here')}</span>
-                                <span className="text-xs text-rp-muted">{fileName ? 'Choose other files' : mobile ? 'A PDF ticket or a saved email' : 'PDF, .eml or .html, or click to choose'}</span>
+                                <span className="text-xs text-rp-muted">{fileName ? 'Choose other files' : mobile ? 'A PDF ticket or a saved email' : 'PDF, .eml, .html or Wallet pass, or click to choose'}</span>
                             </button>
                         </div>
                         {!presetTripId ? (
@@ -422,8 +444,9 @@ export const BookingImportSheet: React.FC<{
                             ) : null}
                         </RpSection>
 
-                        {already || adopting ? (
+                        {already || adopting || cancelled ? (
                             <p className="text-xs text-rp-muted">
+                                {cancelled ? `${cancelled} cancelled ${cancelled === 1 ? 'booking' : 'bookings'} in the email, left out. ` : ''}
                                 {already ? `${already} already in this trip, left out.` : ''}
                                 {already && adopting ? ' ' : ''}
                                 {adopting ? `${adopting} ${adopting === 1 ? 'flight is' : 'flights are'} in your flight log and will move into the trip.` : ''}

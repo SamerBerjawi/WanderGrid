@@ -12,6 +12,28 @@ _Nothing open._
 
 ## Decided
 
+### D-24 Reservation extraction: measure, extend the parser, KItinerary not adopted (for now)
+- **Context:** WG-09 (T02). The rule-based parser (`utils/bookingParser.ts`: schema.org markup, then text) had no
+  measured accuracy, dropped cancelled schema bookings silently, imported cancellation emails as bookings, read only
+  English month names, and had no way in for Wallet passes or boarding-pass barcodes. The roadmap asked to compare
+  KDE KItinerary (R-D09).
+- **Options:** A) keep the TypeScript parser, add a made-up corpus with expected results and extend the parser where
+  it misses; B) run KItinerary's extractor as a sidecar (`kitinerary-extractor`, LGPL-2.0-or-later, C++/Qt/KF6,
+  packaged by Linux distributions and as a nightly Flatpak) and map its JSON-LD output; C) both, with KItinerary
+  optional.
+- **Decision (2026-12-08, under the owner's standing authorization):** A now; B stays open as an optional adapter.
+  Corpus `tests/fixtures/bookings/corpus.ts` (16 cases: schema email for flight, hotel, train, ferry, car hire, event,
+  cancelled; text flights in English, French and German; hotels in English and Spanish; PDF-style train; a
+  cancellation email; a mixed flight + hotel email; an IATA BCBP barcode). Baseline 9/16 cases exact (10/16 bookings,
+  4 wrong extras); after this package 16/16 (16/16, 0 extras). Added: French, German, Spanish, Dutch and Italian
+  month names and "14." / "15 de mayo de" dates; check-in/out labels in those languages; trains written as
+  "station time" lines; IATA BCBP (Resolution 792) boarding-pass text, passenger name not kept; Apple Wallet `.pkpass`
+  (pass.json: boarding passes by barcode then fields, event tickets; voided = cancelled); cancellations counted
+  (`ParseResult.cancelled`) and never imported, with the sheet saying so. KItinerary was not run here (its hosts are
+  not reachable from the build container and it needs a Qt runtime); adopting it needs a measured run on this corpus
+  and a sidecar image, which is a deployment change for the owner. Attachment retention waits for the shared
+  attachment contract (R-D06). Image barcodes (photos of QR/Aztec codes) are not decoded.
+
 ### D-23 Map-first planning inside the trip page
 - **Context:** WG-08 (T01). Planning a day from the map meant switching between the Itinerary, the Canvas, the
   Route planner and the Map page, none of which let you put a place on a day from a map. The roadmap forbids a
