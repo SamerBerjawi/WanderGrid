@@ -209,8 +209,8 @@ Dependencies below are hard delivery gates unless noted. WG-00 gates new impleme
 | WG-04 | 2 | P02, P03 | Visits & smart collections | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-07 23:07 UTC; merged 2026-12-08 as #172 (roadmap) `85ab0aa`, #173 (4a) `800efcb`, #174 (4b) `7e5f7f8`, #175 (4c) `05fb158`; D-18, UI decisions 361–362; awaiting sign-off |
 | WG-05 | 2 | P04 | Universal place capture | WG-03 | L | IN_REVIEW | 2026-12-08 | Approved 2026-12-08 09:57 UTC (all four recommendations, D-19); merged 2026-12-08 as #177 (roadmap) `c843bb1`, #178 (5a) `3ee91d9`, #179 (5b) `2daf11a`, #180 (5c) `a5b2747`; checks in §7 WG-05; awaiting sign-off |
 | WG-06 | 3 | P05 | Multi-provider discovery engine | WG-03, WG-02, Studio baseline | XL | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-21, UI decision 365; merged as PR #183 (`f8a6392`); checks in §7 WG-06; regional extract import deferred (benchmark first); awaiting sign-off |
-| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; branch `feat/wg-07-corridors`, one PR; checks in §7 WG-07; awaiting sign-off |
-| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | BACKLOG | — | — |
+| WG-07 | 3 | P06 | Nearby & route corridor discovery | WG-06, existing routing | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-22, UI decision 366; merged as PR #184 (`8bcc62f`); checks in §7 WG-07; awaiting sign-off |
+| WG-08 | 4 | T01 | Map-first planning workspace | WG-03, WG-07 | L | IN_REVIEW | 2026-12-08 | Built under the standing authorization; D-23, UI decision 367; branch `feat/wg-08-plan-map`, one PR; checks in §7 WG-08; awaiting sign-off |
 | WG-09 | 4 | T02 | Reservation extraction enhancement | WG-00, shared attachment contract | M–L | BACKLOG | — | — |
 | WG-10 | 4 | T03 | Intelligent date shifting & proposal framework | WG-00, Studio/interchange baseline | L | BACKLOG | — | — |
 | WG-11 | 4 | T04 | City Walk Builder | WG-06, WG-07, WG-10 | L | BACKLOG | — | — |
@@ -602,13 +602,29 @@ _Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
 
 **Reuse:** TripNew, TripMapPanel, TripCanvas, RoutePlanner, StudioMap and existing trip editor.
 
-- [ ] Compare existing map/itinerary interactions and select a coherent view within the current trip or Studio workflow; no competing itinerary data model.
-- [ ] Desktop: coordinated itinerary/day panel, map and discovery/detail panel, with responsive/resizable layout where useful. Mobile: map plus accessible bottom sheet, not a squeezed desktop grid.
-- [ ] Implement two-way selection, day filtering, visible routes, map-based place creation, contextual nearby/corridor discovery, drag/drop or keyboard alternatives, and add saved places to an itinerary day.
-- [ ] Display route estimates, locks, unscheduled items and proposal/conflict states through existing components. Reuse Canvas/Route Planner; navigation and edits remain consistent across views.
-- [ ] Test editing from both views, unsaved changes, mobile/touch, keyboard, large itineraries, map loading and provider failures.
+- [x] Compare existing map/itinerary interactions and select a coherent view within the current trip or Studio workflow; no competing itinerary data model.
+- [~] Desktop: coordinated itinerary/day panel, map and discovery/detail panel, with responsive/resizable layout where useful. Mobile: map plus accessible bottom sheet, not a squeezed desktop grid.
+- [~] Implement two-way selection, day filtering, visible routes, map-based place creation, contextual nearby/corridor discovery, drag/drop or keyboard alternatives, and add saved places to an itinerary day.
+- [~] Display route estimates, locks, unscheduled items and proposal/conflict states through existing components. Reuse Canvas/Route Planner; navigation and edits remain consistent across views.
+- [~] Test editing from both views, unsaved changes, mobile/touch, keyboard, large itineraries, map loading and provider failures.
 
 **Acceptance:** Planning a day from the map requires no redundant re-entry; edits appear consistently in ordinary itinerary, Canvas, routes and bookings.
+
+_Legend: `[~]` = partly done; what is left is in "Acceptance status" below._
+
+**Investigation and plan (2026-12-08; approved under the user's standing authorization of 2026-12-08 10:53 UTC):**
+
+*What existed.* The trip page has Itinerary (day list), Canvas (day grid with drag between days, D: decision §8), Route (RoutePlanner: legs and stops) and a still header map (TripHeroMap, not interactive). The Map page shows all trips and, since WG-07, discovery in a view or along a route, but cannot put a place on a trip day. Nothing let a member plan a day while looking at a map.
+
+*Design (D-23).* A new trip tab **Map** (`TripPlanMap.tsx`): the day's items from `buildDays` beside a MapLibre map (the StudioMap pattern: app basemap, fallback style when tiles fail, cooperative gestures on touch). Two-way selection (row → map eases; pin → row selected and scrolled). Day chips incl. Ideas. Changes are trip activities through the page's `patch` + Undo: move to a day (select per row), pin a place (click or map middle), saved places near the trip, Discover around the selection (preset to this trip and day). Locks: booked/paid items cannot move here. Legs show stored duration/distance; "Plan this route" opens Route.
+
+*Choices made under the standing authorization:* (1) inside the trip page, not the global Map page (one trip, no target ambiguity); (2) a day select per row as the keyboard alternative to dragging (drag stays on Canvas); (3) no resizable split (fixed list column) and a sheet-like panel on phones rather than a draggable bottom sheet (accessible, no gesture conflicts with the map); (4) pinned places get no reverse-geocoded name (the member names them; no outside call); (5) booked items are read-only here until WG-10's proposal framework.
+
+**Build (2026-12-08):** `utils/tripPlanMap.ts`, `components/new/trip/TripPlanMap.tsx`, `views/new/TripNew.tsx` (tab), `components/new/places/DiscoverSheet.tsx` (`addDefaults`, `onSaveTrip`).
+
+**Checks:** see the execution log entry "WG-08 — planned, built, IN_REVIEW".
+
+**Acceptance status:** a day can be planned from the map without re-entry (pin, saved place, discovery result, move between days), and the changes are the trip's own activities, so Itinerary, Canvas, Route and Bookings show them (e2e checks the itinerary). Not done: dragging pins on the map, a resizable layout, conflict states beyond booked locks and "idea, not booked" (WG-10), routed estimates between activities of a day (legs show their stored estimates only), a performance check on very large itineraries, and Studio drafts (they keep StudioPlanner and StudioMap).
 
 #### WG-09 — Reservation extraction enhancement (T02)
 
@@ -1169,6 +1185,15 @@ Append entries as work happens. Never backdate approval or manufacture test resu
 - Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest (`tests/unit/discovery.test.ts` +3, `tests/unit/mapDiscovery.test.ts` +2: map view to box over 180°, detour and walking texts, trip days, linked candidate added once, spherical corridor over 180°, route line); backend (`test/discoveryCore.test.js` +4: area checks, line locate/boxes over 180° and at 78° N, detour anchors and unknown detours, Overpass linestring; `test/api/discovery.test.js` +5: map view inside/outside and live sources waiting for a small view, route buffer with OSM along the line and an answer outside dropped, long route places-and-packs only and over-limit refused, route over 180°, routed detours pending/ok/none and walking routes via a stub route store, no route store = unavailable; `apiPlatform` OpenAPI test covers `POST /discover/area`); e2e `golden/discover.spec.ts` +2 (add to a trip day once, desktop + mobile; map page world view asks to zoom in). Full-suite figures are in the PR description
 - Review/PR/commit references: branch `feat/wg-07-corridors`
 - Next action: merge once CI is green; then WG-08 (map-first planning workspace)
+
+### 2026-12-08 — WG-07 merged; WG-08 — planned, built, IN_REVIEW
+- WG-07: CI green on PR #184 (test, backend-postgres, e2e, build-and-push); squash-merged as `8bcc62f` under the standing authorization
+- WG-08 state: BACKLOG → READY → APPROVED → IN_PROGRESS → IN_REVIEW (standing authorization, 2026-12-08 10:53 UTC)
+- Decisions: D-23; UI decision 367; five choices listed in §7 WG-08
+- Completed checklist items: WG-08 item 1; items 2 to 5 partly (see §7)
+- Tests and actual results: `npx tsc --noEmit` clean; `npm run lint:tokens` clean; vitest new `tests/unit/tripPlanMap.test.ts` 4 (days incl. ideas, day order and pin numbers, leg estimates, booked items locked, pin as idea, saved places near the trip); e2e new `golden/plan-map.spec.ts` (desktop + mobile: select, booked stays, move by select, pin at map middle, saved place linked, shows in Itinerary). Full-suite figures are in the PR description
+- Review/PR/commit references: branch `feat/wg-08-plan-map`
+- Next action: merge once CI is green; then WG-09 (reservation extraction)
 
 ### Entry template (copy for each transition or material checkpoint)
 

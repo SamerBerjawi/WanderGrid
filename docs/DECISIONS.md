@@ -12,6 +12,22 @@ _Nothing open._
 
 ## Decided
 
+### D-23 Map-first planning inside the trip page
+- **Context:** WG-08 (T01). Planning a day from the map meant switching between the Itinerary, the Canvas, the
+  Route planner and the Map page, none of which let you put a place on a day from a map. The roadmap forbids a
+  second itinerary model.
+- **Options:** A) a new **Map** tab on the trip page: the day's own records (stays, legs, activities) beside an
+  interactive MapLibre map, with two-way selection, and every change written as an ordinary trip activity through the
+  page's existing save and undo; B) make the Map page (all trips) editable; C) extend the Route planner.
+- **Decision (2026-12-08, under the owner's standing authorization):** A. `utils/tripPlanMap.ts` derives days and
+  items from `buildDays` (no new data); `components/new/trip/TripPlanMap.tsx` draws numbered pins in the day's order,
+  a dashed line through the day, legs as lines, and lists the same items. Changes: move an activity to another day
+  (a select per row, the keyboard way to drag), pin a place on the map (or at its middle) as an idea, put a saved place
+  within 50 km of the trip on the day (linked by `placeId`), or discover around the selected item (D-21/D-22 sheet,
+  starting on this trip and day). Booked or paid items never move here (WG-10 owns changes to bookings); edits use the
+  trip page's patch and undo, so Itinerary, Canvas, Route and Bookings show them at once. Not taken: B (cross-trip
+  editing, unclear target trip), C (the Route planner edits legs, not days).
+
 ### D-22 Discovery in a map view and along a route, with routed detours
 - **Context:** WG-07 (P06). Members want places near a hotel, inside the map they are looking at and along a road
   route, with the real cost of the detour rather than a straight line, and the find should land on a trip day.

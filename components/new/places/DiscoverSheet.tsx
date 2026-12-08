@@ -82,12 +82,12 @@ const WherePicker: React.FC<{ onPick: (c: DiscoverCenter) => void }> = ({ onPick
 const along = (m: number) => (m < 1000 ? 'at the start' : `${metres(m)} along`);
 
 /** Pick a trip and a day, then add (saving the place first, so the trip item links to it). */
-const AddToTrip: React.FC<{ r: DiscoveryResult; trips: Trip[]; busy: boolean; onAdd: (trip: Trip, date: string) => void; onCancel: () => void }> = ({ r, trips, busy, onAdd, onCancel }) => {
-    const [tripId, setTripId] = useState(trips[0]?.id || '');
+const AddToTrip: React.FC<{ r: DiscoveryResult; trips: Trip[]; busy: boolean; onAdd: (trip: Trip, date: string) => void; onCancel: () => void; defaults?: AddDefaults }> = ({ r, trips, busy, onAdd, onCancel, defaults }) => {
+    const [tripId, setTripId] = useState((defaults?.tripId && trips.some(t => t.id === defaults.tripId) ? defaults.tripId : trips[0]?.id) || '');
     const trip = trips.find(t => t.id === tripId) || null;
     const days = trip ? tripDays(trip) : [];
     const [day, setDay] = useState('');
-    useEffect(() => { setDay(days[0] || ''); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
+    useEffect(() => { setDay(defaults?.date !== undefined && tripId === defaults.tripId && (defaults.date === '' || days.includes(defaults.date)) ? defaults.date : days[0] || ''); }, [tripId]); // eslint-disable-line react-hooks/exhaustive-deps
     const field = 'min-h-11 w-full rounded-full bg-rp-surface px-4 text-sm text-rp-ink outline-none focus-visible:ring-2 focus-visible:ring-rp-muted';
     return (
         <form className="mt-2 flex flex-col gap-2" onSubmit={e => { e.preventDefault(); if (trip) onAdd(trip, day); }} aria-label={`Add ${r.name} to a trip`}>
@@ -112,10 +112,14 @@ const AddToTrip: React.FC<{ r: DiscoveryResult; trips: Trip[]; busy: boolean; on
     );
 };
 
+/** Where "add to a trip" starts: the trip and day the sheet was opened from (WG-08). */
+export interface AddDefaults { tripId: string; date?: string }
+
 const ResultRow: React.FC<{
+    defaults?: AddDefaults;
     r: DiscoveryResult; kind: 'point' | 'box' | 'route'; profile: DetourProfile | null; kept: boolean; visited: boolean; saving: boolean; onSave: () => void;
     trips: Trip[]; adding: boolean; onAddOpen: () => void; onAddClose: () => void; addBusy: boolean; onAdd: (trip: Trip, date: string) => void;
-}> = ({ r, kind, profile, kept, visited, saving, onSave, trips, adding, onAddOpen, onAddClose, addBusy, onAdd }) => {
+}> = ({ r, kind, profile, kept, visited, saving, onSave, trips, adding, onAddOpen, onAddClose, addBusy, onAdd, defaults }) => {
     const Icon = r.category ? CATEGORY_ICON[r.category] : Globe;
     const reasons = r.why.filter(w => !/ (away|from the route|from the middle of the map)$/.test(w));
     const where = kind === 'route'
@@ -162,7 +166,7 @@ const ResultRow: React.FC<{
                     ) : null}
                 </div>
             </div>
-            {adding ? <AddToTrip r={r} trips={trips} busy={addBusy} onAdd={onAdd} onCancel={onAddClose} /> : null}
+            {adding ? <AddToTrip r={r} trips={trips} busy={addBusy} onAdd={onAdd} onCancel={onAddClose} defaults={defaults} /> : null}
         </li>
     );
 };
@@ -170,7 +174,11 @@ const ResultRow: React.FC<{
 const POLL_MS = 3000;
 const MAX_POLLS = 10;
 
-export const DiscoverSheet: React.FC<{ open: boolean; onClose: () => void; data: PlacesData; center: DiscoverCenter | null; area?: DiscoverArea | null }> = ({ open, onClose, data, center: initial, area = null }) => {
+export const DiscoverSheet: React.FC<{
+    open: boolean; onClose: () => void; data: PlacesData; center: DiscoverCenter | null; area?: DiscoverArea | null;
+    /** WG-08: the trip and day to offer first, and how to save the trip (the trip page saves through its own data layer). */
+    addDefaults?: AddDefaults; onSaveTrip?: (next: Trip) => Promise<void>;
+}> = ({ open, onClose, data, center: initial, area = null, addDefaults, onSaveTrip }) => {
     const [center, setCenter] = useState<DiscoverCenter | null>(initial);
     const [radius, setRadius] = useState<number>(1000);
     const [buffer, setBuffer] = useState<number>(2000);
@@ -238,7 +246,7 @@ export const DiscoverSheet: React.FC<{ open: boolean; onClose: () => void; data:
     };
 
     const today = todayISO();
-    const trips = useMemo(() => data.trips.filter(t => !t.endDate || t.endDate >= today).sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '')), [data.trips, today]);
+    const trips = useMemo(() => data.trips.filter(t => !t.endDate || t.endDate >= today || t.id === addDefaults?.tripId).sort((a, b) => (a.startDate || '').localeCompare(b.startDate || '')), [data.trips, today, addDefaults?.tripId]);
 
     const addToTrip = async (r: DiscoveryResult, trip: Trip, date: string) => {
         setAddBusy(true);
@@ -247,8 +255,8 @@ export const DiscoverSheet: React.FC<{ open: boolean; onClose: () => void; data:
             setSavedKeys(s => new Set(s).add(r.key));
             const { trip: next, duplicate } = addResultToTrip(trip, r, placeId, date);
             if (duplicate) { toast.info(`${r.name} is already on ${trip.name}`); setAdding(null); return; }
-            await dataService.updateTrip(next);
-            void data.reload();
+            if (onSaveTrip) await onSaveTrip(next);
+            else { await dataService.updateTrip(next); void data.reload(); }
             setAdding(null);
             toast.success(`${r.name} added to ${trip.name}${date ? ` on ${formatDate(date, 'short')}` : ''} as an idea`);
         } catch (e) {
@@ -326,7 +334,7 @@ export const DiscoverSheet: React.FC<{ open: boolean; onClose: () => void; data:
                                 <ResultRow key={r.key} r={r} kind={kind} profile={profile} saving={saving === r.key} onSave={() => void save(r)} visited={isVisited(r)}
                                     kept={savedKeys.has(r.key) || r.saved || (r.placeId !== null && data.savedByPlace.has(r.placeId))}
                                     trips={trips} adding={adding === r.key} onAddOpen={() => setAdding(r.key)} onAddClose={() => setAdding(null)}
-                                    addBusy={addBusy} onAdd={(t, d) => void addToTrip(r, t, d)} />
+                                    addBusy={addBusy} onAdd={(t, d) => void addToTrip(r, t, d)} defaults={addDefaults} />
                             ))}
                         </ul>
                     ) : null}
