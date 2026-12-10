@@ -126,6 +126,15 @@ export function canonicalSegmentDistance(t: Transport): { km: number; source: 't
 }
 
 /**
+ * A flight the member only proposed (planned, or an unbooked option). The trip's own status does not
+ * decide it: flights on a trip still marked Planning that have flown are flown, so every report counts alike.
+ */
+export const isProposedFlight = (t: Transport): boolean => Boolean(
+    t.bookingStatus === 'planned' ||
+    (t.plan?.priority && t.plan.priority !== 'planned' && t.plan.bookingStatus !== 'booked' && t.plan.bookingStatus !== 'paid')
+);
+
+/**
  * Classifies each flight into flown, in-air, upcoming, cancelled, proposed, or undated, and
  * calculates consistent canonical metrics.
  */
@@ -178,10 +187,7 @@ export function computeFlightMetrics(items: MetricJourneyInput[], now = Date.now
     };
 
     for (const { flight: t, trip } of items) {
-        const isProposed = Boolean(
-            t.bookingStatus === 'planned' ||
-            (t.plan?.priority && t.plan.priority !== 'planned' && t.plan.bookingStatus !== 'booked' && t.plan.bookingStatus !== 'paid')
-        );
+        const isProposed = isProposedFlight(t);
         if (isProposed) {
             counts.proposed += 1;
         }

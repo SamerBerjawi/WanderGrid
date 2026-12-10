@@ -10,6 +10,7 @@ import {
     getFlightEstimatedDepartureUtcMs,
 } from './flightTime';
 import { formatDate } from './formatters';
+import { isProposedFlight } from './flightMetrics';
 import {
     groupJourneys,
     isIndependent,
@@ -129,8 +130,7 @@ const formatDelta = (min: number): string => {
 export function buildLegVisualTiming(rec: JourneyRecord, now = Date.now()): LegVisualTiming {
     const f = rec.flight;
     const st = journeyStatus(f, now);
-    const isInd = isIndependent(rec.trip.id);
-    const proposed = f.bookingStatus === 'planned' || (!f.bookingStatus && !isInd && rec.trip.status === 'Planning');
+    const proposed = isProposedFlight(f);
 
     const depSchedMs = f.departureTime || f.scheduledDepartureUtc ? getFlightDepartureUtcMs(f) : null;
     const arrSchedMs = f.arrivalTime || f.scheduledArrivalUtc ? getFlightArrivalUtcMs(f) : null;
@@ -408,7 +408,7 @@ export function partitionMyFlights(
         const statuses = visibleLegs.map(l => journeyStatus(l.flight, now));
         const hasUpcomingOrLive = statuses.some(s => s.state === 'scheduled' || s.state === 'travelling');
         const allCancelled = statuses.every(s => s.state === 'cancelled');
-        const allProposed = allLegs.every(l => l.flight.bookingStatus === 'planned' || (!l.flight.bookingStatus && !isIndependent(l.trip.id) && l.trip.status === 'Planning'));
+        const allProposed = allLegs.every(l => isProposedFlight(l.flight));
 
         const separators: LegSeparator[] = [];
         const legPositions = new Map(allLegs.map((leg, index) => [leg, index]));

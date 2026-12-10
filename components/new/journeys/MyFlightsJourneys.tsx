@@ -66,11 +66,30 @@ const LegRow: React.FC<{
     const fromCity = placeName(f.origin) || fromCode;
     const toCity = placeName(f.destination) || toCode;
 
+    const pill = (
+        <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-2xs font-bold uppercase tracking-wider', STATUS_PILL[timing.stateTone])}>
+            {timing.stateBadge}
+        </span>
+    );
+    const endpoint = (code: string, city: string, side: 'left' | 'right') => (
+        <button
+            type="button"
+            onClick={() => onOpen(rec)}
+            className={cn('group flex min-w-0 flex-col gap-1 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted', side === 'right' ? 'items-end text-right' : 'items-start text-left')}
+        >
+            <span className="flex min-w-0 items-baseline gap-2">
+                <span className="rp-tabular text-2xl leading-none font-bold tracking-tight text-rp-ink group-hover:underline">{code}</span>
+                <span className="hidden max-w-[9rem] truncate text-sm text-rp-muted lg:inline">{city}</span>
+            </span>
+            <span className="max-w-full truncate text-xs text-rp-muted lg:hidden">{city}</span>
+        </button>
+    );
+
+    // One row on wide screens (carrier | route | status) so the route doesn't stretch across the whole card.
     return (
-        <div className="flex flex-col gap-2.5 py-3">
-            {/* Top meta bar: carrier logo, flight #, date, operational badge */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2">
+        <div className="grid gap-3 py-4 md:grid-cols-[12rem_minmax(0,1fr)_auto] md:items-center md:gap-6">
+            <div className="flex min-w-0 items-center justify-between gap-2 md:justify-start">
+                <span className="flex min-w-0 items-center gap-2.5">
                     <RpCarrierLogo
                         provider={f.provider}
                         identifier={f.identifier}
@@ -78,41 +97,40 @@ const LegRow: React.FC<{
                         brandfetchApiKey={brandfetchApiKey}
                         carriers={carriers}
                         fallback={Airplane}
-                        size="sm"
+                        size="md"
                     />
                     <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-xs font-semibold text-rp-ink">{f.identifier || f.provider || f.mode}</span>
-                        {f.identifier && f.provider ? <span className="truncate text-2xs text-rp-muted">{f.provider}</span> : null}
+                        <span className="rp-tabular truncate text-sm font-semibold text-rp-ink">{f.identifier || f.provider || f.mode}</span>
+                        {f.identifier && f.provider ? <span className="truncate text-xs text-rp-muted">{f.provider}</span> : null}
+                        {showDate && f.departureDate ? <span className="rp-tabular text-xs text-rp-muted">{formatDate(f.departureDate, 'short')}</span> : null}
                     </span>
-                    {showDate && f.departureDate ? (
-                        <span className="rp-tabular text-xs text-rp-muted">· {formatDate(f.departureDate, 'short')}</span>
-                    ) : null}
-                </div>
-                <span className={cn('rounded-full px-2.5 py-0.5 text-2xs font-bold uppercase tracking-wider', STATUS_PILL[timing.stateTone])}>
-                    {timing.stateBadge}
                 </span>
+                <span className="md:hidden">{pill}</span>
             </div>
 
-            {/* Endpoints + times grid */}
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
-                <button
-                    type="button"
-                    onClick={() => onOpen(rec)}
-                    className="group flex flex-col items-start text-left outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
-                >
-                    <span className="rp-tabular text-xl font-bold tracking-tight text-rp-ink group-hover:underline sm:text-2xl">
-                        {fromCode}
-                    </span>
-                    <span className="max-w-full truncate text-xs text-rp-muted">{fromCity}</span>
-                </button>
-
+            <div className="grid grid-cols-[minmax(0,auto)_minmax(4rem,1fr)_minmax(0,auto)] items-start gap-3 sm:gap-5">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                    {endpoint(fromCode, fromCity, 'left')}
+                    <StatusTimeReadout
+                        primaryTime={timing.depPrimary}
+                        scheduledTime={timing.depScheduled}
+                        superseded={timing.depSuperseded}
+                        tone={timing.depTone}
+                        sublabel={timing.depSublabel}
+                        align="left"
+                    />
+                </div>
                 <button
                     type="button"
                     onClick={() => onOpen(rec)}
                     aria-label={`Inspect ${f.identifier || fromCode + ' to ' + toCode}`}
-                    className="flex min-h-11 flex-col items-center justify-center gap-0.5 px-2 text-center outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    className="flex min-h-11 flex-col items-center justify-center gap-1 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                 >
-                    <Airplane size={15} className={cn(timing.stateTone === 'live' ? 'text-rp-sea' : 'text-rp-muted')} aria-hidden />
+                    <span className="flex w-full items-center gap-2" aria-hidden>
+                        <span className="h-0 flex-1 border-t-2 border-dotted border-rp-muted/40" />
+                        <Airplane size={18} className={cn('shrink-0', timing.stateTone === 'live' ? 'text-rp-sea' : 'text-rp-muted')} />
+                        <span className="h-0 flex-1 border-t-2 border-dotted border-rp-muted/40" />
+                    </span>
                     <span className={cn(
                         'rp-tabular whitespace-nowrap text-xs font-semibold',
                         timing.centerTone === 'early' ? 'text-av-early' : timing.centerTone === 'late' ? 'text-av-late' : 'text-rp-muted',
@@ -120,39 +138,21 @@ const LegRow: React.FC<{
                         {timing.centerLabel}
                     </span>
                 </button>
-
-                <button
-                    type="button"
-                    onClick={() => onOpen(rec)}
-                    className="group flex flex-col items-end text-right outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
-                >
-                    <span className="rp-tabular text-xl font-bold tracking-tight text-rp-ink group-hover:underline sm:text-2xl">
-                        {toCode}
-                    </span>
-                    <span className="max-w-full truncate text-xs text-rp-muted">{toCity}</span>
-                </button>
+                <div className="flex min-w-0 flex-col items-end gap-1.5">
+                    {endpoint(toCode, toCity, 'right')}
+                    <StatusTimeReadout
+                        primaryTime={timing.arrPrimary}
+                        scheduledTime={timing.arrScheduled}
+                        superseded={timing.arrSuperseded}
+                        tone={timing.arrTone}
+                        sublabel={timing.arrSublabel}
+                        dayOffset={timing.arrRollover}
+                        align="right"
+                    />
+                </div>
             </div>
 
-            {/* Time readout row */}
-            <div className="flex items-start justify-between gap-3">
-                <StatusTimeReadout
-                    primaryTime={timing.depPrimary}
-                    scheduledTime={timing.depScheduled}
-                    superseded={timing.depSuperseded}
-                    tone={timing.depTone}
-                    sublabel={timing.depSublabel}
-                    align="left"
-                />
-                <StatusTimeReadout
-                    primaryTime={timing.arrPrimary}
-                    scheduledTime={timing.arrScheduled}
-                    superseded={timing.arrSuperseded}
-                    tone={timing.arrTone}
-                    sublabel={timing.arrSublabel}
-                    dayOffset={timing.arrRollover}
-                    align="right"
-                />
-            </div>
+            <span className="hidden md:block">{pill}</span>
 
             {onOpenAirport ? (
                 <div className="sr-only">
@@ -234,7 +234,7 @@ const JourneyCard: React.FC<{
                     return (
                         <React.Fragment key={rec.flight.id}>
                             {sep ? (
-                                <div className="py-2">
+                                <div className="py-2 md:ml-[13.5rem]">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -337,37 +337,32 @@ export const CompactPastFlightList: React.FC<{
                                     key={f.id}
                                     type="button"
                                     onClick={() => onOpen(rec)}
-                                    className="flex min-h-11 w-full items-start gap-3 py-3 text-left outline-none transition-colors hover:bg-rp-inset/40 focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                    className="grid min-h-11 w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-3 text-left outline-none transition-colors hover:bg-rp-inset/40 focus-visible:ring-2 focus-visible:ring-rp-muted md:grid-cols-[2.5rem_minmax(0,1.2fr)_minmax(0,1fr)_auto]"
                                 >
-                                    <div className="pt-0.5">
-                                        <RpCarrierLogo
-                                            provider={f.provider}
-                                            identifier={f.identifier}
-                                            src={f.logoUrl}
-                                            brandfetchApiKey={brandfetchApiKey}
-                                            carriers={carriers}
-                                            fallback={Airplane}
-                                            size="sm"
-                                        />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-center justify-between gap-2 text-xs text-rp-muted">
-                                            <span className="truncate font-medium">
-                                                {[f.identifier, `${fromCode} → ${toCode}`].filter(Boolean).join(' · ')}
-                                            </span>
-                                            <span className="rp-tabular shrink-0">{f.departureDate ? formatDate(f.departureDate, 'short-with-year') : '—'}</span>
-                                        </div>
-                                        <p className="mt-0.5 truncate text-sm font-semibold text-rp-ink">
-                                            {fromName} <span className="font-normal text-rp-muted">to</span> {toName}
-                                        </p>
-                                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                            {mins > 0 ? <span className="rp-tabular rounded-full bg-rp-inset px-2 py-0.5 text-2xs font-medium text-rp-ink">{formatMinutes(mins)}</span> : null}
-                                            {f.vehicleModel ? <span className="rounded-full bg-rp-inset px-2 py-0.5 text-2xs font-medium text-rp-ink">{f.vehicleModel}</span> : null}
-                                            {f.tailNumber ? <span className="rounded-full bg-rp-inset px-2 py-0.5 font-mono text-2xs text-rp-ink">{f.tailNumber}</span> : null}
-                                            {f.seatNumber ? <span className="rounded-full bg-rp-inset px-2 py-0.5 text-2xs font-medium text-rp-ink">Seat {f.seatNumber}</span> : null}
-                                            {f.travelClass ? <span className="rounded-full bg-rp-inset px-2 py-0.5 text-2xs font-medium text-rp-muted">{f.travelClass}</span> : null}
-                                        </div>
-                                    </div>
+                                    <RpCarrierLogo
+                                        provider={f.provider}
+                                        identifier={f.identifier}
+                                        src={f.logoUrl}
+                                        brandfetchApiKey={brandfetchApiKey}
+                                        carriers={carriers}
+                                        fallback={Airplane}
+                                        size="md"
+                                    />
+                                    <span className="flex min-w-0 flex-col">
+                                        <span className="flex min-w-0 items-baseline gap-2">
+                                            <span className="rp-tabular shrink-0 text-base font-semibold text-rp-ink">{fromCode} → {toCode}</span>
+                                            {f.identifier ? <span className="rp-tabular truncate text-xs text-rp-muted">{f.identifier}</span> : null}
+                                        </span>
+                                        <span className="truncate text-sm text-rp-muted">{fromName} to {toName}</span>
+                                    </span>
+                                    <span className="col-start-2 row-start-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-rp-muted md:col-start-3 md:row-start-1">
+                                        {mins > 0 ? <span className="rp-tabular font-medium text-rp-ink">{formatMinutes(mins)}</span> : null}
+                                        {f.vehicleModel ? <span className="truncate">{f.vehicleModel}</span> : null}
+                                        {f.tailNumber ? <span className="font-mono">{f.tailNumber}</span> : null}
+                                        {f.seatNumber ? <span>Seat {f.seatNumber}</span> : null}
+                                        {f.travelClass ? <span>{f.travelClass}</span> : null}
+                                    </span>
+                                    <span className="rp-tabular col-start-3 row-start-1 whitespace-nowrap text-right text-sm text-rp-muted md:col-start-4">{f.departureDate ? formatDate(f.departureDate, 'short-with-year') : '—'}</span>
                                 </button>
                             );
                         })}

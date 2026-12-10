@@ -1,7 +1,7 @@
 import type { Transport, User } from '../types';
 import { getCoordinatesSync } from '../services/geocoding';
 import { resolveSegmentPassengers } from './flightScope';
-import { computeFlightMetrics } from './flightMetrics';
+import { computeFlightMetrics, isProposedFlight } from './flightMetrics';
 import { getActualGateDelayMinutes } from './flightTime';
 import { detectDisruptions } from './flightDisruptions';
 import { formatDate } from './formatters';
@@ -33,8 +33,7 @@ export function filterByAnalyticsHorizon(
     }
     return records.filter(r => {
         const st = journeyStatus(r.flight, now);
-        const isIndependentTrip = r.trip.id === 'unassigned' || r.trip.id.startsWith('unassigned');
-        const isProposed = r.flight.bookingStatus === 'planned' || (!r.flight.bookingStatus && !isIndependentTrip && r.trip.status === 'Planning');
+        const isProposed = isProposedFlight(r.flight);
         if (horizon === 'completed') return st.state === 'done' && !isProposed;
         if (horizon === 'upcoming') return st.state === 'scheduled' && !isProposed;
         if (horizon === 'planned') return st.state === 'scheduled' && isProposed;

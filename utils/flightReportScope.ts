@@ -1,5 +1,6 @@
 import type { AnalyticsHorizon } from './flightAnalytics';
 import { filterByAnalyticsHorizon } from './flightAnalytics';
+import { isProposedFlight } from './flightMetrics';
 import { resolveSegmentPassengers } from './flightScope';
 import { getFlightActualArrivalUtcMs, getFlightActualDepartureUtcMs, getFlightArrivalUtcMs, getFlightDepartureUtcMs } from './flightTime';
 import { journeyStatus, placeCode, type JourneyRecord } from './journeysModel';
@@ -90,9 +91,7 @@ export function filterRecordsByScope(
         if (r.flight.operationalStatus === 'diverted') {
             divertedCount++;
         }
-        const isInd = r.trip.id === 'unassigned' || r.trip.id.startsWith('unassigned');
-        const isProposed = r.flight.bookingStatus === 'planned' || (!r.flight.bookingStatus && !isInd && r.trip.status === 'Planning');
-        if (isProposed) {
+        if (isProposedFlight(r.flight)) {
             proposedCount++;
             continue;
         }

@@ -33,7 +33,7 @@ export const FlightsLogbook: React.FC<{
     const [query, setQuery] = useState(() => initialAirport || '');
     const [metarByCode, setMetarByCode] = useState<Record<string, string>>({});
 
-    const now = Date.now();
+    const now = useMemo(() => Date.now(), []);
     const aircraftCatalog = useMemo(() => buildAircraftCatalog(records, now), [records, now]);
     const airlinePassport = useMemo(() => buildAirlinePassport(records, now), [records, now]);
     const airportPassport = useMemo(() => buildAirportPassport(records, now), [records, now]);
@@ -121,42 +121,54 @@ export const FlightsLogbook: React.FC<{
 
     return (
         <div className="flex flex-col gap-4">
-            {/* Coverage summary & section tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest">
-                <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Logbook sections">
-                    <RpChip selected={tab === 'aircraft'} onClick={() => setTab('aircraft')}>
-                        <Airplane size={14} aria-hidden /> Aircraft ({aircraftCatalog.models.length})
-                    </RpChip>
-                    <RpChip selected={tab === 'airlines'} onClick={() => setTab('airlines')}>
-                        <Buildings size={14} aria-hidden /> Airlines ({airlinePassport.length})
-                    </RpChip>
-                    <RpChip selected={tab === 'airports'} onClick={() => setTab('airports')}>
-                        <Globe size={14} aria-hidden /> Airports ({airportPassport.length})
-                    </RpChip>
-                    <RpChip selected={tab === 'diary'} onClick={() => setTab('diary')}>
-                        <Star size={14} aria-hidden /> Diary ({favoritesAndDiary.length})
-                    </RpChip>
+            {/* Section tabs and search on one line; coverage underneath */}
+            <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+                    <div className="-m-1 overflow-x-auto p-1 [scrollbar-width:none]">
+                        <div className="inline-flex rounded-full bg-rp-surface p-1 rp-shadow-soft" role="tablist" aria-label="Logbook sections">
+                            {([
+                                ['aircraft', 'Aircraft', Airplane, aircraftCatalog.models.length],
+                                ['airlines', 'Airlines', Buildings, airlinePassport.length],
+                                ['airports', 'Airports', Globe, airportPassport.length],
+                                ['diary', 'Diary', Star, favoritesAndDiary.length],
+                            ] as const).map(([id, label, IconC, count]) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === id}
+                                    onClick={() => setTab(id)}
+                                    className={cn(
+                                        'inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-rp-muted',
+                                        tab === id ? 'bg-rp-ink text-rp-on-ink' : 'text-rp-muted hover:text-rp-ink',
+                                    )}
+                                >
+                                    <IconC size={16} aria-hidden /> {label}
+                                    <span className={cn('rp-tabular text-xs font-semibold', tab === id ? 'text-rp-on-ink/75' : 'text-rp-muted')}>{count}</span>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                    {tab !== 'diary' ? (
+                        <div className="relative flex-1">
+                            <MagnifyingGlass size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-rp-muted" aria-hidden />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={e => setQuery(e.target.value)}
+                                placeholder={tab === 'aircraft' ? 'Search aircraft model, manufacturer or tail…' : tab === 'airlines' ? 'Search airline, IATA code or alliance…' : 'Search airport code, city or country…'}
+                                aria-label="Search aviation logbook"
+                                className="min-h-11 w-full rounded-full bg-rp-surface pr-4 pl-10 text-sm text-rp-ink rp-shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            />
+                        </div>
+                    ) : null}
                 </div>
-                <span className="rp-tabular text-xs text-rp-muted">
+                <p className="rp-tabular px-1 text-xs text-rp-muted">
                     {completedTotal > 0
-                        ? `${withAircraftType} of ${completedTotal} completed flights have aircraft type · ${withTailNumber} have tail`
+                        ? `${withAircraftType} of ${completedTotal} flown flights have an aircraft type · ${withTailNumber} have a tail number`
                         : `${records.filter(r => journeyStatus(r.flight, now).state !== 'cancelled').length} active flights`}
-                </span>
+                </p>
             </div>
-
-            {tab !== 'diary' ? (
-                <div className="relative">
-                    <MagnifyingGlass size={16} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-rp-muted" aria-hidden />
-                    <input
-                        type="search"
-                        value={query}
-                        onChange={e => setQuery(e.target.value)}
-                        placeholder={tab === 'aircraft' ? 'Search aircraft model, manufacturer or tail…' : tab === 'airlines' ? 'Search airline, IATA code or alliance…' : 'Search airport code, city or country…'}
-                        aria-label="Search aviation logbook"
-                        className="min-h-11 w-full rounded-rp-tile bg-rp-surface pr-4 pl-10 text-sm text-rp-ink rp-shadow-rest outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
-                    />
-                </div>
-            ) : null}
 
             {/* Tab 1: Aircraft & Airframes (LOG-01) */}
             {tab === 'aircraft' ? (
@@ -176,16 +188,16 @@ export const FlightsLogbook: React.FC<{
                         filteredModels.length === 0 ? (
                             <p className="py-4 text-sm text-rp-muted">No aircraft models logged yet. Enrich flights or enter aircraft types in the editor.</p>
                         ) : (
-                            <div className="grid gap-2 sm:grid-cols-2">
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                 {filteredModels.map(ac => (
                                     <button
                                         key={ac.key}
                                         type="button"
                                         onClick={() => onFilterLog({ aircraft: ac.key })}
-                                        className="flex min-h-14 flex-col justify-between gap-1.5 rounded-rp-inset bg-rp-inset/60 p-3 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                        className="flex min-h-14 flex-col justify-between gap-1.5 rounded-rp-tile bg-rp-inset/60 p-4 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
                                     >
                                         <div className="flex items-center justify-between gap-2">
-                                            <span className="truncate text-sm font-semibold text-rp-ink">{ac.model}</span>
+                                            <span className="truncate text-base font-semibold text-rp-ink">{ac.model}</span>
                                             <span className="flex shrink-0 items-center gap-1.5">
                                                 {ac.operators.length > 0 ? (
                                                     <span className="flex items-center -space-x-1.5" aria-hidden>
@@ -203,10 +215,10 @@ export const FlightsLogbook: React.FC<{
                                                         ))}
                                                     </span>
                                                 ) : null}
-                                                <span className="rp-tabular text-xs font-medium text-rp-ink">{ac.completedCount + ac.upcomingCount} legs</span>
+                                                <span className="rp-tabular text-sm font-semibold text-rp-ink">{ac.completedCount + ac.upcomingCount}<span className="ml-1 text-xs font-normal text-rp-muted">flights</span></span>
                                             </span>
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-1.5 text-2xs text-rp-muted">
+                                        <div className="flex flex-wrap items-center gap-1.5 text-xs text-rp-muted">
                                             <span className="rounded-full bg-rp-surface px-2 py-0.5 font-medium text-rp-ink">{ac.manufacturer}</span>
                                             {ac.bodyClass !== 'unknown' ? <span className="rounded-full bg-rp-surface px-2 py-0.5 capitalize">{ac.bodyClass}</span> : null}
                                             <span className="rounded-full bg-rp-surface px-2 py-0.5">
@@ -225,13 +237,13 @@ export const FlightsLogbook: React.FC<{
                     ) : filteredAirframes.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">No tail registrations recorded yet. Historical tail numbers are only shown when observed or entered — never guessed from current fleets.</p>
                     ) : (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             {filteredAirframes.map(af => (
                                 <button
                                     key={af.registration}
                                     type="button"
                                     onClick={() => onFilterLog({ aircraft: af.registration.toLowerCase() })}
-                                    className="flex min-h-14 flex-col justify-between gap-1 rounded-rp-inset bg-rp-inset/60 p-3 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                    className="flex min-h-14 flex-col justify-between gap-1 rounded-rp-tile bg-rp-inset/60 p-4 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <span className="flex min-w-0 items-center gap-2">
@@ -244,12 +256,12 @@ export const FlightsLogbook: React.FC<{
                                                 size="sm"
                                                 className="size-6 rounded-md"
                                             />
-                                            <span className="rp-tabular truncate text-sm font-semibold text-rp-ink">{af.registration}</span>
+                                            <span className="rp-tabular truncate text-base font-semibold text-rp-ink">{af.registration}</span>
                                         </span>
                                         <span className="rp-tabular shrink-0 text-xs text-rp-muted">{af.completedCount + af.upcomingCount} flight{af.completedCount + af.upcomingCount === 1 ? '' : 's'}</span>
                                     </div>
                                     <span className="truncate text-xs text-rp-ink">{af.model} · {af.operators.join(', ') || 'Operator unknown'}</span>
-                                    <span className="rp-tabular text-2xs text-rp-muted">
+                                    <span className="rp-tabular text-xs text-rp-muted">
                                         {af.routes.slice(0, 3).join(', ')}{af.routes.length > 3 ? ` +${af.routes.length - 3}` : ''}
                                         {af.icao24 ? ` · ICAO24 ${af.icao24}` : ''}
                                     </span>
@@ -266,13 +278,13 @@ export const FlightsLogbook: React.FC<{
                     {filteredAirlines.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">No matching airlines found.</p>
                     ) : (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             {filteredAirlines.map(al => (
                                 <button
                                     key={al.key}
                                     type="button"
                                     onClick={() => onFilterLog({ airline: al.key })}
-                                    className="flex min-h-14 flex-col justify-between gap-1.5 rounded-rp-inset bg-rp-inset/60 p-3 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                    className="flex min-h-14 flex-col justify-between gap-1.5 rounded-rp-tile bg-rp-inset/60 p-4 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
                                 >
                                     <div className="flex items-center justify-between gap-2.5">
                                         <div className="flex min-w-0 items-center gap-2.5">
@@ -285,11 +297,14 @@ export const FlightsLogbook: React.FC<{
                                                 iconClassName="text-rp-rust"
                                                 size="md"
                                             />
-                                            <span className="truncate text-sm font-semibold text-rp-ink">{al.label}{al.code ? ` (${al.code})` : ''}</span>
+                                            <span className="flex min-w-0 flex-col">
+                                                <span className="truncate text-base font-semibold text-rp-ink">{al.label}</span>
+                                                {al.code ? <span className="rp-tabular text-xs text-rp-muted">{al.code}</span> : null}
+                                            </span>
                                         </div>
-                                        <span className="rp-tabular shrink-0 text-xs font-medium text-rp-ink">{al.completedCount + al.upcomingCount} flights</span>
+                                        <span className="rp-tabular shrink-0 text-sm font-semibold text-rp-ink">{al.completedCount + al.upcomingCount}<span className="ml-1 text-xs font-normal text-rp-muted">flights</span></span>
                                     </div>
-                                    <div className="flex flex-wrap items-center gap-1.5 text-2xs text-rp-muted">
+                                    <div className="flex flex-wrap items-center gap-1.5 text-xs text-rp-muted">
                                         {al.alliances.map(all => (
                                             <span key={all} className="rounded-full bg-rp-surface px-2 py-0.5 font-medium text-rp-ink">{all}</span>
                                         ))}
@@ -321,26 +336,28 @@ export const FlightsLogbook: React.FC<{
                     {filteredAirports.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">No matching airports found.</p>
                     ) : (
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                             {filteredAirports.map(ap => (
-                                <div key={ap.code} className="flex flex-col justify-between gap-2 rounded-rp-inset bg-rp-inset/60 p-3">
+                                <div key={ap.code} className="flex flex-col justify-between gap-2 rounded-rp-tile bg-rp-inset/60 p-4">
                                     <div className="flex items-start justify-between gap-2">
                                         <button type="button" onClick={() => onFilterLog({ airport: ap.code })} className="min-w-0 text-left outline-none hover:underline">
-                                            <p className="rp-tabular text-sm font-semibold text-rp-ink">
-                                                {ap.countryCode ? `${getFlagEmoji(ap.countryCode)} ` : ''}{ap.code} · {ap.name}{ap.countryCode ? ` (${ap.countryCode})` : ''}
+                                            <p className="flex items-baseline gap-2">
+                                                <span className="rp-tabular text-xl leading-none font-bold text-rp-ink">{ap.code}</span>
+                                                {ap.countryCode ? <span aria-hidden>{getFlagEmoji(ap.countryCode)}</span> : null}
                                             </p>
+                                            <p className="mt-1 truncate text-sm text-rp-ink">{ap.name}</p>
                                             <p className="rp-tabular mt-0.5 text-xs text-rp-muted">
                                                 {ap.departures} dep · {ap.arrivals} arr{ap.transitCount > 0 ? ` · ${ap.transitCount} connection` : ''} · {ap.connectedCodes.length} routes
                                             </p>
                                         </button>
                                         <span className={cn(
-                                            'shrink-0 rounded-full px-2 py-0.5 text-2xs font-semibold',
+                                            'shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold',
                                             ap.transitOnly ? 'bg-rp-mustard/25 text-rp-on-mustard' : 'bg-rp-surface text-rp-ink'
                                         )}>
                                             {ap.transitOnly ? 'Transit only' : `${ap.stayCount} stay movement${ap.stayCount === 1 ? '' : 's'}`}
                                         </span>
                                     </div>
-                                    <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-rp-muted">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-rp-muted">
                                         {metarByCode[ap.code] ? (
                                             <span>METAR: {metarByCode[ap.code]}</span>
                                         ) : (
@@ -402,7 +419,7 @@ export const FlightsLogbook: React.FC<{
                                         key={f.id}
                                         type="button"
                                         onClick={() => onOpenFlight(rec)}
-                                        className="flex flex-col gap-1.5 rounded-rp-inset bg-rp-inset/60 p-3 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                        className="flex flex-col gap-1.5 rounded-rp-tile bg-rp-inset/60 p-4 text-left outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
                                     >
                                         <div className="flex items-center justify-between gap-2">
                                             <span className="flex min-w-0 items-center gap-2">
@@ -425,12 +442,12 @@ export const FlightsLogbook: React.FC<{
                                             </span>
                                         </div>
                                         <span className="truncate text-xs text-rp-muted">{carrierLabel(f)} {f.identifier} · {f.departureDate ? formatDate(f.departureDate, 'short-with-year') : 'Undated'}</span>
-                                        <span className="truncate text-2xs text-rp-muted">{placeName(f.origin)} → {placeName(f.destination)}</span>
+                                        <span className="truncate text-xs text-rp-muted">{placeName(f.origin)} → {placeName(f.destination)}</span>
                                         {f.diaryNote ? <p className="line-clamp-2 text-xs text-rp-ink">{f.diaryNote}</p> : null}
                                         {f.tags && f.tags.length > 0 ? (
                                             <div className="mt-1 flex flex-wrap gap-1">
                                                 {f.tags.slice(0, 3).map(tg => (
-                                                    <span key={tg} className="inline-flex items-center gap-1 rounded-full bg-rp-surface px-2 py-0.5 text-2xs font-medium text-rp-ink"><Tag size={10} aria-hidden /> {tg}</span>
+                                                    <span key={tg} className="inline-flex items-center gap-1 rounded-full bg-rp-surface px-2 py-0.5 text-xs font-medium text-rp-ink"><Tag size={10} aria-hidden /> {tg}</span>
                                                 ))}
                                             </div>
                                         ) : null}
