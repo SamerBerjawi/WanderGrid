@@ -34,7 +34,7 @@ test('the dashboard shows the upcoming trip', async ({ page }) => {
 });
 
 test('the Flights page lists a saved flight', async ({ page }) => {
-  await page.goto('/flights');
+  await page.goto('/flights?view=log');
   // Flights 2.0 keeps a hidden copy of the flight's row in the page: check the one that is shown.
   await expect(page.getByText('TAP Air Portugal').locator('visible=true').first()).toBeVisible({ timeout: 20_000 });
 });

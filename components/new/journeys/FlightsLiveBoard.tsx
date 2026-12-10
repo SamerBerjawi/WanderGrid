@@ -1,15 +1,15 @@
 import React, { useMemo } from 'react';
 import type { Carrier } from '../../../types';
 import type { FlightAlert } from '../../../utils/flightAlerts';
-import { Airplane, ArrowRight, Broadcast, Clock, Plus } from '../../ui/hugeicons';
+import { Airplane, Broadcast, Clock, Plus } from '../../ui/hugeicons';
 import { RpEmpty } from '../ui';
-import { CarrierCell, DelayChip, StatusPill } from './JourneyParts';
+import { CarrierCell, DelayChip, FlightScheduleRow, StatusPill } from './JourneyParts';
 import { FlightAlerts } from './FlightAlerts';
 import { FlightEventCenter } from './FlightEventCenter';
 import { FlightProgress } from './FlightProgress';
 import { formatDate } from '../../../utils/formatters';
 import { compareDepartureMs, getFlightDepartureUtcMs } from '../../../utils/flightTime';
-import { formatMinutes, isIndependent, isLiveWindow, journeyStatus, placeCode, type JourneyRecord } from '../../../utils/journeysModel';
+import { isIndependent, isLiveWindow, journeyStatus, type JourneyRecord } from '../../../utils/journeysModel';
 import { useLiveFlight } from '../../../hooks/useLiveFlight';
 
 /**
@@ -133,49 +133,40 @@ export const FlightsLiveBoard: React.FC<{
     }
 
     const renderGroup = (title: string, items: JourneyRecord[]) => items.length > 0 ? (
-        <section key={title} aria-label={title} className="flex flex-col gap-2 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest">
-            <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">
-                <Clock size={14} className="text-rp-ochre" aria-hidden /> {title} ({items.length})
+        <section key={title} aria-label={title} className="flex flex-col gap-1">
+            <h3 className="flex items-center gap-2 px-2 pt-2 text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">
+                {title} <span className="rp-tabular text-rp-ink">{items.length}</span>
             </h3>
             <ul className="flex flex-col divide-y divide-rp-line">
-                {items.map(rec => {
-                    const f = rec.flight;
-                    const st = journeyStatus(f, now);
-                    const dep = getFlightDepartureUtcMs(f);
-                    const mins = dep != null ? Math.round((dep - now) / 60_000) : null;
-                    return (
-                        <li key={f.id}>
-                            <button
-                                type="button"
-                                onClick={() => onOpenFlight(rec)}
-                                className="flex min-h-14 w-full items-center justify-between gap-3 py-2.5 text-left outline-none hover:bg-rp-inset/60 focus-visible:ring-2 focus-visible:ring-rp-muted"
-                            >
-                                <CarrierCell t={f} size="sm" brandfetchApiKey={brandfetchApiKey} carriers={carriers} className="min-w-0" />
-                                <div className="flex shrink-0 items-center gap-3">
-                                    <div className="flex flex-col items-end">
-                                        <span className="rp-tabular flex items-center gap-1.5 text-sm font-semibold text-rp-ink">
-                                            {placeCode(f.origin, f.mode)} <ArrowRight size={12} className="text-rp-rust" aria-hidden /> {placeCode(f.destination, f.mode)}
-                                        </span>
-                                        <span className="rp-tabular text-xs text-rp-muted">
-                                            {f.departureDate ? formatDate(f.departureDate, 'short-with-year') : 'Undated'}
-                                            {f.departureTime ? ` · ${f.departureTime}` : ''}
-                                            {mins != null && mins > 0 && mins < 48 * 60 ? ` · in ${formatMinutes(mins)}` : ''}
-                                        </span>
-                                    </div>
-                                    <StatusPill status={st} mode={f.mode} />
-                                </div>
-                            </button>
-                        </li>
-                    );
-                })}
+                {items.map(rec => (
+                    <li key={rec.flight.id}>
+                        <FlightScheduleRow rec={rec} now={now} onOpen={onOpenFlight} brandfetchApiKey={brandfetchApiKey} carriers={carriers} showStatus />
+                    </li>
+                ))}
             </ul>
         </section>
     ) : null;
+
+    const tiles: [string, number, string][] = [
+        ['Live now', active.length, 'text-rp-green'],
+        ['Next 24 hours', buckets.soon24.length, 'text-rp-ochre'],
+        ['Next 7 days', buckets.week7.length, 'text-rp-sea'],
+        ['Later', buckets.later.length, 'text-rp-muted'],
+    ];
 
     return (
         <div className="flex flex-col gap-5">
             <FlightAlerts alerts={alerts} onDismiss={onDismissAlert} notify={notify} canNotify={canNotify} onToggleNotify={onToggleNotify} watching={watching} browserOnly={browserOnly} />
             <FlightEventCenter onSelectFlightId={fid => { const hit = records.find(r => r.flight.id === fid); if (hit) onOpenFlight(hit); }} />
+
+            <section aria-label="Board summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {tiles.map(([label, count, tone]) => (
+                    <div key={label} className="flex flex-col gap-1 rounded-rp-tile bg-rp-surface p-4 rp-shadow-rest">
+                        <span className="flex items-center gap-2 text-xs font-medium text-rp-muted"><Clock size={16} className={tone} aria-hidden /> {label}</span>
+                        <span className="rp-tabular text-2xl font-semibold text-rp-ink">{count}</span>
+                    </div>
+                ))}
+            </section>
 
             {active.length > 0 ? (
                 <section aria-label="Flights live now" className="flex flex-col gap-3">
@@ -190,14 +181,15 @@ export const FlightsLiveBoard: React.FC<{
                 </section>
             ) : null}
 
-            <div className="flex flex-col gap-4">
-                {renderGroup('Departing within 24 hours', buckets.soon24)}
-                {renderGroup('Next 7 days', buckets.week7)}
-                {renderGroup('Later upcoming', buckets.later)}
-                {buckets.soon24.length === 0 && buckets.week7.length === 0 && buckets.later.length === 0 && active.length > 0 ? (
-                    <p className="flex items-center justify-center gap-2 py-4 text-xs text-rp-muted"><Airplane size={14} aria-hidden /> No other scheduled flights after your active itinerary.</p>
-                ) : null}
-            </div>
+            {buckets.soon24.length + buckets.week7.length + buckets.later.length > 0 ? (
+                <div className="flex flex-col gap-2 rounded-rp-card bg-rp-surface p-3 rp-shadow-rest sm:p-4">
+                    {renderGroup('Departing within 24 hours', buckets.soon24)}
+                    {renderGroup('Next 7 days', buckets.week7)}
+                    {renderGroup('Later', buckets.later)}
+                </div>
+            ) : (
+                <p className="flex items-center justify-center gap-2 py-4 text-sm text-rp-muted"><Airplane size={16} aria-hidden /> No other scheduled flights after your active itinerary.</p>
+            )}
         </div>
     );
 };
