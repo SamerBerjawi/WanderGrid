@@ -140,7 +140,7 @@ test('the largest towns stand in when Wikivoyage lists too few destinations', as
 
 test('Open-Meteo\'s limit leaves climate for later; known climate is reused; Overpass down only drops hours', async () => {
     const first = packWorldFetch({ failClimateAfter: 1, overpassDown: true });
-    const g = await gatherDraft(createPackSources({ fetchImpl: first.fetchImpl, sleep: noWait }), SCOPE);
+    const g = await gatherDraft(createPackSources({ fetchImpl: first.fetchImpl, sleep: noWait, climateBatchSize: 1 }), SCOPE);
     assert.equal(Object.keys(g.climate.destinations).length, 1);
     assert.equal(g.climateMissing.length, 2);
     assert.ok(g.warnings.some(w => /hourly limit/.test(w)));
@@ -148,7 +148,7 @@ test('Open-Meteo\'s limit leaves climate for later; known climate is reused; Ove
     assert.deepEqual(g.hours.hours, {});
 
     const second = packWorldFetch();
-    const again = await gatherDraft(createPackSources({ fetchImpl: second.fetchImpl, sleep: noWait }), SCOPE, { climate: g.climateByQid });
+    const again = await gatherDraft(createPackSources({ fetchImpl: second.fetchImpl, sleep: noWait, climateBatchSize: 1 }), SCOPE, { climate: g.climateByQid });
     assert.equal(Object.keys(again.climate.destinations).length, 3);
     assert.equal(second.calls.filter(u => u.includes('open-meteo')).length, 2);
 });
@@ -171,4 +171,99 @@ test('requests are paced per host, carry a User-Agent, and can be cancelled', as
 test('a box around points is padded on every side', () => {
     const b = boxAround([{ lat: 50, lon: 4 }, { lat: 50.1, lon: 4.2 }], 10);
     assert.ok(b.south < 50 && b.north > 50.1 && b.west < 4 && b.east > 4.2);
+});
+
+test('static country metadata resolves known ISO codes with zero network requests', async () => {
+    const { fetchImpl, calls } = packWorldFetch();
+    const src = createPackSources({ fetchImpl, sleep: noWait });
+    const res = await src.countries(['ES', 'JP', 'LB']);
+    assert.equal(calls.length, 0);
+    assert.equal(res.ES.qid, 'Q29');
+    assert.equal(res.ES.voyageTitle, 'Spain');
+    assert.equal(res.JP.qid, 'Q17');
+    assert.equal(res.LB.qid, 'Q822');
+
+    const withUnknown = await src.countries(['ES', 'ZZ']);
+    assert.equal(withUnknown.ES.qid, 'Q29');
+    assert.equal(withUnknown.ZZ.qid, 'Q990000');
+    assert.equal(calls.length, 1);
+});
+
+test('nearby uses Wikipedia geosearch first, falls back to WDQS, and degrades gracefully if both fail', async () => {
+    const primary = packWorldFetch();
+    const g1 = await gatherDraft(createPackSources({ fetchImpl: primary.fetchImpl, sleep: noWait }), SCOPE);
+    assert.equal(primary.calls.filter(u => u.includes('query.wikidata.org') && u.includes('around')).length, 0);
+    assert.ok(primary.calls.some(u => u.includes('en.wikipedia.org') && u.includes('geosearch')));
+    assert.equal(g1.curated.activities.length, 15);
+
+    const fallback = packWorldFetch({ wikiGeoDown: true });
+    const g2 = await gatherDraft(createPackSources({ fetchImpl: fallback.fetchImpl, sleep: noWait }), SCOPE);
+    assert.ok(fallback.calls.some(u => u.includes('query.wikidata.org') && u.includes('around')));
+    assert.equal(g2.curated.activities.length, 15);
+
+    const base = packWorldFetch({ wikiGeoDown: true });
+    const failAround = async (url, init) => {
+        if (url.includes('query.wikidata.org') && url.includes('around')) return { ok: false, status: 504, json: async () => ({}) };
+        return base.fetchImpl(url, init);
+    };
+    const g3 = await gatherDraft(createPackSources({ fetchImpl: failAround, sleep: noWait }), SCOPE);
+    assert.ok(g3.warnings.some(w => /Nearby places could not be read/.test(w)));
+    assert.ok(g3.curated.activities.length > 0, 'Wikivoyage listings still populate the draft');
+});
+
+test('osmTags uses QLever OSM first and falls back to Overpass via POST', async () => {
+    const seen = [];
+    const world = packWorldFetch({ qleverDown: true });
+    const recordingFetch = async (url, init = {}) => {
+        seen.push({ url, method: init.method, body: init.body });
+        return world.fetchImpl(url, init);
+    };
+    const g = await gatherDraft(createPackSources({ fetchImpl: recordingFetch, sleep: noWait }), SCOPE);
+    assert.deepEqual(g.hours.hours.Q991001, { osm: 'Tu-Su 10:00-18:00', ref: 'way/11' });
+    const overpassCall = seen.find(c => c.url.includes('overpass-api.de'));
+    assert.ok(overpassCall);
+    assert.equal(overpassCall.method, 'POST');
+    assert.match(String(overpassCall.body), /^data=/);
+});
+
+test('climateBatch resolves all destinations in one request and skips known climate on rebuild', async () => {
+    const world = packWorldFetch();
+    const g = await gatherDraft(createPackSources({ fetchImpl: world.fetchImpl, sleep: noWait, climateBatchSize: 4 }), SCOPE);
+    assert.equal(Object.keys(g.climate.destinations).length, 3);
+    assert.equal(world.calls.filter(u => u.includes('open-meteo')).length, 1);
+
+    const world2 = packWorldFetch();
+    await gatherDraft(createPackSources({ fetchImpl: world2.fetchImpl, sleep: noWait, climateBatchSize: 4 }), SCOPE, { climate: g.climateByQid });
+    assert.equal(world2.calls.filter(u => u.includes('open-meteo')).length, 0);
+});
+
+test('retries honor Retry-After, TimeoutError reports timed out, and Open-Meteo 429 never retries', async () => {
+    const waits = [];
+    let attempt = 0;
+    const srcRetry = createPackSources({
+        sleep: async (ms) => { waits.push(ms); },
+        fetchImpl: async () => {
+            attempt++;
+            if (attempt === 1) return { ok: false, status: 503, headers: { get: (k) => (k.toLowerCase() === 'retry-after' ? '3' : null) }, json: async () => ({}) };
+            return { ok: true, status: 200, json: async () => ({ parse: { title: 'Test', wikitext: '' } }) };
+        },
+    });
+    const page = await srcRetry.voyageWikitext('Test');
+    assert.equal(page.title, 'Test');
+    assert.equal(attempt, 2);
+    assert.ok(waits.includes(3000));
+
+    let omCalls = 0;
+    const src429 = createPackSources({
+        sleep: async () => {},
+        fetchImpl: async () => { omCalls++; return { ok: false, status: 429, json: async () => ({}) }; },
+    });
+    await assert.rejects(src429.climate(43, -2), /429/);
+    assert.equal(omCalls, 1);
+
+    const srcTimeout = createPackSources({
+        sleep: async () => {},
+        fetchImpl: async () => { const e = new Error('timed out'); e.name = 'TimeoutError'; throw e; },
+    });
+    await assert.rejects(srcTimeout.voyageWikitext('Test'), (err) => err.code === 'timeout' && /timed out after 30s/.test(err.message));
 });

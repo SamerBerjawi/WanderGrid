@@ -1,61 +1,139 @@
 'use strict';
-// The in-app pack builder's source fetchers (WG-29, decision D-34). They read Wikivoyage, Wikidata, Wikimedia Commons,
-// OpenStreetMap (Overpass) and Open-Meteo, only when an admin starts a build, and hand what they read to the rules
-// (packRulesCore.mjs) and the builder (packBuildCore.mjs). Nothing here is cached in memory between builds: the build
-// job keeps the answers with its draft, so a rebuild of the rules needs no new fetch.
+// The in-app pack builder's source fetchers (WG-29, decision D-34). They read Wikivoyage, Wikidata, Wikipedia,
+// Wikimedia Commons, OpenStreetMap (QLever / Overpass) and Open-Meteo, only when an admin starts a build, and hand
+// what they read to the rules (packRulesCore.mjs) and the builder (packBuildCore.mjs). Nothing here is cached in
+// memory between builds: the build job keeps the answers with its draft, so a rebuild of the rules needs no new fetch.
 //
 // Fair use: one request at a time per host, a pause between requests (Wikimedia and Overpass ask for it), a User-Agent
-// that names the app, and Open-Meteo's archive limit respected (a 429 is reported, never retried in a loop).
+// that names the app, bounded retries with Retry-After on transient errors, and Open-Meteo's archive limit respected
+// (a 429 is reported, never retried in a loop).
+
+const { createMirrors } = require('../overpassMirrors');
+const COUNTRY_META = require('./countryMeta.json');
 
 const rulesCore = import('./packRulesCore.mjs');
 const USER_AGENT_FOR_PACKS = 'WanderGrid/1.x pack builder (self-hosted travel planner; +https://github.com/SamerBerjawi/WanderGrid)';
 
 const WIKIVOYAGE = 'https://en.wikivoyage.org/w/api.php';
+const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php';
 const WIKIDATA = 'https://www.wikidata.org/w/api.php';
 const SPARQL = 'https://query.wikidata.org/sparql';
+const QLEVER_OSM = 'https://qlever.cs.uni-freiburg.de/api/osm-planet';
+const QLEVER_WIKIDATA = 'https://qlever.cs.uni-freiburg.de/api/wikidata';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 const OPEN_METEO_ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';
 const OVERPASS_MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-const MIRROR_COOLDOWN_MS = 120_000;
 
 const TIMEOUT_MS = 30_000;
-const GAP_MS = { 'en.wikivoyage.org': 200, 'www.wikidata.org': 200, 'query.wikidata.org': 1000, 'commons.wikimedia.org': 200, 'archive-api.open-meteo.com': 15_000, 'overpass-api.de': 2000, 'overpass.kumi.systems': 2000 };
+const GAP_MS = {
+    'en.wikivoyage.org': 200,
+    'en.wikipedia.org': 200,
+    'www.wikidata.org': 200,
+    'query.wikidata.org': 1000,
+    'qlever.cs.uni-freiburg.de': 500,
+    'commons.wikimedia.org': 200,
+    'archive-api.open-meteo.com': 15_000,
+    'overpass-api.de': 2000,
+    'overpass.kumi.systems': 2000,
+};
 
 class SourceError extends Error {
-    constructor(message, { status = null, host = null } = {}) { super(message); this.status = status; this.host = host; }
+    constructor(message, { status = null, host = null, code = null, cause = null } = {}) {
+        super(message, cause ? { cause } : undefined);
+        this.name = 'SourceError';
+        this.status = status;
+        this.host = host;
+        this.code = code;
+    }
 }
 
 const chunk = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
 
+const retryAfterMs = (res) => {
+    const raw = res?.headers?.get?.('retry-after');
+    if (raw == null || raw === '') return null;
+    const secs = Number(raw);
+    if (Number.isFinite(secs) && secs > 0) return Math.min(15_000, Math.max(1000, Math.round(secs * 1000)));
+    return null;
+};
+
+const extractOsmTags = (ref, t = {}) => ({
+    ref,
+    ...(t.opening_hours ? { opening_hours: t.opening_hours } : {}),
+    ...(t.website ? { website: t.website } : {}),
+    ...(t.wheelchair ? { wheelchair: t.wheelchair } : {}),
+    ...(t.stroller ? { stroller: t.stroller } : {}),
+    ...(t.fee ? { fee: t.fee } : {}),
+    ...(t.reservation ? { reservation: t.reservation } : {}),
+    ...(t.indoor ? { indoor: t.indoor } : {}),
+    ...(t.seasonal ? { seasonal: t.seasonal } : {}),
+});
+
 /**
- * @param {{ fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>, now?: () => number }} [deps]
+ * @param {{ fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>, now?: () => number, overpassMirrors?: ReturnType<typeof createMirrors>, qleverMirrors?: ReturnType<typeof createMirrors>, climateBatchSize?: number }} [deps]
  */
-const createPackSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), sleep = (ms) => new Promise(r => setTimeout(r, ms)), now = () => Date.now() } = {}) => {
+const createPackSources = ({
+    fetchImpl = (...a) => globalThis.fetch(...a),
+    sleep = (ms) => new Promise(r => setTimeout(r, ms)),
+    now = () => Date.now(),
+    overpassMirrors = null,
+    qleverMirrors = null,
+    climateBatchSize = 4,
+} = {}) => {
     const lastCall = new Map();
-    const mirrorDownUntil = new Map();
+    const osmMirrors = overpassMirrors || createMirrors(OVERPASS_MIRRORS, { now });
+    const qlMirrors = qleverMirrors || createMirrors([QLEVER_OSM], { now });
     let requests = 0;
 
-    /** One GET, paced per host. Throws SourceError on a network failure or a non-2xx answer. */
-    const getJson = async (url, { signal } = {}) => {
+    /** One paced HTTP request with bounded retry/backoff. Throws SourceError on failure or cancellation. */
+    const getJson = async (url, { signal, method = 'GET', headers = {}, body, accept = 'application/json', retries = 2, retry429 = true } = {}) => {
         const host = new URL(url).host;
-        const last = lastCall.get(host);
-        const wait = last === undefined ? 0 : last + (GAP_MS[host] || 200) - now();
-        if (wait > 0) await sleep(wait);
-        lastCall.set(host, now());
-        if (signal?.aborted) throw new SourceError('cancelled', { host });
-        requests++;
-        let res;
-        try {
-            res = await fetchImpl(url, {
-                headers: { accept: 'application/json', 'User-Agent': USER_AGENT_FOR_PACKS },
-                signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
-            });
-        } catch (err) {
-            throw new SourceError(signal?.aborted ? 'cancelled' : `${host} could not be reached`, { host });
+        for (let attempt = 0; attempt <= retries; attempt++) {
+            const last = lastCall.get(host);
+            const wait = last === undefined ? 0 : last + (GAP_MS[host] || 200) - now();
+            if (wait > 0) await sleep(wait);
+            lastCall.set(host, now());
+            if (signal?.aborted) throw new SourceError('cancelled', { host, code: 'cancelled' });
+            requests++;
+            let res;
+            try {
+                res = await fetchImpl(url, {
+                    method,
+                    headers: { accept, 'User-Agent': USER_AGENT_FOR_PACKS, ...headers },
+                    ...(body !== undefined ? { body } : {}),
+                    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
+                });
+            } catch (err) {
+                if (signal?.aborted) throw new SourceError('cancelled', { host, code: 'cancelled', cause: err });
+                const isTimeout = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+                const sourceErr = new SourceError(
+                    isTimeout ? `${host} timed out after ${Math.round(TIMEOUT_MS / 1000)}s` : `${host} could not be reached`,
+                    { host, code: isTimeout ? 'timeout' : 'network', cause: err },
+                );
+                if (attempt < retries) {
+                    await sleep(Math.min(8000, 1000 * (2 ** attempt)));
+                    if (signal?.aborted) throw new SourceError('cancelled', { host, code: 'cancelled', cause: err });
+                    continue;
+                }
+                throw sourceErr;
+            }
+            if (!res.ok) {
+                const retryable = [408, 500, 502, 503, 504].includes(res.status) || (res.status === 429 && retry429);
+                if (retryable && attempt < retries) {
+                    const delay = retryAfterMs(res) ?? Math.min(8000, 1000 * (2 ** attempt));
+                    await sleep(delay);
+                    if (signal?.aborted) throw new SourceError('cancelled', { host, code: 'cancelled' });
+                    continue;
+                }
+                throw new SourceError(`${host} answered ${res.status}`, { status: res.status, host, code: `http_${res.status}` });
+            }
+            try {
+                return await res.json();
+            } catch (err) {
+                throw new SourceError(`${host} sent an unreadable answer`, { host, code: 'parse', cause: err });
+            }
         }
-        if (!res.ok) throw new SourceError(`${host} answered ${res.status}`, { status: res.status, host });
-        try { return await res.json(); } catch { throw new SourceError(`${host} sent an unreadable answer`, { host }); }
     };
 
     /** A Wikivoyage page's wikitext, or null when there is no such page. */
@@ -96,10 +174,17 @@ const createPackSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), sleep
 
     /** Countries by ISO code: Wikidata id, English Wikivoyage title and main language code. */
     const countries = async (codes, opts) => {
-        const list = codes.filter(c => /^[A-Z]{2}$/.test(c)).map(c => `"${c}"`).join(' ');
-        if (!list) return {};
-        const rows = await sparql(`SELECT ?c ?code ?voyage ?lang WHERE { VALUES ?code { ${list} } ?c wdt:P297 ?code. OPTIONAL { ?voyage schema:about ?c; schema:isPartOf <https://en.wikivoyage.org/>. } OPTIONAL { ?c wdt:P37 ?l. ?l wdt:P218 ?lang. } }`, opts);
+        const valid = codes.filter(c => /^[A-Z]{2}$/.test(c));
         const out = {};
+        const unknown = [];
+        for (const code of valid) {
+            const meta = COUNTRY_META[code];
+            if (meta) out[code] = { code, qid: meta.qid, voyageTitle: meta.voyageTitle, languages: [...meta.languages] };
+            else unknown.push(code);
+        }
+        if (!unknown.length) return out;
+        const list = unknown.map(c => `"${c}"`).join(' ');
+        const rows = await sparql(`SELECT ?c ?code ?voyage ?lang WHERE { VALUES ?code { ${list} } ?c wdt:P297 ?code. OPTIONAL { ?voyage schema:about ?c; schema:isPartOf <https://en.wikivoyage.org/>. } OPTIONAL { ?c wdt:P37 ?l. ?l wdt:P218 ?lang. } }`, opts);
         for (const r of rows) {
             const code = r.code?.value;
             if (!code) continue;
@@ -108,20 +193,56 @@ const createPackSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), sleep
             if (r.lang?.value && !cur.languages.includes(r.lang.value)) cur.languages.push(r.lang.value);
             out[code] = cur;
         }
-        for (const c of Object.values(out)) c.languages.sort();
+        for (const code of unknown) if (out[code]) out[code].languages.sort();
         return out;
     };
 
     /** Largest towns of a country by population (the fallback when Wikivoyage lists none). */
     const populousTowns = async (countryQid, limit, opts) => {
-        const rows = await sparql(`SELECT ?item (MAX(?pop) AS ?p) WHERE { ?item wdt:P17 wd:${countryQid}; wdt:P31/wdt:P279* wd:Q515; wdt:P1082 ?pop. } GROUP BY ?item ORDER BY DESC(?p) LIMIT ${Number(limit) || 10}`, opts);
+        const n = Number(limit) || 10;
+        const bodyQuery = `SELECT ?item (MAX(?pop) AS ?p) WHERE { VALUES ?type { wd:Q515 wd:Q1549591 wd:Q3957 } ?item wdt:P17 wd:${countryQid}; wdt:P31 ?type; wdt:P1082 ?pop. } GROUP BY ?item ORDER BY DESC(?p) LIMIT ${n}`;
+        try {
+            const rows = await sparql(bodyQuery, opts);
+            return rows.map(r => qidOf(r.item?.value)).filter(q => /^Q\d+$/.test(q));
+        } catch (err) {
+            if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
+            const prefixed = `PREFIX wd: <http://www.wikidata.org/entity/>\nPREFIX wdt: <http://www.wikidata.org/prop/direct/>\n${bodyQuery}`;
+            const data = await getJson(`${QLEVER_WIKIDATA}?query=${encodeURIComponent(prefixed)}`, { ...opts, accept: 'application/sparql-results+json', retries: 0 });
+            const rows = data?.results?.bindings || [];
+            return rows.map(r => qidOf(r.item?.value)).filter(q => /^Q\d+$/.test(q));
+        }
+    };
+
+    const nearbyWikipedia = async (lat, lon, km, opts) => {
+        const radiusM = Math.min(10000, Math.max(10, Math.round(km * 1000)));
+        const url = `${WIKIPEDIA}?action=query&generator=geosearch&ggscoord=${lat}|${lon}&ggsradius=${radiusM}&ggslimit=200&prop=pageprops&ppprop=wikibase_item&format=json&formatversion=2`;
+        const data = await getJson(url, opts);
+        const qids = [];
+        const seen = new Set();
+        for (const page of data?.query?.pages || []) {
+            const qid = page?.pageprops?.wikibase_item;
+            if (/^Q\d+$/.test(String(qid || '')) && !seen.has(qid)) {
+                seen.add(qid);
+                qids.push(qid);
+            }
+        }
+        return qids;
+    };
+
+    const nearbySparql = async (lat, lon, km, opts) => {
+        const rows = await sparql(`SELECT ?item ?links WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral; wikibase:radius "${km}". } hint:Prior hint:runFirst true. ?item wikibase:sitelinks ?links. FILTER(?links >= 2) } ORDER BY DESC(?links) LIMIT 150`, { ...opts, retries: 1 });
         return rows.map(r => qidOf(r.item?.value)).filter(q => /^Q\d+$/.test(q));
     };
 
-    /** Wikidata items with coordinates within `km` of a point and at least two sitelinks, best known first. */
+    /** Wikidata items near a point: fast English Wikipedia geosearch first, WDQS SPARQL fallback if empty or failing. */
     const nearby = async (lat, lon, km, opts) => {
-        const rows = await sparql(`SELECT ?item ?links WHERE { SERVICE wikibase:around { ?item wdt:P625 ?loc. bd:serviceParam wikibase:center "Point(${lon} ${lat})"^^geo:wktLiteral; wikibase:radius "${km}". } ?item wikibase:sitelinks ?links. FILTER(?links >= 2) } ORDER BY DESC(?links) LIMIT 150`, opts);
-        return rows.map(r => qidOf(r.item?.value)).filter(q => /^Q\d+$/.test(q));
+        try {
+            const qids = await nearbyWikipedia(lat, lon, km, opts);
+            if (qids.length) return qids;
+        } catch (err) {
+            if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
+        }
+        return nearbySparql(lat, lon, km, opts);
     };
 
     /** Commons details for image files: author, licence and width/height ratio. */
@@ -144,34 +265,104 @@ const createPackSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), sleep
         return out;
     };
 
-    /**
-     * OpenStreetMap tags (opening_hours, website) of features that carry one of these Wikidata ids, inside a box.
-     * Tries each Overpass mirror; a mirror that failed is skipped for two minutes.
-     */
-    const osmTags = async (qids, box, opts) => {
+    const osmTagsOverpass = async (qids, box, opts) => {
         const out = {};
-        for (const part of chunk([...new Set(qids)], 60)) {
+        for (const part of chunk(qids, 60)) {
             const q = `[out:json][timeout:25];nwr["wikidata"~"^(${part.join('|')})$"](${box.south},${box.west},${box.north},${box.east});out tags;`;
             let data = null;
             let last = null;
-            for (const mirror of OVERPASS_MIRRORS) {
-                if ((mirrorDownUntil.get(mirror) || 0) > now()) continue;
+            for (const mirror of osmMirrors.available()) {
                 try {
-                    data = await getJson(`${mirror}?data=${encodeURIComponent(q)}`, opts);
+                    data = await getJson(mirror, {
+                        ...opts,
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: `data=${encodeURIComponent(q)}`,
+                        retries: 0,
+                    });
+                    osmMirrors.ok(mirror);
                     break;
                 } catch (err) {
-                    if (err.message === 'cancelled') throw err;
+                    if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
                     last = err;
-                    mirrorDownUntil.set(mirror, now() + MIRROR_COOLDOWN_MS);
+                    osmMirrors.fail(mirror);
                 }
             }
-            if (!data) throw last || new SourceError('OpenStreetMap could not be reached', { host: 'overpass' });
+            if (!data) throw last || new SourceError('OpenStreetMap could not be reached', { host: 'overpass', code: 'unavailable' });
             for (const el of data.elements || []) {
                 const t = el.tags || {};
                 if (!t.wikidata || out[t.wikidata]) continue;
-                out[t.wikidata] = { ref: `${el.type}/${el.id}`, ...(t.opening_hours ? { opening_hours: t.opening_hours } : {}), ...(t.website ? { website: t.website } : {}) };
+                out[t.wikidata] = extractOsmTags(`${el.type}/${el.id}`, t);
             }
         }
+        return out;
+    };
+
+    const osmTagsQlever = async (part, opts) => {
+        const values = part.map(q => `"${q}"`).join(' ');
+        const query = `PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
+SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?seasonal WHERE {
+  VALUES ?wd { ${values} }
+  ?osm osmkey:wikidata ?wd.
+  OPTIONAL { ?osm osmkey:opening_hours ?hours. }
+  OPTIONAL { ?osm osmkey:website ?web. }
+  OPTIONAL { ?osm osmkey:wheelchair ?wheelchair. }
+  OPTIONAL { ?osm osmkey:stroller ?stroller. }
+  OPTIONAL { ?osm osmkey:fee ?fee. }
+  OPTIONAL { ?osm osmkey:reservation ?reservation. }
+  OPTIONAL { ?osm osmkey:indoor ?indoor. }
+  OPTIONAL { ?osm osmkey:seasonal ?seasonal. }
+}`;
+        const data = await getJson(QLEVER_OSM, {
+            ...opts,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            accept: 'application/sparql-results+json',
+            body: `query=${encodeURIComponent(query)}`,
+            retries: 0,
+        });
+        const out = {};
+        for (const r of data?.results?.bindings || []) {
+            const wd = r.wd?.value;
+            if (!wd || out[wd]) continue;
+            const ref = String(r.osm?.value || '').replace(/^https?:\/\/www\.openstreetmap\.org\//, '');
+            if (!/^(node|way|relation)\/\d+$/.test(ref)) continue;
+            out[wd] = extractOsmTags(ref, {
+                opening_hours: r.hours?.value,
+                website: r.web?.value,
+                wheelchair: r.wheelchair?.value,
+                stroller: r.stroller?.value,
+                fee: r.fee?.value,
+                reservation: r.reservation?.value,
+                indoor: r.indoor?.value,
+                seasonal: r.seasonal?.value,
+            });
+        }
+        return out;
+    };
+
+    /**
+     * OpenStreetMap tags (opening_hours, website, wheelchair, fee, reservation...) of features carrying these Wikidata
+     * ids. Uses QLever OSM Planet first, falling back to Overpass mirrors via POST with shared mirror cooldowns.
+     */
+    const osmTags = async (qids, box, opts) => {
+        const unique = [...new Set(qids)];
+        const out = {};
+        const fallback = [];
+        for (const part of chunk(unique, 100)) {
+            if (qlMirrors.available().length) {
+                try {
+                    Object.assign(out, await osmTagsQlever(part, opts));
+                    qlMirrors.ok(QLEVER_OSM);
+                    continue;
+                } catch (err) {
+                    if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
+                    qlMirrors.fail(QLEVER_OSM);
+                }
+            }
+            fallback.push(...part);
+        }
+        if (fallback.length) Object.assign(out, await osmTagsOverpass(fallback, box, opts));
         return out;
     };
 
@@ -179,13 +370,31 @@ const createPackSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), sleep
     const climate = async (lat, lon, opts) => {
         const c = await rulesCore;
         const url = `${OPEN_METEO_ARCHIVE}?latitude=${lat}&longitude=${lon}&start_date=1991-01-01&end_date=2020-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,daylight_duration&timezone=UTC`;
-        const data = await getJson(url, opts);
+        const data = await getJson(url, { ...opts, retry429: false });
         const months = c.climateNormals(data?.daily);
         if (!months) return null;
         return { lat: data.latitude, lon: data.longitude, elev: Math.round(data.elevation ?? 0), months };
     };
 
-    return { voyageWikitext, entities, countries, populousTowns, nearby, images, osmTags, climate, requests: () => requests };
+    /** Monthly normals 1991-2020 for a batch of points (Open-Meteo multi-coordinate archive). */
+    const climateBatch = async (points, opts) => {
+        if (!points.length) return [];
+        if (points.length === 1) return [await climate(points[0].lat, points[0].lon, opts)];
+        const c = await rulesCore;
+        const lats = points.map(p => p.lat).join(',');
+        const lons = points.map(p => p.lon).join(',');
+        const url = `${OPEN_METEO_ARCHIVE}?latitude=${lats}&longitude=${lons}&start_date=1991-01-01&end_date=2020-12-31&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,daylight_duration&timezone=UTC`;
+        const data = await getJson(url, { ...opts, retry429: false });
+        const rows = Array.isArray(data) ? data : [data];
+        return points.map((_, idx) => {
+            const d = rows[idx];
+            const months = c.climateNormals(d?.daily);
+            if (!months) return null;
+            return { lat: d.latitude, lon: d.longitude, elev: Math.round(d.elevation ?? 0), months };
+        });
+    };
+
+    return { voyageWikitext, entities, countries, populousTowns, nearby, images, osmTags, climate, climateBatch, climateBatchSize, requests: () => requests };
 };
 
 /** A box around points, padded by `padKm`. */
@@ -246,7 +455,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     const facts = {};
     for (const e of Object.values(destEntities)) facts[e.id] = rules.entityFacts(e, localLang);
 
-    // 2. Candidate places per destination: its Wikivoyage See/Do listings, then well-known Wikidata items nearby.
+    // 2. Candidate places per destination: its Wikivoyage See/Do listings, then well-known items nearby.
     const usable = destinations.filter(d => d.qid && facts[d.qid] && facts[d.qid].lat !== null && countryOf[facts[d.qid].country]).slice(0, rules.LIMITS.destinations + 4);
     const candidates = {};
     const listed = {};
@@ -257,7 +466,13 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         const article = f.wikivoyage ? await src.voyageWikitext(f.wikivoyage, opts) : null;
         const listings = article ? rules.readVoyageListings(article.wikitext) : [];
         listed[d.qid] = listings.map(l => l.qid);
-        const near = await src.nearby(f.lat, f.lon, rules.LIMITS.placeRadiusKm, opts);
+        let near = [];
+        try {
+            near = await src.nearby(f.lat, f.lon, rules.LIMITS.placeRadiusKm, opts);
+        } catch (err) {
+            if (err.message === 'cancelled' || signal?.aborted) throw err;
+            warnings.push(`Nearby places could not be read for ${f.en || d.title}; using Wikivoyage listings only`);
+        }
         candidates[d.qid] = [...new Set([...listed[d.qid], ...near])];
     }
     const needed = [...new Set(Object.values(candidates).flat())].filter(q => !facts[q]);
@@ -265,7 +480,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     const { entities: placeEntities } = await src.entities({ ids: needed, languages }, opts);
     for (const e of Object.values(placeEntities)) facts[e.id] = rules.entityFacts(e, localLang);
 
-    // 3. OpenStreetMap tags (hours, website) for the candidates that have a known class, per destination.
+    // 3. OpenStreetMap tags (hours, website, accessibility, booking...) for candidates with a known class.
     const osm = {};
     i = 0;
     for (const d of usable) {
@@ -274,7 +489,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         const known = candidates[d.qid].filter(q => facts[q] && facts[q].lat !== null && facts[q].classes.some(c => rules.PLACE_CLASSES[c]));
         if (!known.length) continue;
         try { Object.assign(osm, await src.osmTags(known, boxAround([f, ...known.map(q => facts[q])], 1), opts)); } catch (err) {
-            if (err.message === 'cancelled') throw err;
+            if (err.message === 'cancelled' || signal?.aborted) throw err;
             warnings.push(`OpenStreetMap could not be read for ${f.en || d.title}; opening hours are left out there`);
         }
     }
@@ -296,22 +511,37 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     const climate = { period: '1991-2020', retrieved, destinations: {} };
     const climateMissing = [];
     const climateByQid = { ...knownClimate };
-    i = 0;
-    for (const d of curated.destinations) {
-        onProgress('climate', i++, curated.destinations.length);
-        if (!climateByQid[d.qid]) {
-            try {
-                const c = await src.climate(facts[d.qid].lat, facts[d.qid].lon, opts);
-                if (c) climateByQid[d.qid] = { ...c, retrieved };
-            } catch (err) {
-                if (err.message === 'cancelled') throw err;
-                climateMissing.push(d.qid);
-                if (err.status === 429) { warnings.push('Open-Meteo\'s hourly limit was reached; the rest of the climate normals are fetched on the next build'); break; }
+    for (const d of curated.destinations) if (climateByQid[d.qid]) climate.destinations[d.id] = climateByQid[d.qid];
+    const pendingClimate = curated.destinations.filter(d => !climateByQid[d.qid]);
+    const batchSize = Math.max(1, Number(src.climateBatchSize) || 4);
+    let doneClimate = curated.destinations.length - pendingClimate.length;
+    for (const part of chunk(pendingClimate, batchSize)) {
+        onProgress('climate', doneClimate, curated.destinations.length);
+        try {
+            const results = src.climateBatch
+                ? await src.climateBatch(part.map(d => ({ lat: facts[d.qid].lat, lon: facts[d.qid].lon })), opts)
+                : await Promise.all(part.map(d => src.climate(facts[d.qid].lat, facts[d.qid].lon, opts)));
+            part.forEach((d, idx) => {
+                const c = results?.[idx];
+                if (c) {
+                    climateByQid[d.qid] = { ...c, retrieved };
+                    climate.destinations[d.id] = climateByQid[d.qid];
+                } else {
+                    climateMissing.push(d.qid);
+                }
+            });
+            doneClimate += part.length;
+        } catch (err) {
+            if (err.message === 'cancelled' || signal?.aborted) throw err;
+            for (const d of part) if (!climateMissing.includes(d.qid)) climateMissing.push(d.qid);
+            if (err.status === 429) {
+                warnings.push('Open-Meteo\'s hourly limit was reached; the rest of the climate normals are fetched on the next build');
+                break;
             }
+            doneClimate += part.length;
         }
-        if (climateByQid[d.qid]) climate.destinations[d.id] = climateByQid[d.qid];
     }
-    for (const d of curated.destinations.slice(i)) if (!climateByQid[d.qid] && !climateMissing.includes(d.qid)) climateMissing.push(d.qid);
+    for (const d of curated.destinations) if (!climateByQid[d.qid] && !climateMissing.includes(d.qid)) climateMissing.push(d.qid);
 
     const hours = { retrieved, hours: {} };
     for (const a of curated.activities) if (osm[a.qid]?.opening_hours) hours.hours[a.qid] = { osm: osm[a.qid].opening_hours, ref: osm[a.qid].ref };
@@ -323,4 +553,4 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     };
 }
 
-module.exports = { createPackSources, gatherDraft, boxAround, SourceError, USER_AGENT_FOR_PACKS, OVERPASS_MIRRORS };
+module.exports = { createPackSources, gatherDraft, boxAround, SourceError, USER_AGENT_FOR_PACKS, OVERPASS_MIRRORS, QLEVER_OSM, WIKIPEDIA };

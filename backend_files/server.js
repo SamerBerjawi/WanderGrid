@@ -1042,7 +1042,7 @@ registerStudioProviderRoutes(app, {
     readPlace: async (id) => (await pool.query("SELECT data FROM catalog_entities WHERE kind = 'place' AND id = $1", [String(id)])).rows[0]?.data || null,
 });
 // Packs built in the app from open sources by written rules (WG-29, D-34): admin drafts (tripStudio/packDrafts.js).
-const packDrafts = require('./tripStudio/packDrafts')(app, { pool, sendError, requireAdmin, HttpError, installPack: studio.installPack, bundledIds: studio.bundledIds });
+const packDrafts = require('./tripStudio/packDrafts')(app, { pool, sendError, requireAdmin, HttpError, installPack: studio.installPack, bundledIds: studio.bundledIds, logger });
 app.get('/api/studio/drafts', store.getResources('studio_drafts'));
 app.post('/api/studio/drafts', store.createResource('studio_drafts'));
 app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));

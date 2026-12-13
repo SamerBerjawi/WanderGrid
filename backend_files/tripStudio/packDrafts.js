@@ -8,7 +8,8 @@
 // into a pack (packBuildCore.mjs) and installed through the same path as an uploaded pack. Drafts are admin-only,
 // stored in `studio_pack_drafts`, and kept in backups. Members only ever see published packs.
 const crypto = require('crypto');
-const { createPackSources, gatherDraft, SourceError } = require('./packSources');
+const { createMirrors } = require('../overpassMirrors');
+const { createPackSources, gatherDraft, SourceError, OVERPASS_MIRRORS, QLEVER_OSM } = require('./packSources');
 
 const draftCore = import('./packDraftCore.mjs');
 const buildCore = import('./packBuildCore.mjs');
@@ -25,8 +26,11 @@ const isTimeZone = (tz) => {
 };
 const today = () => new Date(state.now()).toISOString().slice(0, 10);
 
-module.exports = function registerPackDraftRoutes(app, { pool, sendError, requireAdmin, HttpError, installPack, bundledIds }) {
+module.exports = function registerPackDraftRoutes(app, { pool, sendError, requireAdmin, HttpError, installPack, bundledIds, logger }) {
     const running = new Map(); // draftId -> AbortController
+    const liveProgress = new Map(); // draftId -> { step, done, total }
+    const overpassMirrors = createMirrors(OVERPASS_MIRRORS, { now: () => state.now() });
+    const qleverMirrors = createMirrors([QLEVER_OSM], { now: () => state.now() });
 
     const readDraft = async (id) => (await pool.query('SELECT data FROM studio_pack_drafts WHERE id = $1', [id])).rows[0]?.data || null;
     const writeDraft = (draft) => pool.query(
@@ -56,7 +60,8 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
     const present = async (draft, { full = false } = {}) => {
         const base = {
             id: draft.id, packId: draft.packId, title: draft.title, scope: draft.scope, status: draft.status,
-            progress: draft.progress || null, error: draft.error || null, warnings: draft.warnings || [],
+            progress: draft.status === 'building' ? (liveProgress.get(draft.id) || draft.progress || null) : (draft.progress || null),
+            error: draft.error || null, warnings: draft.warnings || [],
             climateMissing: draft.gathered?.climateMissing || [], createdAt: draft.createdAt, updatedAt: draft.updatedAt,
             builtAt: draft.builtAt || null, published: draft.published || null, changes: draft.changes || null,
         };
@@ -83,12 +88,18 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
         return { destinationsAdded: added('destinations'), destinationsRemoved: removed('destinations'), placesAdded: added('activities'), placesRemoved: removed('activities'), hoursChanged };
     };
 
-    /** Runs the sources and rules for a draft in the background; the draft row carries the progress. */
+    /** Runs the sources and rules for a draft in the background; the draft row carries step state and live progress stays in RAM. */
     const startBuild = (draft) => {
         const ctrl = new AbortController();
         running.set(draft.id, ctrl);
-        const src = createPackSources({ fetchImpl: (...a) => state.fetch(...a), sleep: (ms) => state.sleep(ms), now: () => state.now() });
-        let lastWrite = 0;
+        const src = createPackSources({
+            fetchImpl: (...a) => state.fetch(...a),
+            sleep: (ms) => state.sleep(ms),
+            now: () => state.now(),
+            overpassMirrors,
+            qleverMirrors,
+        });
+        let lastPersistedStep = draft.progress?.step || null;
         // Progress writes are not awaited by the build, so they are chained and the final write waits for them: on a
         // real database a late progress write would otherwise land after the result and leave the draft "building".
         let progressWrite = Promise.resolve();
@@ -101,8 +112,9 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
                     signal: ctrl.signal,
                     climate: previous?.climateByQid || {},
                     onProgress: (step, done, total) => {
-                        if (state.now() - lastWrite < 1000) return;
-                        lastWrite = state.now();
+                        liveProgress.set(draft.id, { step, done, total });
+                        if (step === lastPersistedStep) return;
+                        lastPersistedStep = step;
                         progressWrite = progressWrite.then(() => (finished ? null : writeDraft({ ...draft, status: 'building', progress: { step, done, total } }))).catch(() => {});
                     },
                 });
@@ -120,8 +132,21 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
                     // A rebuild that fails keeps the draft it had: only the error is new.
                     error: cancelled ? null : (err instanceof SourceError ? err.message : `The build stopped: ${String(err.message).slice(0, 200)}`),
                 }).catch(() => {});
-                if (!(err instanceof SourceError) && !cancelled) console.error('Pack builder:', err);
+                if (!cancelled) {
+                    const detail = {
+                        draftId: draft.id,
+                        packId: draft.packId,
+                        step: liveProgress.get(draft.id)?.step || draft.progress?.step || null,
+                        host: err?.host || null,
+                        status: err?.status || null,
+                        code: err?.code || null,
+                        cause: err?.cause ? `${err.cause.name || 'Error'}: ${err.cause.message || err.cause}` : null,
+                    };
+                    if (logger?.error) logger.error(`Pack builder failed: ${err.message}`, err, detail);
+                    else console.error('Pack builder failed:', err.message, detail);
+                }
             } finally {
+                liveProgress.delete(draft.id);
                 running.delete(draft.id);
             }
         })();

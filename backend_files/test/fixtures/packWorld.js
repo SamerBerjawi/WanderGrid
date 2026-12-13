@@ -98,13 +98,19 @@ function packWorldFetch(opts = {}) {
     const calls = [];
     let climateCalls = 0;
     const byId = Object.fromEntries(ENTITIES.map(e => [e.id, e]));
-    const fetchImpl = async (url) => {
+    const fetchImpl = async (url, init = {}) => {
         calls.push(url);
         const u = new URL(url);
         const q = u.searchParams;
         if (u.host === 'en.wikivoyage.org') {
             const text = WIKIVOYAGE[q.get('page')];
             return json(text === undefined ? { error: { code: 'missingtitle' } } : { parse: { title: q.get('page'), wikitext: text } });
+        }
+        if (u.host === 'en.wikipedia.org') {
+            if (opts.wikiGeoDown) return json({}, 503);
+            const [lat, lon] = String(q.get('ggscoord') || '').split('|').map(Number);
+            const list = NEARBY[`${lon} ${lat}`] || [];
+            return json({ query: { pages: list.map((id, i) => ({ pageid: i + 1, title: id, pageprops: { wikibase_item: id } })) } });
         }
         if (u.host === 'www.wikidata.org') {
             const entities = {};
@@ -118,6 +124,7 @@ function packWorldFetch(opts = {}) {
             return json({ entities });
         }
         if (u.host === 'query.wikidata.org') {
+            if (opts.sparqlDown) return json({}, 504);
             const query = q.get('query');
             if (query.includes('wdt:P297')) {
                 return json({ results: { bindings: [
@@ -132,6 +139,31 @@ function packWorldFetch(opts = {}) {
             if (query.includes('wdt:P1082')) return json({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q990001' } }] } });
             return json({ results: { bindings: [] } });
         }
+        if (u.host === 'qlever.cs.uni-freiburg.de') {
+            const bodyParams = init?.body ? new URLSearchParams(String(init.body)) : null;
+            const query = bodyParams?.get('query') || q.get('query') || '';
+            if (u.pathname.includes('wikidata')) {
+                if (opts.qleverWikidataDown) return json({}, 504);
+                if (query.includes('wdt:P1082')) return json({ results: { bindings: [{ item: { value: 'http://www.wikidata.org/entity/Q990001' } }] } });
+                return json({ results: { bindings: [] } });
+            }
+            if (opts.qleverDown || opts.overpassDown) return json({}, 504);
+            const bindings = [];
+            if (query.includes('Q991001')) bindings.push({
+                osm: { type: 'uri', value: 'https://www.openstreetmap.org/way/11' },
+                wd: { type: 'literal', value: 'Q991001' },
+                hours: { type: 'literal', value: 'Tu-Su 10:00-18:00' },
+                web: { type: 'literal', value: 'https://museum.example/' },
+                wheelchair: { type: 'literal', value: 'yes' },
+                fee: { type: 'literal', value: 'yes' },
+            });
+            if (query.includes('Q992001')) bindings.push({
+                osm: { type: 'uri', value: 'https://www.openstreetmap.org/relation/22' },
+                wd: { type: 'literal', value: 'Q992001' },
+                hours: { type: 'literal', value: 'Mo-Su 09:00-17:00' },
+            });
+            return json({ results: { bindings } });
+        }
         if (u.host === 'commons.wikimedia.org') {
             const pages = q.get('titles').split('|').map(t => ({
                 title: t,
@@ -141,7 +173,8 @@ function packWorldFetch(opts = {}) {
         }
         if (u.host === 'overpass-api.de' || u.host === 'overpass.kumi.systems') {
             if (opts.overpassDown) return json({}, 504);
-            const data = q.get('data');
+            const bodyParams = init?.body ? new URLSearchParams(String(init.body)) : null;
+            const data = bodyParams?.get('data') || q.get('data') || '';
             const elements = [];
             if (data.includes('Q991001')) elements.push({ type: 'way', id: 11, tags: { wikidata: 'Q991001', opening_hours: 'Tu-Su 10:00-18:00', website: 'https://museum.example/' } });
             if (data.includes('Q992001')) elements.push({ type: 'relation', id: 22, tags: { wikidata: 'Q992001', opening_hours: 'Mo-Su 09:00-17:00' } });
@@ -150,7 +183,10 @@ function packWorldFetch(opts = {}) {
         if (u.host === 'archive-api.open-meteo.com') {
             climateCalls++;
             if (opts.failClimateAfter !== undefined && climateCalls > opts.failClimateAfter) return json({ error: true, reason: 'limit' }, 429);
-            return json({ latitude: Number(q.get('latitude')) + 0.01, longitude: Number(q.get('longitude')) - 0.01, elevation: 55.4, daily: DAILY });
+            const lats = String(q.get('latitude') || '').split(',').map(Number);
+            const lons = String(q.get('longitude') || '').split(',').map(Number);
+            const row = (lat, lon) => ({ latitude: lat + 0.01, longitude: lon - 0.01, elevation: 55.4, daily: DAILY });
+            return json(lats.length > 1 ? lats.map((lat, i) => row(lat, lons[i])) : row(lats[0], lons[0]));
         }
         return json({}, 404);
     };

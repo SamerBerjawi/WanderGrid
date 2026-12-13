@@ -171,3 +171,24 @@ test('a source failure fails the build with its reason; a rebuild that fails kee
     assert.match(after.error, /could not be reached/);
     assert.equal(after.check.ok, true, 'the last good result is still there');
 });
+
+test('TimeoutError reports timed out on the draft and logs structured failure details', async () => {
+    const a = as(admin.token);
+    const logged = [];
+    const origError = console.error;
+    console.error = (...args) => { logged.push(args.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); };
+    try {
+        packDrafts.state.fetch = async () => {
+            const e = new Error('The operation was aborted due to timeout');
+            e.name = 'TimeoutError';
+            throw e;
+        };
+        const started = await a('POST', '/api/studio/pack-drafts', BUILD);
+        const failed = await waitReady(started.json.id);
+        assert.equal(failed.status, 'failed');
+        assert.match(failed.error, /query\.wikidata\.org timed out after 30s/);
+        assert.ok(logged.some(line => line.includes('Pack builder failed') && line.includes('query.wikidata.org') && line.includes(started.json.id)), `Expected structured log, got: ${logged.join('\n')}`);
+    } finally {
+        console.error = origError;
+    }
+});

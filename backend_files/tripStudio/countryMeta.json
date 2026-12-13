@@ -1,0 +1,1897 @@
+{
+  "AC": {
+    "qid": "Q31890709",
+    "voyageTitle": null,
+    "languages": [
+      "en"
+    ]
+  },
+  "AD": {
+    "qid": "Q228",
+    "voyageTitle": "Andorra",
+    "languages": [
+      "ca"
+    ]
+  },
+  "AE": {
+    "qid": "Q878",
+    "voyageTitle": "United Arab Emirates",
+    "languages": [
+      "ar"
+    ]
+  },
+  "AF": {
+    "qid": "Q889",
+    "voyageTitle": "Afghanistan",
+    "languages": [
+      "ar",
+      "ps",
+      "tk",
+      "uz"
+    ]
+  },
+  "AG": {
+    "qid": "Q781",
+    "voyageTitle": "Antigua and Barbuda",
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "AI": {
+    "qid": "Q25228",
+    "voyageTitle": "Anguilla",
+    "languages": [
+      "en"
+    ]
+  },
+  "AL": {
+    "qid": "Q222",
+    "voyageTitle": "Albania",
+    "languages": [
+      "sq"
+    ]
+  },
+  "AM": {
+    "qid": "Q399",
+    "voyageTitle": "Armenia",
+    "languages": [
+      "hy"
+    ]
+  },
+  "AN": {
+    "qid": "Q25227",
+    "voyageTitle": "Netherlands Antilles",
+    "languages": [
+      "en",
+      "nl"
+    ]
+  },
+  "AO": {
+    "qid": "Q916",
+    "voyageTitle": "Angola",
+    "languages": [
+      "pt"
+    ]
+  },
+  "AQ": {
+    "qid": "Q51",
+    "voyageTitle": "Antarctica",
+    "languages": []
+  },
+  "AR": {
+    "qid": "Q414",
+    "voyageTitle": "Argentina",
+    "languages": [
+      "es"
+    ]
+  },
+  "AS": {
+    "qid": "Q16641",
+    "voyageTitle": "American Samoa",
+    "languages": [
+      "en",
+      "sm"
+    ]
+  },
+  "AT": {
+    "qid": "Q40",
+    "voyageTitle": "Austria",
+    "languages": [
+      "de"
+    ]
+  },
+  "AU": {
+    "qid": "Q408",
+    "voyageTitle": "Australia",
+    "languages": [
+      "en"
+    ]
+  },
+  "AW": {
+    "qid": "Q21203",
+    "voyageTitle": "Aruba",
+    "languages": [
+      "nl"
+    ]
+  },
+  "AX": {
+    "qid": "Q5689",
+    "voyageTitle": "Åland",
+    "languages": [
+      "sv"
+    ]
+  },
+  "AZ": {
+    "qid": "Q227",
+    "voyageTitle": "Azerbaijan",
+    "languages": [
+      "az"
+    ]
+  },
+  "BA": {
+    "qid": "Q225",
+    "voyageTitle": "Bosnia and Herzegovina",
+    "languages": [
+      "bs",
+      "hr",
+      "sr"
+    ]
+  },
+  "BB": {
+    "qid": "Q244",
+    "voyageTitle": "Barbados",
+    "languages": [
+      "en"
+    ]
+  },
+  "BD": {
+    "qid": "Q902",
+    "voyageTitle": "Bangladesh",
+    "languages": [
+      "bn"
+    ]
+  },
+  "BE": {
+    "qid": "Q31",
+    "voyageTitle": "Belgium",
+    "languages": [
+      "de",
+      "fr",
+      "nl"
+    ]
+  },
+  "BF": {
+    "qid": "Q965",
+    "voyageTitle": "Burkina Faso",
+    "languages": []
+  },
+  "BG": {
+    "qid": "Q219",
+    "voyageTitle": "Bulgaria",
+    "languages": [
+      "bg"
+    ]
+  },
+  "BH": {
+    "qid": "Q398",
+    "voyageTitle": "Bahrain",
+    "languages": [
+      "ar"
+    ]
+  },
+  "BI": {
+    "qid": "Q967",
+    "voyageTitle": "Burundi",
+    "languages": [
+      "en",
+      "fr",
+      "rn"
+    ]
+  },
+  "BJ": {
+    "qid": "Q962",
+    "voyageTitle": "Benin",
+    "languages": [
+      "fr"
+    ]
+  },
+  "BL": {
+    "qid": "Q25362",
+    "voyageTitle": "Saint-Barthélemy",
+    "languages": [
+      "fr"
+    ]
+  },
+  "BM": {
+    "qid": "Q23635",
+    "voyageTitle": "Bermuda",
+    "languages": [
+      "en"
+    ]
+  },
+  "BN": {
+    "qid": "Q921",
+    "voyageTitle": "Brunei",
+    "languages": [
+      "ms"
+    ]
+  },
+  "BO": {
+    "qid": "Q750",
+    "voyageTitle": "Bolivia",
+    "languages": [
+      "ay",
+      "es",
+      "gn",
+      "qu"
+    ]
+  },
+  "BQ": {
+    "qid": "Q27561",
+    "voyageTitle": "Caribbean Netherlands",
+    "languages": [
+      "en",
+      "nl"
+    ]
+  },
+  "BR": {
+    "qid": "Q155",
+    "voyageTitle": "Brazil",
+    "languages": [
+      "pt"
+    ]
+  },
+  "BS": {
+    "qid": "Q778",
+    "voyageTitle": "Bahamas",
+    "languages": [
+      "en"
+    ]
+  },
+  "BT": {
+    "qid": "Q917",
+    "voyageTitle": "Bhutan",
+    "languages": [
+      "dz"
+    ]
+  },
+  "BV": {
+    "qid": "Q23408",
+    "voyageTitle": "Bouvet Island",
+    "languages": []
+  },
+  "BW": {
+    "qid": "Q963",
+    "voyageTitle": "Botswana",
+    "languages": [
+      "en"
+    ]
+  },
+  "BY": {
+    "qid": "Q184",
+    "voyageTitle": "Belarus",
+    "languages": [
+      "be",
+      "ru"
+    ]
+  },
+  "BZ": {
+    "qid": "Q242",
+    "voyageTitle": "Belize",
+    "languages": [
+      "en"
+    ]
+  },
+  "CA": {
+    "qid": "Q16",
+    "voyageTitle": "Canada",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "CC": {
+    "qid": "Q36004",
+    "voyageTitle": "Cocos (Keeling) Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "CD": {
+    "qid": "Q974",
+    "voyageTitle": "Democratic Republic of the Congo",
+    "languages": [
+      "fr"
+    ]
+  },
+  "CF": {
+    "qid": "Q929",
+    "voyageTitle": "Central African Republic",
+    "languages": [
+      "fr",
+      "sg"
+    ]
+  },
+  "CG": {
+    "qid": "Q971",
+    "voyageTitle": "Republic of the Congo",
+    "languages": [
+      "fr"
+    ]
+  },
+  "CH": {
+    "qid": "Q39",
+    "voyageTitle": "Switzerland",
+    "languages": [
+      "de",
+      "fr",
+      "it",
+      "rm"
+    ]
+  },
+  "CI": {
+    "qid": "Q1008",
+    "voyageTitle": "Côte d'Ivoire",
+    "languages": [
+      "fr"
+    ]
+  },
+  "CK": {
+    "qid": "Q26988",
+    "voyageTitle": "Cook Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "CL": {
+    "qid": "Q298",
+    "voyageTitle": "Chile",
+    "languages": [
+      "es"
+    ]
+  },
+  "CM": {
+    "qid": "Q1009",
+    "voyageTitle": "Cameroon",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "CN": {
+    "qid": "Q148",
+    "voyageTitle": "China",
+    "languages": []
+  },
+  "CO": {
+    "qid": "Q739",
+    "voyageTitle": "Colombia",
+    "languages": [
+      "es"
+    ]
+  },
+  "CP": {
+    "qid": "Q161258",
+    "voyageTitle": "Clipperton Island",
+    "languages": []
+  },
+  "CQ": {
+    "qid": "Q3405693",
+    "voyageTitle": "Sark",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "CR": {
+    "qid": "Q800",
+    "voyageTitle": "Costa Rica",
+    "languages": [
+      "es"
+    ]
+  },
+  "CU": {
+    "qid": "Q241",
+    "voyageTitle": "Cuba",
+    "languages": [
+      "es"
+    ]
+  },
+  "CV": {
+    "qid": "Q1011",
+    "voyageTitle": "Cape Verde",
+    "languages": [
+      "pt"
+    ]
+  },
+  "CW": {
+    "qid": "Q25279",
+    "voyageTitle": "Curaçao",
+    "languages": [
+      "en",
+      "nl"
+    ]
+  },
+  "CX": {
+    "qid": "Q31063",
+    "voyageTitle": "Christmas Island",
+    "languages": [
+      "en"
+    ]
+  },
+  "CY": {
+    "qid": "Q229",
+    "voyageTitle": "Cyprus",
+    "languages": [
+      "el",
+      "tr"
+    ]
+  },
+  "CZ": {
+    "qid": "Q213",
+    "voyageTitle": "Czech Republic",
+    "languages": [
+      "cs"
+    ]
+  },
+  "DD": {
+    "qid": "Q16957",
+    "voyageTitle": null,
+    "languages": [
+      "de"
+    ]
+  },
+  "DE": {
+    "qid": "Q183",
+    "voyageTitle": "Germany",
+    "languages": [
+      "de"
+    ]
+  },
+  "DG": {
+    "qid": "Q184851",
+    "voyageTitle": null,
+    "languages": []
+  },
+  "DJ": {
+    "qid": "Q977",
+    "voyageTitle": "Djibouti",
+    "languages": [
+      "ar",
+      "fr"
+    ]
+  },
+  "DK": {
+    "qid": "Q35",
+    "voyageTitle": "Denmark",
+    "languages": [
+      "da"
+    ]
+  },
+  "DM": {
+    "qid": "Q784",
+    "voyageTitle": "Dominica",
+    "languages": [
+      "en"
+    ]
+  },
+  "DO": {
+    "qid": "Q786",
+    "voyageTitle": "Dominican Republic",
+    "languages": [
+      "es"
+    ]
+  },
+  "DZ": {
+    "qid": "Q262",
+    "voyageTitle": "Algeria",
+    "languages": [
+      "ar"
+    ]
+  },
+  "EC": {
+    "qid": "Q736",
+    "voyageTitle": "Ecuador",
+    "languages": [
+      "es"
+    ]
+  },
+  "EE": {
+    "qid": "Q191",
+    "voyageTitle": "Estonia",
+    "languages": [
+      "et"
+    ]
+  },
+  "EG": {
+    "qid": "Q79",
+    "voyageTitle": "Egypt",
+    "languages": [
+      "ar"
+    ]
+  },
+  "EH": {
+    "qid": "Q6250",
+    "voyageTitle": "Western Sahara",
+    "languages": [
+      "ar"
+    ]
+  },
+  "ER": {
+    "qid": "Q986",
+    "voyageTitle": "Eritrea",
+    "languages": [
+      "ar",
+      "en",
+      "ti"
+    ]
+  },
+  "ES": {
+    "qid": "Q29",
+    "voyageTitle": "Spain",
+    "languages": [
+      "es"
+    ]
+  },
+  "ET": {
+    "qid": "Q115",
+    "voyageTitle": "Ethiopia",
+    "languages": [
+      "am"
+    ]
+  },
+  "FI": {
+    "qid": "Q33",
+    "voyageTitle": "Finland",
+    "languages": [
+      "fi",
+      "sv"
+    ]
+  },
+  "FJ": {
+    "qid": "Q712",
+    "voyageTitle": "Fiji",
+    "languages": [
+      "en",
+      "fj"
+    ]
+  },
+  "FK": {
+    "qid": "Q9648",
+    "voyageTitle": "Falkland Islands",
+    "languages": []
+  },
+  "FM": {
+    "qid": "Q702",
+    "voyageTitle": "Federated States of Micronesia",
+    "languages": [
+      "en"
+    ]
+  },
+  "FO": {
+    "qid": "Q4628",
+    "voyageTitle": "Faroe Islands",
+    "languages": [
+      "da",
+      "fo"
+    ]
+  },
+  "FR": {
+    "qid": "Q142",
+    "voyageTitle": "France",
+    "languages": [
+      "fr"
+    ]
+  },
+  "GA": {
+    "qid": "Q1000",
+    "voyageTitle": "Gabon",
+    "languages": [
+      "fr"
+    ]
+  },
+  "GB": {
+    "qid": "Q145",
+    "voyageTitle": "United Kingdom",
+    "languages": [
+      "en"
+    ]
+  },
+  "GD": {
+    "qid": "Q769",
+    "voyageTitle": "Grenada",
+    "languages": [
+      "en"
+    ]
+  },
+  "GE": {
+    "qid": "Q230",
+    "voyageTitle": "Georgia (country)",
+    "languages": [
+      "ka"
+    ]
+  },
+  "GF": {
+    "qid": "Q3769",
+    "voyageTitle": "French Guiana",
+    "languages": [
+      "fr"
+    ]
+  },
+  "GG": {
+    "qid": "Q25230",
+    "voyageTitle": "Guernsey",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "GH": {
+    "qid": "Q117",
+    "voyageTitle": "Ghana",
+    "languages": [
+      "en"
+    ]
+  },
+  "GI": {
+    "qid": "Q1410",
+    "voyageTitle": "Gibraltar",
+    "languages": []
+  },
+  "GL": {
+    "qid": "Q223",
+    "voyageTitle": "Greenland",
+    "languages": [
+      "kl"
+    ]
+  },
+  "GM": {
+    "qid": "Q1005",
+    "voyageTitle": "Gambia",
+    "languages": [
+      "en"
+    ]
+  },
+  "GN": {
+    "qid": "Q1006",
+    "voyageTitle": "Guinea",
+    "languages": [
+      "fr"
+    ]
+  },
+  "GP": {
+    "qid": "Q17012",
+    "voyageTitle": "Guadeloupe",
+    "languages": []
+  },
+  "GQ": {
+    "qid": "Q983",
+    "voyageTitle": "Equatorial Guinea",
+    "languages": [
+      "es",
+      "fr",
+      "pt"
+    ]
+  },
+  "GR": {
+    "qid": "Q41",
+    "voyageTitle": "Greece",
+    "languages": []
+  },
+  "GS": {
+    "qid": "Q35086",
+    "voyageTitle": "South Georgia and the South Sandwich Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "GT": {
+    "qid": "Q774",
+    "voyageTitle": "Guatemala",
+    "languages": [
+      "es"
+    ]
+  },
+  "GU": {
+    "qid": "Q16635",
+    "voyageTitle": "Guam",
+    "languages": [
+      "ch",
+      "en"
+    ]
+  },
+  "GW": {
+    "qid": "Q1007",
+    "voyageTitle": "Guinea-Bissau",
+    "languages": [
+      "pt"
+    ]
+  },
+  "GY": {
+    "qid": "Q734",
+    "voyageTitle": "Guyana",
+    "languages": [
+      "en"
+    ]
+  },
+  "HK": {
+    "qid": "Q8646",
+    "voyageTitle": "Hong Kong",
+    "languages": []
+  },
+  "HM": {
+    "qid": "Q131198",
+    "voyageTitle": "Heard Island and McDonald Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "HN": {
+    "qid": "Q783",
+    "voyageTitle": "Honduras",
+    "languages": [
+      "es"
+    ]
+  },
+  "HR": {
+    "qid": "Q224",
+    "voyageTitle": "Croatia",
+    "languages": [
+      "hr"
+    ]
+  },
+  "HT": {
+    "qid": "Q790",
+    "voyageTitle": "Haiti",
+    "languages": [
+      "fr",
+      "ht"
+    ]
+  },
+  "HU": {
+    "qid": "Q28",
+    "voyageTitle": "Hungary",
+    "languages": [
+      "hu"
+    ]
+  },
+  "ID": {
+    "qid": "Q252",
+    "voyageTitle": "Indonesia",
+    "languages": [
+      "id"
+    ]
+  },
+  "IE": {
+    "qid": "Q27",
+    "voyageTitle": "Ireland",
+    "languages": [
+      "en",
+      "ga"
+    ]
+  },
+  "IL": {
+    "qid": "Q801",
+    "voyageTitle": "Israel",
+    "languages": [
+      "he"
+    ]
+  },
+  "IM": {
+    "qid": "Q9676",
+    "voyageTitle": "Isle of Man",
+    "languages": [
+      "en",
+      "gv"
+    ]
+  },
+  "IN": {
+    "qid": "Q668",
+    "voyageTitle": "India",
+    "languages": [
+      "en",
+      "hi"
+    ]
+  },
+  "IO": {
+    "qid": "Q43448",
+    "voyageTitle": "British Indian Ocean Territory",
+    "languages": [
+      "en"
+    ]
+  },
+  "IQ": {
+    "qid": "Q796",
+    "voyageTitle": "Iraq",
+    "languages": [
+      "ar",
+      "ku"
+    ]
+  },
+  "IR": {
+    "qid": "Q794",
+    "voyageTitle": "Iran",
+    "languages": [
+      "fa"
+    ]
+  },
+  "IS": {
+    "qid": "Q189",
+    "voyageTitle": "Iceland",
+    "languages": [
+      "is"
+    ]
+  },
+  "IT": {
+    "qid": "Q38",
+    "voyageTitle": "Italy",
+    "languages": [
+      "it"
+    ]
+  },
+  "JE": {
+    "qid": "Q785",
+    "voyageTitle": "Jersey",
+    "languages": [
+      "en"
+    ]
+  },
+  "JM": {
+    "qid": "Q766",
+    "voyageTitle": "Jamaica",
+    "languages": [
+      "en"
+    ]
+  },
+  "JO": {
+    "qid": "Q810",
+    "voyageTitle": "Jordan",
+    "languages": [
+      "ar"
+    ]
+  },
+  "JP": {
+    "qid": "Q17",
+    "voyageTitle": "Japan",
+    "languages": [
+      "ja"
+    ]
+  },
+  "KE": {
+    "qid": "Q114",
+    "voyageTitle": "Kenya",
+    "languages": [
+      "en",
+      "sw"
+    ]
+  },
+  "KG": {
+    "qid": "Q813",
+    "voyageTitle": "Kyrgyzstan",
+    "languages": [
+      "ky"
+    ]
+  },
+  "KH": {
+    "qid": "Q424",
+    "voyageTitle": "Cambodia",
+    "languages": [
+      "km"
+    ]
+  },
+  "KI": {
+    "qid": "Q710",
+    "voyageTitle": "Kiribati",
+    "languages": [
+      "en"
+    ]
+  },
+  "KM": {
+    "qid": "Q970",
+    "voyageTitle": "Comoros",
+    "languages": [
+      "ar",
+      "fr"
+    ]
+  },
+  "KN": {
+    "qid": "Q763",
+    "voyageTitle": "Saint Kitts and Nevis",
+    "languages": [
+      "en"
+    ]
+  },
+  "KP": {
+    "qid": "Q423",
+    "voyageTitle": "North Korea",
+    "languages": [
+      "ko"
+    ]
+  },
+  "KR": {
+    "qid": "Q884",
+    "voyageTitle": "South Korea",
+    "languages": [
+      "ko"
+    ]
+  },
+  "KW": {
+    "qid": "Q817",
+    "voyageTitle": "Kuwait",
+    "languages": [
+      "ar"
+    ]
+  },
+  "KY": {
+    "qid": "Q5785",
+    "voyageTitle": "Cayman Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "KZ": {
+    "qid": "Q232",
+    "voyageTitle": "Kazakhstan",
+    "languages": [
+      "kk",
+      "ru"
+    ]
+  },
+  "LA": {
+    "qid": "Q819",
+    "voyageTitle": "Laos",
+    "languages": [
+      "lo"
+    ]
+  },
+  "LB": {
+    "qid": "Q822",
+    "voyageTitle": "Lebanon",
+    "languages": [
+      "ar"
+    ]
+  },
+  "LC": {
+    "qid": "Q760",
+    "voyageTitle": "Saint Lucia",
+    "languages": [
+      "en"
+    ]
+  },
+  "LI": {
+    "qid": "Q347",
+    "voyageTitle": "Liechtenstein",
+    "languages": [
+      "de"
+    ]
+  },
+  "LK": {
+    "qid": "Q854",
+    "voyageTitle": "Sri Lanka",
+    "languages": [
+      "si",
+      "ta"
+    ]
+  },
+  "LR": {
+    "qid": "Q1014",
+    "voyageTitle": "Liberia",
+    "languages": [
+      "en"
+    ]
+  },
+  "LS": {
+    "qid": "Q1013",
+    "voyageTitle": "Lesotho",
+    "languages": [
+      "en",
+      "st"
+    ]
+  },
+  "LT": {
+    "qid": "Q37",
+    "voyageTitle": "Lithuania",
+    "languages": [
+      "lt"
+    ]
+  },
+  "LU": {
+    "qid": "Q32",
+    "voyageTitle": "Luxembourg",
+    "languages": [
+      "de",
+      "fr",
+      "lb"
+    ]
+  },
+  "LV": {
+    "qid": "Q211",
+    "voyageTitle": "Latvia",
+    "languages": [
+      "lv"
+    ]
+  },
+  "LY": {
+    "qid": "Q1016",
+    "voyageTitle": "Libya",
+    "languages": [
+      "ar"
+    ]
+  },
+  "MA": {
+    "qid": "Q1028",
+    "voyageTitle": "Morocco",
+    "languages": [
+      "ar"
+    ]
+  },
+  "MC": {
+    "qid": "Q235",
+    "voyageTitle": "Monaco",
+    "languages": [
+      "fr"
+    ]
+  },
+  "MD": {
+    "qid": "Q217",
+    "voyageTitle": "Moldova",
+    "languages": [
+      "ro"
+    ]
+  },
+  "ME": {
+    "qid": "Q236",
+    "voyageTitle": "Montenegro",
+    "languages": []
+  },
+  "MF": {
+    "qid": "Q126125",
+    "voyageTitle": null,
+    "languages": [
+      "fr"
+    ]
+  },
+  "MG": {
+    "qid": "Q1019",
+    "voyageTitle": "Madagascar",
+    "languages": [
+      "fr",
+      "mg"
+    ]
+  },
+  "MH": {
+    "qid": "Q709",
+    "voyageTitle": "Marshall Islands",
+    "languages": [
+      "en",
+      "mh"
+    ]
+  },
+  "MK": {
+    "qid": "Q221",
+    "voyageTitle": "North Macedonia",
+    "languages": [
+      "mk",
+      "sq"
+    ]
+  },
+  "ML": {
+    "qid": "Q912",
+    "voyageTitle": "Mali",
+    "languages": [
+      "bm",
+      "ff"
+    ]
+  },
+  "MM": {
+    "qid": "Q836",
+    "voyageTitle": "Myanmar",
+    "languages": [
+      "my"
+    ]
+  },
+  "MN": {
+    "qid": "Q711",
+    "voyageTitle": "Mongolia",
+    "languages": [
+      "mn"
+    ]
+  },
+  "MO": {
+    "qid": "Q14773",
+    "voyageTitle": "Macau",
+    "languages": [
+      "pt"
+    ]
+  },
+  "MP": {
+    "qid": "Q16644",
+    "voyageTitle": "Northern Mariana Islands",
+    "languages": [
+      "ch",
+      "en"
+    ]
+  },
+  "MQ": {
+    "qid": "Q17054",
+    "voyageTitle": "Martinique",
+    "languages": []
+  },
+  "MR": {
+    "qid": "Q1025",
+    "voyageTitle": "Mauritania",
+    "languages": [
+      "ar",
+      "fr"
+    ]
+  },
+  "MS": {
+    "qid": "Q13353",
+    "voyageTitle": "Montserrat",
+    "languages": [
+      "en"
+    ]
+  },
+  "MT": {
+    "qid": "Q233",
+    "voyageTitle": "Malta",
+    "languages": [
+      "en",
+      "mt"
+    ]
+  },
+  "MU": {
+    "qid": "Q1027",
+    "voyageTitle": "Mauritius",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "MV": {
+    "qid": "Q826",
+    "voyageTitle": "Maldives",
+    "languages": [
+      "dv"
+    ]
+  },
+  "MW": {
+    "qid": "Q1020",
+    "voyageTitle": "Malawi",
+    "languages": [
+      "en",
+      "ny"
+    ]
+  },
+  "MX": {
+    "qid": "Q96",
+    "voyageTitle": "Mexico",
+    "languages": [
+      "es"
+    ]
+  },
+  "MY": {
+    "qid": "Q833",
+    "voyageTitle": "Malaysia",
+    "languages": [
+      "ms"
+    ]
+  },
+  "MZ": {
+    "qid": "Q1029",
+    "voyageTitle": "Mozambique",
+    "languages": [
+      "pt"
+    ]
+  },
+  "NA": {
+    "qid": "Q1030",
+    "voyageTitle": "Namibia",
+    "languages": [
+      "en"
+    ]
+  },
+  "NC": {
+    "qid": "Q33788",
+    "voyageTitle": "New Caledonia",
+    "languages": [
+      "fr"
+    ]
+  },
+  "NE": {
+    "qid": "Q1032",
+    "voyageTitle": "Niger",
+    "languages": [
+      "ha"
+    ]
+  },
+  "NF": {
+    "qid": "Q31057",
+    "voyageTitle": "Norfolk Island",
+    "languages": [
+      "en"
+    ]
+  },
+  "NG": {
+    "qid": "Q1033",
+    "voyageTitle": "Nigeria",
+    "languages": [
+      "en"
+    ]
+  },
+  "NI": {
+    "qid": "Q811",
+    "voyageTitle": "Nicaragua",
+    "languages": [
+      "es"
+    ]
+  },
+  "NL": {
+    "qid": "Q55",
+    "voyageTitle": "Netherlands",
+    "languages": [
+      "nl"
+    ]
+  },
+  "NO": {
+    "qid": "Q20",
+    "voyageTitle": "Norway",
+    "languages": [
+      "nb",
+      "nn",
+      "no"
+    ]
+  },
+  "NP": {
+    "qid": "Q837",
+    "voyageTitle": "Nepal",
+    "languages": [
+      "ne"
+    ]
+  },
+  "NR": {
+    "qid": "Q697",
+    "voyageTitle": "Nauru",
+    "languages": [
+      "en",
+      "na"
+    ]
+  },
+  "NU": {
+    "qid": "Q34020",
+    "voyageTitle": "Niue",
+    "languages": [
+      "en"
+    ]
+  },
+  "NZ": {
+    "qid": "Q664",
+    "voyageTitle": "New Zealand",
+    "languages": [
+      "en",
+      "mi"
+    ]
+  },
+  "OM": {
+    "qid": "Q842",
+    "voyageTitle": "Oman",
+    "languages": [
+      "ar"
+    ]
+  },
+  "PA": {
+    "qid": "Q804",
+    "voyageTitle": "Panama",
+    "languages": [
+      "es"
+    ]
+  },
+  "PC": {
+    "qid": "Q129237",
+    "voyageTitle": null,
+    "languages": []
+  },
+  "PE": {
+    "qid": "Q419",
+    "voyageTitle": "Peru",
+    "languages": [
+      "ay",
+      "es",
+      "qu"
+    ]
+  },
+  "PF": {
+    "qid": "Q30971",
+    "voyageTitle": "French Polynesia",
+    "languages": [
+      "fr"
+    ]
+  },
+  "PG": {
+    "qid": "Q691",
+    "voyageTitle": "Papua New Guinea",
+    "languages": [
+      "en",
+      "ho"
+    ]
+  },
+  "PH": {
+    "qid": "Q928",
+    "voyageTitle": "Philippines",
+    "languages": [
+      "en"
+    ]
+  },
+  "PK": {
+    "qid": "Q843",
+    "voyageTitle": "Pakistan",
+    "languages": [
+      "en",
+      "ur"
+    ]
+  },
+  "PL": {
+    "qid": "Q36",
+    "voyageTitle": "Poland",
+    "languages": [
+      "pl"
+    ]
+  },
+  "PM": {
+    "qid": "Q34617",
+    "voyageTitle": "Saint Pierre and Miquelon",
+    "languages": [
+      "fr"
+    ]
+  },
+  "PN": {
+    "qid": "Q35672",
+    "voyageTitle": "Pitcairn Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "PR": {
+    "qid": "Q1183",
+    "voyageTitle": "Puerto Rico",
+    "languages": [
+      "en",
+      "es"
+    ]
+  },
+  "PS": {
+    "qid": "Q219060",
+    "voyageTitle": "Palestinian territories",
+    "languages": [
+      "ar"
+    ]
+  },
+  "PT": {
+    "qid": "Q45",
+    "voyageTitle": "Portugal",
+    "languages": [
+      "pt"
+    ]
+  },
+  "PW": {
+    "qid": "Q695",
+    "voyageTitle": "Palau",
+    "languages": [
+      "en",
+      "ja"
+    ]
+  },
+  "PY": {
+    "qid": "Q733",
+    "voyageTitle": "Paraguay",
+    "languages": [
+      "es",
+      "gn"
+    ]
+  },
+  "QA": {
+    "qid": "Q846",
+    "voyageTitle": "Qatar",
+    "languages": [
+      "ar"
+    ]
+  },
+  "RE": {
+    "qid": "Q17070",
+    "voyageTitle": "Réunion",
+    "languages": [
+      "fr"
+    ]
+  },
+  "RO": {
+    "qid": "Q218",
+    "voyageTitle": "Romania",
+    "languages": [
+      "ro"
+    ]
+  },
+  "RS": {
+    "qid": "Q403",
+    "voyageTitle": "Serbia",
+    "languages": [
+      "sr"
+    ]
+  },
+  "RU": {
+    "qid": "Q159",
+    "voyageTitle": "Russia",
+    "languages": [
+      "ru"
+    ]
+  },
+  "RW": {
+    "qid": "Q1037",
+    "voyageTitle": "Rwanda",
+    "languages": [
+      "en",
+      "fr",
+      "rw",
+      "sw"
+    ]
+  },
+  "SA": {
+    "qid": "Q851",
+    "voyageTitle": "Saudi Arabia",
+    "languages": [
+      "ar"
+    ]
+  },
+  "SB": {
+    "qid": "Q685",
+    "voyageTitle": "Solomon Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "SC": {
+    "qid": "Q1042",
+    "voyageTitle": "Seychelles",
+    "languages": [
+      "en",
+      "fr"
+    ]
+  },
+  "SD": {
+    "qid": "Q1049",
+    "voyageTitle": "Sudan",
+    "languages": [
+      "ar",
+      "en"
+    ]
+  },
+  "SE": {
+    "qid": "Q34",
+    "voyageTitle": "Sweden",
+    "languages": [
+      "sv"
+    ]
+  },
+  "SG": {
+    "qid": "Q334",
+    "voyageTitle": "Singapore",
+    "languages": [
+      "en",
+      "ms",
+      "ta"
+    ]
+  },
+  "SH": {
+    "qid": "Q192184",
+    "voyageTitle": "Saint Helena, Ascension and Tristan da Cunha",
+    "languages": [
+      "en"
+    ]
+  },
+  "SI": {
+    "qid": "Q215",
+    "voyageTitle": "Slovenia",
+    "languages": [
+      "sl"
+    ]
+  },
+  "SJ": {
+    "qid": "Q842829",
+    "voyageTitle": null,
+    "languages": [
+      "no"
+    ]
+  },
+  "SK": {
+    "qid": "Q214",
+    "voyageTitle": "Slovakia",
+    "languages": [
+      "sk"
+    ]
+  },
+  "SL": {
+    "qid": "Q1044",
+    "voyageTitle": "Sierra Leone",
+    "languages": [
+      "en"
+    ]
+  },
+  "SM": {
+    "qid": "Q238",
+    "voyageTitle": "San Marino",
+    "languages": [
+      "it"
+    ]
+  },
+  "SN": {
+    "qid": "Q1041",
+    "voyageTitle": "Senegal",
+    "languages": [
+      "fr",
+      "wo"
+    ]
+  },
+  "SO": {
+    "qid": "Q1045",
+    "voyageTitle": "Somalia",
+    "languages": [
+      "ar",
+      "so"
+    ]
+  },
+  "SR": {
+    "qid": "Q730",
+    "voyageTitle": "Suriname",
+    "languages": [
+      "nl"
+    ]
+  },
+  "SS": {
+    "qid": "Q958",
+    "voyageTitle": "South Sudan",
+    "languages": [
+      "en"
+    ]
+  },
+  "ST": {
+    "qid": "Q1039",
+    "voyageTitle": "São Tomé and Príncipe",
+    "languages": [
+      "pt"
+    ]
+  },
+  "SU": {
+    "qid": "Q15180",
+    "voyageTitle": "Soviet Union",
+    "languages": [
+      "be",
+      "ru",
+      "uk"
+    ]
+  },
+  "SV": {
+    "qid": "Q792",
+    "voyageTitle": "El Salvador",
+    "languages": [
+      "es"
+    ]
+  },
+  "SX": {
+    "qid": "Q26273",
+    "voyageTitle": null,
+    "languages": [
+      "en",
+      "nl"
+    ]
+  },
+  "SY": {
+    "qid": "Q858",
+    "voyageTitle": "Syria",
+    "languages": [
+      "ar"
+    ]
+  },
+  "SZ": {
+    "qid": "Q1050",
+    "voyageTitle": "Eswatini",
+    "languages": [
+      "en",
+      "ss"
+    ]
+  },
+  "TA": {
+    "qid": "Q34625512",
+    "voyageTitle": null,
+    "languages": []
+  },
+  "TC": {
+    "qid": "Q18221",
+    "voyageTitle": "Turks and Caicos Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "TD": {
+    "qid": "Q657",
+    "voyageTitle": "Chad",
+    "languages": [
+      "ar",
+      "fr"
+    ]
+  },
+  "TF": {
+    "qid": "Q129003",
+    "voyageTitle": "French Southern and Antarctic Lands",
+    "languages": [
+      "fr"
+    ]
+  },
+  "TG": {
+    "qid": "Q945",
+    "voyageTitle": "Togo",
+    "languages": [
+      "fr"
+    ]
+  },
+  "TH": {
+    "qid": "Q869",
+    "voyageTitle": "Thailand",
+    "languages": [
+      "th"
+    ]
+  },
+  "TJ": {
+    "qid": "Q863",
+    "voyageTitle": "Tajikistan",
+    "languages": [
+      "tg"
+    ]
+  },
+  "TK": {
+    "qid": "Q36823",
+    "voyageTitle": "Tokelau",
+    "languages": [
+      "en"
+    ]
+  },
+  "TL": {
+    "qid": "Q574",
+    "voyageTitle": "Timor-Leste",
+    "languages": [
+      "pt"
+    ]
+  },
+  "TM": {
+    "qid": "Q874",
+    "voyageTitle": "Turkmenistan",
+    "languages": [
+      "tk"
+    ]
+  },
+  "TN": {
+    "qid": "Q948",
+    "voyageTitle": "Tunisia",
+    "languages": [
+      "ar"
+    ]
+  },
+  "TO": {
+    "qid": "Q678",
+    "voyageTitle": "Tonga",
+    "languages": [
+      "en",
+      "to"
+    ]
+  },
+  "TR": {
+    "qid": "Q43",
+    "voyageTitle": "Turkey",
+    "languages": [
+      "tr"
+    ]
+  },
+  "TT": {
+    "qid": "Q754",
+    "voyageTitle": "Trinidad and Tobago",
+    "languages": [
+      "en"
+    ]
+  },
+  "TV": {
+    "qid": "Q672",
+    "voyageTitle": "Tuvalu",
+    "languages": [
+      "en"
+    ]
+  },
+  "TW": {
+    "qid": "Q865",
+    "voyageTitle": "Taiwan",
+    "languages": []
+  },
+  "TZ": {
+    "qid": "Q924",
+    "voyageTitle": "Tanzania",
+    "languages": [
+      "en",
+      "sw"
+    ]
+  },
+  "UA": {
+    "qid": "Q212",
+    "voyageTitle": "Ukraine",
+    "languages": [
+      "uk"
+    ]
+  },
+  "UG": {
+    "qid": "Q1036",
+    "voyageTitle": "Uganda",
+    "languages": [
+      "en",
+      "sw"
+    ]
+  },
+  "UM": {
+    "qid": "Q16645",
+    "voyageTitle": null,
+    "languages": [
+      "en"
+    ]
+  },
+  "US": {
+    "qid": "Q30",
+    "voyageTitle": "United States",
+    "languages": [
+      "ch",
+      "es",
+      "sm"
+    ]
+  },
+  "UY": {
+    "qid": "Q77",
+    "voyageTitle": "Uruguay",
+    "languages": []
+  },
+  "UZ": {
+    "qid": "Q265",
+    "voyageTitle": "Uzbekistan",
+    "languages": [
+      "uz"
+    ]
+  },
+  "VA": {
+    "qid": "Q237",
+    "voyageTitle": "Rome/Vatican",
+    "languages": [
+      "it",
+      "la"
+    ]
+  },
+  "VC": {
+    "qid": "Q757",
+    "voyageTitle": "Saint Vincent and the Grenadines",
+    "languages": [
+      "en"
+    ]
+  },
+  "VE": {
+    "qid": "Q717",
+    "voyageTitle": "Venezuela",
+    "languages": [
+      "es"
+    ]
+  },
+  "VG": {
+    "qid": "Q25305",
+    "voyageTitle": "British Virgin Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "VI": {
+    "qid": "Q11703",
+    "voyageTitle": "U.S. Virgin Islands",
+    "languages": [
+      "en"
+    ]
+  },
+  "VN": {
+    "qid": "Q881",
+    "voyageTitle": "Vietnam",
+    "languages": [
+      "vi"
+    ]
+  },
+  "VU": {
+    "qid": "Q686",
+    "voyageTitle": "Vanuatu",
+    "languages": [
+      "bi",
+      "en",
+      "fr"
+    ]
+  },
+  "WF": {
+    "qid": "Q35555",
+    "voyageTitle": "Wallis and Futuna",
+    "languages": [
+      "fr"
+    ]
+  },
+  "WS": {
+    "qid": "Q683",
+    "voyageTitle": "Samoa",
+    "languages": [
+      "en",
+      "sm"
+    ]
+  },
+  "XK": {
+    "qid": "Q1246",
+    "voyageTitle": "Kosovo",
+    "languages": [
+      "sq",
+      "sr"
+    ]
+  },
+  "YE": {
+    "qid": "Q805",
+    "voyageTitle": "Yemen",
+    "languages": [
+      "ar"
+    ]
+  },
+  "YT": {
+    "qid": "Q17063",
+    "voyageTitle": "Mayotte",
+    "languages": [
+      "fr"
+    ]
+  },
+  "YU": {
+    "qid": "Q36704",
+    "voyageTitle": null,
+    "languages": [
+      "sh"
+    ]
+  },
+  "ZA": {
+    "qid": "Q258",
+    "voyageTitle": "South Africa",
+    "languages": [
+      "af",
+      "en",
+      "nr",
+      "ss",
+      "st",
+      "tn",
+      "ts",
+      "ve",
+      "xh",
+      "zu"
+    ]
+  },
+  "ZM": {
+    "qid": "Q953",
+    "voyageTitle": "Zambia",
+    "languages": [
+      "en"
+    ]
+  },
+  "ZW": {
+    "qid": "Q954",
+    "voyageTitle": "Zimbabwe",
+    "languages": [
+      "en",
+      "nd",
+      "ny",
+      "sn",
+      "st",
+      "tn",
+      "ts",
+      "ve",
+      "xh"
+    ]
+  }
+}
