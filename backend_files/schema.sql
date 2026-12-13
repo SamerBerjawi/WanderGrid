@@ -181,6 +181,12 @@ CREATE TABLE IF NOT EXISTS catalog_links (
   checked_at TEXT NOT NULL, PRIMARY KEY (place_id, provider)
 );
 
+CREATE TABLE IF NOT EXISTS studio_open_cache (
+  key TEXT PRIMARY KEY CHECK (key <> ''),
+  value JSONB NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS flight_monitors (
   instance_id TEXT PRIMARY KEY CHECK (instance_id <> ''),
   flight_number TEXT NOT NULL,
