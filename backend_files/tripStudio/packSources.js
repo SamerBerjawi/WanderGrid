@@ -1,8 +1,9 @@
 'use strict';
 // The in-app pack builder's source fetchers (WG-29, decision D-34). They read Wikivoyage, Wikidata, Wikipedia,
-// Wikimedia Commons, OpenStreetMap (QLever / Overpass) and Open-Meteo, only when an admin starts a build, and hand
-// what they read to the rules (packRulesCore.mjs) and the builder (packBuildCore.mjs). Nothing here is cached in
-// memory between builds: the build job keeps the answers with its draft, so a rebuild of the rules needs no new fetch.
+// Wikimedia Commons, Wikimedia Pageviews, OpenStreetMap (QLever / Overpass), Nager.Date and Open-Meteo, only when an
+// admin starts a build, and hand what they read to the rules (packRulesCore.mjs) and the builder (packBuildCore.mjs).
+// Nothing here is cached in memory between builds: the build job keeps the answers with its draft, so a rebuild of
+// the rules needs no new fetch.
 //
 // Fair use: one request at a time per host, a pause between requests (Wikimedia and Overpass ask for it), a User-Agent
 // that names the app, bounded retries with Retry-After on transient errors, and Open-Meteo's archive limit respected
@@ -21,8 +22,13 @@ const SPARQL = 'https://query.wikidata.org/sparql';
 const QLEVER_OSM = 'https://qlever.cs.uni-freiburg.de/api/osm-planet';
 const QLEVER_WIKIDATA = 'https://qlever.cs.uni-freiburg.de/api/wikidata';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
+const WIKIMEDIA_PV = 'https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user';
+const NAGER_HOLIDAYS = 'https://date.nager.at/api/v3/PublicHolidays';
 const OPEN_METEO_ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';
 const OVERPASS_MIRRORS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+
+const IMAGE_LICENSE_RE = /^(CC0|Public domain|CC BY(-SA)? \d\.\d( [a-z]{2})?)$/i;
+const FREE_OF_CREDIT_RE = /^(CC0|Public domain)$/i;
 
 const TIMEOUT_MS = 30_000;
 const GAP_MS = {
@@ -32,6 +38,8 @@ const GAP_MS = {
     'query.wikidata.org': 1000,
     'qlever.cs.uni-freiburg.de': 500,
     'commons.wikimedia.org': 200,
+    'wikimedia.org': 150,
+    'date.nager.at': 300,
     'archive-api.open-meteo.com': 15_000,
     'overpass-api.de': 2000,
     'overpass.kumi.systems': 2000,
@@ -49,6 +57,7 @@ class SourceError extends Error {
 
 const chunk = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
 const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const normName = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 const retryAfterMs = (res) => {
     const raw = res?.headers?.get?.('retry-after');
@@ -57,6 +66,14 @@ const retryAfterMs = (res) => {
     if (Number.isFinite(secs) && secs > 0) return Math.min(15_000, Math.max(1000, Math.round(secs * 1000)));
     return null;
 };
+
+const isUsableImage = (file, info) => Boolean(
+    file
+    && info
+    && !/[/\\]|\.\./.test(file)
+    && IMAGE_LICENSE_RE.test(info.license || '')
+    && (info.artist || FREE_OF_CREDIT_RE.test(info.license || '')),
+);
 
 const extractOsmTags = (ref, t = {}) => ({
     ref,
@@ -245,6 +262,30 @@ const createPackSources = ({
         return nearbySparql(lat, lon, km, opts);
     };
 
+    /** Batched English Wikipedia lead extracts (2 sentences) and pageimage filenames, 20 titles per request. */
+    const wikipediaEnrich = async (titles, opts) => {
+        const out = {};
+        const unique = [...new Set((titles || []).filter(Boolean))];
+        for (const part of chunk(unique, 20)) {
+            const url = `${WIKIPEDIA}?action=query&prop=extracts|pageimages&exintro=1&explaintext=1&exsentences=2&exlimit=20&piprop=name&pilimit=20&redirects=1&format=json&formatversion=2&titles=${part.map(encodeURIComponent).join('|')}`;
+            const data = await getJson(url, { ...opts, retries: 1 });
+            const normMap = new Map((data?.query?.normalized || []).map(x => [x.from, x.to]));
+            const redirMap = new Map((data?.query?.redirects || []).map(x => [x.from, x.to]));
+            const byPageTitle = new Map((data?.query?.pages || []).map(p => [p.title, p]));
+            for (const reqTitle of part) {
+                let resolved = normMap.get(reqTitle) || reqTitle;
+                resolved = redirMap.get(resolved) || resolved;
+                const page = byPageTitle.get(resolved);
+                if (!page || page.missing) continue;
+                out[reqTitle] = {
+                    extract: typeof page.extract === 'string' && page.extract.trim() ? page.extract.trim() : null,
+                    pageimage: typeof page.pageimage === 'string' && page.pageimage ? page.pageimage : null,
+                };
+            }
+        }
+        return out;
+    };
+
     /** Commons details for image files: author, licence and width/height ratio. */
     const images = async (files, opts) => {
         const out = {};
@@ -263,6 +304,72 @@ const createPackSources = ({
             }
         }
         return out;
+    };
+
+    /** Picks the best freely licensed landscape photo from a Wikimedia Commons category (`P373`). */
+    const commonsCategoryImage = async (category, opts) => {
+        if (!category) return null;
+        const url = `${COMMONS}?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(`Category:${category}`)}&gcmtype=file&gcmlimit=6&prop=imageinfo&iiprop=extmetadata|size&format=json&formatversion=2`;
+        const data = await getJson(url, { ...opts, retries: 0 });
+        const candidates = [];
+        for (const page of data?.query?.pages || []) {
+            const info = page?.imageinfo?.[0];
+            if (!info) continue;
+            const file = String(page.title || '').replace(/^File:/, '');
+            const meta = info.extmetadata || {};
+            const parsed = {
+                file,
+                artist: stripHtml(meta.Artist?.value) || null,
+                license: stripHtml(meta.LicenseShortName?.value) || null,
+                ratio: info.width && info.height ? Math.round((info.width / info.height) * 100) / 100 : null,
+                width: info.width || 0,
+                height: info.height || 0,
+            };
+            if (!isUsableImage(file, parsed)) continue;
+            candidates.push(parsed);
+        }
+        if (!candidates.length) return null;
+        candidates.sort((a, b) => {
+            const al = a.width >= a.height ? 1 : 0;
+            const bl = b.width >= b.height ? 1 : 0;
+            if (al !== bl) return bl - al;
+            return b.width - a.width;
+        });
+        const best = candidates[0];
+        return { file: best.file, artist: best.artist, license: best.license, ratio: best.ratio };
+    };
+
+    /** Monthly human pageviews on English Wikipedia for `title` over `[from, to]` (`YYYYMMDD`). */
+    const pageviews = async (title, { from, to }, opts) => {
+        if (!title) return null;
+        const article = encodeURIComponent(String(title).replace(/ /g, '_'));
+        try {
+            const data = await getJson(`${WIKIMEDIA_PV}/${article}/monthly/${from}/${to}`, { ...opts, retries: 0 });
+            return Array.isArray(data?.items) ? data.items : null;
+        } catch (err) {
+            if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
+            return null;
+        }
+    };
+
+    /** National/regional public holidays for `countryCode` in `year` from Nager.Date. */
+    const holidays = async (countryCode, year, opts) => {
+        try {
+            const data = await getJson(`${NAGER_HOLIDAYS}/${year}/${countryCode}`, { ...opts, retries: 1 });
+            return Array.isArray(data) ? data : [];
+        } catch (err) {
+            if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
+            return [];
+        }
+    };
+
+    /** UNESCO World Heritage sites in `countryQid` via Wikidata CirrusSearch (`P1435=Q9259`). */
+    const unescoSites = async (countryQid, opts) => {
+        if (!/^Q\d+$/.test(String(countryQid || ''))) return [];
+        const srsearch = `haswbstatement:P1435=Q9259 haswbstatement:P17=${countryQid}`;
+        const url = `${WIKIDATA}?action=query&list=search&srsearch=${encodeURIComponent(srsearch)}&srlimit=50&format=json`;
+        const data = await getJson(url, { ...opts, retries: 1 });
+        return (data?.query?.search || []).map(r => r.title).filter(q => /^Q\d+$/.test(q));
     };
 
     const osmTagsOverpass = async (qids, box, opts) => {
@@ -394,7 +501,24 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
         });
     };
 
-    return { voyageWikitext, entities, countries, populousTowns, nearby, images, osmTags, climate, climateBatch, climateBatchSize, requests: () => requests };
+    return {
+        voyageWikitext,
+        entities,
+        countries,
+        populousTowns,
+        nearby,
+        wikipediaEnrich,
+        images,
+        commonsCategoryImage,
+        pageviews,
+        holidays,
+        unescoSites,
+        osmTags,
+        climate,
+        climateBatch,
+        climateBatchSize,
+        requests: () => requests,
+    };
 };
 
 /** A box around points, padded by `padKm`. */
@@ -406,6 +530,15 @@ const boxAround = (points, padKm = 10) => {
     const dLon = padKm / (111 * Math.max(0.1, Math.cos((midLat * Math.PI) / 180)));
     const r = (v) => Math.round(v * 1e4) / 1e4;
     return { south: r(Math.min(...lats) - dLat), west: r(Math.min(...lons) - dLon), north: r(Math.max(...lats) + dLat), east: r(Math.max(...lons) + dLon) };
+};
+
+const pageviewsWindow = () => {
+    const now = new Date();
+    const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)); // start of current month -> last complete month before
+    end.setUTCDate(0);
+    const start = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 11, 1));
+    const fmt = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
+    return { from: fmt(start), to: fmt(end), year: now.getUTCFullYear() };
 };
 
 /**
@@ -455,17 +588,27 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     const facts = {};
     for (const e of Object.values(destEntities)) facts[e.id] = rules.entityFacts(e, localLang);
 
-    // 2. Candidate places per destination: its Wikivoyage See/Do listings, then well-known items nearby.
-    const usable = destinations.filter(d => d.qid && facts[d.qid] && facts[d.qid].lat !== null && countryOf[facts[d.qid].country]).slice(0, rules.LIMITS.destinations + 4);
+    // 2. Candidate places per destination: Wikivoyage listings, nearby Wikipedia/Wikidata items, and UNESCO heritage sites.
+    const isInPackCountry = (f) => (f?.countries?.length ? f.countries : (f?.country ? [f.country] : [])).some(id => countryOf[id]);
+    const usable = destinations.filter(d => d.qid && facts[d.qid] && facts[d.qid].lat !== null && isInPackCountry(facts[d.qid])).slice(0, rules.LIMITS.destinations + 4);
     const candidates = {};
     const listed = {};
+    const listedMeta = {};
+    const unlinkedListings = {};
+    const goNext = {};
     let i = 0;
     for (const d of usable) {
         onProgress('places', i++, usable.length);
         const f = facts[d.qid];
         const article = f.wikivoyage ? await src.voyageWikitext(f.wikivoyage, opts) : null;
-        const listings = article ? rules.readVoyageListings(article.wikitext) : [];
-        listed[d.qid] = listings.map(l => l.qid);
+        const allListings = article
+            ? (rules.readVoyageAllListings ? rules.readVoyageAllListings(article.wikitext) : rules.readVoyageListings(article.wikitext))
+            : [];
+        if (article && rules.readVoyageGoNext) goNext[d.qid] = rules.readVoyageGoNext(article.wikitext);
+        const linked = allListings.filter(l => l.qid);
+        listed[d.qid] = linked.map(l => l.qid);
+        listedMeta[d.qid] = Object.fromEntries(linked.map(l => [l.qid, l]));
+        unlinkedListings[d.qid] = allListings.filter(l => !l.qid && l.lat !== null && l.lon !== null);
         let near = [];
         try {
             near = await src.nearby(f.lat, f.lon, rules.LIMITS.placeRadiusKm, opts);
@@ -475,10 +618,61 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         }
         candidates[d.qid] = [...new Set([...listed[d.qid], ...near])];
     }
+
+    // Optional UNESCO World Heritage completeness sweep (non-fatal).
+    if (src.unescoSites && usable.length) {
+        try {
+            const unescoQids = [];
+            for (const c of scope.countries) {
+                unescoQids.push(...await src.unescoSites(countryInfo[c.code].qid, opts));
+            }
+            const unseenUnesco = [...new Set(unescoQids)].filter(q => !facts[q]);
+            if (unseenUnesco.length) {
+                const { entities: uEntities } = await src.entities({ ids: unseenUnesco, languages }, opts);
+                for (const e of Object.values(uEntities)) facts[e.id] = rules.entityFacts(e, localLang);
+            }
+            for (const d of usable) {
+                const df = facts[d.qid];
+                for (const uq of unescoQids) {
+                    const uf = facts[uq];
+                    if (uf && uf.lat !== null && rules.kmBetween(df, uf) <= (rules.LIMITS.unescoRadiusKm || 12) && !candidates[d.qid].includes(uq)) {
+                        candidates[d.qid].push(uq);
+                    }
+                }
+            }
+        } catch (err) {
+            if (err.message === 'cancelled' || signal?.aborted) throw err;
+        }
+    }
+
     const needed = [...new Set(Object.values(candidates).flat())].filter(q => !facts[q]);
     onProgress('facts', 0, needed.length);
     const { entities: placeEntities } = await src.entities({ ids: needed, languages }, opts);
     for (const e of Object.values(placeEntities)) facts[e.id] = rules.entityFacts(e, localLang);
+
+    // Match unlinked Wikivoyage listings to nearby Wikidata candidates when proximity (< 150 m) and name agree.
+    for (const d of usable) {
+        const remaining = [];
+        for (const l of unlinkedListings[d.qid] || []) {
+            const lname = normName(l.name);
+            const matchQid = lname
+                ? candidates[d.qid].find(q => {
+                    const cf = facts[q];
+                    if (!cf || cf.lat === null || !cf.en) return false;
+                    if (rules.kmBetween(l, cf) > 0.15) return false;
+                    const cname = normName(cf.en);
+                    return cname === lname || (lname.length >= 5 && (cname.includes(lname) || lname.includes(cname)));
+                })
+                : null;
+            if (matchQid) {
+                if (!listed[d.qid].includes(matchQid)) listed[d.qid].push(matchQid);
+                if (!listedMeta[d.qid][matchQid]) listedMeta[d.qid][matchQid] = l;
+            } else {
+                remaining.push(l);
+            }
+        }
+        unlinkedListings[d.qid] = remaining;
+    }
 
     // 3. OpenStreetMap tags (hours, website, accessibility, booking...) for candidates with a known class.
     const osm = {};
@@ -486,7 +680,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     for (const d of usable) {
         onProgress('hours', i++, usable.length);
         const f = facts[d.qid];
-        const known = candidates[d.qid].filter(q => facts[q] && facts[q].lat !== null && facts[q].classes.some(c => rules.PLACE_CLASSES[c]));
+        const known = candidates[d.qid].filter(q => facts[q] && facts[q].lat !== null && (facts[q].classes.some(c => rules.PLACE_CLASSES[c]) || listed[d.qid].includes(q)));
         if (!known.length) continue;
         try { Object.assign(osm, await src.osmTags(known, boxAround([f, ...known.map(q => facts[q])], 1), opts)); } catch (err) {
             if (err.message === 'cancelled' || signal?.aborted) throw err;
@@ -494,19 +688,131 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         }
     }
 
-    // 4. The rules pick and estimate.
-    const { curated, report } = rules.applyRules({ destinations, facts, candidates, listed, osm, countryOf, timezones });
+    // 3b. Wikimedia Pageviews for usable destinations (non-fatal: popularity & seasonal interest curve).
+    const pvWindow = pageviewsWindow();
+    const pageviewsByQid = {};
+    if (src.pageviews && rules.analyzePageviews) {
+        for (const d of usable) {
+            const title = facts[d.qid]?.wikipedia;
+            if (!title) continue;
+            try {
+                const items = await src.pageviews(title, pvWindow, opts);
+                const summary = rules.analyzePageviews(items);
+                if (summary) pageviewsByQid[d.qid] = summary;
+            } catch (err) {
+                if (err.message === 'cancelled' || signal?.aborted) throw err;
+            }
+        }
+    }
 
-    // 5. Images, heritage labels and climate for what was kept.
-    const keptQids = [...curated.destinations.map(d => d.qid), ...curated.activities.map(a => a.qid)];
-    const kept = keptQids.map(q => facts[q]);
+    // 4. The rules pick and estimate.
+    const { curated, report } = rules.applyRules({
+        destinations,
+        facts,
+        candidates,
+        listed,
+        listedMeta,
+        unlinkedListings,
+        goNext,
+        osm,
+        pageviews: pageviewsByQid,
+        countryOf,
+        timezones,
+    });
+
+    // 5. Wikipedia summaries, photo waterfall, heritage labels, holidays & climate for what was kept.
+    const keptQids = [...curated.destinations.map(d => d.qid), ...curated.activities.map(a => a.qid).filter(Boolean)];
+    const kept = keptQids.map(q => facts[q]).filter(Boolean);
+
+    onProgress('enrich', 0, 1);
+    const wpPageImage = {};
+    if (src.wikipediaEnrich) {
+        try {
+            const wpTitles = kept.map(f => f.wikipedia).filter(Boolean);
+            const wpInfo = wpTitles.length ? await src.wikipediaEnrich(wpTitles, opts) : {};
+            const infoByQid = {};
+            for (const f of kept) {
+                if (f.wikipedia && wpInfo[f.wikipedia]) infoByQid[f.qid] = wpInfo[f.wikipedia];
+            }
+            for (const d of curated.destinations) {
+                const ext = rules.cleanSummary ? rules.cleanSummary(infoByQid[d.qid]?.extract) : infoByQid[d.qid]?.extract;
+                if (ext && (d.summaryBy === 'rule' || ext.length > d.summary.length)) {
+                    d.summary = ext;
+                    d.summarySource = 'wikipedia';
+                    delete d.summaryBy;
+                }
+            }
+            for (const a of curated.activities) {
+                if (!a.qid) continue;
+                const ext = rules.cleanSummary ? rules.cleanSummary(infoByQid[a.qid]?.extract) : infoByQid[a.qid]?.extract;
+                if (ext && (a.summaryBy === 'rule' || ext.length > a.summary.length)) {
+                    a.summary = ext;
+                    a.summarySource = 'wikipedia';
+                    delete a.summaryBy;
+                }
+            }
+            for (const f of kept) {
+                const pi = infoByQid[f.qid]?.pageimage;
+                if (pi) wpPageImage[f.qid] = pi;
+            }
+        } catch (err) {
+            if (err.message === 'cancelled' || signal?.aborted) throw err;
+        }
+    }
+
     onProgress('images', 0, 1);
-    const imageInfo = await src.images(kept.map(f => f.image).filter(Boolean), opts);
+    const primaryAndWpFiles = [
+        ...kept.map(f => f.image).filter(Boolean),
+        ...kept.map(f => wpPageImage[f.qid]).filter(Boolean),
+    ];
+    const imageInfo = primaryAndWpFiles.length ? await src.images(primaryAndWpFiles, opts) : {};
+    let catFallbacks = 0;
+    const resolvedFacts = [];
+    for (const f of kept) {
+        let imgFile = f.image;
+        if (!isUsableImage(imgFile, imageInfo[imgFile])) {
+            const wpFile = wpPageImage[f.qid];
+            if (isUsableImage(wpFile, imageInfo[wpFile])) {
+                imgFile = wpFile;
+            } else if (src.commonsCategoryImage && f.commonsCat && catFallbacks < 15) {
+                catFallbacks++;
+                try {
+                    const catImg = await src.commonsCategoryImage(f.commonsCat, opts);
+                    if (catImg) {
+                        imgFile = catImg.file;
+                        imageInfo[catImg.file] = { artist: catImg.artist, license: catImg.license, ratio: catImg.ratio };
+                    }
+                } catch (err) {
+                    if (err.message === 'cancelled' || signal?.aborted) throw err;
+                }
+            }
+        }
+        resolvedFacts.push(imgFile !== f.image ? { ...f, image: imgFile } : f);
+    }
+
     const heritageIds = [...new Set(kept.flatMap(f => f.heritage))];
     const { entities: heritageEntities } = heritageIds.length ? await src.entities({ ids: heritageIds }, opts) : { entities: {} };
     const heritageLabels = Object.fromEntries(Object.values(heritageEntities).map(e => [e.id, e.labels?.en?.value]).filter(([, l]) => l));
     const retrieved = new Date().toISOString().slice(0, 10);
-    const wikidata = rules.snapshotRows(kept, { images: imageInfo, localLabel: 'local', retrieved, heritageLabels });
+    const wikidata = rules.snapshotRows(resolvedFacts, { images: imageInfo, localLabel: 'local', retrieved, heritageLabels });
+
+    onProgress('holidays', 0, 1);
+    const holidaysByCode = {};
+    if (src.holidays) {
+        for (const c of scope.countries) {
+            try {
+                const list = await src.holidays(c.code, pvWindow.year, opts);
+                if (list.length) holidaysByCode[c.code] = list;
+            } catch (err) {
+                if (err.message === 'cancelled' || signal?.aborted) throw err;
+            }
+        }
+    }
+    const autoSeasons = [
+        ...(rules.holidaySeasons ? rules.holidaySeasons(holidaysByCode, curated.destinations) : []),
+        ...(rules.pageviewSeasons ? rules.pageviewSeasons(curated.destinations, pageviewsByQid) : []),
+    ];
+    curated.seasons = autoSeasons;
 
     const climate = { period: '1991-2020', retrieved, destinations: {} };
     const climateMissing = [];
@@ -544,7 +850,18 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     for (const d of curated.destinations) if (!climateByQid[d.qid] && !climateMissing.includes(d.qid)) climateMissing.push(d.qid);
 
     const hours = { retrieved, hours: {} };
-    for (const a of curated.activities) if (osm[a.qid]?.opening_hours) hours.hours[a.qid] = { osm: osm[a.qid].opening_hours, ref: osm[a.qid].ref };
+    for (const a of curated.activities) {
+        if (!a.qid) continue;
+        const o = osm[a.qid];
+        if (!o) continue;
+        const hasSuit = Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap')));
+        if (o.opening_hours || hasSuit || a.booking) {
+            hours.hours[a.qid] = {
+                ...(o.opening_hours ? { osm: o.opening_hours } : {}),
+                ref: o.ref,
+            };
+        }
+    }
 
     return {
         scope: { ...scope, voyageTitle: voyageTitle || null, localLang },

@@ -267,3 +267,116 @@ test('retries honor Retry-After, TimeoutError reports timed out, and Open-Meteo 
     });
     await assert.rejects(srcTimeout.voyageWikitext('Test'), (err) => err.code === 'timeout' && /timed out after 30s/.test(err.message));
 });
+
+test('Phase 2: readVoyageAllListings parses eat/drink/buy/see/do with & without QID, and readVoyageGoNext parses Go next', () => {
+    const wt = `==See==
+* {{see|name=Old Square|wikidata=Q123|lat=43.3|long=-1.9|content=Main [[square|plaza]] with {{nested|x}} '''arches'''.}}
+==Eat==
+* {{eat|name=Bar Nestor|lat=43.32|long=-1.98|price=€15|content=Famous tortilla and txuleta <br>served daily.}}
+==Drink==
+* {{drink|name=Cider House|lat=43.31|long=-1.99|content=Traditional Basque sidrería.}}
+==Buy==
+* {{buy|name=Bretxa Market|lat=43.321|long=-1.983|content=Fresh produce and cheeses.}}
+==Go next==
+* [[Bilbao]] — 1 hr west
+* [[Getaria]]`;
+    const all = rules.readVoyageAllListings(wt);
+    assert.equal(all.length, 4);
+    assert.equal(all[0].qid, 'Q123');
+    assert.equal(all[0].content, 'Main plaza with arches.');
+    assert.equal(all[1].type, 'eat');
+    assert.equal(all[1].qid, null);
+    assert.equal(all[1].price, '€15');
+    assert.equal(all[1].content, 'Famous tortilla and txuleta served daily.');
+    assert.deepEqual(rules.readVoyageGoNext(wt), ['Bilbao', 'Getaria']);
+});
+
+test('Phase 2: expanded PLACE_CLASSES, multi-P17 matching, and Wikivoyage-listed fallback', () => {
+    const facts = {
+        Q10: { qid: 'Q10', en: 'Border Town', desc: 'town', lat: 43.3, lon: -1.8, classes: ['Q515'], country: 'Q98', countries: ['Q98', 'Q29'], heritage: [], wikipedias: 10, wikivoyage: null, wikipedia: null, web: null, image: null },
+        Q20: { qid: 'Q20', en: 'Opera House', desc: 'historic theatre', lat: 43.31, lon: -1.81, classes: ['Q153562'], country: 'Q29', countries: ['Q29'], heritage: [], wikipedias: 6, wikivoyage: null, wikipedia: null, web: null, image: null },
+        Q30: { qid: 'Q30', en: 'Pintxos Spot', desc: 'tapas bar', lat: 43.305, lon: -1.805, classes: ['Q11707'], country: 'Q29', countries: ['Q29'], heritage: [], wikipedias: 0, wikivoyage: null, wikipedia: null, web: null, image: null },
+    };
+    const { curated } = rules.applyRules({
+        destinations: [{ title: 'Border Town', qid: 'Q10', list: 'cities' }],
+        facts,
+        candidates: { Q10: ['Q20', 'Q30'] },
+        listed: { Q10: ['Q30'] },
+        listedMeta: { Q10: { Q30: { qid: 'Q30', type: 'eat', content: 'Classic pintxos bar in the old town.' } } },
+        countryOf: { Q29: 'ES' },
+        timezones: { ES: 'Europe/Madrid' },
+    });
+    assert.equal(curated.destinations.length, 1);
+    assert.equal(curated.activities.length, 2);
+    assert.ok(curated.activities.some(a => a.qid === 'Q20' && a.cats.includes('local-traditions')));
+    assert.ok(curated.activities.some(a => a.qid === 'Q30' && a.cats.includes('food-markets')));
+});
+
+test('Phase 2: Pageviews seasonality, Nager holidays, Wikipedia summaries, photo waterfall, OSM suitability & unlinked Wikivoyage buildPack', async () => {
+    const items = Array.from({ length: 12 }, (_, i) => ({
+        timestamp: `2025${String(i + 1).padStart(2, '0')}0100`,
+        views: i >= 5 && i <= 7 ? 30000 : 10000,
+    }));
+    const pv = rules.analyzePageviews(items);
+    assert.ok(pv.peakMonths.includes(6) && pv.peakMonths.includes(7) && pv.peakMonths.includes(8));
+    assert.ok(pv.peakRatio >= 2.5);
+
+    const holidays = [
+        { date: '2026-01-01', name: 'New Year Day', fixed: true, global: true },
+        { date: '2026-04-03', name: 'Good Friday', fixed: false, global: true },
+    ];
+    const world = packWorldFetch({ wikiEnrich: true, pageviews: items, holidays });
+    const baseFetch = world.fetchImpl;
+    // Give Alpha City and Alpha Castle Wikipedia titles + an unlinked Wikivoyage eat listing in Alpha City.
+    const enrichedFetch = async (url, init) => {
+        if (url.includes('en.wikivoyage.org') && url.includes('Alpha%20City')) {
+            return {
+                ok: true, status: 200,
+                json: async () => ({
+                    parse: {
+                        title: 'Alpha City',
+                        wikitext: `${WIKIVOYAGE['Alpha City']}\n* {{eat|name=Alpha Bistro|lat=50.004|long=4.004|price=€20|content=Neighborhood bistro serving local stews.}}`,
+                    },
+                }),
+            };
+        }
+        const res = await baseFetch(url, init);
+        if (url.includes('www.wikidata.org') && url.includes('wbgetentities')) {
+            const body = await res.json();
+            if (body.entities?.Q990001) body.entities.Q990001.sitelinks = { ...body.entities.Q990001.sitelinks, enwiki: { title: 'Alpha City' } };
+            if (body.entities?.Q991002) body.entities.Q991002.sitelinks = { ...body.entities.Q991002.sitelinks, enwiki: { title: 'Alpha Castle' } };
+            return { ok: true, status: 200, json: async () => body };
+        }
+        return res;
+    };
+
+    const g = await gatherDraft(createPackSources({ fetchImpl: enrichedFetch, sleep: noWait }), SCOPE);
+    const bistro = g.curated.activities.find(a => a.name === 'Alpha Bistro');
+    assert.ok(bistro, 'unlinked Wikivoyage eat listing is included');
+    assert.equal(bistro.qid, null);
+    assert.equal(bistro.rules.pick, 'place:voyage-unlinked');
+
+    const draftCore = await import('../tripStudio/packDraftCore.mjs');
+    const draft = { id: 'pd-1', packId: 'zz', title: 'Fakeland', scope: g.scope, edits: {} };
+    const { curated, seasons } = draftCore.applyEdits(g.curated, {});
+    const packJson = draftCore.draftManifest(draft, { version: '2026.12.13', retrieved: g.wikidata.retrieved });
+    const built = build.buildPack({ packJson, curated, seasons, wikidata: g.wikidata, climate: g.climate, hours: g.hours });
+    assert.deepEqual(built.result.errors, [], JSON.stringify(built.result.errors));
+    assert.equal(built.result.ok, true);
+
+    const castle = built.doc.places.find(p => p.wikidata === 'Q991002');
+    assert.match(castle.summary, /hilltop medieval fortress/);
+    assert.ok(castle.sources.some(s => s.id === 'wikipedia' && s.fields.includes('summary')));
+    assert.equal(castle.image?.file, 'Alpha Castle WP.jpg', 'GFDL P18 falls back to CC BY-SA Wikipedia pageimage');
+
+    const museum = built.doc.places.find(p => p.wikidata === 'Q991001');
+    assert.equal(museum.suitability.wheelchair, 'yes');
+
+    const bistroPlace = built.doc.places.find(p => p.name === 'Alpha Bistro');
+    assert.equal(bistroPlace.wikidata, null);
+    assert.ok(bistroPlace.sources.some(s => s.id === 'wikivoyage' && s.fields.includes('summary')));
+
+    assert.ok(built.doc.seasons.some(s => s.label === 'New Year Day' && s.window.type === 'annual'));
+    assert.ok(built.doc.seasons.some(s => s.label === 'Good Friday' && s.window.type === 'dated'));
+    assert.ok(built.doc.seasons.some(s => s.id.startsWith('zz:peak-') && s.window.type === 'varies'));
+});

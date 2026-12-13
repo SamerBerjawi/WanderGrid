@@ -152,7 +152,7 @@ export interface PackDraftDestination {
     nights: [number, number, number]; tags: string[]; dayTripFrom: string[]; rules?: Record<string, string>;
 }
 export interface PackDraftPlace {
-    id: string; qid: string; dest: string; name: string; summary: string; summaryBy?: string; cats: string[];
+    id: string; qid: string | null; dest: string; name: string; summary: string; summaryBy?: string; cats: string[];
     dur: [number, number, number]; setting: string | null; priority: string; gemReason?: string; score?: number; rules?: Record<string, string>;
 }
 export interface PackDraftReportLine { rule: string; qid?: string; title?: string; dest?: string; kept: boolean; places?: number; kind?: string; score?: number; priority?: string }

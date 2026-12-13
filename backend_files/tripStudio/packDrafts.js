@@ -81,7 +81,7 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
     /** What changed between two gathered sets (for "Rebuild"): places and destinations added and removed, hours changed. */
     const changesBetween = (before, after) => {
         if (!before) return null;
-        const ids = (c, t) => new Set(c.curated[t].map(x => x.qid));
+        const ids = (c, t) => new Set(c.curated[t].map(x => x.qid || x.id));
         const added = (t) => [...ids(after, t)].filter(q => !ids(before, t).has(q));
         const removed = (t) => [...ids(before, t)].filter(q => !ids(after, t).has(q));
         const hoursChanged = Object.keys({ ...before.hours.hours, ...after.hours.hours }).filter(q => before.hours.hours[q]?.osm !== after.hours.hours[q]?.osm);

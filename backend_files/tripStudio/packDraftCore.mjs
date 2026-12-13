@@ -111,11 +111,16 @@ export function applyEdits(curated, edits = {}) {
         activities.push(out);
     }
 
-    const seasons = (edits.seasons || []).filter(s => s.dest.some(d => kept.has(d))).map((s, i) => ({
+    const autoSeasons = (curated.seasons || [])
+        .filter(s => s.dest.some(d => kept.has(d)))
+        .map(s => ({ ...s, dest: s.dest.filter(d => kept.has(d)) }));
+    const adminSeasons = (edits.seasons || []).filter(s => s.dest.some(d => kept.has(d))).map((s, i) => ({
         id: s.id, kind: s.kind, label: s.label, dest: s.dest.filter(d => kept.has(d)),
         window: { type: 'annual', ranges: [{ start: s.start, end: s.end }] },
         confidence: 'documented', source: `admin-${i + 1}`, ref: s.sourceName, ...(s.note ? { note: s.note } : {}),
     }));
+    const adminIds = new Set(adminSeasons.map(s => s.id));
+    const seasons = [...autoSeasons.filter(s => !adminIds.has(s.id)), ...adminSeasons];
     return { curated: { ...curated, destinations, activities }, seasons: { seasons } };
 }
 
@@ -124,8 +129,11 @@ export function draftSources(edits = {}, retrieved) {
     const base = [
         { id: 'wikidata', name: 'Wikidata', url: 'https://www.wikidata.org/', license: 'CC0-1.0', attribution: null, retrieved },
         { id: 'commons', name: 'Wikimedia Commons', url: 'https://commons.wikimedia.org/', license: 'facts-only', attribution: 'Each image is credited to its author under its own licence, shown with the image.', retrieved },
-        { id: 'wikivoyage', name: 'Wikivoyage (which destinations and places it lists)', url: 'https://en.wikivoyage.org/', license: 'facts-only', attribution: null, retrieved },
-        { id: 'osm', name: 'OpenStreetMap (opening_hours tags, via Overpass)', url: 'https://www.openstreetmap.org/', license: 'ODbL-1.0', attribution: '© OpenStreetMap contributors', retrieved },
+        { id: 'wikivoyage', name: 'Wikivoyage (destinations, places and travel listings)', url: 'https://en.wikivoyage.org/', license: 'CC-BY-SA-4.0', attribution: 'Destination and place listings from Wikivoyage, CC BY-SA 4.0.', retrieved },
+        { id: 'wikipedia', name: 'English Wikipedia (place and destination summaries)', url: 'https://en.wikipedia.org/', license: 'CC-BY-SA-4.0', attribution: 'Summaries from Wikipedia, CC BY-SA 4.0.', retrieved },
+        { id: 'wikimedia-pageviews', name: 'Wikimedia Pageviews (monthly reader interest)', url: 'https://wikimedia.org/api/rest_v1/', license: 'CC0-1.0', attribution: null, retrieved },
+        { id: 'nager', name: 'Nager.Date (public holidays)', url: 'https://date.nager.at/', license: 'MIT', attribution: null, retrieved },
+        { id: 'osm', name: 'OpenStreetMap (opening hours, accessibility and booking tags, via QLever / Overpass)', url: 'https://www.openstreetmap.org/', license: 'ODbL-1.0', attribution: '© OpenStreetMap contributors', retrieved },
         { id: 'open-meteo', name: 'Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020', url: 'https://open-meteo.com/en/docs/historical-weather-api', license: 'CC-BY-4.0', attribution: 'Weather data by Open-Meteo.com', retrieved },
         { id: 'wandergrid-rules', name: 'WanderGrid pack builder rules', url: 'https://github.com/SamerBerjawi/WanderGrid/blob/main/docs/TRIP_STUDIO.md', license: 'editorial', attribution: 'Picks, categories, durations, stay lengths and priorities follow the builder rules; each value names its rule.', retrieved },
         { id: 'wandergrid-editorial', name: 'Edits by this WanderGrid\'s admin', url: 'https://github.com/SamerBerjawi/WanderGrid/blob/main/docs/TRIP_STUDIO.md', license: 'editorial', attribution: 'Values the admin changed in review.', retrieved },

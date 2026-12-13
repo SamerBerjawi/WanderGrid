@@ -107,12 +107,23 @@ function packWorldFetch(opts = {}) {
             return json(text === undefined ? { error: { code: 'missingtitle' } } : { parse: { title: q.get('page'), wikitext: text } });
         }
         if (u.host === 'en.wikipedia.org') {
+            if (q.get('prop')?.includes('extracts')) {
+                if (!opts.wikiEnrich) return json({ query: { pages: [] } });
+                const pages = String(q.get('titles') || '').split('|').map(t => {
+                    if (t === 'Alpha Castle') return { title: t, extract: 'Alpha Castle is a hilltop medieval fortress overlooking the river in Alpha City.', pageimage: 'Alpha Castle WP.jpg' };
+                    return { title: t, extract: `${t} is a noted landmark in Fakeland.` };
+                });
+                return json({ query: { pages } });
+            }
             if (opts.wikiGeoDown) return json({}, 503);
             const [lat, lon] = String(q.get('ggscoord') || '').split('|').map(Number);
             const list = NEARBY[`${lon} ${lat}`] || [];
             return json({ query: { pages: list.map((id, i) => ({ pageid: i + 1, title: id, pageprops: { wikibase_item: id } })) } });
         }
         if (u.host === 'www.wikidata.org') {
+            if (q.get('list') === 'search') {
+                return json({ query: { search: opts.unesco ? opts.unesco.map(id => ({ title: id })) : [] } });
+            }
             const entities = {};
             if (q.get('ids')) for (const id of q.get('ids').split('|')) entities[id] = byId[id] || { id, missing: '' };
             if (q.get('titles')) {
@@ -165,11 +176,23 @@ function packWorldFetch(opts = {}) {
             return json({ results: { bindings } });
         }
         if (u.host === 'commons.wikimedia.org') {
-            const pages = q.get('titles').split('|').map(t => ({
+            if (q.get('generator') === 'categorymembers') {
+                if (!opts.commonsCatImage) return json({ query: { pages: [] } });
+                return json({ query: { pages: [{ title: `File:${opts.commonsCatImage}`, imageinfo: [{ width: 1600, height: 1000, extmetadata: { Artist: { value: 'Cat Photographer' }, LicenseShortName: { value: 'CC BY-SA 4.0' } } }] }] } });
+            }
+            const pages = String(q.get('titles') || '').split('|').filter(Boolean).map(t => ({
                 title: t,
-                imageinfo: [{ width: 1200, height: 800, extmetadata: { Artist: { value: '<a href="//x">Ann Example</a>' }, LicenseShortName: { value: t.includes('Castle') ? 'GFDL' : 'CC BY-SA 4.0' } } }],
+                imageinfo: [{ width: 1200, height: 800, extmetadata: { Artist: { value: '<a href="//x">Ann Example</a>' }, LicenseShortName: { value: t.includes('Castle') && !t.includes('WP') ? 'GFDL' : 'CC BY-SA 4.0' } } }],
             }));
             return json({ query: { pages } });
+        }
+        if (u.host === 'wikimedia.org') {
+            if (!opts.pageviews) return json({}, 404);
+            const items = opts.pageviews;
+            return json({ items });
+        }
+        if (u.host === 'date.nager.at') {
+            return json(opts.holidays || []);
         }
         if (u.host === 'overpass-api.de' || u.host === 'overpass.kumi.systems') {
             if (opts.overpassDown) return json({}, 504);

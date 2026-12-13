@@ -84,7 +84,13 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         if (image && r.image) list.push({ id: 'commons', fields: ['image'], ref: `File:${r.image}`, url: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.image.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
         if (rule) {
             const manual = rule.manual || {};
-            if (!rule.summaryBy) list[0].fields.push('summary');
+            if (!rule.summaryBy && !rule.summarySource) list[0].fields.push('summary');
+            if (rule.summarySource === 'wikipedia' && r.wikipedia && !manual.summary) {
+                list.push({ id: 'wikipedia', fields: ['summary'], ref: r.wikipedia, url: `https://en.wikipedia.org/wiki/${encodeURIComponent(r.wikipedia.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
+            } else if (rule.summarySource === 'wikivoyage' && !manual.summary) {
+                const pageTitle = rule.voyagePage || r.wikivoyage || r.en;
+                list.push({ id: 'wikivoyage', fields: ['summary'], ref: pageTitle, url: pageTitle ? `https://en.wikivoyage.org/wiki/${encodeURIComponent(pageTitle.replace(/ /g, '_'))}` : 'https://en.wikivoyage.org/', retrieved: wd.retrieved });
+            }
             const ruled = ['categories', 'duration', 'priority', 'hiddenGem', 'stay', 'setting']
                 .filter(f => !((f === 'duration' && manual.duration) || (f === 'stay' && manual.nights) || ((f === 'priority' || f === 'hiddenGem') && manual.priority)));
             list.push({ id: 'wandergrid-rules', fields: [...(rule.summaryBy === 'rule' ? ['summary'] : []), ...ruled] });
@@ -94,7 +100,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         return list;
     };
     const range = (a, unit, rule) => ({ min: a[0], typical: a[1], max: a[2], basis: rule ? 'rule' : 'editorial', ...(rule ? { rule } : {}), ...(unit ? { unit } : {}) });
-    const suitability = (notes) => ({ stroller: 'unknown', wheelchair: 'unknown', minAge: null, notes: notes || [] });
+    const suitability = (notes, extra) => ({ stroller: extra?.stroller || 'unknown', wheelchair: extra?.wheelchair || 'unknown', minAge: null, notes: notes || [] });
 
     // --- Destinations ---
     const destinations = curated.destinations.map(d => {
@@ -140,14 +146,72 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
     const seasonIds = new Set(seasons.map(s => s.id));
     const sid = (x) => { const id = pid(x); if (!seasonIds.has(id)) throw new Error(`unknown season ${x}`); return id; };
 
-    const osmSource = (h) => ({ id: 'osm', fields: ['openingHours'], ref: h.ref, url: `https://www.openstreetmap.org/${h.ref}`, retrieved: hoursIn.retrieved });
+    const osmSource = (h, a) => {
+        const ruleMade = byRule(a);
+        const hasSuit = ruleMade && Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap')));
+        const hasBook = ruleMade && Boolean(a.booking);
+        return {
+            id: 'osm',
+            fields: [...(h.osm ? ['openingHours'] : []), ...(hasSuit ? ['suitability'] : []), ...(hasBook ? ['booking'] : [])],
+            ref: h.ref,
+            url: `https://www.openstreetmap.org/${h.ref}`,
+            retrieved: hoursIn.retrieved,
+        };
+    };
 
     // --- Places ---
     const places = [];
     const placeFrom = (a, kind, extra = {}) => {
-        const r = need(a.qid, `place ${a.id}`);
         const destId = pid(a.dest);
         if (!destIds.has(destId)) throw new Error(`place ${a.id}: unknown destination ${a.dest}`);
+        if (!a.qid) {
+            const ownPoint = kind === 'site' && Number.isFinite(a.lat) && Number.isFinite(a.lon);
+            const voyageTitle = a.voyagePage || null;
+            const voyageUrl = voyageTitle
+                ? `https://en.wikivoyage.org/wiki/${encodeURIComponent(voyageTitle.replace(/ /g, '_'))}`
+                : 'https://en.wikivoyage.org/';
+            const manual = a.manual || {};
+            const ruled = ['categories', 'duration', 'priority', 'setting']
+                .filter(f => !((f === 'duration' && manual.duration) || (f === 'priority' && manual.priority)));
+            const edited = [...(a.summaryBy === 'admin' ? ['summary'] : []), ...(manual.name ? ['name'] : []), ...(manual.duration ? ['duration'] : []), ...(manual.priority ? ['priority', 'hiddenGem'] : [])];
+            const sources = [
+                { id: 'wikivoyage', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(a.website ? ['website'] : [])], ref: voyageTitle || a.name, url: voyageUrl, retrieved: wd.retrieved },
+                { id: 'wandergrid-rules', fields: ruled },
+                ...(edited.length ? [{ id: 'wandergrid-editorial', fields: edited }] : []),
+            ];
+            return {
+                id: pid(a.dest, a.id),
+                destinationId: destId,
+                kind,
+                parentId: null,
+                concept: !!a.concept,
+                name: a.name,
+                localName: null,
+                categories: a.cats,
+                summary: a.summary,
+                lat: ownPoint ? a.lat : null,
+                lon: ownPoint ? a.lon : null,
+                duration: range(a.dur, undefined, byRule(a) && !a.manual?.duration ? a.rules?.duration || 'duration' : null),
+                setting: a.setting || null,
+                priority: a.priority || 'standard',
+                hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) && !a.manual?.priority ? 'rule' : 'editorial', ...(byRule(a) && !a.manual?.priority ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
+                booking: a.booking || null,
+                openingHours: null,
+                price: a.price || null,
+                seasons: [],
+                events: (a.events || []).map(sid),
+                suitability: suitability(a.suitabilityNotes, a.suitability),
+                heritage: [],
+                website: a.website || null,
+                image: null,
+                wikidata: null,
+                links: voyageTitle ? [{ label: 'Wikivoyage', url: voyageUrl }] : [],
+                sources,
+                ...picksOf('places', a.id),
+                ...extra,
+            };
+        }
+        const r = need(a.qid, `place ${a.id}`);
         // Concepts and events without a point of their own are not put on the map at their article's coordinates.
         const ownPoint = kind === 'site' && r.lat !== null;
         return {
@@ -168,17 +232,17 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) && !a.manual?.priority ? 'rule' : 'editorial', ...(byRule(a) && !a.manual?.priority ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
             booking: a.booking || null,
             // Only a site's own OSM object gives hours: an experience or an event at the same Wikidata item does not.
-            openingHours: kind === 'site' && hoursIn.hours[r.qid] ? { osm: hoursIn.hours[r.qid].osm, source: 'osm' } : null,
+            openingHours: kind === 'site' && hoursIn.hours[r.qid]?.osm ? { osm: hoursIn.hours[r.qid].osm, source: 'osm' } : null,
             price: a.price || null,
             seasons: [],
             events: (a.events || []).map(sid),
-            suitability: suitability(a.suitabilityNotes),
+            suitability: suitability(a.suitabilityNotes, a.suitability),
             heritage: heritageOf(r),
             website: r.web || null,
             image: imageOf(r),
             wikidata: r.qid,
             links: linksOf(r),
-            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && a }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid])] : [])],
+            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && a }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid], a)] : [])],
             ...picksOf('places', a.id),
             ...extra,
         };

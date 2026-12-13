@@ -50,7 +50,7 @@ export const PACK_STATUSES = Object.freeze(['not-installed', 'importing', 'ready
 /** Image licences a pack may use: free licences whose terms we can meet by showing a credit. */
 export const IMAGE_LICENSE = /^(CC0|Public domain|CC BY(-SA)? \d\.\d( [a-z]{2})?)$/i;
 /** Licences a source may declare (SPDX-like ids or plain names). */
-const SOURCE_LICENSE = /^(CC0-1\.0|CC-BY-4\.0|CC-BY-SA-3\.0|CC-BY-SA-4\.0|ODbL-1\.0|Apache-2\.0|government-terms|facts-only|editorial)$/;
+const SOURCE_LICENSE = /^(CC0-1\.0|CC-BY-4\.0|CC-BY-SA-3\.0|CC-BY-SA-4\.0|ODbL-1\.0|Apache-2\.0|MIT|government-terms|facts-only|editorial)$/;
 
 const ID = /^[a-z0-9][a-z0-9:_-]{0,119}$/;
 const MMDD = /^(\d{2})-(\d{2})$/;

@@ -154,7 +154,11 @@ const PlaceEditor: React.FC<{ p: ReviewPlace; original: ReviewPlace | null; onEd
                     {p.edited ? <span className="rounded-full bg-rp-inset px-2 py-0.5 text-[11px] text-rp-muted">Edited</span> : null}
                 </label>
                 <span className="flex items-center gap-1">
-                    <a href={wikidataUrl(p.qid)} target="_blank" rel="noopener noreferrer" className={cn('text-xs text-rp-muted', LINK)}>{p.qid}<span className="sr-only"> on Wikidata (opens a new tab)</span></a>
+                    {p.qid ? (
+                        <a href={wikidataUrl(p.qid)} target="_blank" rel="noopener noreferrer" className={cn('text-xs text-rp-muted', LINK)}>{p.qid}<span className="sr-only"> on Wikidata (opens a new tab)</span></a>
+                    ) : (
+                        <span className="text-xs text-rp-muted">Wikivoyage</span>
+                    )}
                     {p.added ? <button type="button" className={cn(BTN, 'min-h-9 px-2 text-rp-muted hover:text-rp-ink')} aria-label={`Remove ${p.name}`} onClick={onRemoveAdded}><Trash size={16} aria-hidden /></button> : null}
                 </span>
             </div>

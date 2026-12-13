@@ -19,7 +19,9 @@ export const RULE_TEXT: Record<string, string> = {
     'dest:no-coordinates': 'Wikidata has no coordinates for it',
     'dest:limit': 'Over the limit of 12 destinations',
     'dest:no-places': 'No place near it passed the rules',
-    'place:voyage-listing': 'Listed under See or Do on Wikivoyage',
+    'place:voyage-listing': 'Listed on Wikivoyage',
+    'place:voyage-unlinked': 'Listed on Wikivoyage (with coordinates)',
+    'place:unesco': 'UNESCO World Heritage Site nearby',
     'place:wikidata-nearby': 'Near the destination on Wikidata and well known',
     'place:added-by-admin': 'Added by an admin',
     'place:class-unknown': 'Not a kind of place the rules know',
@@ -49,12 +51,14 @@ export const STEP_TEXT: Record<string, string> = {
     places: 'Finding places',
     facts: 'Reading Wikidata',
     hours: 'Reading opening hours (OpenStreetMap)',
+    enrich: 'Reading summaries (Wikipedia)',
     images: 'Reading image credits (Commons)',
+    holidays: 'Reading holidays and trends',
     climate: 'Reading climate (Open-Meteo)',
 };
 
 export interface ReviewPlace {
-    id: string; qid: string; dest: string; name: string; summary: string; summaryByRule: boolean;
+    id: string; qid: string | null; dest: string; name: string; summary: string; summaryByRule: boolean;
     dur: Triple; priority: string; gemReason: string; off: boolean; added: boolean; edited: boolean;
     rules: Record<string, string>; score: number | null;
 }
