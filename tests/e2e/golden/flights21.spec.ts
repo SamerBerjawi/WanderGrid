@@ -207,7 +207,7 @@ test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows',
 
   // 1. Desktop 1440x900 Light & Dark — My Flights Active/Finished & Flight Detail Split Modal
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/flights');
+  await page.goto('/flights?view=log');
   await expect(page.getByTestId('my-flights-journeys')).toBeVisible({ timeout: 15_000 });
   await setTheme(page, false);
   await assertNoHorizontalOverflow(page, 'desktop-1440-myflights-light');
@@ -290,7 +290,7 @@ test('Flights 2.1 desktop & responsive Light/Dark visual QA and core workflows',
     { width: 320, height: 568, tag: '320-narrow' },
   ]) {
     await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.goto('/flights');
+    await page.goto('/flights?view=log');
     await expect(page.getByTestId('my-flights-journeys')).toBeVisible();
     await setTheme(page, false);
     await assertNoHorizontalOverflow(page, `${vp.tag}-light`);

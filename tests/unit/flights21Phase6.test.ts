@@ -106,7 +106,7 @@ const mount = (el: React.ReactElement) => {
 
 describe('Flights 2.1 Phase 6 — Integration, Reduced Motion, Scale & Privacy', () => {
     it('A29: preserves legacy URLs (?view=..., ?flight=, ?airport=, ?year=) without leaking PNR', () => {
-        expect(FLIGHTS_SUBVIEWS.map(s => s.id)).toEqual(['log', 'overview', 'live', 'stats', 'logbook']);
+        expect(FLIGHTS_SUBVIEWS.map(s => s.id)).toEqual(['overview', 'live', 'log', 'stats', 'logbook']);
 
         const parsed = readFlightsUrlState('?view=stats&year=2025&airport=BRU&flight=f-12&pnr=SECRET');
         expect(parsed.subview).toBe('stats');

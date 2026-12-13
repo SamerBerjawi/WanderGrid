@@ -370,7 +370,10 @@ export const JourneySheet: React.FC<{
             : status.state === 'done'
                 ? (legVisual?.arrTone === 'late' || status.delay > 5
                     ? { pill: 'border-av-late/30 bg-av-late/15 text-av-late', dot: 'bg-av-late', line: 'border-av-late/45 text-av-late' }
-                    : { pill: 'border-av-early/30 bg-av-early/15 text-av-early', dot: 'bg-av-early', line: 'border-av-early/45 text-av-early' })
+                    : legVisual?.arrTone === 'early' || legVisual?.arrTone === 'ontime'
+                        ? { pill: 'border-av-early/30 bg-av-early/15 text-av-early', dot: 'bg-av-early', line: 'border-av-early/45 text-av-early' }
+                        // Landed with no actual arrival time: neutral, not a green "on time" it can't prove.
+                        : { pill: 'border-rp-line bg-rp-inset text-rp-ink', dot: 'bg-rp-muted', line: 'border-rp-line text-rp-muted' })
                 : { pill: 'border-rp-navy/30 bg-rp-navy/15 text-rp-navy', dot: 'bg-rp-navy', line: 'border-rp-navy/45 text-rp-navy' };
 
     const showOoooDepartureExtras = Boolean(
@@ -418,7 +421,7 @@ export const JourneySheet: React.FC<{
                             aria-selected={tab === id}
                             onClick={() => setTab(id)}
                             className={cn(
-                                'inline-flex min-h-9 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-2 text-2xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-rp-muted sm:min-h-10 sm:px-3 sm:text-xs',
+                                'inline-flex min-h-9 flex-1 shrink-0 items-center justify-center whitespace-nowrap rounded-full px-2 text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-rp-muted sm:min-h-10 sm:px-3 sm:text-sm',
                                 tab === id ? 'bg-rp-surface text-rp-ink rp-shadow-soft' : 'text-rp-muted hover:text-rp-ink'
                             )}
                         >
@@ -433,7 +436,7 @@ export const JourneySheet: React.FC<{
                     {isFlight && legVisual ? (
                         <div className="flex flex-col gap-4 rounded-rp-card border border-rp-line bg-rp-surface p-4 rp-shadow-rest sm:p-5">
                             {/* Outcome Banner */}
-                            <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2 text-xs font-bold', outcomeTone.pill)}>
+                            <div className={cn('flex flex-wrap items-center justify-between gap-2 rounded-full border px-4 py-1.5 text-sm font-semibold', outcomeTone.pill)}>
                                 <span className="inline-flex items-center gap-2">
                                     <span className={cn('size-2 rounded-full', outcomeTone.dot)} aria-hidden />
                                     <span>{legVisual.stateBadge}</span>
@@ -449,11 +452,11 @@ export const JourneySheet: React.FC<{
                             </div>
 
                             {/* Hero Route & Operational Time Display */}
-                            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3">
+                            <div className="grid grid-cols-[minmax(0,auto)_minmax(3.5rem,1fr)_minmax(0,auto)] items-start gap-3 sm:gap-5">
                                 <div className="min-w-0">
                                     <div className="flex flex-col">
-                                        <span className="rp-tabular text-3xl font-extrabold tracking-tight text-rp-ink">{placeCode(t.origin, t.mode)}</span>
-                                        <span className="truncate text-xs font-medium text-rp-muted">{placeName(t.origin)}</span>
+                                        <span className="rp-tabular text-4xl leading-none font-bold tracking-tight text-rp-ink">{placeCode(t.origin, t.mode)}</span>
+                                        <span className="mt-1 truncate text-sm text-rp-muted">{placeName(t.origin)}</span>
                                     </div>
                                     <div className="mt-2">
                                         <StatusTimeReadout
@@ -473,21 +476,21 @@ export const JourneySheet: React.FC<{
                                     ) : null}
                                 </div>
 
-                                <div className="flex flex-col items-center gap-1.5 px-1 text-center">
-                                    <span className={cn('flex w-16 items-center gap-1 sm:w-20', outcomeTone.line)} aria-hidden>
+                                <div className="flex flex-col items-center gap-1.5 pt-3 text-center">
+                                    <span className={cn('flex w-full items-center gap-1.5', outcomeTone.line)} aria-hidden>
                                         <span className="h-px flex-1 border-t-2 border-dotted border-current" />
-                                        <Airplane size={16} />
+                                        <Airplane size={20} />
                                         <span className="h-px flex-1 border-t-2 border-dotted border-current" />
                                     </span>
-                                    <span className="rp-tabular rounded-full bg-rp-inset px-2.5 py-0.5 text-2xs font-bold text-rp-ink">
+                                    <span className="rp-tabular rounded-full bg-rp-inset px-3 py-0.5 text-xs font-semibold text-rp-ink">
                                         {legVisual.durationMinutes > 0 ? formatMinutes(legVisual.durationMinutes) : legVisual.centerLabel}
                                     </span>
                                 </div>
 
                                 <div className="min-w-0 text-right">
                                     <div className="flex flex-col items-end">
-                                        <span className="rp-tabular text-3xl font-extrabold tracking-tight text-rp-ink">{placeCode(t.destination, t.mode)}</span>
-                                        <span className="truncate text-xs font-medium text-rp-muted">{placeName(t.destination)}</span>
+                                        <span className="rp-tabular text-4xl leading-none font-bold tracking-tight text-rp-ink">{placeCode(t.destination, t.mode)}</span>
+                                        <span className="mt-1 truncate text-sm text-rp-muted">{placeName(t.destination)}</span>
                                     </div>
                                     <div className="mt-2">
                                         <StatusTimeReadout
@@ -546,7 +549,7 @@ export const JourneySheet: React.FC<{
                                         type="button"
                                         onClick={() => setShowUtc(u => !u)}
                                         className={cn(
-                                            'inline-flex min-h-8 items-center gap-1 rounded-full px-3 text-2xs font-semibold transition-colors',
+                                            'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition-colors',
                                             showUtc ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-inset text-rp-ink hover:bg-rp-line'
                                         )}
                                     >
@@ -555,7 +558,7 @@ export const JourneySheet: React.FC<{
                                     <button
                                         type="button"
                                         onClick={() => void copySafeSummary()}
-                                        className="inline-flex min-h-8 items-center gap-1 rounded-full bg-rp-inset px-3 text-2xs font-semibold text-rp-ink hover:bg-rp-line"
+                                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-rp-inset px-3.5 text-xs font-semibold text-rp-ink hover:bg-rp-line"
                                     >
                                         <Copy size={12} aria-hidden /> Copy
                                     </button>
@@ -563,7 +566,7 @@ export const JourneySheet: React.FC<{
                                         <button
                                             type="button"
                                             onClick={() => { onFilterAirline(carrierLabel(t).toLowerCase()); onClose(); }}
-                                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-rp-inset px-3 text-2xs font-semibold text-rp-ink hover:bg-rp-line"
+                                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-rp-inset px-3.5 text-xs font-semibold text-rp-ink hover:bg-rp-line"
                                         >
                                             <Funnel size={12} aria-hidden /> {carrierLabel(t)}
                                         </button>
@@ -572,7 +575,7 @@ export const JourneySheet: React.FC<{
                                         <button
                                             type="button"
                                             onClick={() => onOpenDisruption(shown)}
-                                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-av-late/15 px-3 text-2xs font-semibold text-av-late hover:bg-av-late/25"
+                                            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-av-late/15 px-3.5 text-xs font-semibold text-av-late hover:bg-av-late/25"
                                         >
                                             <Warning size={12} aria-hidden /> Disruption
                                         </button>
@@ -584,8 +587,8 @@ export const JourneySheet: React.FC<{
 
                     {/* Good to Know (with strict compact historical METAR suppression) */}
                     {isFlight && (Boolean(t.operationalStatus === 'diverted' && t.divertedTo) || weatherInapplicable || status.state !== 'cancelled') ? (
-                        <div className="rounded-rp-tile border border-rp-line bg-rp-surface p-3.5 rp-shadow-rest">
-                            <div className="flex flex-col gap-2 text-xs">
+                        <div className={cn('rounded-rp-tile', weatherInapplicable ? 'bg-rp-inset/50 px-3.5 py-2.5' : 'border border-rp-line bg-rp-surface p-3.5 rp-shadow-rest')}>
+                            <div className="flex flex-col gap-2 text-sm">
                                 {t.operationalStatus === 'diverted' && t.divertedTo ? (
                                     <p className="rounded-2xl bg-rp-mustard/20 px-3 py-2 font-semibold text-rp-ink">
                                         Diverted to {t.divertedTo}
@@ -596,7 +599,7 @@ export const JourneySheet: React.FC<{
                                         <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-rp-sea/15 text-rp-sea">
                                             <Cloud size={14} aria-hidden />
                                         </span>
-                                        <span>Historical flight (&gt;12h post-arrival) — live airport weather omitted.</span>
+                                        <span>Past flight, so no live airport weather.</span>
                                     </div>
                                 ) : status.state !== 'cancelled' ? (
                                     <AirportWeatherCard codes={[placeCode(t.origin, t.mode), placeCode(t.destination, t.mode)].filter(c => c && c !== '—')} />
@@ -612,16 +615,16 @@ export const JourneySheet: React.FC<{
                                 <span className="inline-flex size-7 items-center justify-center rounded-full bg-rp-ochre/15 text-rp-ochre">
                                     <Clock size={14} aria-hidden />
                                 </span>
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-rp-ink">Detailed timetable</h3>
+                                <h3 className="text-sm font-semibold text-rp-ink">Detailed timetable</h3>
                             </div>
-                            <div className="flex flex-col gap-2.5 text-xs" data-testid="detailed-timetable">
+                            <div className="flex flex-col gap-2.5 text-sm" data-testid="detailed-timetable">
                                 <div className="grid grid-cols-2 gap-2.5">
                                     <div className="rounded-2xl bg-rp-inset/70 p-3">
-                                        <p className="text-2xs font-bold uppercase tracking-wider text-rp-navy">Departure</p>
+                                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-navy">Departure</p>
                                         <dl className="mt-1.5 space-y-1">
-                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Gate sched</dt><dd className="rp-tabular font-medium text-rp-ink">{timetable.departure.gate.scheduled || '—'}</dd></div>
-                                            {timetable.departure.gate.estimated ? <div className="flex justify-between gap-2"><dt className="text-rp-muted">Gate est</dt><dd className="rp-tabular font-medium text-rp-ochre">{timetable.departure.gate.estimated}</dd></div> : null}
-                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Gate actual</dt><dd className={cn('rp-tabular font-bold', legVisual?.depTone === 'late' ? 'text-av-late' : legVisual?.depTone === 'early' ? 'text-av-early' : 'text-rp-ink')}>{timetable.departure.gate.actual || '—'}</dd></div>
+                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Scheduled</dt><dd className="rp-tabular font-medium text-rp-ink">{timetable.departure.gate.scheduled || '—'}</dd></div>
+                                            {timetable.departure.gate.estimated ? <div className="flex justify-between gap-2"><dt className="text-rp-muted">Estimated</dt><dd className="rp-tabular font-medium text-rp-ochre">{timetable.departure.gate.estimated}</dd></div> : null}
+                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Actual</dt><dd className={cn('rp-tabular font-bold', legVisual?.depTone === 'late' ? 'text-av-late' : legVisual?.depTone === 'early' ? 'text-av-early' : 'text-rp-ink')}>{timetable.departure.gate.actual || '—'}</dd></div>
                                             {showOoooDepartureExtras ? (
                                                 <>
                                                     {(timetable.departure.takeoff.actual || timetable.departure.takeoff.scheduled) ? (
@@ -633,11 +636,11 @@ export const JourneySheet: React.FC<{
                                         </dl>
                                     </div>
                                     <div className="rounded-2xl bg-rp-inset/70 p-3">
-                                        <p className="text-2xs font-bold uppercase tracking-wider text-rp-sea">Arrival</p>
+                                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-sea">Arrival</p>
                                         <dl className="mt-1.5 space-y-1">
-                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Gate sched</dt><dd className="rp-tabular font-medium text-rp-ink">{timetable.arrival.gate.scheduled || '—'}</dd></div>
-                                            {timetable.arrival.gate.estimated ? <div className="flex justify-between gap-2"><dt className="text-rp-muted">Gate est</dt><dd className="rp-tabular font-medium text-rp-ochre">{timetable.arrival.gate.estimated}</dd></div> : null}
-                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Gate actual</dt><dd className={cn('rp-tabular font-bold', legVisual?.arrTone === 'late' ? 'text-av-late' : legVisual?.arrTone === 'early' ? 'text-av-early' : 'text-rp-ink')}>{timetable.arrival.gate.actual || '—'}</dd></div>
+                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Scheduled</dt><dd className="rp-tabular font-medium text-rp-ink">{timetable.arrival.gate.scheduled || '—'}</dd></div>
+                                            {timetable.arrival.gate.estimated ? <div className="flex justify-between gap-2"><dt className="text-rp-muted">Estimated</dt><dd className="rp-tabular font-medium text-rp-ochre">{timetable.arrival.gate.estimated}</dd></div> : null}
+                                            <div className="flex justify-between gap-2"><dt className="text-rp-muted">Actual</dt><dd className={cn('rp-tabular font-bold', legVisual?.arrTone === 'late' ? 'text-av-late' : legVisual?.arrTone === 'early' ? 'text-av-early' : 'text-rp-ink')}>{timetable.arrival.gate.actual || '—'}</dd></div>
                                             {showOoooArrivalExtras ? (
                                                 <>
                                                     {(timetable.arrival.landing.actual || timetable.arrival.landing.scheduled) ? (
@@ -650,7 +653,7 @@ export const JourneySheet: React.FC<{
                                     </div>
                                 </div>
                                 {(timetable.blockTime.scheduledMinutes || timetable.blockTime.actualMinutes || timetable.blockTime.airborneMinutes) ? (
-                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-rp-inset/50 px-3 py-2 text-2xs text-rp-muted">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-rp-inset/50 px-3 py-2 text-xs text-rp-muted">
                                         <span>Scheduled block: <strong className="rp-tabular text-rp-ink">{timetable.blockTime.scheduledMinutes ? formatMinutes(timetable.blockTime.scheduledMinutes) : '—'}</strong></span>
                                         <span>Actual block: <strong className="rp-tabular text-rp-ink">{timetable.blockTime.actualMinutes ? formatMinutes(timetable.blockTime.actualMinutes) : '—'}</strong></span>
                                         {timetable.blockTime.airborneMinutes ? <span>Airborne: <strong className="rp-tabular text-rp-ink">{formatMinutes(timetable.blockTime.airborneMinutes)}</strong></span> : null}
@@ -667,7 +670,7 @@ export const JourneySheet: React.FC<{
                                 <span className="inline-flex size-7 items-center justify-center rounded-full bg-rp-navy/15 text-rp-navy">
                                     <Airplane size={14} aria-hidden />
                                 </span>
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-rp-ink">Where&apos;s my plane?</h3>
+                                <h3 className="text-sm font-semibold text-rp-ink">Where&apos;s my plane?</h3>
                             </div>
                             <div className="text-xs" data-testid="inbound-rotation">
                                 {inboundRotation.status === 'live' && inboundRotation.priorFlight ? (
@@ -697,7 +700,7 @@ export const JourneySheet: React.FC<{
                                     <span className="inline-flex size-7 items-center justify-center rounded-full bg-rp-plum/15 text-rp-plum">
                                         <Airplane size={14} aria-hidden />
                                     </span>
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-rp-ink">Airline &amp; frequent flyer</h3>
+                                    <h3 className="text-sm font-semibold text-rp-ink">Airline &amp; frequent flyer</h3>
                                 </div>
                                 {airlineInfo.loyaltyCards.length > 0 ? (
                                     <button
@@ -731,7 +734,7 @@ export const JourneySheet: React.FC<{
                                     <span className="inline-flex size-7 items-center justify-center rounded-full bg-av-early/15 text-av-early">
                                         <Airplane size={14} aria-hidden />
                                     </span>
-                                    <h3 className="text-xs font-bold uppercase tracking-wider text-rp-ink">Your history on this route</h3>
+                                    <h3 className="text-sm font-semibold text-rp-ink">Your history on this route</h3>
                                 </div>
                                 {onFilterRoute ? (
                                     <button

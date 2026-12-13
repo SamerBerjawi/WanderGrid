@@ -320,17 +320,18 @@ export const AviationPassportReport: React.FC<{
                             Delay Report · {selectedYear === 'all' ? 'All Time' : selectedYear}
                         </p>
                         <div className="mt-2 flex items-baseline gap-2">
+                            {/* No verified arrivals means no delay figure, not a reassuring "0h 00m". */}
                             <span className="av-flap-cell rp-tabular rounded-lg px-2.5 py-1 text-2xl font-bold text-white">
-                                {grossDelayHours}h {String(grossDelayMins).padStart(2, '0')}m
+                                {report.punctuality.sampleSize > 0 ? `${grossDelayHours}h ${String(grossDelayMins).padStart(2, '0')}m` : '—'}
                             </span>
-                            <span className="text-xs text-white/80">gross arrival delay</span>
+                            <span className="text-xs text-white/80">{report.punctuality.sampleSize > 0 ? 'gross arrival delay' : 'no verified arrivals yet'}</span>
                         </div>
                     </div>
 
                     <p className="text-xs text-white/80">
                         {report.punctuality.sampleSize > 0
                             ? `${delayedCount} of ${report.punctuality.sampleSize} verified arrivals late (${delayRatePct}%)`
-                            : 'Log actual arrival timestamps to unlock arrival delay intelligence.'}
+                            : `Delays count only flights with an actual arrival time (0 of ${report.punctuality.totalEvaluatedEligible}). Track a flight or add its actual times.`}
                     </p>
 
                     <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3">

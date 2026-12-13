@@ -23,6 +23,30 @@ import { cn } from '../../../utils/cn';
  * cost efficiency & track distance comparison, family/member profiles, achievements & Year-in-Review export.
  */
 
+/** A labelled horizontal bar per row, scaled to the largest value in the list. */
+const BarRows: React.FC<{ title: string; tone: string; rows: { label: string; value: number; note?: string }[]; footer?: string }> = ({ title, tone, rows, footer }) => {
+    const max = Math.max(1, ...rows.map(r => r.value));
+    return (
+        <div className="flex flex-col gap-2.5">
+            <h3 className="text-sm font-semibold text-rp-ink">{title}</h3>
+            {rows.map(r => (
+                <div key={r.label} className="flex flex-col gap-1">
+                    <div className="flex items-baseline justify-between gap-2 text-sm">
+                        <span className="truncate text-rp-muted">{r.label}</span>
+                        <span className="rp-tabular shrink-0 font-semibold text-rp-ink">
+                            {r.value}{r.note ? <span className="ml-1.5 font-normal text-rp-muted">{r.note}</span> : null}
+                        </span>
+                    </div>
+                    <div className="h-2 rounded-full bg-rp-inset">
+                        <div className={cn('h-full rounded-full', tone)} style={{ width: `${Math.round((r.value / max) * 100)}%` }} />
+                    </div>
+                </div>
+            ))}
+            {footer ? <p className="text-xs text-rp-muted">{footer}</p> : null}
+        </div>
+    );
+};
+
 type AnalyticsSubtab = 'trends' | 'spend' | 'members' | 'recap';
 
 export const FlightsAnalyticsPanel: React.FC<{
@@ -109,24 +133,24 @@ export const FlightsAnalyticsPanel: React.FC<{
                     <>
                         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                             <div className="rounded-rp-inset bg-rp-inset/60 p-3">
-                                <span className="text-2xs text-rp-muted">On-time (&lt; {punctuality.thresholdMinutes}m)</span>
+                                <span className="text-xs text-rp-muted">On-time (&lt; {punctuality.thresholdMinutes}m)</span>
                                 <p className="rp-tabular text-lg font-semibold text-rp-green">{punctuality.onTimePct}%</p>
                             </div>
                             <div className="rounded-rp-inset bg-rp-inset/60 p-3">
-                                <span className="text-2xs text-rp-muted">Median / Mean variance</span>
+                                <span className="text-xs text-rp-muted">Median / Mean variance</span>
                                 <p className="rp-tabular text-lg font-semibold text-rp-ink">{punctuality.medianDelayMin}m / {punctuality.meanDelayMin}m</p>
                             </div>
                             <div className="rounded-rp-inset bg-rp-inset/60 p-3">
-                                <span className="text-2xs text-rp-muted">Positive delay sum</span>
+                                <span className="text-xs text-rp-muted">Positive delay sum</span>
                                 <p className="rp-tabular text-lg font-semibold text-rp-rust">{punctuality.totalPositiveDelayMin} min</p>
                             </div>
                             <div className="rounded-rp-inset bg-rp-inset/60 p-3">
-                                <span className="text-2xs text-rp-muted">Cancelled / Diverted</span>
+                                <span className="text-xs text-rp-muted">Cancelled / Diverted</span>
                                 <p className="rp-tabular text-lg font-semibold text-rp-ink">{punctuality.cancelledCount} / {punctuality.divertedCount}</p>
                             </div>
                         </div>
 
-                        <div className="grid grid-cols-5 gap-2 text-center text-2xs">
+                        <div className="grid grid-cols-5 gap-2 text-center text-xs">
                             {[
                                 ['Early (<= -5m)', punctuality.buckets.early, 'bg-rp-green/15 text-rp-green'],
                                 ['On time', punctuality.buckets.onTime, 'bg-rp-green/10 text-rp-ink'],
@@ -163,64 +187,41 @@ export const FlightsAnalyticsPanel: React.FC<{
                 </div>
 
                 {subtab === 'trends' ? (
-                    <div className="flex flex-col gap-4">
-                        <div>
-                            <p className="mb-2 text-xs font-medium text-rp-muted">Flights by month</p>
-                            <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
+                    <div className="flex flex-col gap-6">
+                        <div className="flex flex-col gap-3">
+                            <h3 className="text-sm font-semibold text-rp-ink">Flights by month</h3>
+                            <div className="grid grid-cols-12 items-end gap-1.5 sm:gap-3" role="img" aria-label={adv.byMonth.map(m => `${m.label} ${m.count}`).join(', ')}>
                                 {adv.byMonth.map(m => (
-                                    <div key={m.label} className="flex flex-col items-center gap-1 text-2xs">
-                                        <div className="flex h-16 w-full items-end rounded-rp-inset bg-rp-inset/60 p-1">
+                                    <div key={m.label} className="flex flex-col items-center gap-1.5">
+                                        <span className={cn('rp-tabular text-xs font-semibold', m.count > 0 ? 'text-rp-ink' : 'text-rp-muted')}>{m.count}</span>
+                                        <div className="flex h-32 w-full items-end justify-center">
                                             <div
-                                                className="w-full rounded bg-rp-ink transition-all"
-                                                style={{ height: `${m.count > 0 ? Math.max(12, Math.round((m.count / maxMonth) * 100)) : 0}%` }}
+                                                className={cn('w-full max-w-10 rounded-t-md', m.count > 0 ? 'bg-rp-ochre' : 'bg-rp-line')}
+                                                style={{ height: m.count > 0 ? `${Math.max(6, Math.round((m.count / maxMonth) * 100))}%` : '2px' }}
                                             />
                                         </div>
-                                        <span className="rp-tabular font-semibold text-rp-ink">{m.count}</span>
-                                        <span className="text-rp-muted">{m.label}</span>
+                                        <span className="text-xs text-rp-muted">{m.label}</span>
                                     </div>
                                 ))}
                             </div>
                         </div>
 
-                        <div className="grid gap-3 sm:grid-cols-3">
-                            <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
-                                <p className="mb-1.5 font-semibold text-rp-ink">By season</p>
-                                {adv.bySeason.map(s => (
-                                    <div key={s.label} className="flex justify-between py-0.5 text-rp-muted">
-                                        <span>{s.label}</span>
-                                        <span className="rp-tabular font-medium text-rp-ink">{s.count} · {s.km.toLocaleString('en-US')} km</span>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
-                                <p className="mb-1.5 font-semibold text-rp-ink">Departure time of day</p>
-                                {adv.byTimeOfDay.map(t => (
-                                    <div key={t.label} className="flex justify-between py-0.5 text-rp-muted">
-                                        <span>{t.label}</span>
-                                        <span className="rp-tabular font-medium text-rp-ink">{t.count}</span>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
-                                <p className="mb-1.5 font-semibold text-rp-ink">Haul & scope</p>
-                                <div className="flex justify-between py-0.5 text-rp-muted">
-                                    <span>Domestic / International</span>
-                                    <span className="rp-tabular font-medium text-rp-ink">{adv.domesticCount} / {adv.internationalCount}</span>
-                                </div>
-                                {adv.byHaulBand.map(h => (
-                                    <div key={h.label} className="flex justify-between py-0.5 text-rp-muted">
-                                        <span>{h.label}</span>
-                                        <span className="rp-tabular font-medium text-rp-ink">{h.count}</span>
-                                    </div>
-                                ))}
-                            </div>
+                        <div className="grid gap-6 md:grid-cols-3">
+                            <BarRows title="By season" tone="bg-rp-sea" rows={adv.bySeason.map(x => ({ label: x.label, value: x.count, note: `${x.km.toLocaleString('en-US')} km` }))} />
+                            <BarRows title="Departure time" tone="bg-rp-ochre" rows={adv.byTimeOfDay.map(x => ({ label: x.label, value: x.count }))} />
+                            <BarRows
+                                title="Distance"
+                                tone="bg-rp-green"
+                                rows={adv.byHaulBand.map(x => ({ label: x.label, value: x.count }))}
+                                footer={`${adv.domesticCount} domestic · ${adv.internationalCount} international`}
+                            />
                         </div>
                     </div>
                 ) : null}
 
                 {subtab === 'spend' ? (
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
+                        <div className="rounded-rp-inset bg-rp-inset/60 p-4 text-sm">
                             <p className="text-rp-muted">Longest & shortest flight</p>
                             {adv.longestFlight ? (() => {
                                 const longestRec = scoped.find(r => r.flight.id === adv.longestFlight?.flightId);
@@ -274,13 +275,13 @@ export const FlightsAnalyticsPanel: React.FC<{
                             })() : null}
                         </div>
 
-                        <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
+                        <div className="rounded-rp-inset bg-rp-inset/60 p-4 text-sm">
                             <p className="text-rp-muted">Spend efficiency (cost-bearing flights)</p>
                             <p className="rp-tabular mt-1 font-semibold text-rp-ink">Per flight: {adv.costPerFlight != null ? formatCurrency(adv.costPerFlight) : '—'}</p>
                             <p className="rp-tabular mt-0.5 text-rp-muted">Per km: {adv.costPerKm != null ? `${formatCurrency(adv.costPerKm)}/km` : '—'} · Per hour: {adv.costPerHour != null ? `${formatCurrency(adv.costPerHour)}/hr` : '—'}</p>
                         </div>
 
-                        <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
+                        <div className="rounded-rp-inset bg-rp-inset/60 p-4 text-sm">
                             <p className="text-rp-muted">Seat position & track comparison</p>
                             <p className="mt-1 text-rp-ink">{adv.bySeatType.slice(0, 3).map(s => `${s.label}: ${s.count}`).join(' · ') || 'No seat preferences'}</p>
                             <p className="mt-1 text-rp-muted">
@@ -340,12 +341,12 @@ export const FlightsAnalyticsPanel: React.FC<{
                         </div>
 
                         <div className="grid gap-2 sm:grid-cols-3">
-                            <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
+                            <div className="rounded-rp-inset bg-rp-inset/60 p-4 text-sm">
                                 <span className="text-rp-muted">{recap.year === 'all' ? 'All-time' : recap.year} summary</span>
                                 <p className="rp-tabular mt-1 font-semibold text-rp-ink">{recap.completedFlights} completed · {recap.totalKm.toLocaleString('en-US')} km · {recap.totalHours} hrs</p>
                                 <p className="rp-tabular text-rp-muted">{recap.uniqueAirports} airports · {recap.uniqueCountries} destination countries</p>
                             </div>
-                            <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
+                            <div className="rounded-rp-inset bg-rp-inset/60 p-4 text-sm">
                                 <span className="text-rp-muted">Top favorites</span>
                                 <div className="mt-1 flex items-center gap-2">
                                     {recap.topCarrier ? (
@@ -363,7 +364,7 @@ export const FlightsAnalyticsPanel: React.FC<{
                                 </div>
                                 <p className="mt-1 text-rp-muted">Airport: {recap.topAirport || '—'} · Aircraft: {recap.topAircraft || '—'}</p>
                             </div>
-                            <div className="rounded-rp-inset bg-rp-inset/60 p-3 text-xs">
+                            <div className="rounded-rp-inset bg-rp-inset/60 p-4 text-sm">
                                 <span className="text-rp-muted">Earth circumference & longest</span>
                                 <p className="rp-tabular mt-1 font-semibold text-rp-ink">{recap.earthCircumferences}× the Earth</p>
                                 <p className="text-rp-muted">{recap.longestFlightLabel ? `${recap.longestFlightLabel} (${recap.longestKm.toLocaleString('en-US')} km)` : 'No distance logged'}</p>

@@ -617,6 +617,11 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
     ];
 
     const showFilterToolbar = subview === 'log' || subview === 'stats';
+    const timeOptions = (['all', 'upcoming', 'past'] as const).filter(t => !(subview === 'log' && myFlightsLayout !== 'table' && t !== 'all'));
+    const moreFilterCount = [
+        filter.originAirport !== 'all', filter.destinationAirport !== 'all', filter.aircraft !== 'all', filter.tag !== 'all',
+        filter.seatFilter !== 'all', filter.favoritesOnly, filter.delayedOnly, filter.recordedTrackOnly, filter.missingDataOnly,
+    ].filter(Boolean).length;
     const currentYearCount = useMemo(() => {
         const y = String(new Date(now).getFullYear());
         return log.flights.filter(r => (r.flight.departureDate || '').startsWith(y)).length;
@@ -731,18 +736,34 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                 {/* Shared Filter Strip & Active Summary across Flight Log and Statistics (UX-04) */}
                 {log.loaded && log.flights.length > 0 && showFilterToolbar ? (
                     <div className="flex flex-col gap-3">
+                        {/* Row 1: when and which trips, plus actions. Row 2: what to filter by. Each row scrolls sideways on phones. */}
                         <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:overflow-visible sm:p-0">
-                            <div className="flex items-center gap-2 sm:flex-wrap" role="group" aria-label="Filters">
-                                {(['all', 'upcoming', 'past'] as const)
-                                    .filter(t => !(subview === 'log' && myFlightsLayout !== 'table' && t !== 'all'))
-                                    .map(t => (
-                                        <RpChip key={t} selected={filter.time === t} onClick={() => patchFilter({ time: t })} className="shrink-0">
-                                            {t === 'all' ? 'All flights' : t === 'upcoming' ? 'Upcoming' : 'Past'}
-                                        </RpChip>
-                                    ))}
-                                {years.length > 1 ? years.map(y => (
-                                    <RpChip key={y} selected={filter.year === y} onClick={() => patchFilter({ year: filter.year === y ? 'all' : y })} className="rp-tabular shrink-0">{y}</RpChip>
-                                )) : null}
+                            <div className="flex items-center gap-2 sm:flex-wrap" role="group" aria-label="Time and year">
+                                {timeOptions.length > 1 ? (
+                                    <div role="group" aria-label="Time" className="inline-flex shrink-0 rounded-full bg-rp-surface p-1 rp-shadow-soft">
+                                        {timeOptions.map(t => (
+                                            <button
+                                                key={t}
+                                                type="button"
+                                                aria-pressed={filter.time === t}
+                                                onClick={() => patchFilter({ time: t })}
+                                                className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-rp-muted', filter.time === t ? 'bg-rp-ink text-rp-on-ink' : 'text-rp-muted hover:text-rp-ink')}
+                                            >
+                                                {t === 'all' ? 'All' : t === 'upcoming' ? 'Upcoming' : 'Past'}
+                                            </button>
+                                        ))}
+                                    </div>
+                                ) : null}
+                                {years.length > 1 ? (
+                                    <TripMenu
+                                        label="Filter by year"
+                                        pill={{ label: filter.year === 'all' ? 'All years' : filter.year, icon: CalendarBlank }}
+                                        items={[
+                                            { id: 'all', label: 'All years', icon: X, selected: filter.year === 'all', onSelect: () => patchFilter({ year: 'all' }) },
+                                            ...years.map(y => ({ id: y, label: y, icon: CalendarBlank, selected: filter.year === y, onSelect: () => patchFilter({ year: y }) })),
+                                        ]}
+                                    />
+                                ) : null}
                                 {independentCount > 0 ? (
                                     <RpChip
                                         selected={filter.tripScope === 'independent'}
@@ -752,84 +773,14 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                         <Suitcase size={16} aria-hidden /> No trip <span className="rp-tabular text-sm font-semibold">{independentCount}</span>
                                     </RpChip>
                                 ) : null}
-                                <span className="ml-auto flex shrink-0 items-center gap-2 sm:shrink sm:flex-wrap sm:justify-end">
+                                <span className="ml-auto flex shrink-0 items-center gap-2">
                                     <TripMenu
                                         label="Saved filter views"
                                         pill={{ label: 'Views', icon: BookmarkSimple }}
                                         items={savedViewMenuItems}
                                     />
-                                    <TripMenu
-                                        label="Filter by class"
-                                        pill={{ label: filter.travelClass === 'all' ? 'Class' : filter.travelClass, icon: Funnel }}
-                                        items={[
-                                            { id: 'all', label: 'Any class', icon: X, selected: filter.travelClass === 'all', onSelect: () => patchFilter({ travelClass: 'all' }) },
-                                            ...CLASSES.map(c => ({ id: c, label: c, icon: Airplane, selected: filter.travelClass === c, onSelect: () => patchFilter({ travelClass: c }) })),
-                                        ]}
-                                    />
-                                    <TripMenu
-                                        label="Filter by status"
-                                        pill={{ label: filter.status === 'all' ? 'Status' : STATES.find(s => s.id === filter.status)!.label, icon: Clock }}
-                                        items={[
-                                            { id: 'all', label: 'Any status', icon: X, selected: filter.status === 'all', onSelect: () => patchFilter({ status: 'all' }) },
-                                            ...STATES.map(s => ({ id: s.id, label: s.label, icon: s.id === 'cancelled' ? XCircle : Clock, selected: filter.status === s.id, onSelect: () => patchFilter({ status: s.id }) })),
-                                        ]}
-                                    />
-                                    <SearchablePicker
-                                        label="Filter by airline"
-                                        pillLabel={filter.airline === 'all' ? 'Airline' : airlineOptions.find(o => o.key === filter.airline)?.label || filter.airline}
-                                        icon={Airplane}
-                                        value={filter.airline}
-                                        options={airlineOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Airplane }))}
-                                        allOptionLabel="Any airline"
-                                        searchPlaceholder="Search airlines…"
-                                        onSelect={v => patchFilter({ airline: v })}
-                                    />
-                                    <SearchablePicker
-                                        label="Filter by airport"
-                                        pillLabel={filter.airport === 'all' ? 'Airport' : filter.airport}
-                                        icon={Globe}
-                                        value={filter.airport}
-                                        options={airportOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Globe }))}
-                                        allOptionLabel="Any airport"
-                                        searchPlaceholder="Search IATA or city…"
-                                        onSelect={v => patchFilter({ airport: v })}
-                                    />
-                                    <RpChip selected={moreFiltersOpen} onClick={() => setMoreFiltersOpen(o => !o)} className="shrink-0">
-                                        <SlidersHorizontal size={16} aria-hidden /> More
-                                    </RpChip>
                                     {subview === 'log' ? (
                                         <>
-                                            {myFlightsLayout === 'table' ? (
-                                                <>
-                                                    <TripMenu
-                                                        label="Density"
-                                                        pill={{ label: DENSITY_META[density].label, icon: DENSITY_META[density].icon }}
-                                                        items={(['detailed', 'compact', 'cards'] as FlightDensity[]).map(d => ({
-                                                            id: d,
-                                                            label: DENSITY_META[d].label,
-                                                            icon: DENSITY_META[d].icon,
-                                                            selected: density === d,
-                                                            onSelect: () => changeDensity(d),
-                                                        }))}
-                                                    />
-                                                    <TripMenu
-                                                        label="Group flights"
-                                                        pill={{ label: grouping === 'none' ? 'Group' : grouping === 'year' ? 'By year' : 'Journeys', icon: Stack }}
-                                                        items={[
-                                                            { id: 'none', label: 'No grouping', icon: X, selected: grouping === 'none', onSelect: () => changeGrouping('none') },
-                                                            { id: 'year', label: 'By year', icon: CalendarBlank, selected: grouping === 'year', onSelect: () => changeGrouping('year') },
-                                                            { id: 'journey', label: 'Journeys', icon: Stack, selected: grouping === 'journey', onSelect: () => changeGrouping('journey') },
-                                                        ]}
-                                                    />
-                                                </>
-                                            ) : null}
-                                            {myFlightsLayout === 'table' ? (
-                                                <TripMenu
-                                                    label="Sort flights"
-                                                    pill={{ label: `Sort: ${sortLabel}`, icon: ArrowDown }}
-                                                    items={SORTS.map(s => ({ id: `${s.key}-${s.asc}`, label: s.label, icon: CalendarBlank, selected: s.key === sortKey && s.asc === sortAsc, onSelect: () => changeSort(s.key, s.asc) }))}
-                                                />
-                                            ) : null}
                                             <TripMenu
                                                 label="Export flights"
                                                 pill={{ label: 'Export', icon: DownloadSimple }}
@@ -852,9 +803,84 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                 </span>
                             </div>
                         </div>
+                        <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:overflow-visible sm:p-0">
+                            <div className="flex items-center gap-2 sm:flex-wrap" role="group" aria-label="Filters">
+                                <TripMenu
+                                        label="Filter by class"
+                                        pill={{ label: filter.travelClass === 'all' ? 'Class' : filter.travelClass, icon: Funnel }}
+                                        items={[
+                                            { id: 'all', label: 'Any class', icon: X, selected: filter.travelClass === 'all', onSelect: () => patchFilter({ travelClass: 'all' }) },
+                                            ...CLASSES.map(c => ({ id: c, label: c, icon: Airplane, selected: filter.travelClass === c, onSelect: () => patchFilter({ travelClass: c }) })),
+                                        ]}
+                                    />
+                                <TripMenu
+                                        label="Filter by status"
+                                        pill={{ label: filter.status === 'all' ? 'Status' : STATES.find(s => s.id === filter.status)!.label, icon: Clock }}
+                                        items={[
+                                            { id: 'all', label: 'Any status', icon: X, selected: filter.status === 'all', onSelect: () => patchFilter({ status: 'all' }) },
+                                            ...STATES.map(s => ({ id: s.id, label: s.label, icon: s.id === 'cancelled' ? XCircle : Clock, selected: filter.status === s.id, onSelect: () => patchFilter({ status: s.id }) })),
+                                        ]}
+                                    />
+                                <SearchablePicker
+                                        label="Filter by airline"
+                                        pillLabel={filter.airline === 'all' ? 'Airline' : airlineOptions.find(o => o.key === filter.airline)?.label || filter.airline}
+                                        icon={Airplane}
+                                        value={filter.airline}
+                                        options={airlineOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Airplane }))}
+                                        allOptionLabel="Any airline"
+                                        searchPlaceholder="Search airlines…"
+                                        onSelect={v => patchFilter({ airline: v })}
+                                    />
+                                <SearchablePicker
+                                        label="Filter by airport"
+                                        pillLabel={filter.airport === 'all' ? 'Airport' : filter.airport}
+                                        icon={Globe}
+                                        value={filter.airport}
+                                        options={airportOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Globe }))}
+                                        allOptionLabel="Any airport"
+                                        searchPlaceholder="Search IATA or city…"
+                                        onSelect={v => patchFilter({ airport: v })}
+                                    />
+                                <RpChip selected={moreFiltersOpen || moreFilterCount > 0} onClick={() => setMoreFiltersOpen(o => !o)} className="shrink-0">
+                                    <SlidersHorizontal size={16} aria-hidden /> More filters
+                                    {moreFilterCount > 0 ? <span className="rp-tabular text-sm font-semibold">{moreFilterCount}</span> : null}
+                                </RpChip>
+                                {subview === 'log' && myFlightsLayout === 'table' ? (
+                                    <span className="ml-auto flex shrink-0 items-center gap-2">
+                                        <TripMenu
+                                                        label="Density"
+                                                        pill={{ label: DENSITY_META[density].label, icon: DENSITY_META[density].icon }}
+                                                        items={(['detailed', 'compact', 'cards'] as FlightDensity[]).map(d => ({
+                                                            id: d,
+                                                            label: DENSITY_META[d].label,
+                                                            icon: DENSITY_META[d].icon,
+                                                            selected: density === d,
+                                                            onSelect: () => changeDensity(d),
+                                                        }))}
+                                                    />
+                                        <TripMenu
+                                                        label="Group flights"
+                                                        pill={{ label: grouping === 'none' ? 'Group' : grouping === 'year' ? 'By year' : 'Journeys', icon: Stack }}
+                                                        items={[
+                                                            { id: 'none', label: 'No grouping', icon: X, selected: grouping === 'none', onSelect: () => changeGrouping('none') },
+                                                            { id: 'year', label: 'By year', icon: CalendarBlank, selected: grouping === 'year', onSelect: () => changeGrouping('year') },
+                                                            { id: 'journey', label: 'Journeys', icon: Stack, selected: grouping === 'journey', onSelect: () => changeGrouping('journey') },
+                                                        ]}
+                                                    />
+                                        <TripMenu
+                                                    label="Sort flights"
+                                                    pill={{ label: `Sort: ${sortLabel}`, icon: ArrowDown }}
+                                                    items={SORTS.map(s => ({ id: `${s.key}-${s.asc}`, label: s.label, icon: CalendarBlank, selected: s.key === sortKey && s.asc === sortAsc, onSelect: () => changeSort(s.key, s.asc) }))}
+                                                />
+                                    </span>
+                                ) : null}
+                            </div>
+                        </div>
 
                         {moreFiltersOpen ? (
-                            <div className="flex flex-wrap items-center gap-2 rounded-rp-tile bg-rp-surface p-3 rp-shadow-rest">
+                            <div className="flex flex-col gap-3 rounded-rp-tile bg-rp-surface p-4 rp-shadow-rest">
+                                <div className="flex flex-wrap items-center gap-2">
+                                <span className="w-full text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted sm:w-24">Route</span>
                                 <SearchablePicker
                                     label="Filter by origin airport"
                                     pillLabel={filter.originAirport === 'all' ? 'From' : `From ${filter.originAirport}`}
@@ -904,6 +930,9 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                         onSelect={v => patchFilter({ tag: v })}
                                     />
                                 ) : null}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 border-t border-rp-line pt-3">
+                                <span className="w-full text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted sm:w-24">Only show</span>
                                 <RpChip selected={filter.favoritesOnly} onClick={() => patchFilter({ favoritesOnly: !filter.favoritesOnly })}>
                                     <Star size={14} weight={filter.favoritesOnly ? 'fill' : 'regular'} aria-hidden /> Favorites
                                 </RpChip>
@@ -924,6 +953,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                         <Stack size={14} aria-hidden /> {filter.groupProjection === 'whole_journeys' ? 'Whole journeys' : 'Matching legs'}
                                     </RpChip>
                                 ) : null}
+                                </div>
                             </div>
                         ) : null}
 

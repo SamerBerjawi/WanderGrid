@@ -16,9 +16,9 @@ export type MyFlightsTab = 'active' | 'finished';
 export type MyFlightsLayout = 'journeys' | 'compact' | 'table';
 
 export const FLIGHTS_SUBVIEWS: ReadonlyArray<{ id: FlightsSubview; label: string; shortLabel: string }> = [
-    { id: 'log', label: 'My Flights', shortLabel: 'My Flights' },
     { id: 'overview', label: 'Briefing', shortLabel: 'Brief' },
     { id: 'live', label: 'Live Board', shortLabel: 'Live' },
+    { id: 'log', label: 'My Flights', shortLabel: 'My Flights' },
     { id: 'stats', label: 'Passport', shortLabel: 'Passport' },
     { id: 'logbook', label: 'Logbook', shortLabel: 'Logbook' },
 ];
@@ -82,7 +82,7 @@ export function readPreferredSubview(): FlightsSubview {
         const v = localStorage.getItem(SUBVIEW_KEY);
         if (v === 'overview' || v === 'log' || v === 'live' || v === 'stats' || v === 'logbook') return v;
     } catch { /* ignore */ }
-    return 'log';
+    return 'overview';
 }
 
 export function writePreferredSubview(v: FlightsSubview): void {

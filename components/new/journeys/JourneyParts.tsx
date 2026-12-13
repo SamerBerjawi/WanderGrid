@@ -2,7 +2,9 @@ import React from 'react';
 import type { Transport } from '../../../types';
 import { AirplaneLanding, AirplaneTilt, Broadcast, CheckCircle, Clock, XCircle, type Icon } from '../../ui/hugeicons';
 import { modeLook } from '../trips/transportModes';
-import { carrierLabel, type JourneyState, type JourneyStatus } from '../../../utils/journeysModel';
+import { carrierLabel, formatMinutes, isIndependent, journeyStatus, placeCode, placeName, type JourneyRecord, type JourneyState, type JourneyStatus } from '../../../utils/journeysModel';
+import { getFlightDepartureUtcMs } from '../../../utils/flightTime';
+import { formatDate } from '../../../utils/formatters';
 import { cn } from '../../../utils/cn';
 import type { Carrier } from '../../../types';
 import { RpCarrierLogo } from '../CarrierLogos';
@@ -66,3 +68,60 @@ export const layoverTone = (minutes: number): string =>
         : minutes < 180 ? 'bg-rp-green text-rp-paper'
         : minutes <= 300 ? 'bg-rp-mustard text-rp-on-mustard'
         : 'bg-rp-rust text-rp-paper';
+
+/** "in 3 days", "in 5h 20m", "Now"; empty without a departure time. */
+export const departsIn = (depMs: number | null, now: number): string => {
+    if (depMs == null) return '';
+    const minutes = Math.round((depMs - now) / 60_000);
+    if (minutes <= 0) return 'Now';
+    return minutes < 48 * 60 ? `in ${formatMinutes(minutes)}` : `in ${Math.round(minutes / 1440)} days`;
+};
+
+/**
+ * One upcoming flight as a schedule line: date and time | carrier logo, route and who/what | countdown.
+ * Shared by Briefing and the Live Board so both read the same way.
+ */
+export const FlightScheduleRow: React.FC<{
+    rec: JourneyRecord;
+    now: number;
+    onOpen: (rec: JourneyRecord) => void;
+    brandfetchApiKey?: string;
+    carriers?: Carrier[];
+    /** Adds the status pill beside the countdown. */
+    showStatus?: boolean;
+}> = ({ rec, now, onOpen, brandfetchApiKey, carriers, showStatus }) => {
+    const f = rec.flight;
+    const look = modeLook(f.mode);
+    const st = journeyStatus(f, now);
+    const thisYear = new Date(now).getFullYear();
+    const dateLabel = f.departureDate
+        ? formatDate(f.departureDate, f.departureDate.startsWith(String(thisYear)) ? 'short' : 'short-with-year')
+        : 'Undated';
+    const meta = [carrierLabel(f), f.identifier, isIndependent(rec.trip.id) ? '' : rec.trip.name].filter(Boolean).join(' · ');
+    return (
+        <button
+            type="button"
+            onClick={() => onOpen(rec)}
+            className="grid w-full grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-rp-inset px-2 py-3 text-left outline-none transition-colors hover:bg-rp-inset/60 focus-visible:ring-2 focus-visible:ring-rp-muted sm:grid-cols-[8.75rem_minmax(0,1fr)_auto] sm:gap-4"
+        >
+            <span className="flex min-w-0 flex-col">
+                <span className="rp-tabular truncate text-sm font-semibold text-rp-ink">{dateLabel}</span>
+                <span className="rp-tabular text-xs text-rp-muted">{f.departureTime || '--:--'}</span>
+            </span>
+            <span className="flex min-w-0 items-center gap-3">
+                <RpCarrierLogo provider={f.provider} identifier={f.identifier} src={f.logoUrl} brandfetchApiKey={brandfetchApiKey} carriers={carriers} fallback={look.icon} iconClassName={look.text} size="sm" />
+                <span className="flex min-w-0 flex-col">
+                    <span className="rp-tabular truncate text-base font-semibold text-rp-ink">
+                        {placeCode(f.origin, f.mode)} <span className="font-normal text-rp-muted">→</span> {placeCode(f.destination, f.mode)}
+                        <span className="ml-2 hidden text-sm font-normal text-rp-muted md:inline">{placeName(f.origin)} to {placeName(f.destination)}</span>
+                    </span>
+                    <span className="truncate text-xs text-rp-muted">{meta}</span>
+                </span>
+            </span>
+            <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="rp-tabular whitespace-nowrap text-sm font-semibold text-rp-ink">{departsIn(getFlightDepartureUtcMs(f), now)}</span>
+                {showStatus ? <StatusPill status={st} mode={f.mode} /> : null}
+            </span>
+        </button>
+    );
+};
