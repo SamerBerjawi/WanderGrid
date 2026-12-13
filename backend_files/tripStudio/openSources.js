@@ -6,6 +6,7 @@
 // says; nothing here is written to the database. Every route is for signed-in members.
 
 const core = import('./openSourcesCore.mjs');
+const tier2Core = import('./tier2Core.mjs');
 
 const TIMEOUT_MS = 8000;
 const TRANSIT_PER_DAY = 300; // Transitous asks apps to stay well under 720 plans a day, or to talk to them first.
@@ -184,7 +185,17 @@ const createOpenSources = ({ fetchImpl = (...a) => globalThis.fetch(...a), now =
         return cached(key, await hoursOf('transitous'), async () => c.readTransit(await getJson(c.transitRequest(from, to, time))));
     };
 
-    return { guide, advice, forecast, osm, photos, transit, isCached };
+    const events = async (lat, lon, startDate, endDate, key) => {
+        if (!key) return [];
+        const t2 = await tier2Core;
+        const cKey = `tm:${lat.toFixed(2)},${lon.toFixed(2)}:${startDate}:${endDate}`;
+        return cached(cKey, 6, async () => {
+            const req = t2.ticketmasterRequest({ lat, lon, startDate, endDate, key });
+            return t2.readTicketmasterEvents(await getJson(req));
+        });
+    };
+
+    return { guide, advice, forecast, osm, photos, transit, events, isCached };
 };
 
 const inList = (col, values, params) => {
@@ -192,7 +203,7 @@ const inList = (col, values, params) => {
     return `${col} IN (${marks.join(', ')})`;
 };
 
-const registerOpenSourceRoutes = (app, { pool, sendError, BoundedMap, open = createOpenSources({ BoundedMap, pool }) }) => {
+const registerOpenSourceRoutes = (app, { pool, sendError, BoundedMap, workspaceSecret = null, open = createOpenSources({ BoundedMap, pool }) }) => {
     const readEntity = async (kind, id) => (await pool.query('SELECT data FROM catalog_entities WHERE kind = $1 AND id = $2', [kind, String(id)])).rows[0]?.data || null;
     const ok = (res, body) => { res.set('Cache-Control', 'private, max-age=600'); res.json(body); };
     const noCache = (res, body) => { res.set('Cache-Control', 'private, no-store'); res.json(body); };
@@ -286,6 +297,35 @@ const registerOpenSourceRoutes = (app, { pool, sendError, BoundedMap, open = cre
             ok(res, { legs: out, source: await credit('transitous') });
         } catch (err) {
             sendError(res, err, 500, 'Failed to read public transport');
+        }
+    });
+
+    // Live events for exact trip dates & coordinates via optional Ticketmaster Discovery key (Phase 5).
+    const tmSource = { name: 'Ticketmaster', credit: 'Event listings from Ticketmaster Discovery.', url: 'https://developer.ticketmaster.com/' };
+    app.get('/api/studio/events', async (req, res) => {
+        try {
+            const key = workspaceSecret ? String(await workspaceSecret('ticketmasterApiKey') || '').trim() : '';
+            if (!key) return res.json({ configured: false, events: [], source: null });
+            const lat = Number(req.query.lat);
+            const lon = Number(req.query.lon);
+            const start = String(req.query.start || '');
+            const end = String(req.query.end || '');
+            if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+                return res.status(400).json({ error: 'Valid lat and lon are required' });
+            }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) {
+                return res.status(400).json({ error: 'Valid start and end dates (YYYY-MM-DD) are required' });
+            }
+            const spanDays = (Date.parse(`${end}T00:00:00Z`) - Date.parse(`${start}T00:00:00Z`)) / 86400000;
+            if (spanDays > 45) return res.status(400).json({ error: 'Date range cannot exceed 45 days' });
+            try {
+                const events = await open.events(lat, lon, start, end, key);
+                ok(res, { configured: true, status: events.length ? 'ok' : 'none', events, source: tmSource });
+            } catch {
+                noCache(res, { configured: true, status: 'unavailable', events: [], source: tmSource });
+            }
+        } catch (err) {
+            sendError(res, err, 500, 'Failed to read live events');
         }
     });
 

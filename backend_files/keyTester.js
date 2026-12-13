@@ -61,6 +61,38 @@ const SERVICES = {
     // Google answers a key it does not know with 400 (API_KEY_INVALID), not 401.
     deniedStatuses: [400],
   },
+  // Trip Studio Tier-2 optional enrichers & grounded AI (phase 5).
+  geoapify: {
+    name: 'Geoapify Places',
+    request: (key) => {
+      const url = new URL('https://api.geoapify.com/v2/places');
+      url.searchParams.set('categories', 'tourism.sights');
+      url.searchParams.set('filter', 'circle:2.2945,48.8584,1000');
+      url.searchParams.set('limit', '1');
+      url.searchParams.set('apiKey', key);
+      return { url: url.toString(), headers: { accept: 'application/json' } };
+    },
+  },
+  ticketmaster: {
+    name: 'Ticketmaster',
+    request: (key) => {
+      const url = new URL('https://app.ticketmaster.com/discovery/v2/events.json');
+      url.searchParams.set('apikey', key);
+      url.searchParams.set('size', '1');
+      return { url: url.toString(), headers: { accept: 'application/json' } };
+    },
+    rejects: (body) => (body?.fault?.faultstring ? String(body.fault.faultstring) : ''),
+  },
+  gemini: {
+    name: 'Gemini API',
+    request: (key) => {
+      const url = new URL('https://generativelanguage.googleapis.com/v1beta/models');
+      url.searchParams.set('key', key);
+      url.searchParams.set('pageSize', '1');
+      return { url: url.toString(), headers: { accept: 'application/json' } };
+    },
+    deniedStatuses: [400, 403],
+  },
 };
 
 const SERVICE_KEYS = Object.keys(SERVICES);

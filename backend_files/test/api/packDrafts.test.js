@@ -234,3 +234,49 @@ test('Phase 3: Wikidata search-place, enriched addPlace (local + heritage), and 
     assert.equal(recovered.scope.voyageTitle, 'Fakeland');
     assert.equal(recovered.check.ok, true);
 });
+
+test('Phase 5: optional Geoapify enrichment in build and Gemini grounded polish in review', async () => {
+    const a = as(admin.token);
+    const world = packWorldFetch().fetchImpl;
+
+    // 1. Geoapify disabled -> ai-enrich returns 400 when no Gemini key is set.
+    const d = await built();
+    assert.equal(d.aiAvailable, false);
+    const noKey = await a('POST', `/api/studio/pack-drafts/${d.id}/ai-enrich`);
+    assert.equal(noKey.status, 400);
+    assert.match(noKey.json.error, /Gemini API key/);
+
+    // 2. Configure Gemini + Geoapify keys in Settings; mock upstream fetch; verify AI polish validates and updates edits.
+    await a('PATCH', '/api/settings', { geminiApiKey: 'gem-k', geoapifyApiKey: 'geo-k' });
+    const dFull = (await a('GET', `/api/studio/pack-drafts/${d.id}`)).json;
+    assert.equal(dFull.aiAvailable, true);
+    const targetPlace = dFull.gathered.curated.activities[0];
+
+    packDrafts.state.fetch = async (url, init) => {
+        if (String(url).includes('generativelanguage.googleapis.com')) {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    candidates: [{
+                        content: {
+                            parts: [{
+                                text: JSON.stringify({
+                                    destinations: { 'alpha-city': { summary: 'Alpha City pairs grand museums with riverside parks.' } },
+                                    places: { [targetPlace.id]: { summary: `${targetPlace.name} anchors the cultural quarter with notable collections.` } },
+                                }),
+                            }],
+                        },
+                    }],
+                }),
+            };
+        }
+        return world(url, init);
+    };
+
+    const polished = await a('POST', `/api/studio/pack-drafts/${d.id}/ai-enrich`);
+    assert.equal(polished.status, 200, JSON.stringify(polished.json));
+    assert.deepEqual(polished.json.aiUpdated, { destinations: 1, places: 1 });
+    assert.equal(polished.json.check.ok, true);
+    assert.equal(polished.json.pack.destinations.find(x => x.id === 'zz:alpha-city').summary, 'Alpha City pairs grand museums with riverside parks.');
+});

@@ -761,7 +761,7 @@ export interface Carrier {
 }
 
 /** Settings the server holds as secrets and reports only as configured or not. */
-export type ServerHeldKey = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret' | 'tripadvisorApiKey' | 'googlePlacesApiKey';
+export type ServerHeldKey = 'aviationStackApiKey' | 'aeroDataBoxApiKey' | 'openAipApiKey' | 'stravaClientSecret' | 'tripadvisorApiKey' | 'googlePlacesApiKey' | 'geoapifyApiKey' | 'ticketmasterApiKey' | 'geminiApiKey';
 
 export interface WorkspaceSettings {
     /** Optional modules turned off for the whole workspace (WG-01, D-20; ids from backend_files/platform/apiCore.mjs). */
@@ -785,6 +785,10 @@ export interface WorkspaceSettings {
     /** Trip Studio live place details (phase 4): server-held keys, returned only as a mask. */
     tripadvisorApiKey?: string;
     googlePlacesApiKey?: string;
+    /** Trip Studio Tier-2 optional enrichers & grounded AI (phase 5): server-held keys, returned only as a mask. */
+    geoapifyApiKey?: string;
+    ticketmasterApiKey?: string;
+    geminiApiKey?: string;
     masterPackingList?: PackingItem[]; // Global packing list template
     carriers?: Carrier[]; // Manageable custom carriers list
     defaultTravelClass?: 'Economy' | 'Premium Economy' | 'Business' | 'First';

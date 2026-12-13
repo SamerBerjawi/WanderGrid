@@ -173,6 +173,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         if (!destIds.has(destId)) throw new Error(`place ${a.id}: unknown destination ${a.dest}`);
         if (!a.qid) {
             const ownPoint = kind === 'site' && Number.isFinite(a.lat) && Number.isFinite(a.lon);
+            const isGeoapify = a.placeSource === 'geoapify';
             const voyageTitle = a.voyagePage || null;
             const voyageUrl = voyageTitle
                 ? `https://en.wikivoyage.org/wiki/${encodeURIComponent(voyageTitle.replace(/ /g, '_'))}`
@@ -181,8 +182,11 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             const ruled = ['categories', 'duration', 'priority', 'setting']
                 .filter(f => !((f === 'duration' && manual.duration) || (f === 'priority' && manual.priority)));
             const edited = [...(a.summaryBy === 'admin' ? ['summary'] : []), ...(manual.name ? ['name'] : []), ...(manual.duration ? ['duration'] : []), ...(manual.priority ? ['priority', 'hiddenGem'] : [])];
+            const primarySource = isGeoapify
+                ? { id: 'geoapify', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(a.website ? ['website'] : []), ...(a.suitability ? ['suitability'] : [])], ref: a.name, url: 'https://www.geoapify.com/', retrieved: wd.retrieved }
+                : { id: 'wikivoyage', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(a.website ? ['website'] : [])], ref: voyageTitle || a.name, url: voyageUrl, retrieved: wd.retrieved };
             const sources = [
-                { id: 'wikivoyage', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(a.website ? ['website'] : [])], ref: voyageTitle || a.name, url: voyageUrl, retrieved: wd.retrieved },
+                primarySource,
                 { id: 'wandergrid-rules', fields: ruled },
                 ...(edited.length ? [{ id: 'wandergrid-editorial', fields: edited }] : []),
             ];
@@ -212,7 +216,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
                 website: a.website || null,
                 image: null,
                 wikidata: null,
-                links: voyageTitle ? [{ label: 'Wikivoyage', url: voyageUrl }] : [],
+                links: !isGeoapify && voyageTitle ? [{ label: 'Wikivoyage', url: voyageUrl }] : [],
                 sources,
                 ...picksOf('places', a.id),
                 ...extra,

@@ -411,3 +411,43 @@ test('Phase 3: readVoyageRegions hub detection and gatherDraft checkpoint resume
     assert.equal(resumeWorld.calls.filter(u => u.includes('en.wikivoyage.org')).length, 0, 'resumed build does not re-fetch Wikivoyage');
     assert.equal(resumeWorld.calls.filter(u => u.includes('qlever') || u.includes('overpass')).length, 0, 'resumed build does not re-fetch OSM');
 });
+
+test('Phase 5: Geoapify enriches sparse destinations when configured and builds a valid pack', async () => {
+    const base = packWorldFetch().fetchImpl;
+    const withGeo = async (url, init) => {
+        if (String(url).includes('api.geoapify.com')) {
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    features: [{
+                        properties: {
+                            name: 'Gamma Harbour Cafe',
+                            lat: 49.462,
+                            lon: 4.003,
+                            categories: ['catering.restaurant'],
+                            facilities: { wheelchair: true },
+                            website: 'https://gammacafe.example.org/',
+                        },
+                    }],
+                }),
+            };
+        }
+        return base(url, init);
+    };
+    const g = await gatherDraft(createPackSources({ fetchImpl: withGeo, sleep: noWait, geoapifyKey: 'geo-test' }), SCOPE);
+    const cafe = g.curated.activities.find(a => a.name === 'Gamma Harbour Cafe');
+    assert.ok(cafe, 'Geoapify adds POI to sparse Gamma Lake destination');
+    assert.equal(cafe.placeSource, 'geoapify');
+    assert.equal(cafe.suitability?.wheelchair, 'yes');
+
+    const draftCore = await import('../tripStudio/packDraftCore.mjs');
+    const draft = { id: 'pd-geo', packId: 'zz', title: 'Fakeland', scope: g.scope, edits: {}, gathered: g };
+    const { curated, seasons } = draftCore.applyEdits(g.curated, {});
+    const packJson = draftCore.draftManifest(draft, { version: '2026.12.13', retrieved: g.wikidata.retrieved });
+    assert.ok(packJson.sources.some(s => s.id === 'geoapify'));
+    const built = build.buildPack({ packJson, curated, seasons, wikidata: g.wikidata, climate: g.climate, hours: g.hours });
+    assert.deepEqual(built.result.errors, [], JSON.stringify(built.result.errors));
+    const cafeDoc = built.doc.places.find(p => p.name === 'Gamma Harbour Cafe');
+    assert.ok(cafeDoc.sources.some(s => s.id === 'geoapify'));
+});

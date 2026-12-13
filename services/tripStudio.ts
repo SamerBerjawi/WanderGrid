@@ -2,7 +2,7 @@
 // from the bundled pack in the browser (services/tripStudioLocal.ts) with the same shapes, so the page is the same.
 import type {
     StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse, StudioBrief,
-    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg, WikidataSearchResult,
+    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg, StudioLiveEvent, WikidataSearchResult,
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
@@ -129,6 +129,9 @@ export const studio = {
         rebuild(id: string, opts?: { fresh?: boolean }): Promise<PackDraftSummary> {
             return api(`/studio/pack-drafts/${encodeURIComponent(id)}/rebuild`, { method: 'POST', ...(opts?.fresh ? { body: JSON.stringify({ fresh: true }) } : {}) });
         },
+        aiEnrich(id: string): Promise<PackDraftDetail> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}/ai-enrich`, { method: 'POST' });
+        },
         async cancel(id: string): Promise<void> {
             await api(`/studio/pack-drafts/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
         },
@@ -171,6 +174,10 @@ export const studio = {
     async transit(legs: { id: string; from: { lat: number; lon: number }; to: { lat: number; lon: number }; date: string; timezone?: string }[]): Promise<{ legs: StudioTransitLeg[]; source: StudioSourceCredit } | null> {
         if (!useServer() || !legs.length) return null;
         return api('/studio/transit', { method: 'POST', body: JSON.stringify({ legs }) });
+    },
+    async events(params: { lat: number; lon: number; start: string; end: string }): Promise<{ configured: boolean; status?: 'ok' | 'none' | 'unavailable'; events: StudioLiveEvent[]; source: StudioSourceCredit | null } | null> {
+        if (!useServer()) return null;
+        return api(`/studio/events${qs({ lat: String(params.lat), lon: String(params.lon), start: params.start, end: params.end })}`);
     },
     /** Phase 4: the outside sources and whether each is set up. Needs the server. */
     async providers(): Promise<StudioProvider[]> {

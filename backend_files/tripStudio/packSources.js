@@ -13,6 +13,7 @@ const { createMirrors } = require('../overpassMirrors');
 const COUNTRY_META = require('./countryMeta.json');
 
 const rulesCore = import('./packRulesCore.mjs');
+const tier2Core = import('./tier2Core.mjs');
 const USER_AGENT_FOR_PACKS = 'WanderGrid/1.x pack builder (self-hosted travel planner; +https://github.com/SamerBerjawi/WanderGrid)';
 
 const WIKIVOYAGE = 'https://en.wikivoyage.org/w/api.php';
@@ -43,6 +44,7 @@ const GAP_MS = {
     'archive-api.open-meteo.com': 15_000,
     'overpass-api.de': 2000,
     'overpass.kumi.systems': 2000,
+    'api.geoapify.com': 250,
 };
 
 class SourceError extends Error {
@@ -97,6 +99,7 @@ const createPackSources = ({
     overpassMirrors = null,
     qleverMirrors = null,
     climateBatchSize = 4,
+    geoapifyKey = '',
 } = {}) => {
     const lastCall = new Map();
     const osmMirrors = overpassMirrors || createMirrors(OVERPASS_MIRRORS, { now });
@@ -514,6 +517,14 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
         });
     };
 
+    const geoapifyPlaces = async (lat, lon, opts) => {
+        if (!geoapifyKey) return [];
+        const t2 = await tier2Core;
+        const req = t2.geoapifyRequest({ lat, lon, key: geoapifyKey });
+        const data = await getJson(req.url, { ...opts, headers: req.headers, retries: 0 });
+        return t2.readGeoapifyPlaces(data);
+    };
+
     return {
         voyageWikitext,
         entities,
@@ -528,6 +539,8 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
         holidays,
         unescoSites,
         osmTags,
+        geoapifyPlaces,
+        hasGeoapify: Boolean(geoapifyKey),
         climate,
         climateBatch,
         climateBatchSize,
@@ -700,7 +713,20 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         const linked = allListings.filter(l => l.qid);
         listed[d.qid] = linked.map(l => l.qid);
         listedMeta[d.qid] = Object.fromEntries(linked.map(l => [l.qid, l]));
-        unlinkedListings[d.qid] = allListings.filter(l => !l.qid && l.lat !== null && l.lon !== null);
+        const rawUnlinked = allListings.filter(l => !l.qid && l.lat !== null && l.lon !== null);
+        if (src.hasGeoapify && src.geoapifyPlaces && (linked.length + rawUnlinked.length) < 6) {
+            try {
+                const geo = await src.geoapifyPlaces(f.lat, f.lon, opts);
+                for (const g of geo) {
+                    const gname = normName(g.name);
+                    const dup = rawUnlinked.some(u => rules.kmBetween(u, g) <= 0.15 && normName(u.name) === gname);
+                    if (!dup) rawUnlinked.push(g);
+                }
+            } catch (err) {
+                if (err.message === 'cancelled' || signal?.aborted) throw err;
+            }
+        }
+        unlinkedListings[d.qid] = rawUnlinked;
         let near = [];
         try {
             near = await src.nearby(f.lat, f.lon, rules.LIMITS.placeRadiusKm, opts);

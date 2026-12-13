@@ -65,7 +65,7 @@ test('settings say where each key comes from, without the key', async () => {
     const s = (await srv.api('GET', '/api/settings', { token: admin.token })).json;
     assert.equal(s.keySources.aviationStackApiKey, 'workspace');
     assert.equal(s.keySources.aeroDataBoxApiKey, 'none');
-    assert.deepEqual(Object.keys(s.keySources).sort(), ['aeroDataBoxApiKey', 'aviationStackApiKey', 'googlePlacesApiKey', 'openAipApiKey', 'stravaClientSecret', 'tripadvisorApiKey']);
+    assert.deepEqual(Object.keys(s.keySources).sort(), ['aeroDataBoxApiKey', 'aviationStackApiKey', 'geminiApiKey', 'geoapifyApiKey', 'googlePlacesApiKey', 'openAipApiKey', 'stravaClientSecret', 'ticketmasterApiKey', 'tripadvisorApiKey']);
     assert.ok(!JSON.stringify(s).includes('av-real'));
 });
 
@@ -91,11 +91,13 @@ test('testing a stored key is for admins and never returns the key', async () =>
     } finally { global.fetch = original; }
 });
 
-test('the removed AI endpoint is gone', async () => {
+test('the removed AI endpoint is gone while Trip Studio Gemini key is unconfigured by default', async () => {
     const r = await srv.api('POST', '/api/ai/generate', { token: partner.token, body: { contents: [{ role: 'user', text: 'hi' }] } });
     assert.equal(r.status, 404);
-    const gone = await srv.api('POST', '/api/integrations/test-key/gemini', { token: admin.token });
-    assert.equal(gone.status, 400);
+    const notSet = await srv.api('POST', '/api/integrations/test-key/gemini', { token: admin.token });
+    assert.equal(notSet.status, 200);
+    assert.equal(notSet.json.success, false);
+    assert.match(notSet.json.message, /No key/);
 });
 
 test('keys of removed integrations in old settings and backups are ignored, never echoed, dropped on save', async () => {

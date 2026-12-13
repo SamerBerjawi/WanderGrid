@@ -542,7 +542,7 @@ module.exports = function registerProxyRoutes(app, {
   });
 
   // Tests a stored API key (Settings › Integrations). Admin only; the key is read here and never sent back.
-  const KEY_SERVICE_SETTING = { aviationstack: 'aviationStackApiKey', aerodatabox: 'aeroDataBoxApiKey', openaip: 'openAipApiKey', tripadvisor: 'tripadvisorApiKey', google: 'googlePlacesApiKey' };
+  const KEY_SERVICE_SETTING = { aviationstack: 'aviationStackApiKey', aerodatabox: 'aeroDataBoxApiKey', openaip: 'openAipApiKey', tripadvisor: 'tripadvisorApiKey', google: 'googlePlacesApiKey', geoapify: 'geoapifyApiKey', ticketmaster: 'ticketmasterApiKey', gemini: 'geminiApiKey' };
   app.post('/api/integrations/test-key/:service', requireAdmin, async (req, res) => {
       const service = String(req.params.service || '').toLowerCase();
       if (!SERVICE_KEYS.includes(service)) return res.status(400).json({ error: 'Unknown service' });

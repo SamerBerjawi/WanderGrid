@@ -826,14 +826,17 @@ export function applyRules({
             const priority = (l.type === 'eat' || l.type === 'buy') && places.length < 4 ? 'highlight' : 'standard';
             const priorityRule = priority === 'highlight' ? 'priority:top-6' : 'priority:rest';
             const suitabilityNotes = l.price ? [`Wikivoyage price note: ${cleanSummary(l.price, 120)}`] : [];
+            const srcTag = l.placeSource || 'wikivoyage';
             activities.push({
                 id: pid, qid: null, dest: id,
                 cats: [cls.cat],
                 dur: [...DURATIONS[cls.dur]],
                 setting: cls.setting,
                 priority,
-                summary: cleanSummary(l.content),
-                summarySource: 'wikivoyage',
+                summary: cleanSummary(l.content) || `${cap(l.name)} in ${x.f.en || x.d.title}.`,
+                summarySource: srcTag,
+                ...(l.placeSource ? { placeSource: l.placeSource } : {}),
+                ...(l.wheelchair ? { suitability: { wheelchair: l.wheelchair, stroller: 'unknown' } } : {}),
                 voyagePage: x.f.wikivoyage || null,
                 lat: l.lat,
                 lon: l.lon,
@@ -841,10 +844,10 @@ export function applyRules({
                 ...(suitabilityNotes.length ? { suitabilityNotes } : {}),
                 name: cap(l.name),
                 basis: 'rule',
-                rules: { duration: `duration:${cls.dur}`, priority: priorityRule, pick: 'place:voyage-unlinked' },
+                rules: { duration: `duration:${cls.dur}`, priority: priorityRule, pick: l.placeSource === 'geoapify' ? 'place:geoapify' : 'place:voyage-unlinked' },
                 score: null,
             });
-            report.push({ rule: 'place:voyage-unlinked', title: l.name, dest: x.f.qid, kept: true, priority });
+            report.push({ rule: l.placeSource === 'geoapify' ? 'place:geoapify' : 'place:voyage-unlinked', title: l.name, dest: x.f.qid, kept: true, priority });
         }
     }
 

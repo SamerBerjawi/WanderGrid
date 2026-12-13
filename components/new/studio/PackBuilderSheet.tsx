@@ -4,7 +4,7 @@ import { studio } from '../../../services/tripStudio';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
 import { RpSheet } from '../ui';
-import { ArrowLeft, ArrowSquareOut, ArrowsClockwise, Check, Plus, Trash, WarningCircle, X } from '../../ui/hugeicons';
+import { ArrowLeft, ArrowSquareOut, ArrowsClockwise, Check, Plus, Sparkle, Trash, WarningCircle, X } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { StudioMap, type StudioMapPoint } from './StudioMap';
 import { allZones, countryName, countryOptions, mainZone, validZone, zonesOf } from '../../../utils/countryZones';
@@ -567,6 +567,15 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
                     <div className="sticky -bottom-6 -mx-1 flex flex-wrap gap-2 border-t border-rp-line bg-rp-surface px-1 pt-3 pb-6">
                         <button type="button" disabled={busy !== null || !dirty} className={cn(BTN, 'bg-rp-surface text-rp-ink ring-1 ring-rp-line hover:bg-rp-line')} onClick={() => void act('save', async () => { if (await save()) toast.success('Edits saved'); })}>{busy === 'save' ? 'Saving…' : dirty ? 'Save edits' : 'Saved'}</button>
                         <button type="button" disabled={busy !== null || !counts.places} className={cn(BTN, 'bg-rp-ink text-rp-on-ink')} onClick={() => void publish()}>{busy === 'publish' ? 'Publishing…' : draft.published ? 'Publish again' : 'Publish the pack'}</button>
+                        {draft.aiAvailable ? (
+                            <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => void act('ai', async () => {
+                                if (dirty && !(await save())) return;
+                                const next = await studio.packDrafts.aiEnrich(id);
+                                take(next);
+                                const total = (next.aiUpdated?.destinations || 0) + (next.aiUpdated?.places || 0);
+                                toast.success(total ? `Polished ${total} summaries` : 'All summaries already look custom.');
+                            })}><Sparkle size={16} aria-hidden /> {busy === 'ai' ? 'Polishing…' : 'Polish summaries (Gemini)'}</button>
+                        ) : null}
                         <button type="button" disabled={busy !== null || dirty} title={dirty ? 'Save your edits first' : undefined} className={cn(BTN, 'bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => void act('rebuild', async () => { await studio.packDrafts.rebuild(id); await load(); })}><ArrowsClockwise size={16} aria-hidden /> Rebuild from the sources</button>
                     </div>
                 </>

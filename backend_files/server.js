@@ -217,7 +217,7 @@ function toPublicUser(user) {
 }
 
 // Paid third-party API keys never leave the server in backups (decision C-5).
-const SECRET_SETTING_KEYS_LOWER = new Set(['aviationstackapikey', 'aerodataboxapikey', 'openaipapikey', 'stravaclientsecret', 'tripadvisorapikey', 'googleplacesapikey']);
+const SECRET_SETTING_KEYS_LOWER = new Set(['aviationstackapikey', 'aerodataboxapikey', 'openaipapikey', 'stravaclientsecret', 'tripadvisorapikey', 'googleplacesapikey', 'geoapifyapikey', 'ticketmasterapikey', 'geminiapikey']);
 
 function removeSensitiveData(obj) {
     if (obj === null || obj === undefined) {
@@ -1034,15 +1034,15 @@ const { activeJobs, runBackgroundJob } = registerJobRoutes(app, {
 
 // Trip Studio (D-13): destination packs, the catalog read API and personal drafts. See tripStudio/routes.js.
 const studio = registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction: store.withTransaction, runBackgroundJob, HttpError, routeService });
-// No-key open sources: Wikivoyage, travel advice, forecasts, public transport (tripStudio/openSources.js).
-const studioOpen = registerStudioOpenRoutes(app, { pool, sendError, BoundedMap });
+// No-key open sources (+ optional Ticketmaster live events): Wikivoyage, travel advice, forecasts, public transport (tripStudio/openSources.js).
+const studioOpen = registerStudioOpenRoutes(app, { pool, sendError, BoundedMap, workspaceSecret });
 // Phase 4: live place details from Tripadvisor, Google Maps and Wikipedia (tripStudio/providers.js).
 registerStudioProviderRoutes(app, {
     pool, sendError, workspaceSecret, readWorkspaceSettings, BoundedMap, open: studioOpen,
     readPlace: async (id) => (await pool.query("SELECT data FROM catalog_entities WHERE kind = 'place' AND id = $1", [String(id)])).rows[0]?.data || null,
 });
 // Packs built in the app from open sources by written rules (WG-29, D-34): admin drafts (tripStudio/packDrafts.js).
-const packDrafts = require('./tripStudio/packDrafts')(app, { pool, sendError, requireAdmin, HttpError, installPack: studio.installPack, bundledIds: studio.bundledIds, logger });
+const packDrafts = require('./tripStudio/packDrafts')(app, { pool, sendError, requireAdmin, HttpError, installPack: studio.installPack, bundledIds: studio.bundledIds, workspaceSecret, logger });
 app.get('/api/studio/drafts', store.getResources('studio_drafts'));
 app.post('/api/studio/drafts', store.createResource('studio_drafts'));
 app.put('/api/studio/drafts/:id', store.updateResource('studio_drafts'));

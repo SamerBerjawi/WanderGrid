@@ -6,7 +6,7 @@ const reply = (status, body = {}) => async () => ({ status, ok: status >= 200 &&
 
 describe('API key tester', () => {
   test('covers the keyed services', () => {
-    assert.deepEqual([...SERVICE_KEYS].sort(), ['aerodatabox', 'aviationstack', 'brandfetch', 'google', 'openaip', 'tripadvisor']);
+    assert.deepEqual([...SERVICE_KEYS].sort(), ['aerodatabox', 'aviationstack', 'brandfetch', 'gemini', 'geoapify', 'google', 'openaip', 'ticketmaster', 'tripadvisor']);
   });
 
   test('Google answers an unknown key with 400, and that reads as rejected', async () => {
@@ -27,6 +27,16 @@ describe('API key tester', () => {
     const r = await testKey('openaip', 'secret-key', {}, reply(200));
     assert.equal(r.success, true);
     assert.ok(!JSON.stringify(r).includes('secret-key'));
+  });
+
+  test('Tier-2 key testers validate Geoapify, Ticketmaster faults, and Gemini 400 rejections', async () => {
+    assert.equal((await testKey('geoapify', 'geo-k', {}, reply(200, { features: [] }))).success, true);
+    const tmFault = await testKey('ticketmaster', 'bad-tm', {}, reply(200, { fault: { faultstring: 'Invalid ApiKey' } }));
+    assert.equal(tmFault.success, false);
+    assert.match(tmFault.message, /Invalid ApiKey/);
+    const gemBad = await testKey('gemini', 'bad-gem', {}, reply(400, {}));
+    assert.equal(gemBad.success, false);
+    assert.match(gemBad.message, /rejected/i);
   });
 
   test('reports a rejected key', async () => {

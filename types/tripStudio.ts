@@ -135,6 +135,7 @@ export interface StudioAdvice {
 export interface StudioForecastDay { date: string; tmax: number | null; tmin: number | null; precipMm: number | null; precipChance: number | null; code: number | null; label: string | null }
 export interface StudioTransitJourney { minutes: number; transfers: number; modes: string[]; lines: string[]; departure: string | null; arrival: string | null }
 export interface StudioTransitLeg { id: string; status: 'ok' | 'none' | 'limit' | 'error' | 'invalid'; journey?: StudioTransitJourney | null }
+export interface StudioLiveEvent { id: string; name: string; date: string; time: string | null; venue: string | null; category: string | null; url: string | null }
 
 // --- Pack builder (WG-29, D-34): drafts an admin builds in the app from open sources and reviews before publishing.
 export type PackDraftStatus = 'building' | 'ready' | 'failed' | 'cancelled';
@@ -158,6 +159,8 @@ export interface PackDraftPlace {
 export interface PackDraftReportLine { rule: string; qid?: string; title?: string; dest?: string; kept: boolean; places?: number; kind?: string; score?: number; priority?: string }
 export interface PackDraftDetail extends PackDraftSummary {
     edits: DraftEdits;
+    aiAvailable?: boolean;
+    aiUpdated?: { destinations: number; places: number };
     gathered: { curated: { destinations: PackDraftDestination[]; activities: PackDraftPlace[] }; report: PackDraftReportLine[] } | null;
     pack: { destinations: Destination[]; places: Place[]; seasons: Season[]; climate: string[] } | null;
     check: { ok: boolean; errors: string[]; warnings: string[]; counts: Record<string, number> | null; droppedImages: string[] } | null;

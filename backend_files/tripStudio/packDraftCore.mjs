@@ -125,7 +125,7 @@ export function applyEdits(curated, edits = {}) {
 }
 
 /** The source registry of a built pack: what the builder read, plus one entry per source the admin named. */
-export function draftSources(edits = {}, retrieved) {
+export function draftSources(edits = {}, retrieved, { hasGeoapify = false } = {}) {
     const base = [
         { id: 'wikidata', name: 'Wikidata', url: 'https://www.wikidata.org/', license: 'CC0-1.0', attribution: null, retrieved },
         { id: 'commons', name: 'Wikimedia Commons', url: 'https://commons.wikimedia.org/', license: 'facts-only', attribution: 'Each image is credited to its author under its own licence, shown with the image.', retrieved },
@@ -135,6 +135,7 @@ export function draftSources(edits = {}, retrieved) {
         { id: 'nager', name: 'Nager.Date (public holidays)', url: 'https://date.nager.at/', license: 'MIT', attribution: null, retrieved },
         { id: 'osm', name: 'OpenStreetMap (opening hours, accessibility and booking tags, via QLever / Overpass)', url: 'https://www.openstreetmap.org/', license: 'ODbL-1.0', attribution: '© OpenStreetMap contributors', retrieved },
         { id: 'open-meteo', name: 'Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020', url: 'https://open-meteo.com/en/docs/historical-weather-api', license: 'CC-BY-4.0', attribution: 'Weather data by Open-Meteo.com', retrieved },
+        ...(hasGeoapify ? [{ id: 'geoapify', name: 'Geoapify Places (OpenStreetMap-derived POIs)', url: 'https://www.geoapify.com/', license: 'ODbL-1.0', attribution: 'Powered by Geoapify; © OpenStreetMap contributors', retrieved }] : []),
         { id: 'wandergrid-rules', name: 'WanderGrid pack builder rules', url: 'https://github.com/SamerBerjawi/WanderGrid/blob/main/docs/TRIP_STUDIO.md', license: 'editorial', attribution: 'Picks, categories, durations, stay lengths and priorities follow the builder rules; each value names its rule.', retrieved },
         { id: 'wandergrid-editorial', name: 'Edits by this WanderGrid\'s admin', url: 'https://github.com/SamerBerjawi/WanderGrid/blob/main/docs/TRIP_STUDIO.md', license: 'editorial', attribution: 'Values the admin changed in review.', retrieved },
     ];
@@ -187,6 +188,7 @@ export function readBuildRequest(body, { isTimeZone }) {
 export function draftManifest(draft, { version, retrieved }) {
     const countries = draft.scope.countries.map(c => c.code);
     const title = draft.title || draft.scope.title || draft.scope.voyageTitle || countries.join(', ');
+    const hasGeoapify = Boolean(draft.gathered?.curated?.activities?.some(a => a.placeSource === 'geoapify'));
     return {
         id: draft.packId,
         version,
@@ -195,7 +197,7 @@ export function draftManifest(draft, { version, retrieved }) {
         countries,
         coverage: 'partial',
         build: { localLabel: 'local' },
-        sources: draftSources(draft.edits, retrieved),
+        sources: draftSources(draft.edits, retrieved, { hasGeoapify }),
     };
 }
 

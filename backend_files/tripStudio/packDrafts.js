@@ -14,6 +14,7 @@ const { createPackSources, gatherDraft, SourceError, OVERPASS_MIRRORS, QLEVER_OS
 const draftCore = import('./packDraftCore.mjs');
 const buildCore = import('./packBuildCore.mjs');
 const rulesCore = import('./packRulesCore.mjs');
+const tier2Core = import('./tier2Core.mjs');
 
 const DRAFT_ID = /^pd-[a-f0-9-]{36}$/;
 const MAX_DRAFTS = 30;
@@ -26,7 +27,7 @@ const isTimeZone = (tz) => {
 };
 const today = () => new Date(state.now()).toISOString().slice(0, 10);
 
-module.exports = function registerPackDraftRoutes(app, { pool, sendError, requireAdmin, HttpError, installPack, bundledIds, logger }) {
+module.exports = function registerPackDraftRoutes(app, { pool, sendError, requireAdmin, HttpError, installPack, bundledIds, workspaceSecret = null, logger }) {
     const running = new Map(); // draftId -> AbortController
     const liveProgress = new Map(); // draftId -> { step, done, total }
     const overpassMirrors = createMirrors(OVERPASS_MIRRORS, { now: () => state.now() });
@@ -69,9 +70,11 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
             return { ...base, counts: draft.gathered ? { destinations: draft.gathered.curated.destinations.length, places: draft.gathered.curated.activities.length } : null };
         }
         const p = await preview(draft);
+        const aiAvailable = Boolean(workspaceSecret && await workspaceSecret('geminiApiKey').catch(() => ''));
         return {
             ...base,
             edits: draft.edits || {},
+            aiAvailable,
             gathered: draft.gathered ? { curated: draft.gathered.curated, report: draft.gathered.report } : null,
             pack: p?.doc ? { destinations: p.doc.destinations, places: p.doc.places, seasons: p.doc.seasons, climate: p.doc.climate.map(c => c.destinationId) } : null,
             check: p ? { ok: p.result.ok, errors: p.result.errors.slice(0, 20), warnings: p.result.warnings.slice(0, 20), counts: p.result.counts, droppedImages: p.droppedImages } : null,
@@ -92,13 +95,6 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
     const startBuild = (draft, { fresh = false } = {}) => {
         const ctrl = new AbortController();
         running.set(draft.id, ctrl);
-        const src = createPackSources({
-            fetchImpl: (...a) => state.fetch(...a),
-            sleep: (ms) => state.sleep(ms),
-            now: () => state.now(),
-            overpassMirrors,
-            qleverMirrors,
-        });
         let lastPersistedStep = draft.progress?.step || null;
         let latestCheckpoint = fresh ? null : (draft.checkpoint || null);
         // Progress writes are not awaited by the build, so they are chained and the final write waits for them: on a
@@ -108,6 +104,15 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
         const settle = async () => { finished = true; await progressWrite; };
         (async () => {
             const previous = draft.gathered || null;
+            const geoapifyKey = workspaceSecret ? await workspaceSecret('geoapifyApiKey').catch(() => '') : '';
+            const src = createPackSources({
+                fetchImpl: (...a) => state.fetch(...a),
+                sleep: (ms) => state.sleep(ms),
+                now: () => state.now(),
+                overpassMirrors,
+                qleverMirrors,
+                geoapifyKey,
+            });
             try {
                 const g = await gatherDraft(src, draft.scope, {
                     signal: ctrl.signal,
@@ -341,6 +346,67 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
             startBuild(next, { fresh });
             res.status(202).json(await present(next));
         } catch (err) { fail(res, err, 'Failed to start the rebuild'); }
+    });
+
+    // Opt-in grounded Gemini editorial polish (Phase 5): rewrites short or rule-made summaries from gathered facts
+    // only, validates with editsProblem + buildPack, and saves into edits without touching manual admin edits.
+    app.post('/api/studio/pack-drafts/:id/ai-enrich', requireAdmin, async (req, res) => {
+        try {
+            const d = await load(req);
+            if (d.status === 'building') return res.status(409).json({ error: 'Wait for the build to finish' });
+            if (!d.gathered) return res.status(409).json({ error: 'The draft has not been built yet' });
+            const key = workspaceSecret ? String(await workspaceSecret('geminiApiKey') || '').trim() : '';
+            if (!key) return res.status(400).json({ error: 'Set a Gemini API key in Settings > Integrations first.' });
+
+            const dc = await draftCore;
+            const t2 = await tier2Core;
+            const payload = t2.buildGeminiEnrichPayload(d.gathered.curated, d.edits || {});
+            if (!payload.destinations.length && !payload.places.length) {
+                return res.json({ ...(await present(d, { full: true })), aiUpdated: { destinations: 0, places: 0 } });
+            }
+
+            const upstream = await state.fetch(
+                `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload.body),
+                    signal: AbortSignal.timeout(30_000),
+                },
+            );
+            if (!upstream.ok) return res.status(502).json({ error: `Gemini API returned HTTP ${upstream.status}` });
+            const data = await upstream.json().catch(() => null);
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const allowedDest = new Set(payload.destinations.map(x => x.id));
+            const allowedPlaces = new Set(payload.places.map(x => x.id));
+            const parsed = t2.parseGeminiEnrichResponse(rawText, allowedDest, allowedPlaces);
+
+            const edits = structuredClone(d.edits || {});
+            if (Object.keys(parsed.destinations).length) {
+                edits.destinations = { ...(edits.destinations || {}) };
+                for (const [id, val] of Object.entries(parsed.destinations)) {
+                    edits.destinations[id] = { ...(edits.destinations[id] || {}), summary: val.summary };
+                }
+            }
+            if (Object.keys(parsed.places).length) {
+                edits.places = { ...(edits.places || {}) };
+                for (const [id, val] of Object.entries(parsed.places)) {
+                    edits.places[id] = { ...(edits.places[id] || {}), summary: val.summary };
+                }
+            }
+            const problem = dc.editsProblem(edits);
+            if (problem) return res.status(422).json({ error: `AI output could not be validated: ${problem}` });
+            const nextDraft = { ...d, edits };
+            const p = await preview(nextDraft);
+            if (!p?.result?.ok) return res.status(422).json({ error: 'AI output did not produce a valid pack' });
+            await writeDraft(nextDraft);
+            res.json({
+                ...(await present(await readDraft(d.id), { full: true })),
+                aiUpdated: { destinations: Object.keys(parsed.destinations).length, places: Object.keys(parsed.places).length },
+            });
+        } catch (err) {
+            fail(res, err, 'Failed to polish summaries with Gemini');
+        }
     });
 
     app.post('/api/studio/pack-drafts/:id/cancel', requireAdmin, async (req, res) => {

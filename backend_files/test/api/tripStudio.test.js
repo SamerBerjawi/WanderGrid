@@ -295,3 +295,55 @@ test('Phase 4: catalog cache invalidates cleanly on pack update/delete and open 
     assert.equal((await srv.api('DELETE', '/api/studio/packs/tp', { token: admin.token })).status, 200);
     assert.equal((await srv.api('GET', '/api/studio/destinations/tp:harbour', { token: member.token })).status, 404);
 });
+
+test('Phase 5: /api/studio/events stays idle without key and returns validated cached events with Ticketmaster key', async () => {
+    // 1. Without a Ticketmaster key, returns configured: false and zero network requests.
+    const unconf = await srv.api('GET', '/api/studio/events?lat=35.68&lon=139.76&start=2026-10-01&end=2026-10-05', { token: member.token });
+    assert.equal(unconf.status, 200);
+    assert.deepEqual(unconf.json, { configured: false, events: [], source: null });
+
+    // 2. With a key set in Settings, validates dates/coords and returns parsed + cached Ticketmaster events.
+    await srv.api('PATCH', '/api/settings', { token: admin.token, body: { ticketmasterApiKey: 'tm-key-1' } });
+    const bad = await srv.api('GET', '/api/studio/events?lat=35.68&lon=139.76&start=2026-10-10&end=2026-10-01', { token: member.token });
+    assert.equal(bad.status, 400);
+
+    const origFetch = global.fetch;
+    let tmCalls = 0;
+    global.fetch = async (input, init) => {
+        const url = typeof input === 'string' ? input : input?.url || '';
+        if (url.includes('app.ticketmaster.com')) {
+            tmCalls++;
+            return {
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    _embedded: {
+                        events: [{
+                            id: 'tm-1',
+                            name: 'Harbour Jazz Night',
+                            dates: { start: { localDate: '2026-10-03', localTime: '20:00:00' } },
+                            _embedded: { venues: [{ name: 'Harbour Arena' }] },
+                            classifications: [{ genre: { name: 'Jazz' } }],
+                            url: 'https://tickets.example.org/tm-1',
+                        }],
+                    },
+                }),
+            };
+        }
+        return origFetch(input, init);
+    };
+    try {
+        const res1 = await srv.api('GET', '/api/studio/events?lat=35.68&lon=139.76&start=2026-10-01&end=2026-10-05', { token: member.token });
+        assert.equal(res1.status, 200);
+        assert.equal(res1.json.configured, true);
+        assert.equal(res1.json.status, 'ok');
+        assert.equal(res1.json.events.length, 1);
+        assert.equal(res1.json.events[0].name, 'Harbour Jazz Night');
+
+        const res2 = await srv.api('GET', '/api/studio/events?lat=35.68&lon=139.76&start=2026-10-01&end=2026-10-05', { token: member.token });
+        assert.equal(res2.status, 200);
+        assert.equal(tmCalls, 1, 'second lookup served from open cache');
+    } finally {
+        global.fetch = origFetch;
+    }
+});

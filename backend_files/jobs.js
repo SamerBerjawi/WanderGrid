@@ -442,7 +442,7 @@ module.exports = function registerJobRoutes(app, {
                   ? { ...currentSettings, ...data.workspaceSettings } 
                   : { ...data.workspaceSettings };
                   
-              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey', 'stravaClientId', 'stravaClientSecret', 'tripadvisorApiKey', 'googlePlacesApiKey'];
+              const keysToCheck = ['aviationStackApiKey', 'aeroDataBoxApiKey', 'aeroDataBoxEndpoint', 'openAipApiKey', 'brandfetchApiKey', 'stravaClientId', 'stravaClientSecret', 'tripadvisorApiKey', 'googlePlacesApiKey', 'geoapifyApiKey', 'ticketmasterApiKey', 'geminiApiKey'];
               delete mergedSettings.configuredKeys;
               dropObsoleteSettings(mergedSettings);
               keysToCheck.forEach(k => {

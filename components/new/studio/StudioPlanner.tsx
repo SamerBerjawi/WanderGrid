@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useId, useMemo, useState } from 'react';
-import type { StudioBrief, StudioDraft, StudioTransitLeg } from '../../../types/tripStudio';
+import type { StudioBrief, StudioDraft, StudioLiveEvent, StudioSourceCredit, StudioTransitLeg } from '../../../types/tripStudio';
 import { fetchHolidays } from '../../../services/holidayCalendars';
 import type { DateWindow, PlanDay, PlanResponse, Pace } from '../../../backend_files/tripStudio/planCore.mjs';
 import { hoursText } from '../../../backend_files/tripStudio/planCore.mjs';
@@ -166,6 +166,38 @@ export const StudioPlanner: React.FC<{
             .catch(() => undefined);
         return () => { live = false; };
     }, [transitKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Live events during stay dates via optional Ticketmaster Discovery key (Phase 5).
+    const [liveEvents, setLiveEvents] = useState<{ events: Array<StudioLiveEvent & { stayName: string }>; credit: StudioSourceCredit | null }>({ events: [], credit: null });
+    const eventSpecs = useMemo(() => {
+        if (!plan?.ok || studio.isLocal()) return [];
+        return plan.stays
+            .filter(s => s.lat != null && s.lon != null && /^\d{4}-\d{2}-\d{2}$/.test(s.from) && /^\d{4}-\d{2}-\d{2}$/.test(s.to) && s.to >= s.from)
+            .slice(0, 4)
+            .map(s => {
+                const capEnd = new Date(Date.parse(`${s.from}T00:00:00Z`) + 45 * 86400000).toISOString().slice(0, 10);
+                return { id: s.destinationId, name: s.name, lat: s.lat!, lon: s.lon!, start: s.from, end: s.to > capEnd ? capEnd : s.to };
+            });
+    }, [plan]);
+    const eventKey = JSON.stringify(eventSpecs);
+    useEffect(() => {
+        if (!eventSpecs.length) { setLiveEvents({ events: [], credit: null }); return; }
+        let live = true;
+        (async () => {
+            const collected: Array<StudioLiveEvent & { stayName: string }> = [];
+            let credit: StudioSourceCredit | null = null;
+            for (const s of eventSpecs) {
+                const r = await studio.events({ lat: s.lat, lon: s.lon, start: s.start, end: s.end }).catch(() => null);
+                if (!live || !r || !r.configured) break;
+                if (r.source) credit = r.source;
+                for (const ev of r.events) collected.push({ ...ev, stayName: s.name });
+            }
+            if (!live) return;
+            collected.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.name < b.name ? -1 : 1)));
+            setLiveEvents({ events: collected.slice(0, 12), credit });
+        })();
+        return () => { live = false; };
+    }, [eventKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const ranked = useMemo(() => {
         const months = result?.months || [];
@@ -374,6 +406,30 @@ export const StudioPlanner: React.FC<{
                                 pinned={pinned} onPin={pin} onOpenPlace={onOpenPlace} holiday={holidayOn(d.date)} />
                         ))}
                     </section>
+
+                    {liveEvents.events.length ? (
+                        <section aria-label="Live events during your dates" className={cn(CARD, 'flex flex-col gap-2 p-4')}>
+                            <h3 className="text-base font-semibold text-rp-ink">Live events during your dates</h3>
+                            <ul className="flex flex-col divide-y divide-rp-line/60">
+                                {liveEvents.events.map(ev => (
+                                    <li key={`${ev.id}-${ev.date}`} className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0 text-sm">
+                                        <div className="min-w-0">
+                                            <p className="font-medium text-rp-ink">{ev.name}</p>
+                                            <p className="text-xs text-rp-muted">
+                                                {formatDate(ev.date, 'weekday-short')}{ev.time ? ` · ${ev.time}` : ''} · {ev.stayName}{ev.venue ? ` · ${ev.venue}` : ''}{ev.category ? ` (${ev.category})` : ''}
+                                            </p>
+                                        </div>
+                                        {ev.url ? (
+                                            <a href={ev.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 shrink-0 items-center gap-1 text-xs text-rp-ink underline decoration-rp-line underline-offset-2 hover:decoration-rp-ink">
+                                                Tickets <ArrowUpRight size={12} aria-hidden />
+                                            </a>
+                                        ) : null}
+                                    </li>
+                                ))}
+                            </ul>
+                            {liveEvents.credit ? <p className="text-2xs text-rp-muted">{liveEvents.credit.credit}</p> : null}
+                        </section>
+                    ) : null}
 
                     {plan.leftOut.length ? (
                         <section aria-label="Left out" className={cn(CARD, 'flex flex-col gap-2 p-4')}>

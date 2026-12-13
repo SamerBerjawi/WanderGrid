@@ -8,7 +8,7 @@ import ParticleButton from '../../kokonutui/particle-button';
 import HoldButton from '../../kokonutui/hold-button';
 import { RpChip, RpSheet } from '../ui';
 import { RpField } from '../fields';
-import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, Mountains, Star, type Icon } from '../../ui/hugeicons';
+import { ArrowSquareOut, Compass, Database, Eye, EyeSlash, Globe, Plugs, Pulse, Airplane, Key, WifiHigh, Cloud, Path, MapPin, Planet, Mountains, Sparkle, Star, Ticket, type Icon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { keyInfo, countKeys, type KeyField } from '../../../utils/settingsModel';
 import { card, FIELD, CANCEL_BTN, PaneHeader, StatusChip } from './SettingsParts';
@@ -38,6 +38,9 @@ const KEY_SERVICES: KeyService[] = [
     // Trip Studio live place details (phase 4, docs/TRIP_STUDIO.md section 11). Called by the server only.
     { id: 'tripadvisor', label: 'Tripadvisor', purpose: 'Trip Studio: ratings, rankings and hours on a place, fetched when asked. Content API key; 5,000 free calls a month', icon: Star, field: 'tripadvisorApiKey', secret: true, test: 'tripadvisor', docs: 'https://www.tripadvisor.com/developers' },
     { id: 'google', label: 'Google Places', purpose: 'Trip Studio: Google Maps rating, hours and open status on a place, fetched when asked. Places API (New) key', icon: MapPin, field: 'googlePlacesApiKey', secret: true, test: 'google', docs: 'https://console.cloud.google.com/apis/library/places.googleapis.com' },
+    { id: 'geoapify', label: 'Geoapify Places', purpose: 'Trip Studio pack builder: fills sparse destinations with OSM-derived sights, restaurants and access tags. 3,000 free calls a day', icon: MapPin, field: 'geoapifyApiKey', secret: true, test: 'geoapify', docs: 'https://myprojects.geoapify.com' },
+    { id: 'ticketmaster', label: 'Ticketmaster', purpose: 'Trip Studio planner: live concerts, sports, theatre and festivals during your stay dates. 5,000 free calls a day', icon: Ticket, field: 'ticketmasterApiKey', secret: true, test: 'ticketmaster', docs: 'https://developer.ticketmaster.com' },
+    { id: 'gemini', label: 'Gemini API', purpose: 'Trip Studio pack builder: optional grounded editorial polish for draft summaries using Google AI Studio free tier', icon: Sparkle, field: 'geminiApiKey', secret: true, test: 'gemini', docs: 'https://aistudio.google.com/apikey' },
     { id: 'brandfetch', label: 'Brandfetch', purpose: 'Airline and hotel logos', icon: Globe, field: 'brandfetchApiKey', secret: false, test: 'brandfetch', docs: 'https://brandfetch.com/developers' },
 ];
 
