@@ -14,7 +14,7 @@
  *   hours      OpenStreetMap opening hours by Wikidata id (optional)
  * A destination may carry its own `countryCode` and `timezone`: a region pack spans several countries and zones.
  */
-import { validatePack, PACK_FORMAT, IMAGE_LICENSE } from './packCore.mjs';
+import { validatePack, PACK_FORMAT, IMAGE_LICENSE, isSafePublicUrl } from './packCore.mjs';
 
 /**
  * Builds and validates a pack. Throws on inputs that do not fit together (an unknown id, a missing snapshot row).
@@ -146,13 +146,20 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
     const seasonIds = new Set(seasons.map(s => s.id));
     const sid = (x) => { const id = pid(x); if (!seasonIds.has(id)) throw new Error(`unknown season ${x}`); return id; };
 
-    const osmSource = (h, a) => {
+    const osmSource = (h, a, { hasOsmSuit = false, hasOsmBook = false, hasOsmWeb = false } = {}) => {
         const ruleMade = byRule(a);
-        const hasSuit = ruleMade && Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap')));
-        const hasBook = ruleMade && Boolean(a.booking);
+        const hasSuit = hasOsmSuit || (ruleMade && Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap'))));
+        const hasBook = hasOsmBook || (ruleMade && Boolean(a.booking));
+        const fields = [
+            ...(h.osm ? ['openingHours'] : []),
+            ...(hasSuit ? ['suitability'] : []),
+            ...(hasBook ? ['booking'] : []),
+            ...(hasOsmWeb ? ['website'] : []),
+        ];
+        if (!fields.length) return null;
         return {
             id: 'osm',
-            fields: [...(h.osm ? ['openingHours'] : []), ...(hasSuit ? ['suitability'] : []), ...(hasBook ? ['booking'] : [])],
+            fields,
             ref: h.ref,
             url: `https://www.openstreetmap.org/${h.ref}`,
             retrieved: hoursIn.retrieved,
@@ -214,6 +221,14 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         const r = need(a.qid, `place ${a.id}`);
         // Concepts and events without a point of their own are not put on the map at their article's coordinates.
         const ownPoint = kind === 'site' && r.lat !== null;
+        const h = kind === 'site' ? hoursIn.hours[r.qid] || null : null;
+        const osmSuit = !a.suitability && h && (h.wheelchair || h.stroller)
+            ? { ...(h.wheelchair ? { wheelchair: h.wheelchair } : {}), ...(h.stroller ? { stroller: h.stroller } : {}) }
+            : null;
+        const feeNotes = h?.feeNote && !(a.suitabilityNotes || []).includes(h.feeNote) ? [h.feeNote] : [];
+        const osmBook = !a.booking && h?.booking ? h.booking : null;
+        const osmWeb = !r.web && h?.website && isSafePublicUrl(h.website) ? h.website : null;
+        const osmCredit = h ? osmSource(h, a, { hasOsmSuit: Boolean(osmSuit || feeNotes.length), hasOsmBook: Boolean(osmBook), hasOsmWeb: Boolean(osmWeb) }) : null;
         return {
             id: pid(a.dest, a.id),
             destinationId: destId,
@@ -230,19 +245,19 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             setting: a.setting || null,
             priority: a.priority || 'standard',
             hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) && !a.manual?.priority ? 'rule' : 'editorial', ...(byRule(a) && !a.manual?.priority ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
-            booking: a.booking || null,
+            booking: a.booking || osmBook || null,
             // Only a site's own OSM object gives hours: an experience or an event at the same Wikidata item does not.
-            openingHours: kind === 'site' && hoursIn.hours[r.qid]?.osm ? { osm: hoursIn.hours[r.qid].osm, source: 'osm' } : null,
+            openingHours: h?.osm ? { osm: h.osm, source: 'osm' } : null,
             price: a.price || null,
             seasons: [],
             events: (a.events || []).map(sid),
-            suitability: suitability(a.suitabilityNotes, a.suitability),
+            suitability: suitability([...(a.suitabilityNotes || []), ...feeNotes], a.suitability || osmSuit),
             heritage: heritageOf(r),
-            website: r.web || null,
+            website: r.web || osmWeb || null,
             image: imageOf(r),
             wikidata: r.qid,
             links: linksOf(r),
-            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && a }), ...(kind === 'site' && hoursIn.hours[r.qid] ? [osmSource(hoursIn.hours[r.qid], a)] : [])],
+            sources: [...sourcesFor(r, { coords: ownPoint, rule: byRule(a) && a }), ...(osmCredit ? [osmCredit] : [])],
             ...picksOf('places', a.id),
             ...extra,
         };

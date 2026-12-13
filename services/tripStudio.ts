@@ -2,7 +2,7 @@
 // from the bundled pack in the browser (services/tripStudioLocal.ts) with the same shapes, so the page is the same.
 import type {
     StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse, StudioBrief,
-    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg,
+    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg, WikidataSearchResult,
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
@@ -116,14 +116,18 @@ export const studio = {
         get(id: string): Promise<PackDraftDetail> {
             return api(`/studio/pack-drafts/${encodeURIComponent(id)}`);
         },
-        save(id: string, change: { edits?: DraftEdits; title?: string }): Promise<PackDraftDetail> {
+        save(id: string, change: { edits?: DraftEdits; title?: string; scope?: { countries: { code: string; timezone: string }[]; voyageTitle?: string | null; title?: string | null } }): Promise<PackDraftDetail> {
             return api(`/studio/pack-drafts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
+        },
+        async searchPlace(q: string): Promise<WikidataSearchResult[]> {
+            const res = await api<{ results: WikidataSearchResult[] }>(`/studio/pack-drafts/search-place${qs({ q: q.trim() })}`);
+            return res.results;
         },
         addPlace(id: string, qid: string, dest: string): Promise<PackDraftDetail> {
             return api(`/studio/pack-drafts/${encodeURIComponent(id)}/places`, { method: 'POST', body: JSON.stringify({ qid, dest }) });
         },
-        rebuild(id: string): Promise<PackDraftSummary> {
-            return api(`/studio/pack-drafts/${encodeURIComponent(id)}/rebuild`, { method: 'POST' });
+        rebuild(id: string, opts?: { fresh?: boolean }): Promise<PackDraftSummary> {
+            return api(`/studio/pack-drafts/${encodeURIComponent(id)}/rebuild`, { method: 'POST', ...(opts?.fresh ? { body: JSON.stringify({ fresh: true }) } : {}) });
         },
         async cancel(id: string): Promise<void> {
             await api(`/studio/pack-drafts/${encodeURIComponent(id)}/cancel`, { method: 'POST' });

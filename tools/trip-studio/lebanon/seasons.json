@@ -1,8 +1,263 @@
 {
-  "$comment": "Season windows for the Lebanon pack. Each one names its source. The three summer festivals publish a new programme each year and have been cancelled in some years; a window says when they usually run, never that they will.",
-  "seasons": [
-    { "id": "baalbeck-festival", "kind": "event", "label": "Baalbeck International Festival", "dest": ["baalbek"], "window": { "type": "annual", "ranges": [{ "start": "07-01", "end": "08-31" }] }, "confidence": "documented", "source": "wikipedia", "ref": "Baalbeck International Festival (en.wikipedia, revision 1369940325)", "note": "Performances each July and August in the temple precinct; the programme and dates change every year, and some years it has not been held." },
-    { "id": "byblos-festival", "kind": "event", "label": "Byblos International Festival", "dest": ["byblos"], "window": { "type": "annual", "ranges": [{ "start": "07-01", "end": "07-31" }] }, "confidence": "documented", "source": "wikipedia", "ref": "Byblos International Festival (en.wikipedia, revision 1385252526)", "note": "Held in July since 1998; check the year's programme." },
-    { "id": "beiteddine-festival", "kind": "event", "label": "Beiteddine Festival", "dest": ["deir-el-qamar"], "window": { "type": "annual", "ranges": [{ "start": "06-21", "end": "09-22" }] }, "confidence": "approximate", "source": "wikipedia", "ref": "Beiteddine Festival (en.wikipedia, revision 1289872742)", "note": "The source says only that it is an annual summer festival, so this window is the whole summer; the real dates are a few weeks within it." }
-  ]
+ "$comment": "Season windows for the Lebanon pack. Each one names its source. The three summer festivals publish a new programme each year and have been cancelled in some years; a window says when they usually run, never that they will.",
+ "seasons": [
+  {
+   "id": "baalbeck-festival",
+   "kind": "event",
+   "label": "Baalbeck International Festival",
+   "dest": [
+    "baalbek"
+   ],
+   "window": {
+    "type": "annual",
+    "ranges": [
+     {
+      "start": "07-01",
+      "end": "08-31"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "source": "wikipedia",
+   "ref": "Baalbeck International Festival (en.wikipedia, revision 1369940325)",
+   "note": "Performances each July and August in the temple precinct; the programme and dates change every year, and some years it has not been held."
+  },
+  {
+   "id": "byblos-festival",
+   "kind": "event",
+   "label": "Byblos International Festival",
+   "dest": [
+    "byblos"
+   ],
+   "window": {
+    "type": "annual",
+    "ranges": [
+     {
+      "start": "07-01",
+      "end": "07-31"
+     }
+    ]
+   },
+   "confidence": "documented",
+   "source": "wikipedia",
+   "ref": "Byblos International Festival (en.wikipedia, revision 1385252526)",
+   "note": "Held in July since 1998; check the year's programme."
+  },
+  {
+   "id": "beiteddine-festival",
+   "kind": "event",
+   "label": "Beiteddine Festival",
+   "dest": [
+    "deir-el-qamar"
+   ],
+   "window": {
+    "type": "annual",
+    "ranges": [
+     {
+      "start": "06-21",
+      "end": "09-22"
+     }
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikipedia",
+   "ref": "Beiteddine Festival (en.wikipedia, revision 1289872742)",
+   "note": "The source says only that it is an annual summer festival, so this window is the whole summer; the real dates are a few weeks within it."
+  },
+  {
+   "id": "peak-beirut",
+   "kind": "operating",
+   "label": "Peak visitor interest in Beirut",
+   "dest": [
+    "beirut"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     6
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Beirut",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-jounieh",
+   "kind": "operating",
+   "label": "Peak visitor interest in Jounieh",
+   "dest": [
+    "jounieh"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Jounieh",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-byblos",
+   "kind": "operating",
+   "label": "Peak visitor interest in Byblos",
+   "dest": [
+    "byblos"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Byblos",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-tripoli",
+   "kind": "operating",
+   "label": "Peak visitor interest in Tripoli",
+   "dest": [
+    "tripoli"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Tripoli",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-bsharri",
+   "kind": "operating",
+   "label": "Peak visitor interest in Bsharri",
+   "dest": [
+    "bsharri"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     1,
+     3,
+     12
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Bsharri",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-baalbek",
+   "kind": "operating",
+   "label": "Peak visitor interest in Baalbek",
+   "dest": [
+    "baalbek"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     5
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Baalbek",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-zahle",
+   "kind": "operating",
+   "label": "Peak visitor interest in Zahlé",
+   "dest": [
+    "zahle"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     12
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Zahlé",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-deir-el-qamar",
+   "kind": "operating",
+   "label": "Peak visitor interest in Deir el Qamar",
+   "dest": [
+    "deir-el-qamar"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Deir el Qamar",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-sidon",
+   "kind": "operating",
+   "label": "Peak visitor interest in Sidon",
+   "dest": [
+    "sidon"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Sidon",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  },
+  {
+   "id": "peak-tyre",
+   "kind": "operating",
+   "label": "Peak visitor interest in Tyre",
+   "dest": [
+    "tyre"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "confidence": "approximate",
+   "source": "wikimedia-pageviews",
+   "ref": "Tyre",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months."
+  }
+ ]
 }

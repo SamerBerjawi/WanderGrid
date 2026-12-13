@@ -183,6 +183,19 @@ const createPackSources = ({
         return { entities: out, byTitle };
     };
 
+    /** Search Wikidata items by English (or specified) label via wbsearchentities. */
+    const searchEntities = async (query, { language = 'en', limit = 8 } = {}, opts) => {
+        const q = String(query || '').trim();
+        if (q.length < 2) return [];
+        const n = Math.min(20, Math.max(1, Number(limit) || 8));
+        const lang = String(language || 'en').replace(/[^a-z-]/gi, '') || 'en';
+        const url = `${WIKIDATA}?action=wbsearchentities&format=json&language=${encodeURIComponent(lang)}&uselang=${encodeURIComponent(lang)}&type=item&limit=${n}&search=${encodeURIComponent(q)}`;
+        const data = await getJson(url, { ...opts, retries: 1 });
+        return (data?.search || [])
+            .filter(r => /^Q[1-9]\d*$/.test(r?.id || ''))
+            .map(r => ({ qid: r.id, label: r.label || r.id, description: r.description || null }));
+    };
+
     const sparql = async (query, opts) => {
         const data = await getJson(`${SPARQL}?format=json&query=${encodeURIComponent(query)}`, opts);
         return data?.results?.bindings || [];
@@ -504,6 +517,7 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
     return {
         voyageWikitext,
         entities,
+        searchEntities,
         countries,
         populousTowns,
         nearby,
@@ -541,64 +555,142 @@ const pageviewsWindow = () => {
     return { from: fmt(start), to: fmt(end), year: now.getUTCFullYear() };
 };
 
+const CP_TTL_MS = 24 * 60 * 60 * 1000;
+
 /**
  * Gathers everything a draft pack needs for one scope and applies the rules. Long: run it from a job.
  *
  * @param {ReturnType<typeof createPackSources>} src
  * @param {{ voyageTitle?: string, countries: { code: string, timezone: string }[], localLang?: string }} scope
  *   voyageTitle: a Wikivoyage country or region article; defaults to the first country's own article.
- * @param {{ onProgress?: (step: string, done: number, total: number) => void, signal?: AbortSignal, climate?: Record<string, object> }} [opts]
+ * @param {{ onProgress?: (step: string, done: number, total: number) => void, signal?: AbortSignal, climate?: Record<string, object>, checkpoint?: object|null, onCheckpoint?: (cp: object) => void }} [opts]
  *   climate: normals already read (by destination QID), reused instead of asking Open-Meteo again.
+ *   checkpoint / onCheckpoint: incremental stage snapshot so interrupted/failed builds resume from the last completed step.
  * @returns {Promise<{ scope: object, raw: object, curated: object, report: object[], wikidata: object, hours: object, climate: object, climateMissing: string[], warnings: string[] }>}
  */
-async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate: knownClimate = {} } = {}) {
+async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate: knownClimate = {}, checkpoint = null, onCheckpoint = null } = {}) {
     const rules = await rulesCore;
-    const warnings = [];
     const opts = { signal };
     const codes = scope.countries.map(c => c.code);
     const timezones = Object.fromEntries(scope.countries.map(c => [c.code, c.timezone]));
+    const scopeKey = JSON.stringify({ countries: codes, voyageTitle: scope.voyageTitle || null });
+    const cpValid = Boolean(
+        checkpoint && checkpoint.scopeKey === scopeKey && checkpoint.facts
+        && (!checkpoint.savedAt || (Date.now() - Date.parse(checkpoint.savedAt)) < CP_TTL_MS),
+    );
+    const cp = cpValid ? checkpoint : {};
+    const warnings = [...(cp.warnings || [])];
 
     onProgress('countries', 0, 1);
-    const countryInfo = await src.countries(codes, opts);
+    const countryInfo = cp.countryInfo || await src.countries(codes, opts);
     const missing = codes.filter(c => !countryInfo[c]);
     if (missing.length) throw new SourceError(`Wikidata knows no country with the code ${missing.join(', ')}`);
     const countryOf = Object.fromEntries(Object.values(countryInfo).map(c => [c.qid, c.code]));
     // The local name column: the country's one official language; none for a country with several, or for a region.
-    const localLang = scope.localLang || (scope.countries.length === 1 && countryInfo[codes[0]].languages.length === 1 ? countryInfo[codes[0]].languages[0] : null);
+    const localLang = cp.localLang || scope.localLang || (scope.countries.length === 1 && countryInfo[codes[0]].languages.length === 1 ? countryInfo[codes[0]].languages[0] : null);
     const languages = ['en', ...(localLang ? [localLang] : [])];
 
-    // 1. Destinations from the Wikivoyage article; the largest towns when it lists too few.
+    const voyageTitle = cp.voyageTitle !== undefined ? cp.voyageTitle : (scope.voyageTitle || countryInfo[codes[0]].voyageTitle);
+    const facts = { ...(cp.facts || {}) };
+    const candidates = { ...(cp.candidates || {}) };
+    const listed = { ...(cp.listed || {}) };
+    const listedMeta = { ...(cp.listedMeta || {}) };
+    const unlinkedListings = { ...(cp.unlinkedListings || {}) };
+    const goNext = { ...(cp.goNext || {}) };
+    let unescoDone = Boolean(cp.unescoDone);
+    let unlinkedMatched = Boolean(cp.unlinkedMatched);
+    const osm = { ...(cp.osm || {}) };
+    const osmDone = new Set(cp.osmDone || []);
+    const pageviewsByQid = { ...(cp.pageviewsByQid || {}) };
+    const pageviewsDone = new Set(cp.pageviewsDone || []);
+    const climateByQid = { ...(cp.climateByQid || {}), ...knownClimate };
+    let destinations = Array.isArray(cp.destinations) ? cp.destinations : null;
+
+    const emitCp = () => {
+        if (!onCheckpoint) return;
+        onCheckpoint({
+            scopeKey,
+            savedAt: new Date().toISOString(),
+            countryInfo,
+            voyageTitle,
+            localLang,
+            destinations,
+            facts,
+            candidates,
+            listed,
+            listedMeta,
+            unlinkedListings,
+            goNext,
+            unescoDone,
+            unlinkedMatched,
+            osm,
+            osmDone: [...osmDone],
+            pageviewsByQid,
+            pageviewsDone: [...pageviewsDone],
+            climateByQid,
+            warnings,
+        });
+    };
+
+    // 1. Destinations from the Wikivoyage article; sub-regions if it's a macro-region hub; largest towns as final fallback.
     onProgress('destinations', 0, 1);
-    const voyageTitle = scope.voyageTitle || countryInfo[codes[0]].voyageTitle;
-    const page = voyageTitle ? await src.voyageWikitext(voyageTitle, opts) : null;
-    let destinations = page ? rules.readVoyageDestinations(page.wikitext) : [];
-    if (!page) warnings.push(`Wikivoyage has no article "${voyageTitle || '(none)'}"`);
-    if (destinations.length < 3) {
-        warnings.push('Wikivoyage lists fewer than three destinations; the largest towns by population are used instead');
-        const towns = [];
-        for (const c of scope.countries) towns.push(...await src.populousTowns(countryInfo[c.code].qid, rules.LIMITS.destinations, opts));
-        destinations = towns.map(qid => ({ title: qid, qid, list: 'population' }));
+    if (!destinations) {
+        const page = voyageTitle ? await src.voyageWikitext(voyageTitle, opts) : null;
+        destinations = page ? rules.readVoyageDestinations(page.wikitext) : [];
+        if (!page) warnings.push(`Wikivoyage has no article "${voyageTitle || '(none)'}"`);
+        if (page && destinations.length < 3 && rules.readVoyageRegions) {
+            const regions = rules.readVoyageRegions(page.wikitext);
+            if (regions.length) {
+                const seenDest = new Set(destinations.map(d => d.title));
+                const merged = [...destinations];
+                const usedRegions = [];
+                for (const reg of regions.slice(0, 4)) {
+                    try {
+                        const sub = await src.voyageWikitext(reg, opts);
+                        if (!sub) continue;
+                        const subDests = rules.readVoyageDestinations(sub.wikitext);
+                        if (subDests.length) {
+                            usedRegions.push(sub.title || reg);
+                            for (const sd of subDests) {
+                                if (!seenDest.has(sd.title)) {
+                                    seenDest.add(sd.title);
+                                    merged.push(sd);
+                                }
+                            }
+                        }
+                    } catch (err) {
+                        if (err.message === 'cancelled' || signal?.aborted) throw err;
+                    }
+                }
+                if (merged.length > destinations.length) {
+                    destinations = merged;
+                    warnings.push(`Wikivoyage article "${voyageTitle}" is a region hub; destinations were collected from sub-regions: ${usedRegions.join(', ')}`);
+                }
+            }
+        }
+        if (destinations.length < 3) {
+            warnings.push('Wikivoyage lists fewer than three destinations; the largest towns by population are used instead');
+            const towns = [];
+            for (const c of scope.countries) towns.push(...await src.populousTowns(countryInfo[c.code].qid, rules.LIMITS.destinations, opts));
+            destinations = towns.map(qid => ({ title: qid, qid, list: 'population' }));
+        }
+        const { entities: destEntities, byTitle } = await src.entities({
+            ids: destinations.filter(d => d.qid).map(d => d.qid),
+            titles: destinations.filter(d => !d.qid).map(d => d.title),
+            languages,
+        }, opts);
+        destinations = destinations.map(d => ({ ...d, qid: d.qid || byTitle[d.title] || null }));
+        for (const e of Object.values(destEntities)) facts[e.id] = rules.entityFacts(e, localLang);
+        emitCp();
     }
-    const { entities: destEntities, byTitle } = await src.entities({
-        ids: destinations.filter(d => d.qid).map(d => d.qid),
-        titles: destinations.filter(d => !d.qid).map(d => d.title),
-        languages,
-    }, opts);
-    destinations = destinations.map(d => ({ ...d, qid: d.qid || byTitle[d.title] || null }));
-    const facts = {};
-    for (const e of Object.values(destEntities)) facts[e.id] = rules.entityFacts(e, localLang);
 
     // 2. Candidate places per destination: Wikivoyage listings, nearby Wikipedia/Wikidata items, and UNESCO heritage sites.
     const isInPackCountry = (f) => (f?.countries?.length ? f.countries : (f?.country ? [f.country] : [])).some(id => countryOf[id]);
     const usable = destinations.filter(d => d.qid && facts[d.qid] && facts[d.qid].lat !== null && isInPackCountry(facts[d.qid])).slice(0, rules.LIMITS.destinations + 4);
-    const candidates = {};
-    const listed = {};
-    const listedMeta = {};
-    const unlinkedListings = {};
-    const goNext = {};
     let i = 0;
     for (const d of usable) {
         onProgress('places', i++, usable.length);
+        if (candidates[d.qid]) continue;
         const f = facts[d.qid];
         const article = f.wikivoyage ? await src.voyageWikitext(f.wikivoyage, opts) : null;
         const allListings = article
@@ -617,10 +709,11 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
             warnings.push(`Nearby places could not be read for ${f.en || d.title}; using Wikivoyage listings only`);
         }
         candidates[d.qid] = [...new Set([...listed[d.qid], ...near])];
+        emitCp();
     }
 
     // Optional UNESCO World Heritage completeness sweep (non-fatal).
-    if (src.unescoSites && usable.length) {
+    if (!unescoDone && src.unescoSites && usable.length) {
         try {
             const unescoQids = [];
             for (const c of scope.countries) {
@@ -640,6 +733,8 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
                     }
                 }
             }
+            unescoDone = true;
+            emitCp();
         } catch (err) {
             if (err.message === 'cancelled' || signal?.aborted) throw err;
         }
@@ -647,62 +742,78 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
 
     const needed = [...new Set(Object.values(candidates).flat())].filter(q => !facts[q]);
     onProgress('facts', 0, needed.length);
-    const { entities: placeEntities } = await src.entities({ ids: needed, languages }, opts);
-    for (const e of Object.values(placeEntities)) facts[e.id] = rules.entityFacts(e, localLang);
+    if (needed.length) {
+        const { entities: placeEntities } = await src.entities({ ids: needed, languages }, opts);
+        for (const e of Object.values(placeEntities)) facts[e.id] = rules.entityFacts(e, localLang);
+        emitCp();
+    }
 
     // Match unlinked Wikivoyage listings to nearby Wikidata candidates when proximity (< 150 m) and name agree.
-    for (const d of usable) {
-        const remaining = [];
-        for (const l of unlinkedListings[d.qid] || []) {
-            const lname = normName(l.name);
-            const matchQid = lname
-                ? candidates[d.qid].find(q => {
-                    const cf = facts[q];
-                    if (!cf || cf.lat === null || !cf.en) return false;
-                    if (rules.kmBetween(l, cf) > 0.15) return false;
-                    const cname = normName(cf.en);
-                    return cname === lname || (lname.length >= 5 && (cname.includes(lname) || lname.includes(cname)));
-                })
-                : null;
-            if (matchQid) {
-                if (!listed[d.qid].includes(matchQid)) listed[d.qid].push(matchQid);
-                if (!listedMeta[d.qid][matchQid]) listedMeta[d.qid][matchQid] = l;
-            } else {
-                remaining.push(l);
+    if (!unlinkedMatched) {
+        for (const d of usable) {
+            const remaining = [];
+            for (const l of unlinkedListings[d.qid] || []) {
+                const lname = normName(l.name);
+                const matchQid = lname
+                    ? candidates[d.qid].find(q => {
+                        const cf = facts[q];
+                        if (!cf || cf.lat === null || !cf.en) return false;
+                        if (rules.kmBetween(l, cf) > 0.15) return false;
+                        const cname = normName(cf.en);
+                        return cname === lname || (lname.length >= 5 && (cname.includes(lname) || lname.includes(cname)));
+                    })
+                    : null;
+                if (matchQid) {
+                    if (!listed[d.qid].includes(matchQid)) listed[d.qid].push(matchQid);
+                    if (!listedMeta[d.qid][matchQid]) listedMeta[d.qid][matchQid] = l;
+                } else {
+                    remaining.push(l);
+                }
             }
+            unlinkedListings[d.qid] = remaining;
         }
-        unlinkedListings[d.qid] = remaining;
+        unlinkedMatched = true;
+        emitCp();
     }
 
     // 3. OpenStreetMap tags (hours, website, accessibility, booking...) for candidates with a known class.
-    const osm = {};
     i = 0;
     for (const d of usable) {
         onProgress('hours', i++, usable.length);
+        if (osmDone.has(d.qid)) continue;
         const f = facts[d.qid];
         const known = candidates[d.qid].filter(q => facts[q] && facts[q].lat !== null && (facts[q].classes.some(c => rules.PLACE_CLASSES[c]) || listed[d.qid].includes(q)));
-        if (!known.length) continue;
-        try { Object.assign(osm, await src.osmTags(known, boxAround([f, ...known.map(q => facts[q])], 1), opts)); } catch (err) {
+        if (!known.length) { osmDone.add(d.qid); continue; }
+        try {
+            Object.assign(osm, await src.osmTags(known, boxAround([f, ...known.map(q => facts[q])], 1), opts));
+            osmDone.add(d.qid);
+            emitCp();
+        } catch (err) {
             if (err.message === 'cancelled' || signal?.aborted) throw err;
             warnings.push(`OpenStreetMap could not be read for ${f.en || d.title}; opening hours are left out there`);
+            osmDone.add(d.qid);
         }
     }
 
     // 3b. Wikimedia Pageviews for usable destinations (non-fatal: popularity & seasonal interest curve).
     const pvWindow = pageviewsWindow();
-    const pageviewsByQid = {};
     if (src.pageviews && rules.analyzePageviews) {
+        let pvChanged = false;
         for (const d of usable) {
+            if (pageviewsDone.has(d.qid)) continue;
             const title = facts[d.qid]?.wikipedia;
-            if (!title) continue;
+            if (!title) { pageviewsDone.add(d.qid); continue; }
             try {
                 const items = await src.pageviews(title, pvWindow, opts);
                 const summary = rules.analyzePageviews(items);
                 if (summary) pageviewsByQid[d.qid] = summary;
+                pageviewsDone.add(d.qid);
+                pvChanged = true;
             } catch (err) {
                 if (err.message === 'cancelled' || signal?.aborted) throw err;
             }
         }
+        if (pvChanged) emitCp();
     }
 
     // 4. The rules pick and estimate.
@@ -816,7 +927,6 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
 
     const climate = { period: '1991-2020', retrieved, destinations: {} };
     const climateMissing = [];
-    const climateByQid = { ...knownClimate };
     for (const d of curated.destinations) if (climateByQid[d.qid]) climate.destinations[d.id] = climateByQid[d.qid];
     const pendingClimate = curated.destinations.filter(d => !climateByQid[d.qid]);
     const batchSize = Math.max(1, Number(src.climateBatchSize) || 4);
@@ -836,6 +946,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
                     climateMissing.push(d.qid);
                 }
             });
+            emitCp();
             doneClimate += part.length;
         } catch (err) {
             if (err.message === 'cancelled' || signal?.aborted) throw err;

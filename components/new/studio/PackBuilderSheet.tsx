@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DraftEdits, PackDraftDetail, PackDraftSummary, SeasonEdit } from '../../../types/tripStudio';
+import type { DraftEdits, PackDraftDetail, PackDraftSummary, SeasonEdit, WikidataSearchResult } from '../../../types/tripStudio';
 import { studio } from '../../../services/tripStudio';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
@@ -35,43 +35,34 @@ const KIND_TEXT: Record<string, string> = { phenology: 'Nature (blossom, foliage
 const draftTitle = (d: Pick<PackDraftSummary, 'title' | 'scope' | 'packId'>) => d.title || d.scope.voyageTitle || d.scope.countries.map(c => countryName(c.code)).join(', ') || d.packId;
 
 // ---------------------------------------------------------------------------------------------------------------------
-// New build
+// Scope form (shared by New build and failed-draft edit)
 
 interface CountryRow { code: string; timezone: string }
 
-const NewBuild: React.FC<{ onStarted: (d: PackDraftSummary) => void; onBack: () => void }> = ({ onStarted, onBack }) => {
-    const [rows, setRows] = useState<CountryRow[]>([{ code: '', timezone: '' }]);
-    const [voyageTitle, setVoyageTitle] = useState('');
-    const [title, setTitle] = useState('');
-    const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
+const scopeProblem = (rows: CountryRow[], voyageTitle: string) => {
+    const filled = rows.filter(r => r.code);
+    if (!filled.length) return 'Pick a country.';
+    if (filled.some(r => !validZone(r.timezone))) return 'Each country needs its time zone.';
+    if (new Set(filled.map(r => r.code)).size < filled.length) return 'A country is listed twice.';
+    if (filled.length > 1 && !voyageTitle.trim()) return 'A pack across several countries needs its Wikivoyage region article.';
+    return '';
+};
+
+const ScopeFields: React.FC<{
+    rows: CountryRow[];
+    voyageTitle: string;
+    title: string;
+    onRows: (updater: (r: CountryRow[]) => CountryRow[]) => void;
+    onVoyageTitle: (v: string) => void;
+    onTitle: (v: string) => void;
+}> = ({ rows, voyageTitle, title, onRows, onVoyageTitle, onTitle }) => {
     const options = useMemo(countryOptions, []);
     const zones = useMemo(allZones, []);
-
-    const setCountry = (i: number, code: string) => setRows(r => r.map((x, j) => (j === i ? { code, timezone: mainZone(code) } : x)));
-    const setZone = (i: number, timezone: string) => setRows(r => r.map((x, j) => (j === i ? { ...x, timezone } : x)));
-    const filled = rows.filter(r => r.code);
-    const problem = !filled.length ? 'Pick a country.'
-        : filled.some(r => !validZone(r.timezone)) ? 'Each country needs its time zone.'
-            : new Set(filled.map(r => r.code)).size < filled.length ? 'A country is listed twice.'
-                : filled.length > 1 && !voyageTitle.trim() ? 'A pack across several countries needs its Wikivoyage region article.'
-                    : '';
-
-    const start = async () => {
-        if (problem) { setError(problem); return; }
-        setBusy(true); setError('');
-        try {
-            const d = await studio.packDrafts.build({ countries: filled, voyageTitle: voyageTitle.trim() || null, title: title.trim() || null });
-            onStarted(d);
-        } catch (e) {
-            setError(errorMessage(e, 'Could not start the build.'));
-        } finally { setBusy(false); }
-    };
+    const setCountry = (i: number, code: string) => onRows(r => r.map((x, j) => (j === i ? { code, timezone: mainZone(code) } : x)));
+    const setZone = (i: number, timezone: string) => onRows(r => r.map((x, j) => (j === i ? { ...x, timezone } : x)));
 
     return (
-        <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void start(); }}>
-            <button type="button" className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={onBack}><ArrowLeft size={16} aria-hidden /> Drafts</button>
-            <p className="text-sm text-rp-ink">The server reads Wikivoyage, Wikidata, Wikimedia Commons, OpenStreetMap and Open-Meteo, picks destinations and places by written rules, and keeps a draft for you to review. Nothing is published until you do. A build takes a few minutes.</p>
+        <>
             <fieldset className="flex flex-col gap-3">
                 <legend className="mb-1 text-sm font-medium text-rp-ink">Countries</legend>
                 {rows.map((r, i) => {
@@ -94,24 +85,53 @@ const NewBuild: React.FC<{ onStarted: (d: PackDraftSummary) => void; onBack: () 
                                 </select>
                             </label>
                             {rows.length > 1 ? (
-                                <button type="button" className={cn(BTN, 'bg-rp-inset px-3 text-rp-ink hover:bg-rp-line')} aria-label={`Remove ${r.code ? countryName(r.code) : 'this country'}`} onClick={() => setRows(x => x.filter((_, j) => j !== i))}><X size={16} aria-hidden /></button>
+                                <button type="button" className={cn(BTN, 'bg-rp-inset px-3 text-rp-ink hover:bg-rp-line')} aria-label={`Remove ${r.code ? countryName(r.code) : 'this country'}`} onClick={() => onRows(x => x.filter((_, j) => j !== i))}><X size={16} aria-hidden /></button>
                             ) : null}
                         </div>
                     );
                 })}
                 {rows.length < 6 ? (
-                    <button type="button" className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => setRows(r => [...r, { code: '', timezone: '' }])}><Plus size={16} aria-hidden /> Add a country</button>
+                    <button type="button" className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={() => onRows(r => [...r, { code: '', timezone: '' }])}><Plus size={16} aria-hidden /> Add a country</button>
                 ) : null}
             </fieldset>
             <label className="flex flex-col gap-1 text-sm font-medium text-rp-ink">
                 Wikivoyage article (for a region)
-                <input className={FIELD} value={voyageTitle} maxLength={120} placeholder="e.g. Basque Country" onChange={e => setVoyageTitle(e.target.value)} />
+                <input className={FIELD} value={voyageTitle} maxLength={120} placeholder="e.g. Basque Country" onChange={e => onVoyageTitle(e.target.value)} />
                 <span className="text-xs font-normal text-rp-muted">Leave empty for a whole country: its own Wikivoyage article is used. A region across several countries needs one.</span>
             </label>
             <label className="flex flex-col gap-1 text-sm font-medium text-rp-ink">
                 Title (optional)
-                <input className={FIELD} value={title} maxLength={120} onChange={e => setTitle(e.target.value)} />
+                <input className={FIELD} value={title} maxLength={120} onChange={e => onTitle(e.target.value)} />
             </label>
+        </>
+    );
+};
+
+const NewBuild: React.FC<{ onStarted: (d: PackDraftSummary) => void; onBack: () => void }> = ({ onStarted, onBack }) => {
+    const [rows, setRows] = useState<CountryRow[]>([{ code: '', timezone: '' }]);
+    const [voyageTitle, setVoyageTitle] = useState('');
+    const [title, setTitle] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const filled = rows.filter(r => r.code);
+    const problem = scopeProblem(rows, voyageTitle);
+
+    const start = async () => {
+        if (problem) { setError(problem); return; }
+        setBusy(true); setError('');
+        try {
+            const d = await studio.packDrafts.build({ countries: filled, voyageTitle: voyageTitle.trim() || null, title: title.trim() || null });
+            onStarted(d);
+        } catch (e) {
+            setError(errorMessage(e, 'Could not start the build.'));
+        } finally { setBusy(false); }
+    };
+
+    return (
+        <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void start(); }}>
+            <button type="button" className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={onBack}><ArrowLeft size={16} aria-hidden /> Drafts</button>
+            <p className="text-sm text-rp-ink">The server reads Wikivoyage, Wikidata, Wikimedia Commons, OpenStreetMap and Open-Meteo, picks destinations and places by written rules, and keeps a draft for you to review. Nothing is published until you do. A build takes a few minutes.</p>
+            <ScopeFields rows={rows} voyageTitle={voyageTitle} title={title} onRows={setRows} onVoyageTitle={setVoyageTitle} onTitle={setTitle} />
             {error ? <p role="alert" className="text-sm text-rp-rust">{error}</p> : null}
             <button type="submit" disabled={busy} className={cn(BTN, 'self-start bg-rp-ink text-rp-on-ink')}>{busy ? 'Starting…' : 'Build the draft'}</button>
         </form>
@@ -326,12 +346,26 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
     const [busy, setBusy] = useState<string | null>(null);
     const [addQid, setAddQid] = useState('');
     const [addDest, setAddDest] = useState('');
+    const [searchResults, setSearchResults] = useState<WikidataSearchResult[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [scopeRows, setScopeRows] = useState<CountryRow[]>([]);
+    const [scopeVoyage, setScopeVoyage] = useState('');
+    const [scopeTitle, setScopeTitle] = useState('');
+    const [scopeErr, setScopeErr] = useState('');
     const dirtyRef = useRef(false);
     dirtyRef.current = dirty;
 
     const take = useCallback((d: PackDraftDetail, keepEdits = false) => {
         setDraft(d);
-        if (!keepEdits) { setEdits(d.edits || {}); setTitle(d.title || ''); setDirty(false); }
+        if (!keepEdits) {
+            setEdits(d.edits || {});
+            setTitle(d.title || '');
+            setScopeRows(d.scope.countries.length ? d.scope.countries.map(c => ({ code: c.code, timezone: c.timezone })) : [{ code: '', timezone: '' }]);
+            setScopeVoyage(d.scope.voyageTitle || '');
+            setScopeTitle(d.title || d.scope.title || '');
+            setScopeErr('');
+            setDirty(false);
+        }
     }, []);
 
     const load = useCallback(async () => {
@@ -378,14 +412,38 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
         onPublished();
         await load();
     });
-    const addPlace = () => act('add', async () => {
-        const qid = addQid.trim().toUpperCase();
+    const addPlace = (overrideQid?: string) => act('add', async () => {
+        const qid = (overrideQid ?? addQid).trim().toUpperCase();
         const dest = addDest || model.find(d => !d.off)?.id || '';
-        if (!/^Q[1-9]\d*$/.test(qid)) { toast.error('Give the place\'s Wikidata id, like Q12345.'); return; }
+        if (!/^Q[1-9]\d*$/.test(qid)) { toast.error('Pick a search result or enter a Wikidata id like Q12345.'); return; }
         if (dirty && !(await save())) return;
         take(await studio.packDrafts.addPlace(id, qid, dest));
         setAddQid('');
+        setSearchResults([]);
         toast.success('Place added');
+    });
+    const searchPlaces = async () => {
+        const q = addQid.trim();
+        if (/^Q[1-9]\d*$/i.test(q)) { void addPlace(q); return; }
+        if (q.length < 2) { toast.error('Type a place name or Wikidata id (Q…).'); return; }
+        setSearching(true);
+        try {
+            const res = await studio.packDrafts.searchPlace(q);
+            setSearchResults(res);
+            if (!res.length) toast.error('No matching place found on Wikidata.');
+        } catch (e) { toast.error(errorMessage(e, 'Could not search Wikidata.')); }
+        finally { setSearching(false); }
+    };
+    const saveAndRetryScope = () => act('rebuild', async () => {
+        const problem = scopeProblem(scopeRows, scopeVoyage);
+        if (problem) { setScopeErr(problem); return; }
+        setScopeErr('');
+        const filled = scopeRows.filter(r => r.code);
+        await studio.packDrafts.save(id, {
+            scope: { countries: filled, voyageTitle: scopeVoyage.trim() || null, title: scopeTitle.trim() || null },
+        });
+        await studio.packDrafts.rebuild(id, { fresh: true });
+        await load();
     });
 
     if (!draft) return <p className="text-sm text-rp-muted">{error || 'Loading…'}</p>;
@@ -449,17 +507,35 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
                     <section className="flex flex-col gap-2 rounded-rp-inset bg-rp-inset/40 p-3" aria-labelledby="pb-add">
                         <h3 id="pb-add" className="text-sm font-medium text-rp-ink">Add a place the rules missed</h3>
                         <div className="flex flex-wrap items-end gap-2">
-                            <label className="flex flex-col gap-1 text-xs text-rp-muted">Wikidata id
-                                <input className={cn(FIELD, 'w-32')} value={addQid} placeholder="Q12345" onChange={e => setAddQid(e.target.value)} />
+                            <label className="flex min-w-[11rem] flex-1 flex-col gap-1 text-xs text-rp-muted">Place name or Wikidata id
+                                <input className={FIELD} value={addQid} placeholder="e.g. Guggenheim Museum or Q12345" onChange={e => { setAddQid(e.target.value); if (searchResults.length) setSearchResults([]); }}
+                                    onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); void (/^Q[1-9]\d*$/i.test(addQid.trim()) ? addPlace() : searchPlaces()); } }} />
                             </label>
-                            <label className="flex min-w-[10rem] flex-1 flex-col gap-1 text-xs text-rp-muted">In
+                            <label className="flex min-w-[9rem] flex-1 flex-col gap-1 text-xs text-rp-muted">In
                                 <select className={FIELD} value={addDest || model.find(d => !d.off)?.id || ''} onChange={e => setAddDest(e.target.value)}>
                                     {model.filter(d => !d.off).map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                                 </select>
                             </label>
-                            <button type="button" disabled={busy !== null || !addQid.trim()} className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} onClick={() => void addPlace()}><Plus size={16} aria-hidden /> {busy === 'add' ? 'Adding…' : 'Add'}</button>
+                            {/^Q[1-9]\d*$/i.test(addQid.trim()) ? (
+                                <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} onClick={() => void addPlace()}><Plus size={16} aria-hidden /> {busy === 'add' ? 'Adding…' : 'Add'}</button>
+                            ) : (
+                                <button type="button" disabled={busy !== null || searching || addQid.trim().length < 2} className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} onClick={() => void searchPlaces()}>{searching ? 'Searching…' : 'Search'}</button>
+                            )}
                         </div>
-                        <p className="text-xs text-rp-muted">Its name, description, location and photo are read from Wikidata now.</p>
+                        {searchResults.length ? (
+                            <ul className="flex flex-col gap-1.5" aria-label="Matching places on Wikidata">
+                                {searchResults.map(r => (
+                                    <li key={r.qid} className="flex items-center justify-between gap-2 rounded-rp-inset bg-rp-surface/80 px-3 py-2 text-xs">
+                                        <span className="min-w-0">
+                                            <span className="font-medium text-rp-ink">{r.label}</span> <span className="text-rp-muted">({r.qid})</span>
+                                            {r.description ? <span className="block truncate text-rp-muted">{r.description}</span> : null}
+                                        </span>
+                                        <button type="button" disabled={busy !== null} className={cn(BTN, 'min-h-8 shrink-0 bg-rp-inset px-3 text-xs text-rp-ink hover:bg-rp-line')} onClick={() => void addPlace(r.qid)}><Plus size={14} aria-hidden /> Add</button>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : null}
+                        <p className="text-xs text-rp-muted">Search Wikidata by name or enter a Q-id. Its name, description, location and photo are read now.</p>
                     </section>
                     <SeasonsEditor seasons={edits.seasons || []} destinations={model} onChange={s => change({ ...edits, seasons: s.length ? s : undefined })} />
                     {outs.length ? (
@@ -496,7 +572,15 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
                 </>
             ) : null}
             {!building && !draft.gathered && draft.status !== 'building' ? (
-                <button type="button" disabled={busy !== null} className={cn(BTN, 'self-start bg-rp-ink text-rp-on-ink')} onClick={() => void act('rebuild', async () => { await studio.packDrafts.rebuild(id); await load(); })}><ArrowsClockwise size={16} aria-hidden /> Build again</button>
+                <form className="flex flex-col gap-3 rounded-rp-inset bg-rp-inset/40 p-4" onSubmit={e => { e.preventDefault(); void saveAndRetryScope(); }}>
+                    <h3 className="text-sm font-medium text-rp-ink">Edit scope and try again</h3>
+                    <ScopeFields rows={scopeRows} voyageTitle={scopeVoyage} title={scopeTitle} onRows={setScopeRows} onVoyageTitle={setScopeVoyage} onTitle={setScopeTitle} />
+                    {scopeErr ? <p role="alert" className="text-sm text-rp-rust">{scopeErr}</p> : null}
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-ink text-rp-on-ink')} onClick={() => void act('rebuild', async () => { await studio.packDrafts.rebuild(id); await load(); })}><ArrowsClockwise size={16} aria-hidden /> Resume / Retry</button>
+                        <button type="submit" disabled={busy !== null} className={cn(BTN, 'bg-rp-surface text-rp-ink ring-1 ring-rp-line hover:bg-rp-line')}><ArrowsClockwise size={16} aria-hidden /> Save scope &amp; build fresh</button>
+                    </div>
+                </form>
             ) : null}
         </div>
     );
@@ -559,6 +643,11 @@ export const PackBuilderSheet: React.FC<{ open: boolean; onClose: () => void; on
                             {d.error ? <p className="flex items-start gap-1.5 text-sm text-rp-rust"><WarningCircle size={16} className="mt-0.5 shrink-0" aria-hidden />{d.error}</p> : null}
                             <div className="flex flex-wrap gap-2">
                                 <button type="button" className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} aria-label={`Open ${draftTitle(d)}`} onClick={() => setView({ kind: 'review', id: d.id })}><ArrowSquareOut size={16} aria-hidden /> Open</button>
+                                {(d.status === 'failed' || d.status === 'cancelled') ? (
+                                    <button type="button" className={cn(BTN, 'bg-rp-ink text-rp-on-ink')} aria-label={`Retry ${draftTitle(d)}`} onClick={async () => {
+                                        try { await studio.packDrafts.rebuild(d.id); setView({ kind: 'review', id: d.id }); } catch (e) { toast.error(errorMessage(e, 'Could not retry the build.')); }
+                                    }}><ArrowsClockwise size={16} aria-hidden /> Retry</button>
+                                ) : null}
                                 <button type="button" className={cn(BTN, 'bg-rp-surface text-rp-ink hover:bg-rp-line')} aria-label={`Delete the ${draftTitle(d)} draft`} onClick={() => void remove(d)}><Trash size={16} aria-hidden /> Delete draft</button>
                             </div>
                         </article>

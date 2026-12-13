@@ -192,3 +192,45 @@ test('TimeoutError reports timed out on the draft and logs structured failure de
         console.error = origError;
     }
 });
+
+test('Phase 3: Wikidata search-place, enriched addPlace (local + heritage), and editable failed-draft scope', async () => {
+    const a = as(admin.token);
+
+    // 1. Place search endpoint (registered ahead of /:id route)
+    const searched = await a('GET', '/api/studio/pack-drafts/search-place?q=Abbey');
+    assert.equal(searched.status, 200);
+    assert.ok(searched.json.results.some(r => r.qid === 'Q991007' && r.label === 'Far Abbey'));
+
+    // 2. addPlace hydrates local label & missing heritage designation label
+    const d = await built();
+    const added = await a('POST', `/api/studio/pack-drafts/${d.id}/places`, { qid: 'Q991007', dest: 'beta-town' });
+    assert.equal(added.status, 201, JSON.stringify(added.json));
+    const abbey = added.json.pack.places.find(p => p.wikidata === 'Q991007');
+    assert.equal(abbey.localName, 'Ferne Abtei');
+    assert.deepEqual(abbey.heritage, ['UNESCO World Heritage in Danger']);
+
+    // Cannot edit scope once draft has been built
+    const scopeBlocked = await a('PATCH', `/api/studio/pack-drafts/${d.id}`, { scope: BUILD });
+    assert.equal(scopeBlocked.status, 409);
+
+    // 3. Failed draft before gather lets admin edit scope & retry cleanly
+    packDrafts.state.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
+    const badStart = await a('POST', '/api/studio/pack-drafts', { countries: [{ code: 'ZZ', timezone: 'Europe/Brussels' }], voyageTitle: 'Wrong Region' });
+    const failed = await waitReady(badStart.json.id);
+    assert.equal(failed.status, 'failed');
+
+    const fixedScope = await a('PATCH', `/api/studio/pack-drafts/${failed.id}`, {
+        scope: { countries: [{ code: 'ZZ', timezone: 'Europe/Brussels' }], voyageTitle: 'Fakeland', title: 'Fixed Fakeland' },
+    });
+    assert.equal(fixedScope.status, 200, JSON.stringify(fixedScope.json));
+    assert.equal(fixedScope.json.scope.voyageTitle, 'Fakeland');
+    assert.equal(fixedScope.json.title, 'Fixed Fakeland');
+
+    packDrafts.state.fetch = packWorldFetch().fetchImpl;
+    assert.equal((await a('POST', `/api/studio/pack-drafts/${failed.id}/rebuild`)).status, 202);
+    const recovered = await waitReady(failed.id);
+    assert.equal(recovered.status, 'ready', recovered.error);
+    assert.equal(recovered.title, 'Fixed Fakeland');
+    assert.equal(recovered.scope.voyageTitle, 'Fakeland');
+    assert.equal(recovered.check.ok, true);
+});

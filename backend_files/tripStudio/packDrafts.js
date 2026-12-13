@@ -89,7 +89,7 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
     };
 
     /** Runs the sources and rules for a draft in the background; the draft row carries step state and live progress stays in RAM. */
-    const startBuild = (draft) => {
+    const startBuild = (draft, { fresh = false } = {}) => {
         const ctrl = new AbortController();
         running.set(draft.id, ctrl);
         const src = createPackSources({
@@ -100,6 +100,7 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
             qleverMirrors,
         });
         let lastPersistedStep = draft.progress?.step || null;
+        let latestCheckpoint = fresh ? null : (draft.checkpoint || null);
         // Progress writes are not awaited by the build, so they are chained and the final write waits for them: on a
         // real database a late progress write would otherwise land after the result and leave the draft "building".
         let progressWrite = Promise.resolve();
@@ -111,23 +112,27 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
                 const g = await gatherDraft(src, draft.scope, {
                     signal: ctrl.signal,
                     climate: previous?.climateByQid || {},
+                    checkpoint: latestCheckpoint,
+                    onCheckpoint: (cp) => { latestCheckpoint = cp; },
                     onProgress: (step, done, total) => {
                         liveProgress.set(draft.id, { step, done, total });
                         if (step === lastPersistedStep) return;
                         lastPersistedStep = step;
-                        progressWrite = progressWrite.then(() => (finished ? null : writeDraft({ ...draft, status: 'building', progress: { step, done, total } }))).catch(() => {});
+                        const cpSnap = latestCheckpoint;
+                        progressWrite = progressWrite.then(() => (finished ? null : writeDraft({ ...draft, status: 'building', progress: { step, done, total }, checkpoint: cpSnap }))).catch(() => {});
                     },
                 });
                 await settle();
                 const gathered = { curated: g.curated, report: g.report, wikidata: g.wikidata, hours: g.hours, climate: g.climate, climateByQid: g.climateByQid, climateMissing: g.climateMissing, extraRows: previous?.extraRows || [] };
                 const current = (await readDraft(draft.id)) || draft;
-                await writeDraft({ ...current, scope: g.scope, status: 'ready', progress: null, error: null, warnings: g.warnings, gathered, builtAt: new Date(state.now()).toISOString(), changes: changesBetween(previous, gathered), requests: src.requests() });
+                await writeDraft({ ...current, scope: g.scope, status: 'ready', progress: null, checkpoint: null, error: null, warnings: g.warnings, gathered, builtAt: new Date(state.now()).toISOString(), changes: changesBetween(previous, gathered), requests: src.requests() });
             } catch (err) {
                 await settle();
                 const current = (await readDraft(draft.id)) || draft;
                 const cancelled = ctrl.signal.aborted;
                 await writeDraft({
                     ...current, progress: null,
+                    checkpoint: latestCheckpoint,
                     status: cancelled ? 'cancelled' : 'failed',
                     // A rebuild that fails keeps the draft it had: only the error is new.
                     error: cancelled ? null : (err instanceof SourceError ? err.message : `The build stopped: ${String(err.message).slice(0, 200)}`),
@@ -203,6 +208,19 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
         } catch (err) { fail(res, err, 'Failed to start the build'); }
     });
 
+    app.get('/api/studio/pack-drafts/search-place', requireAdmin, async (req, res) => {
+        try {
+            const q = String(req.query.q || '').trim();
+            if (q.length < 2) return res.json({ results: [] });
+            const src = createPackSources({ fetchImpl: (...a) => state.fetch(...a), sleep: (ms) => state.sleep(ms), now: () => state.now() });
+            const results = await src.searchEntities(q, { language: 'en', limit: 8 });
+            res.json({ results });
+        } catch (err) {
+            if (err instanceof SourceError) return res.status(502).json({ error: err.message });
+            fail(res, err, 'Failed to search Wikidata');
+        }
+    });
+
     app.get('/api/studio/pack-drafts/:id', requireAdmin, async (req, res) => {
         try { res.json(await present(await load(req), { full: true })); } catch (err) { fail(res, err, 'Failed to read the draft'); }
     });
@@ -211,14 +229,26 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
         try {
             const d = await load(req);
             const dc = await draftCore;
-            const edits = req.body?.edits;
-            const problem = dc.editsProblem(edits);
-            if (problem) return res.status(400).json({ error: problem });
-            // Added places are made by the server (POST .../places); a client may keep or drop them, not invent them.
-            const known = new Map((d.edits?.added || []).map(a => [a.id, a]));
-            if ((edits.added || []).some(a => !known.has(a.id) || known.get(a.id).qid !== a.qid)) return res.status(400).json({ error: 'added: add places through the add-place request' });
-            const next = { ...d, edits: { ...edits, added: (edits.added || []).map(a => known.get(a.id)) } };
-            if (req.body.title !== undefined) {
+            let next = { ...d };
+            if (req.body?.scope !== undefined) {
+                if (d.gathered || d.status === 'building') return res.status(409).json({ error: 'Scope can only be edited before a draft has been built' });
+                const { scope, error } = dc.readBuildRequest(req.body.scope, { isTimeZone });
+                if (error) return res.status(400).json({ error });
+                next.scope = scope;
+                next.title = scope.title || scope.voyageTitle || null;
+                next.checkpoint = null;
+                next.error = null;
+            }
+            if (req.body?.edits !== undefined || req.body?.scope === undefined) {
+                const edits = req.body?.edits;
+                const problem = dc.editsProblem(edits);
+                if (problem) return res.status(400).json({ error: problem });
+                // Added places are made by the server (POST .../places); a client may keep or drop them, not invent them.
+                const known = new Map((d.edits?.added || []).map(a => [a.id, a]));
+                if ((edits.added || []).some(a => !known.has(a.id) || known.get(a.id).qid !== a.qid)) return res.status(400).json({ error: 'added: add places through the add-place request' });
+                next.edits = { ...edits, added: (edits.added || []).map(a => known.get(a.id)) };
+            }
+            if (req.body?.title !== undefined) {
                 const t = String(req.body.title || '').trim();
                 if (!t || t.length > 120 || /[<>]/.test(t)) return res.status(400).json({ error: 'The title is not valid' });
                 next.title = t;
@@ -228,7 +258,7 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
         } catch (err) { fail(res, err, 'Failed to save the edits'); }
     });
 
-    // Adds a place by its Wikidata id to one destination: read now from Wikidata (one request), with the same tables
+    // Adds a place by its Wikidata id to one destination: read now from Wikidata/Wikipedia/Commons, with the same tables
     // as the rules where its class is known.
     app.post('/api/studio/pack-drafts/:id/places', requireAdmin, async (req, res) => {
         try {
@@ -242,23 +272,55 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
             if (d.gathered.curated.activities.some(a => a.qid === qid) || (d.edits?.added || []).some(a => a.qid === qid)) return res.status(409).json({ error: 'That place is already in the draft' });
             const rules = await rulesCore;
             const src = createPackSources({ fetchImpl: (...a) => state.fetch(...a), sleep: (ms) => state.sleep(ms), now: () => state.now() });
-            const { entities } = await src.entities({ ids: [qid] });
+            const languages = ['en', ...(d.scope.localLang ? [d.scope.localLang] : [])];
+            const { entities } = await src.entities({ ids: [qid], languages });
             if (!entities[qid]) return res.status(404).json({ error: 'Wikidata has no item with that id' });
             const f = rules.entityFacts(entities[qid], d.scope.localLang || null);
             if (!f.en) return res.status(422).json({ error: 'That item has no English name on Wikidata' });
-            const images = f.image ? await src.images([f.image]).catch(() => ({})) : {};
+            const wpInfo = f.wikipedia && src.wikipediaEnrich ? await src.wikipediaEnrich([f.wikipedia]).catch(() => ({})) : {};
+            const wp = f.wikipedia ? wpInfo[f.wikipedia] : null;
+            const wpExt = wp?.extract && rules.cleanSummary ? rules.cleanSummary(wp.extract) : wp?.extract;
+            const filesToFetch = [f.image, wp?.pageimage].filter(Boolean);
+            const images = filesToFetch.length ? await src.images(filesToFetch).catch(() => ({})) : {};
+            const usable = (file) => file && images[file] && !/[/\\]|\.\./.test(file) && /^(CC0|Public domain|CC BY(-SA)? \d\.\d( [a-z]{2})?)$/i.test(images[file].license || '') && (images[file].artist || /^(CC0|Public domain)$/i.test(images[file].license || ''));
+            let resolvedFact = f;
+            if (!usable(f.image)) {
+                if (usable(wp?.pageimage)) {
+                    resolvedFact = { ...f, image: wp.pageimage };
+                } else if (f.commonsCat && src.commonsCategoryImage) {
+                    const catImg = await src.commonsCategoryImage(f.commonsCat).catch(() => null);
+                    if (catImg) {
+                        resolvedFact = { ...f, image: catImg.file };
+                        images[catImg.file] = { artist: catImg.artist, license: catImg.license, ratio: catImg.ratio };
+                    }
+                }
+            }
+            const existingHeritage = d.gathered.wikidata.heritageLabels || {};
+            const missingHeritage = f.heritage.filter(h => !existingHeritage[h]);
+            const extraHeritage = {};
+            if (missingHeritage.length) {
+                const { entities: hEnts } = await src.entities({ ids: missingHeritage }).catch(() => ({ entities: {} }));
+                for (const he of Object.values(hEnts || {})) if (he?.labels?.en?.value) extraHeritage[he.id] = he.labels.en.value;
+            }
+            const heritageLabels = { ...existingHeritage, ...extraHeritage };
             const cls = f.classes.map(c => rules.PLACE_CLASSES[c]).find(Boolean);
             const id = `${String(f.en).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'place'}-${qid.toLowerCase()}`;
+            const rawDesc = f.desc ? f.desc.replace(/^(\p{Ll})/u, c => c.toUpperCase()) : null;
+            const useWp = wpExt && (!rawDesc || wpExt.length > rawDesc.length);
             const entry = {
                 cats: [cls?.cat || 'unique'], dur: cls ? [...rules.DURATIONS[cls.dur]] : [30, 60, 120], setting: cls?.setting || null, priority: 'standard',
-                ...(f.desc ? { summary: f.desc.replace(/^(\p{Ll})/u, c => c.toUpperCase()) } : { summary: `A place added to ${destination.name}.`, summaryBy: 'rule' }),
+                ...(useWp ? { summary: wpExt, summarySource: 'wikipedia' } : rawDesc ? { summary: rawDesc } : { summary: `A place added to ${destination.name}.`, summaryBy: 'rule' }),
                 name: f.en, basis: 'rule', rules: { duration: cls ? `duration:${cls.dur}` : 'duration:default', priority: 'priority:added', pick: 'place:added-by-admin' },
             };
-            const row = rules.snapshotRows([f], { images, localLabel: 'local', retrieved: today(), heritageLabels: d.gathered.wikidata.heritageLabels || {} }).rows[0];
+            const row = rules.snapshotRows([resolvedFact], { images, localLabel: 'local', retrieved: today(), heritageLabels }).rows[0];
             const next = {
                 ...d,
                 edits: { ...(d.edits || {}), added: [...(d.edits?.added || []), { id, qid, dest, entry }] },
-                gathered: { ...d.gathered, extraRows: [...(d.gathered.extraRows || []).filter(r => r[0] !== qid), row] },
+                gathered: {
+                    ...d.gathered,
+                    wikidata: { ...d.gathered.wikidata, heritageLabels },
+                    extraRows: [...(d.gathered.extraRows || []).filter(r => r[0] !== qid), row],
+                },
             };
             await writeDraft(next);
             res.status(201).json(await present(await readDraft(d.id), { full: true }));
@@ -273,9 +335,10 @@ module.exports = function registerPackDraftRoutes(app, { pool, sendError, requir
             const d = await load(req);
             if (d.status === 'building') return res.status(409).json({ error: 'This draft is being built' });
             if ((await listDrafts()).some(x => x.status === 'building')) return res.status(409).json({ error: 'A pack is already being built. Wait for it or cancel it.' });
-            const next = { ...d, status: 'building', progress: { step: 'countries', done: 0, total: 1 }, error: null };
+            const fresh = Boolean(req.body?.fresh);
+            const next = { ...d, status: 'building', progress: { step: 'countries', done: 0, total: 1 }, error: null, ...(fresh ? { checkpoint: null } : {}) };
             await writeDraft(next);
-            startBuild(next);
+            startBuild(next, { fresh });
             res.status(202).json(await present(next));
         } catch (err) { fail(res, err, 'Failed to start the rebuild'); }
     });

@@ -3,7 +3,7 @@
  "schema_version": "1.0.0",
  "pack": {
   "id": "jp",
-  "version": "2026.12.07.1",
+  "version": "2026.12.13",
   "title": "Japan",
   "description": "Thirteen destinations on the classic first-trip routes (Tokyo, Kyoto, Osaka, Nara, Hiroshima and Miyajima, Kanazawa, Takayama and Shirakawa-go, Nikko, the Fuji lakes, Hakone, Kamakura), with sourced sites, seasons and climate normals. Partial coverage: other regions are not in this pack.",
   "countries": [
@@ -17,7 +17,7 @@
     "url": "https://www.wikidata.org/",
     "license": "CC0-1.0",
     "attribution": null,
-    "retrieved": "2026-12-06"
+    "retrieved": "2026-12-13"
    },
    {
     "id": "commons",
@@ -25,7 +25,7 @@
     "url": "https://commons.wikimedia.org/",
     "license": "facts-only",
     "attribution": "Each image is credited to its author under its own licence, shown with the image.",
-    "retrieved": "2026-12-06"
+    "retrieved": "2026-12-13"
    },
    {
     "id": "jma-sakura",
@@ -69,11 +69,11 @@
    },
    {
     "id": "osm",
-    "name": "OpenStreetMap (opening_hours tags, via the Overpass API)",
+    "name": "OpenStreetMap (opening hours, accessibility and booking tags, via QLever / Overpass)",
     "url": "https://www.openstreetmap.org/",
     "license": "ODbL-1.0",
     "attribution": "© OpenStreetMap contributors",
-    "retrieved": "2026-12-07"
+    "retrieved": "2026-12-13"
    },
    {
     "id": "open-meteo",
@@ -90,9 +90,25 @@
     "license": "editorial",
     "attribution": "Descriptions, categories, durations and stay lengths are WanderGrid estimates.",
     "retrieved": "2026-12-06"
+   },
+   {
+    "id": "nager",
+    "name": "Nager.Date (public holidays)",
+    "url": "https://date.nager.at/",
+    "license": "MIT",
+    "attribution": null,
+    "retrieved": "2026-12-13"
+   },
+   {
+    "id": "wikimedia-pageviews",
+    "name": "Wikimedia Pageviews (monthly reader interest)",
+    "url": "https://wikimedia.org/api/rest_v1/",
+    "license": "CC0-1.0",
+    "attribution": null,
+    "retrieved": "2026-12-13"
    }
   ],
-  "builtAt": "2026-12-07"
+  "builtAt": "2026-12-13"
  },
  "destinations": [
   {
@@ -153,7 +169,7 @@
      ],
      "ref": "Q671040",
      "revision": 2563630135,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q671040"
     },
     {
@@ -163,7 +179,7 @@
      ],
      "ref": "File:161223 Owakudani Hakone Japan08s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:161223_Owakudani_Hakone_Japan08s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -235,7 +251,7 @@
      ],
      "ref": "Q34664",
      "revision": 2575931430,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q34664"
     },
     {
@@ -245,7 +261,7 @@
      ],
      "ref": "File:Atomic Bomb Dome and Motoyaso River, Hiroshima, Northwest view 20190417 1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Atomic_Bomb_Dome_and_Motoyaso_River%2C_Hiroshima%2C_Northwest_view_20190417_1.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -320,7 +336,7 @@
      ],
      "ref": "Q200267",
      "revision": 2575942585,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q200267"
     },
     {
@@ -330,7 +346,7 @@
      ],
      "ref": "File:230128 Kanagawa Prefectural Shichirigahama High School Japan07s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:230128_Kanagawa_Prefectural_Shichirigahama_High_School_Japan07s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -404,7 +420,7 @@
      ],
      "ref": "Q191130",
      "revision": 2576815820,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q191130"
     },
     {
@@ -414,7 +430,7 @@
      ],
      "ref": "File:望湖台２.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E6%9C%9B%E6%B9%96%E5%8F%B0%EF%BC%92.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -492,7 +508,7 @@
      ],
      "ref": "Q1004231",
      "revision": 2550610133,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1004231"
     },
     {
@@ -502,7 +518,7 @@
      ],
      "ref": "File:Mount Fuji and Laka Kawaguchi from Shindo Pass.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Mount_Fuji_and_Laka_Kawaguchi_from_Shindo_Pass.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -577,7 +593,7 @@
      ],
      "ref": "Q34600",
      "revision": 2576849237,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q34600"
     },
     {
@@ -587,7 +603,7 @@
      ],
      "ref": "File:Pedestrian road with pavements, paper umbrellas and people in yukata, Higashiyama-ku, Kyoto, Japan.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Pedestrian_road_with_pavements%2C_paper_umbrellas_and_people_in_yukata%2C_Higashiyama-ku%2C_Kyoto%2C_Japan.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -670,7 +686,7 @@
      ],
      "ref": "Q875301",
      "revision": 2576236139,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q875301"
     },
     {
@@ -680,7 +696,7 @@
      ],
      "ref": "File:Miyajima Island.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Miyajima_Island.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -757,7 +773,7 @@
      ],
      "ref": "Q169134",
      "revision": 2576818318,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q169134"
     },
     {
@@ -767,7 +783,7 @@
      ],
      "ref": "File:Kasuga-taisha, chumon-1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kasuga-taisha%2C_chumon-1.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -842,7 +858,7 @@
      ],
      "ref": "Q235753",
      "revision": 2577056638,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q235753"
     },
     {
@@ -852,7 +868,7 @@
      ],
      "ref": "File:Kegon Taki.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kegon_Taki.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -926,7 +942,7 @@
      ],
      "ref": "Q35765",
      "revision": 2575394508,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q35765"
     },
     {
@@ -936,7 +952,7 @@
      ],
      "ref": "File:Osaka Castle 02bs3200.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_02bs3200.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1015,7 +1031,7 @@
      ],
      "ref": "Q1203744",
      "revision": 2575293374,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1203744"
     },
     {
@@ -1025,7 +1041,7 @@
      ],
      "ref": "File:Shirakawa 0195.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Shirakawa_0195.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1105,7 +1121,7 @@
      ],
      "ref": "Q622594",
      "revision": 2578534614,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q622594"
     },
     {
@@ -1115,7 +1131,7 @@
      ],
      "ref": "File:Takayama (15485428565).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Takayama_(15485428565).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1198,7 +1214,7 @@
      ],
      "ref": "Q1490",
      "revision": 2577347980,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1490"
     },
     {
@@ -1208,7 +1224,7 @@
      ],
      "ref": "File:Skyscrapers of Shinjuku 2009 January (revised).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Skyscrapers_of_Shinjuku_2009_January_(revised).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1301,7 +1317,7 @@
      ],
      "ref": "Q1134422",
      "revision": 2568245358,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1134422"
     },
     {
@@ -1311,7 +1327,7 @@
      ],
      "ref": "File:Hakone5.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Hakone5.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1333,7 +1349,7 @@
      ],
      "ref": "node/5182750902",
      "url": "https://www.openstreetmap.org/node/5182750902",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -1362,7 +1378,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Feb-Nov 09:00-16:45; Dec-Jan 09:00-16:15",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -1398,7 +1417,7 @@
      ],
      "ref": "Q1049195",
      "revision": 2525262148,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1049195"
     },
     {
@@ -1408,7 +1427,7 @@
      ],
      "ref": "File:Owakudani's cable car, Japan; October 2017.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Owakudani's_cable_car%2C_Japan%3B_October_2017.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1422,6 +1441,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "way/26776732",
+     "url": "https://www.openstreetmap.org/way/26776732",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -1461,7 +1489,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://hakonejinja.or.jp/",
@@ -1491,7 +1521,7 @@
      ],
      "ref": "Q705310",
      "revision": 2559810941,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q705310"
     },
     {
@@ -1501,7 +1531,7 @@
      ],
      "ref": "File:Hakonejinja -02.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Hakonejinja_-02.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1519,11 +1549,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/553740875",
      "url": "https://www.openstreetmap.org/way/553740875",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -1552,7 +1583,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Mo-Su 05:30-22:00",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -1590,7 +1624,7 @@
      ],
      "ref": "Q1134480",
      "revision": 2525262153,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1134480"
     },
     {
@@ -1600,7 +1634,7 @@
      ],
      "ref": "File:Hakonetozan-1002.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Hakonetozan-1002.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1614,6 +1648,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "relation/10535228",
+     "url": "https://www.openstreetmap.org/relation/10535228",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -1681,7 +1724,7 @@
      ],
      "ref": "Q187053",
      "revision": 2490262361,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q187053"
     },
     {
@@ -1691,7 +1734,7 @@
      ],
      "ref": "File:Lake Ashi & Mt Fuji & Hakone Shrine.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Lake_Ashi_%26_Mt_Fuji_%26_Hakone_Shrine.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1768,7 +1811,7 @@
      ],
      "ref": "Q655311",
      "revision": 2575959399,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q655311"
     },
     {
@@ -1778,7 +1821,7 @@
      ],
      "ref": "File:Tsurunoyu onsen rotenburo2.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Tsurunoyu_onsen_rotenburo2.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1858,7 +1901,7 @@
      ],
      "ref": "Q1134429",
      "revision": 2490133691,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1134429"
     },
     {
@@ -1868,7 +1911,7 @@
      ],
      "ref": "File:大涌谷 - panoramio.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E6%B6%8C%E8%B0%B7_-_panoramio.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1948,7 +1991,7 @@
      ],
      "ref": "Q1574475",
      "revision": 2565061139,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1574475"
     },
     {
@@ -1958,7 +2001,7 @@
      ],
      "ref": "File:191103 Pola Museum of Art Hakone Japan02s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:191103_Pola_Museum_of_Art_Hakone_Japan02s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2042,7 +2085,7 @@
      ],
      "ref": "Q562930",
      "revision": 2537950679,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q562930"
     },
     {
@@ -2052,7 +2095,7 @@
      ],
      "ref": "File:Arima Onsen Gosho-bessho02s5s4272.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Arima_Onsen_Gosho-bessho02s5s4272.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2136,7 +2179,7 @@
      ],
      "ref": "Q231140",
      "revision": 2578118749,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q231140"
     },
     {
@@ -2146,7 +2189,7 @@
      ],
      "ref": "File:Genbaku Dome04-r.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Genbaku_Dome04-r.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2198,9 +2241,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Historic Site of Japan"
@@ -2232,7 +2277,7 @@
      ],
      "ref": "Q41977",
      "revision": 2577027779,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q41977"
     },
     {
@@ -2242,7 +2287,16 @@
      ],
      "ref": "File:HiroshimaCastle.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:HiroshimaCastle.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "way/145661233",
+     "url": "https://www.openstreetmap.org/way/145661233",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2285,9 +2339,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Historic Site of Japan"
@@ -2319,7 +2375,7 @@
      ],
      "ref": "Q41977",
      "revision": 2577027779,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q41977"
     },
     {
@@ -2329,7 +2385,7 @@
      ],
      "ref": "File:HiroshimaCastle.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:HiroshimaCastle.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2343,6 +2399,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "way/145661233",
+     "url": "https://www.openstreetmap.org/way/145661233",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -2416,7 +2481,7 @@
      ],
      "ref": "Q2576732",
      "revision": 2510935563,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2576732"
     },
     {
@@ -2426,7 +2491,7 @@
      ],
      "ref": "File:Hiroshima Shukkei-en Pond.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Hiroshima_Shukkei-en_Pond.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
@@ -2435,7 +2500,7 @@
      ],
      "ref": "way/69827593",
      "url": "https://www.openstreetmap.org/way/69827593",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2478,7 +2543,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": [
      "Some displays are distressing; parents may want to preview the galleries."
@@ -2514,7 +2579,7 @@
      ],
      "ref": "Q1200076",
      "revision": 2515448843,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1200076"
     },
     {
@@ -2524,7 +2589,7 @@
      ],
      "ref": "File:Hiroshima Peace Memorial Museum 2008 01.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Hiroshima_Peace_Memorial_Museum_2008_01.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2538,6 +2603,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "relation/9521566",
+     "url": "https://www.openstreetmap.org/relation/9521566",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -2608,7 +2682,7 @@
      ],
      "ref": "Q2576732",
      "revision": 2510935563,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2576732"
     },
     {
@@ -2618,7 +2692,7 @@
      ],
      "ref": "File:Hiroshima Shukkei-en Pond.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Hiroshima_Shukkei-en_Pond.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2640,7 +2714,7 @@
      ],
      "ref": "way/69827593",
      "url": "https://www.openstreetmap.org/way/69827593",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -2713,7 +2787,7 @@
      ],
      "ref": "Q954860",
      "revision": 2573946104,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q954860"
     },
     {
@@ -2723,7 +2797,7 @@
      ],
      "ref": "File:Engakuji-Shariden-M9239.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Engakuji-Shariden-M9239.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2745,7 +2819,7 @@
      ],
      "ref": "way/695600375",
      "url": "https://www.openstreetmap.org/way/695600375",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -2821,7 +2895,7 @@
      ],
      "ref": "Q989803",
      "revision": 2575214887,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q989803"
     },
     {
@@ -2831,7 +2905,7 @@
      ],
      "ref": "File:Enoshima 06.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Enoshima_06.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2915,7 +2989,7 @@
      ],
      "ref": "Q1034293",
      "revision": 2573988387,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1034293"
     },
     {
@@ -2925,7 +2999,7 @@
      ],
      "ref": "File:230128 Hasedera Kamakura Kanagawa pref Japan04s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:230128_Hasedera_Kamakura_Kanagawa_pref_Japan04s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2947,7 +3021,7 @@
      ],
      "ref": "way/695597656",
      "url": "https://www.openstreetmap.org/way/695597656",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3021,7 +3095,7 @@
      ],
      "ref": "Q3146363",
      "revision": 2565378562,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3146363"
     },
     {
@@ -3031,7 +3105,7 @@
      ],
      "ref": "File:2019 Hōkoku-ji 01.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:2019_H%C5%8Dkoku-ji_01.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3053,7 +3127,7 @@
      ],
      "ref": "way/729414235",
      "url": "https://www.openstreetmap.org/way/729414235",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3128,7 +3202,7 @@
      ],
      "ref": "Q1396078",
      "revision": 2567937505,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1396078"
     },
     {
@@ -3138,7 +3212,7 @@
      ],
      "ref": "File:Kenchoji Sanmon 2009.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kenchoji_Sanmon_2009.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3160,7 +3234,7 @@
      ],
      "ref": "way/695599052",
      "url": "https://www.openstreetmap.org/way/695599052",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3234,7 +3308,7 @@
      ],
      "ref": "Q672056",
      "revision": 2576386481,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q672056"
     },
     {
@@ -3244,7 +3318,7 @@
      ],
      "ref": "File:230128 Kamakura Daibutsu Japan01s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:230128_Kamakura_Daibutsu_Japan01s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3264,9 +3338,9 @@
      "fields": [
       "openingHours"
      ],
-     "ref": "way/606025831",
-     "url": "https://www.openstreetmap.org/way/606025831",
-     "retrieved": "2026-12-07"
+     "ref": "way/490003820",
+     "url": "https://www.openstreetmap.org/way/490003820",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3307,7 +3381,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Important Cultural Property of Japan",
@@ -3340,7 +3416,7 @@
      ],
      "ref": "Q701403",
      "revision": 2576907665,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q701403"
     },
     {
@@ -3350,7 +3426,7 @@
      ],
      "ref": "File:Tsurugaoka Hachimangu 001.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tsurugaoka_Hachimangu_001.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3368,11 +3444,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/34550401",
      "url": "https://www.openstreetmap.org/way/34550401",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3438,7 +3515,7 @@
      ],
      "ref": "Q167894",
      "revision": 2567749957,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q167894"
     },
     {
@@ -3448,7 +3525,7 @@
      ],
      "ref": "File:Kodo Sawaki Zazen.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kodo_Sawaki_Zazen.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3534,7 +3611,7 @@
      ],
      "ref": "Q11648713",
      "revision": 2424405137,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q11648713"
     },
     {
@@ -3544,7 +3621,7 @@
      ],
      "ref": "File:鈴木大拙館001.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E9%88%B4%E6%9C%A8%E5%A4%A7%E6%8B%99%E9%A4%A8001.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3566,7 +3643,7 @@
      ],
      "ref": "node/2143998242",
      "url": "https://www.openstreetmap.org/node/2143998242",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3639,7 +3716,7 @@
      ],
      "ref": "Q998239",
      "revision": 2576359265,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q998239"
     },
     {
@@ -3649,7 +3726,7 @@
      ],
      "ref": "File:131109 Kenrokuen Kanazawa Ishikawa pref Japan00s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:131109_Kenrokuen_Kanazawa_Ishikawa_pref_Japan00s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3723,7 +3800,7 @@
      ],
      "ref": "Q5897562",
      "revision": 2257032235,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q5897562"
     },
     {
@@ -3733,7 +3810,7 @@
      ],
      "ref": "File:Higashiyamahigashi 2015.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Higashiyamahigashi_2015.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3785,7 +3862,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -3817,7 +3894,7 @@
      ],
      "ref": "Q3242206",
      "revision": 2576331108,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3242206"
     },
     {
@@ -3827,7 +3904,7 @@
      ],
      "ref": "File:21st Century Museum of Contemporary Art, Kanazawa011.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:21st_Century_Museum_of_Contemporary_Art%2C_Kanazawa011.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3845,11 +3922,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/197980653",
      "url": "https://www.openstreetmap.org/way/197980653",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -3923,7 +4001,7 @@
      ],
      "ref": "Q511412",
      "revision": 2538189237,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q511412"
     },
     {
@@ -3933,7 +4011,7 @@
      ],
      "ref": "File:131109 Kanazawa Castle Kanazawa Ishikawa pref Japan03bs5.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:131109_Kanazawa_Castle_Kanazawa_Ishikawa_pref_Japan03bs5.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3955,7 +4033,7 @@
      ],
      "ref": "way/197980651",
      "url": "https://www.openstreetmap.org/way/197980651",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -4026,7 +4104,7 @@
      ],
      "ref": "Q998239",
      "revision": 2576359265,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q998239"
     },
     {
@@ -4036,7 +4114,7 @@
      ],
      "ref": "File:131109 Kenrokuen Kanazawa Ishikawa pref Japan00s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:131109_Kenrokuen_Kanazawa_Ishikawa_pref_Japan00s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4121,7 +4199,7 @@
      ],
      "ref": "Q998239",
      "revision": 2576359265,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q998239"
     },
     {
@@ -4131,7 +4209,7 @@
      ],
      "ref": "File:131109 Kenrokuen Kanazawa Ishikawa pref Japan00s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:131109_Kenrokuen_Kanazawa_Ishikawa_pref_Japan00s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4210,7 +4288,7 @@
      ],
      "ref": "Q3342007",
      "revision": 2552044451,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3342007"
     },
     {
@@ -4220,7 +4298,7 @@
      ],
      "ref": "File:Ninja-dera 1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Ninja-dera_1.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4242,7 +4320,7 @@
      ],
      "ref": "way/305375511",
      "url": "https://www.openstreetmap.org/way/305375511",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -4301,7 +4379,7 @@
      ],
      "ref": "Q11638507",
      "revision": 2577158620,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q11638507"
     },
     {
@@ -4311,7 +4389,7 @@
      ],
      "ref": "File:Omichoichibakan001.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Omichoichibakan001.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4362,7 +4440,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://www.city.fujiyoshida.yamanashi.jp/info/151",
@@ -4392,7 +4472,7 @@
      ],
      "ref": "Q21652375",
      "revision": 2573206673,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q21652375"
     },
     {
@@ -4402,7 +4482,7 @@
      ],
      "ref": "File:Arakurayama Sengen Park - Japan.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Arakurayama_Sengen_Park_-_Japan.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4416,6 +4496,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "way/765997878",
+     "url": "https://www.openstreetmap.org/way/765997878",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -4485,7 +4574,7 @@
      ],
      "ref": "Q1192174",
      "revision": 2320516130,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1192174"
     },
     {
@@ -4495,7 +4584,7 @@
      ],
      "ref": "File:170505 Views of Fujikyu Highland from Tenjoyama Park Fujikawaguchiko Yamanashi pref Japan01s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:170505_Views_of_Fujikyu_Highland_from_Tenjoyama_Park_Fujikawaguchiko_Yamanashi_pref_Japan01s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4517,7 +4606,7 @@
      ],
      "ref": "way/436975530",
      "url": "https://www.openstreetmap.org/way/436975530",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -4588,7 +4677,7 @@
      ],
      "ref": "Q577372",
      "revision": 2519331213,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q577372"
     },
     {
@@ -4598,7 +4687,7 @@
      ],
      "ref": "File:170505 Lake Kawaguchi Japan15s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:170505_Lake_Kawaguchi_Japan15s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4697,7 +4786,7 @@
      ],
      "ref": "Q39231",
      "revision": 2578119960,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q39231"
     },
     {
@@ -4707,7 +4796,7 @@
      ],
      "ref": "File:Kodaki fuji frm shojinko refurb.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kodaki_fuji_frm_shojinko_refurb.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4791,7 +4880,7 @@
      ],
      "ref": "Q11072216",
      "revision": 2458015239,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q11072216"
     },
     {
@@ -4801,7 +4890,7 @@
      ],
      "ref": "File:Oshino-Hakkai-Nakaike.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Oshino-Hakkai-Nakaike.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4882,7 +4971,7 @@
      ],
      "ref": "Q773085",
      "revision": 2559931969,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q773085"
     },
     {
@@ -4892,7 +4981,7 @@
      ],
      "ref": "File:Aoi Matsuri.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Aoi_Matsuri.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4980,7 +5069,7 @@
      ],
      "ref": "Q2859566",
      "revision": 2566673313,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2859566"
     },
     {
@@ -4990,7 +5079,7 @@
      ],
      "ref": "File:Arashiyama (8741759830).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Arashiyama_(8741759830).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5078,7 +5167,7 @@
      ],
      "ref": "Q901256",
      "revision": 2554376743,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q901256"
     },
     {
@@ -5088,7 +5177,7 @@
      ],
      "ref": "File:251230 Daitoku-ji Kyoto Japan01s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:251230_Daitoku-ji_Kyoto_Japan01s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5172,7 +5261,7 @@
      ],
      "ref": "Q714828",
      "revision": 2576119929,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q714828"
     },
     {
@@ -5182,7 +5271,7 @@
      ],
      "ref": "File:Fushimiinari-taisha, naihaiden-1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Fushimiinari-taisha%2C_naihaiden-1.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5268,7 +5357,7 @@
      ],
      "ref": "Q257473",
      "revision": 2563847097,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q257473"
     },
     {
@@ -5278,7 +5367,7 @@
      ],
      "ref": "File:Silver Pavilion (Ginkaku) 20260921.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Silver_Pavilion_(Ginkaku)_20260921.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5362,7 +5451,7 @@
      ],
      "ref": "Q926312",
      "revision": 2575429979,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q926312"
     },
     {
@@ -5372,7 +5461,7 @@
      ],
      "ref": "File:Gion.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Gion.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5453,7 +5542,7 @@
      ],
      "ref": "Q979873",
      "revision": 2560950690,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q979873"
     },
     {
@@ -5463,7 +5552,7 @@
      ],
      "ref": "File:Gion Matsuri 2017-5.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Gion_Matsuri_2017-5.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5543,7 +5632,7 @@
      ],
      "ref": "Q2914758",
      "revision": 2401177570,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2914758"
     },
     {
@@ -5553,7 +5642,7 @@
      ],
      "ref": "File:Gozanokuribi Daimonji2.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Gozanokuribi_Daimonji2.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5636,7 +5725,7 @@
      ],
      "ref": "Q1510488",
      "revision": 2573738576,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1510488"
     },
     {
@@ -5646,7 +5735,7 @@
      ],
      "ref": "File:Japan Kyoto philosophers walk DSC00297.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Japan_Kyoto_philosophers_walk_DSC00297.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5721,7 +5810,7 @@
      ],
      "ref": "Q912124",
      "revision": 2544795114,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q912124"
     },
     {
@@ -5731,7 +5820,7 @@
      ],
      "ref": "File:JidaiMatsuri Gohouren.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:JidaiMatsuri_Gohouren.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5785,7 +5874,12 @@
    },
    "heritage": [],
    "website": null,
-   "image": null,
+   "image": {
+    "file": "Fukuzumiro - Breakfast 1 (6451352829).jpg",
+    "author": "Jordi Sanchez from Barcelona, Spain",
+    "license": "CC BY-SA 2.0",
+    "ratio": 1.91
+   },
    "wikidata": "Q175595",
    "links": [
     {
@@ -5804,7 +5898,7 @@
      ],
      "ref": "Q175595",
      "revision": 2547376892,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q175595"
     },
     {
@@ -5812,9 +5906,9 @@
      "fields": [
       "image"
      ],
-     "ref": "File:Jisaku Kaiseki Ryori 01.jpg",
-     "url": "https://commons.wikimedia.org/wiki/File:Jisaku_Kaiseki_Ryori_01.jpg",
-     "retrieved": "2026-12-06"
+     "ref": "File:Fukuzumiro - Breakfast 1 (6451352829).jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Fukuzumiro_-_Breakfast_1_(6451352829).jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5904,7 +5998,7 @@
      ],
      "ref": "Q270983",
      "revision": 2578179967,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q270983"
     },
     {
@@ -5914,7 +6008,7 @@
      ],
      "ref": "File:Water reflection of Kinkaku-ji Temple a sunny day, Kyoto, Japan.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Water_reflection_of_Kinkaku-ji_Temple_a_sunny_day%2C_Kyoto%2C_Japan.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5936,7 +6030,7 @@
      ],
      "ref": "way/98115917",
      "url": "https://www.openstreetmap.org/way/98115917",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -5976,7 +6070,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -6011,7 +6105,7 @@
      ],
      "ref": "Q221716",
      "revision": 2576838238,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q221716"
     },
     {
@@ -6021,7 +6115,7 @@
      ],
      "ref": "File:Kiyomizu-dera, Kyoto, November 2016 -02.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kiyomizu-dera%2C_Kyoto%2C_November_2016_-02.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6039,11 +6133,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/336641107",
      "url": "https://www.openstreetmap.org/way/336641107",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6114,7 +6209,7 @@
      ],
      "ref": "Q608668",
      "revision": 2559753028,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q608668"
     },
     {
@@ -6124,7 +6219,7 @@
      ],
      "ref": "File:Kurama-dera sanmon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kurama-dera_sanmon.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6146,7 +6241,7 @@
      ],
      "ref": "way/1243730752",
      "url": "https://www.openstreetmap.org/way/1243730752",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6217,7 +6312,7 @@
      ],
      "ref": "Q3106834",
      "revision": 2512229794,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3106834"
     },
     {
@@ -6227,7 +6322,7 @@
      ],
      "ref": "File:KyotoBotanicalGarden.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:KyotoBotanicalGarden.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6249,7 +6344,7 @@
      ],
      "ref": "way/98106475",
      "url": "https://www.openstreetmap.org/way/98106475",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6320,7 +6415,7 @@
      ],
      "ref": "Q1202239",
      "revision": 2560685846,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1202239"
     },
     {
@@ -6330,7 +6425,7 @@
      ],
      "ref": "File:Kyoto-gosho Kenreimon (open).JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Kyoto-gosho_Kenreimon_(open).JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6352,7 +6447,7 @@
      ],
      "ref": "way/554879249",
      "url": "https://www.openstreetmap.org/way/554879249",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6390,7 +6485,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -6424,7 +6519,7 @@
      ],
      "ref": "Q147286",
      "revision": 2517676147,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q147286"
     },
     {
@@ -6434,7 +6529,7 @@
      ],
      "ref": "File:260214 Kyoto National Museum Kyoto Japan04bs4.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:260214_Kyoto_National_Museum_Kyoto_Japan04bs4.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6452,11 +6547,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/31843043",
      "url": "https://www.openstreetmap.org/way/31843043",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6494,7 +6590,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -6526,7 +6622,7 @@
      ],
      "ref": "Q24014029",
      "revision": 2565063293,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q24014029"
     },
     {
@@ -6536,7 +6632,7 @@
      ],
      "ref": "File:Kyoto Railway Museum, enkei.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kyoto_Railway_Museum%2C_enkei.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6554,11 +6650,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
-     "ref": "way/290375264",
-     "url": "https://www.openstreetmap.org/way/290375264",
-     "retrieved": "2026-12-07"
+     "ref": "relation/15752395",
+     "url": "https://www.openstreetmap.org/relation/15752395",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6634,7 +6731,7 @@
      ],
      "ref": "Q2166743",
      "revision": 2559723938,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2166743"
     },
     {
@@ -6644,16 +6741,16 @@
      ],
      "ref": "File:TofukujiSanmon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:TofukujiSanmon.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
      "fields": [
       "openingHours"
      ],
-     "ref": "way/768987591",
-     "url": "https://www.openstreetmap.org/way/768987591",
-     "retrieved": "2026-12-07"
+     "ref": "way/1107734768",
+     "url": "https://www.openstreetmap.org/way/1107734768",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6700,7 +6797,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
     "notes": []
    },
@@ -6737,7 +6834,7 @@
      ],
      "ref": "Q1013399",
      "revision": 2517185331,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1013399"
     },
     {
@@ -6747,7 +6844,7 @@
      ],
      "ref": "File:Nijo Castle.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Nijo_Castle.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6765,11 +6862,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/57111281",
      "url": "https://www.openstreetmap.org/way/57111281",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6839,7 +6937,7 @@
      ],
      "ref": "Q11650434",
      "revision": 2419069655,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q11650434"
     },
     {
@@ -6849,7 +6947,7 @@
      ],
      "ref": "File:Nishiki ichiba kyoto.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Nishiki_ichiba_kyoto.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6871,7 +6969,7 @@
      ],
      "ref": "way/772134672",
      "url": "https://www.openstreetmap.org/way/772134672",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -6943,7 +7041,7 @@
      ],
      "ref": "Q8081591",
      "revision": 2507183464,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q8081591"
     },
     {
@@ -6953,7 +7051,7 @@
      ],
      "ref": "File:Okochi Sanso13n4410.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Okochi_Sanso13n4410.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7033,7 +7131,7 @@
      ],
      "ref": "Q1510488",
      "revision": 2573738576,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1510488"
     },
     {
@@ -7043,7 +7141,7 @@
      ],
      "ref": "File:Japan Kyoto philosophers walk DSC00297.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Japan_Kyoto_philosophers_walk_DSC00297.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7095,7 +7193,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
     "notes": []
    },
@@ -7132,7 +7230,7 @@
      ],
      "ref": "Q587371",
      "revision": 2554386888,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q587371"
     },
     {
@@ -7142,7 +7240,7 @@
      ],
      "ref": "File:250201 Ryoan-ji Kyoto Japan06s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:250201_Ryoan-ji_Kyoto_Japan06s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7160,11 +7258,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/98103477",
      "url": "https://www.openstreetmap.org/way/98103477",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -7203,7 +7302,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -7238,7 +7337,7 @@
      ],
      "ref": "Q653319",
      "revision": 2573236194,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q653319"
     },
     {
@@ -7248,7 +7347,7 @@
      ],
      "ref": "File:Sanjusangendo temple01s1408.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Sanjusangendo_temple01s1408.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7266,11 +7365,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/31842037",
      "url": "https://www.openstreetmap.org/way/31842037",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -7336,7 +7436,7 @@
      ],
      "ref": "Q202298",
      "revision": 2576346257,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q202298"
     },
     {
@@ -7346,7 +7446,7 @@
      ],
      "ref": "File:Tea ceremony performing 2.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tea_ceremony_performing_2.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7434,7 +7534,7 @@
      ],
      "ref": "Q1759226",
      "revision": 2559987648,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1759226"
     },
     {
@@ -7444,7 +7544,7 @@
      ],
      "ref": "File:Tenryuji Kyoto.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tenryuji_Kyoto.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7466,7 +7566,7 @@
      ],
      "ref": "way/409723494",
      "url": "https://www.openstreetmap.org/way/409723494",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -7540,7 +7640,7 @@
      ],
      "ref": "Q2166743",
      "revision": 2559723938,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2166743"
     },
     {
@@ -7550,7 +7650,7 @@
      ],
      "ref": "File:TofukujiSanmon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:TofukujiSanmon.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7570,9 +7670,9 @@
      "fields": [
       "openingHours"
      ],
-     "ref": "way/768987591",
-     "url": "https://www.openstreetmap.org/way/768987591",
-     "retrieved": "2026-12-07"
+     "ref": "way/1107734768",
+     "url": "https://www.openstreetmap.org/way/1107734768",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -7613,7 +7713,7 @@
    ],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
     "notes": []
    },
@@ -7649,7 +7749,7 @@
      ],
      "ref": "Q1046403",
      "revision": 2558393608,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1046403"
     },
     {
@@ -7659,7 +7759,7 @@
      ],
      "ref": "File:Toji 2015.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Toji_2015.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7677,11 +7777,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/359896810",
      "url": "https://www.openstreetmap.org/way/359896810",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -7747,7 +7848,7 @@
      ],
      "ref": "Q167894",
      "revision": 2567749957,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q167894"
     },
     {
@@ -7757,7 +7858,7 @@
      ],
      "ref": "File:Kodo Sawaki Zazen.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kodo_Sawaki_Zazen.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7813,7 +7914,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://daisho-in.com/",
@@ -7843,7 +7946,7 @@
      ],
      "ref": "Q3012169",
      "revision": 2553379010,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3012169"
     },
     {
@@ -7853,7 +7956,7 @@
      ],
      "ref": "File:Miyajima, daisho-in, 05.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Miyajima%2C_daisho-in%2C_05.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7871,11 +7974,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/111989802",
      "url": "https://www.openstreetmap.org/way/111989802",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -7947,7 +8051,7 @@
      ],
      "ref": "Q191763",
      "revision": 2578119430,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q191763"
     },
     {
@@ -7957,7 +8061,7 @@
      ],
      "ref": "File:Itsukushima Gate.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Itsukushima_Gate.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8040,7 +8144,7 @@
      ],
      "ref": "Q3109237",
      "revision": 2575165283,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3109237"
     },
     {
@@ -8050,7 +8154,7 @@
      ],
      "ref": "File:Mt.Misen.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Mt.Misen.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8108,7 +8212,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Place of Scenic Beauty"
@@ -8140,7 +8246,7 @@
      ],
      "ref": "Q1186358",
      "revision": 2510924510,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1186358"
     },
     {
@@ -8150,16 +8256,17 @@
      ],
      "ref": "File:Five-storied Pagoda, Kofuku-ji - Nara, Japan - DSC07497.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Five-storied_Pagoda%2C_Kofuku-ji_-_Nara%2C_Japan_-_DSC07497.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/456314269",
      "url": "https://www.openstreetmap.org/way/456314269",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8246,7 +8353,7 @@
      ],
      "ref": "Q261932",
      "revision": 2575149740,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q261932"
     },
     {
@@ -8256,7 +8363,7 @@
      ],
      "ref": "File:Horyu-ji45s2s4500.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Horyu-ji45s2s4500.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8278,7 +8385,7 @@
      ],
      "ref": "way/43549741",
      "url": "https://www.openstreetmap.org/way/43549741",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -8352,7 +8459,7 @@
      ],
      "ref": "Q2745677",
      "revision": 2510924790,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2745677"
     },
     {
@@ -8362,7 +8469,7 @@
      ],
      "ref": "File:Isuien and Nandaimon.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Isuien_and_Nandaimon.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8384,7 +8491,7 @@
      ],
      "ref": "way/97082272",
      "url": "https://www.openstreetmap.org/way/97082272",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -8425,7 +8532,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "National Treasure of Japan",
@@ -8459,7 +8568,7 @@
      ],
      "ref": "Q714559",
      "revision": 2560797323,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q714559"
     },
     {
@@ -8469,7 +8578,7 @@
      ],
      "ref": "File:Kasuga-taisha, chumon-3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kasuga-taisha%2C_chumon-3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8487,11 +8596,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/1134481286",
      "url": "https://www.openstreetmap.org/way/1134481286",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -8563,7 +8673,7 @@
      ],
      "ref": "Q1070863",
      "revision": 2542223384,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1070863"
     },
     {
@@ -8573,7 +8683,7 @@
      ],
      "ref": "File:Kofukuji12st5s3200.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kofukuji12st5s3200.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8630,7 +8740,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Place of Scenic Beauty"
@@ -8662,7 +8774,7 @@
      ],
      "ref": "Q1186358",
      "revision": 2510924510,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1186358"
     },
     {
@@ -8672,16 +8784,17 @@
      ],
      "ref": "File:Five-storied Pagoda, Kofuku-ji - Nara, Japan - DSC07497.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Five-storied_Pagoda%2C_Kofuku-ji_-_Nara%2C_Japan_-_DSC07497.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/456314269",
      "url": "https://www.openstreetmap.org/way/456314269",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8727,7 +8840,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -8761,7 +8874,7 @@
      ],
      "ref": "Q147312",
      "revision": 2574906988,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q147312"
     },
     {
@@ -8771,7 +8884,7 @@
      ],
      "ref": "File:140927 Nara National Museum Nara Japan03bs5.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:140927_Nara_National_Museum_Nara_Japan03bs5.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8789,11 +8902,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/921353198",
      "url": "https://www.openstreetmap.org/way/921353198",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -8835,7 +8949,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Place of Scenic Beauty"
@@ -8867,7 +8983,7 @@
      ],
      "ref": "Q1186358",
      "revision": 2510924510,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1186358"
     },
     {
@@ -8877,7 +8993,7 @@
      ],
      "ref": "File:Five-storied Pagoda, Kofuku-ji - Nara, Japan - DSC07497.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Five-storied_Pagoda%2C_Kofuku-ji_-_Nara%2C_Japan_-_DSC07497.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -8895,11 +9011,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/456314269",
      "url": "https://www.openstreetmap.org/way/456314269",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -8939,9 +9056,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "National Treasure of Japan",
@@ -8975,7 +9094,7 @@
      ],
      "ref": "Q460367",
      "revision": 2559823359,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q460367"
     },
     {
@@ -8985,7 +9104,7 @@
      ],
      "ref": "File:Daibutsu-den in Todaiji Nara02bs3200.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Daibutsu-den_in_Todaiji_Nara02bs3200.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9003,11 +9122,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/1134669589",
      "url": "https://www.openstreetmap.org/way/1134669589",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -9081,7 +9201,7 @@
      ],
      "ref": "Q701927",
      "revision": 2559943566,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q701927"
     },
     {
@@ -9091,7 +9211,7 @@
      ],
      "ref": "File:Nikko Futarasan Honden M3325.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Nikko_Futarasan_Honden_M3325.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9113,7 +9233,7 @@
      ],
      "ref": "way/388017140",
      "url": "https://www.openstreetmap.org/way/388017140",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -9181,7 +9301,7 @@
      ],
      "ref": "Q113376363",
      "revision": 2533630831,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q113376363"
     },
     {
@@ -9191,7 +9311,7 @@
      ],
      "ref": "File:250726 Kanmangafuchi abyss Nikko Tochigi pref Japan01s3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:250726_Kanmangafuchi_abyss_Nikko_Tochigi_pref_Japan01s3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9273,7 +9393,7 @@
      ],
      "ref": "Q37580",
      "revision": 2576331801,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q37580"
     },
     {
@@ -9283,7 +9403,7 @@
      ],
      "ref": "File:Kegon Taki.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Kegon_Taki.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9370,7 +9490,7 @@
      ],
      "ref": "Q117923",
      "revision": 2576332018,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q117923"
     },
     {
@@ -9380,7 +9500,7 @@
      ],
      "ref": "File:Mount nantai and lake chuzenji.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Mount_nantai_and_lake_chuzenji.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9465,7 +9585,7 @@
      ],
      "ref": "Q6133107",
      "revision": 2573357312,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q6133107"
     },
     {
@@ -9475,7 +9595,7 @@
      ],
      "ref": "File:Senjōgahara 01.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Senj%C5%8Dgahara_01.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9559,7 +9679,7 @@
      ],
      "ref": "Q696641",
      "revision": 2578119707,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q696641"
     },
     {
@@ -9569,7 +9689,7 @@
      ],
      "ref": "File:Nikko Toshogu Yomeimon Gate 2024.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Nikko_Toshogu_Yomeimon_Gate_2024.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9591,7 +9711,7 @@
      ],
      "ref": "way/388017091",
      "url": "https://www.openstreetmap.org/way/388017091",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -9666,7 +9786,7 @@
      ],
      "ref": "Q1348249",
      "revision": 2552391457,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1348249"
     },
     {
@@ -9676,7 +9796,7 @@
      ],
      "ref": "File:NikkoRinnoji5390.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:NikkoRinnoji5390.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9698,7 +9818,7 @@
      ],
      "ref": "way/699236460",
      "url": "https://www.openstreetmap.org/way/699236460",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -9771,7 +9891,7 @@
      ],
      "ref": "Q6133107",
      "revision": 2573357312,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q6133107"
     },
     {
@@ -9781,7 +9901,7 @@
      ],
      "ref": "File:Senjōgahara 01.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Senj%C5%8Dgahara_01.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9860,7 +9980,7 @@
      ],
      "ref": "Q28040588",
      "revision": 2396986559,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q28040588"
     },
     {
@@ -9870,7 +9990,7 @@
      ],
      "ref": "File:NikkoShinkyo5593.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:NikkoShinkyo5593.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -9952,7 +10072,7 @@
      ],
      "ref": "Q964876",
      "revision": 2575900695,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q964876"
     },
     {
@@ -9962,7 +10082,7 @@
      ],
      "ref": "File:力を合わせよう日本 2014 大阪 (12206068196).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E5%8A%9B%E3%82%92%E5%90%88%E3%82%8F%E3%81%9B%E3%82%88%E3%81%86%E6%97%A5%E6%9C%AC_2014_%E5%A4%A7%E9%98%AA_(12206068196).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10017,7 +10137,12 @@
    },
    "heritage": [],
    "website": "https://www.expo70-park.jp/",
-   "image": null,
+   "image": {
+    "file": "Expo70 Park (Suite Osaka) hdsr S5 06.jpg",
+    "author": "Hyppolyte de Saint-Rambert",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
    "wikidata": "Q4817249",
    "links": [
     {
@@ -10038,8 +10163,17 @@
      ],
      "ref": "Q4817249",
      "revision": 2540169165,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q4817249"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Expo70 Park (Suite Osaka) hdsr S5 06.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Expo70_Park_(Suite_Osaka)_hdsr_S5_06.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10135,7 +10269,7 @@
      ],
      "ref": "Q321242",
      "revision": 2564217657,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q321242"
     },
     {
@@ -10145,16 +10279,16 @@
      ],
      "ref": "File:Osaka Castle 02bs3200.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_02bs3200.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
      "fields": [
       "openingHours"
      ],
-     "ref": "way/34619038",
-     "url": "https://www.openstreetmap.org/way/34619038",
-     "retrieved": "2026-12-07"
+     "ref": "node/3127015507",
+     "url": "https://www.openstreetmap.org/node/3127015507",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10233,7 +10367,7 @@
      ],
      "ref": "Q1191885",
      "revision": 2394861423,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1191885"
     },
     {
@@ -10243,7 +10377,7 @@
      ],
      "ref": "File:Osaka Kaiyukan01s3872.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Kaiyukan01s3872.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10263,9 +10397,9 @@
      "fields": [
       "openingHours"
      ],
-     "ref": "relation/6994284",
-     "url": "https://www.openstreetmap.org/relation/6994284",
-     "retrieved": "2026-12-07"
+     "ref": "node/4260333992",
+     "url": "https://www.openstreetmap.org/node/4260333992",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -10293,7 +10427,10 @@
    "priority": "standard",
    "hiddenGem": null,
    "booking": null,
-   "openingHours": null,
+   "openingHours": {
+    "osm": "Su off",
+    "source": "osm"
+   },
    "price": null,
    "seasons": [],
    "events": [],
@@ -10326,7 +10463,7 @@
      ],
      "ref": "Q10855506",
      "revision": 2530020046,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q10855506"
     },
     {
@@ -10336,7 +10473,7 @@
      ],
      "ref": "File:黒門市場 2024(1).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E9%BB%92%E9%96%80%E5%B8%82%E5%A0%B4_2024(1).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10350,6 +10487,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "openingHours"
+     ],
+     "ref": "node/4161997589",
+     "url": "https://www.openstreetmap.org/node/4161997589",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -10429,7 +10575,7 @@
      ],
      "ref": "Q321242",
      "revision": 2564217657,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q321242"
     },
     {
@@ -10439,7 +10585,7 @@
      ],
      "ref": "File:Osaka Castle 02bs3200.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_02bs3200.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10459,9 +10605,9 @@
      "fields": [
       "openingHours"
      ],
-     "ref": "way/34619038",
-     "url": "https://www.openstreetmap.org/way/34619038",
-     "retrieved": "2026-12-07"
+     "ref": "node/3127015507",
+     "url": "https://www.openstreetmap.org/node/3127015507",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -10529,7 +10675,7 @@
      ],
      "ref": "Q1049117",
      "revision": 2561577404,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1049117"
     },
     {
@@ -10539,7 +10685,7 @@
      ],
      "ref": "File:Shinsekai (49251920793).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Shinsekai_(49251920793).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10589,7 +10735,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://www.shitennoji.or.jp/",
@@ -10619,7 +10767,7 @@
      ],
      "ref": "Q339859",
      "revision": 2559733465,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q339859"
     },
     {
@@ -10629,7 +10777,7 @@
      ],
      "ref": "File:Shitennoji & Abeno Harukas.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Shitennoji_%26_Abeno_Harukas.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10643,6 +10791,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "way/579077537",
+     "url": "https://www.openstreetmap.org/way/579077537",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -10681,9 +10838,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "no",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "National Treasure of Japan",
@@ -10716,7 +10875,7 @@
      ],
      "ref": "Q705949",
      "revision": 2559824159,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q705949"
     },
     {
@@ -10726,7 +10885,7 @@
      ],
      "ref": "File:Sumiyoshi-taisha, keidai.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Sumiyoshi-taisha%2C_keidai.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10740,6 +10899,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "way/186423245",
+     "url": "https://www.openstreetmap.org/way/186423245",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -10806,7 +10974,7 @@
      ],
      "ref": "Q1151808",
      "revision": 2510707031,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1151808"
     },
     {
@@ -10816,7 +10984,7 @@
      ],
      "ref": "File:2018 Umeda Sky Building.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:2018_Umeda_Sky_Building.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10900,7 +11068,7 @@
      ],
      "ref": "Q1375103",
      "revision": 2562301771,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1375103"
     },
     {
@@ -10910,7 +11078,7 @@
      ],
      "ref": "File:Harry Potter and the Forbidden Journey USJ.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Harry_Potter_and_the_Forbidden_Journey_USJ.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -10991,7 +11159,7 @@
      ],
      "ref": "Q877626",
      "revision": 2578119779,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q877626"
     },
     {
@@ -11001,7 +11169,7 @@
      ],
      "ref": "File:Ogi Shirakawa-gō, Gifu, Japan.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Ogi_Shirakawa-g%C5%8D%2C_Gifu%2C_Japan.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11085,7 +11253,7 @@
      ],
      "ref": "Q877626",
      "revision": 2578119779,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q877626"
     },
     {
@@ -11095,7 +11263,7 @@
      ],
      "ref": "File:Ogi Shirakawa-gō, Gifu, Japan.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Ogi_Shirakawa-g%C5%8D%2C_Gifu%2C_Japan.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11165,7 +11333,7 @@
      ],
      "ref": "Q107161962",
      "revision": 2485198266,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q107161962"
     },
     {
@@ -11222,7 +11390,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "http://www.hidahachimangu.jp/",
@@ -11247,7 +11417,7 @@
      ],
      "ref": "Q11537980",
      "revision": 2559743502,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q11537980"
     },
     {
@@ -11257,7 +11427,7 @@
      ],
      "ref": "File:Sakurayama-hachimangu Takayama Gifu pref04s3s3990.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Sakurayama-hachimangu_Takayama_Gifu_pref04s3s3990.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11275,11 +11445,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/1321807790",
      "url": "https://www.openstreetmap.org/way/1321807790",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -11346,7 +11517,7 @@
      ],
      "ref": "Q7677467",
      "revision": 2560824171,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7677467"
     },
     {
@@ -11356,7 +11527,7 @@
      ],
      "ref": "File:大国台 (岐阜県高山市) - panoramio (2).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E5%9B%BD%E5%8F%B0_(%E5%B2%90%E9%98%9C%E7%9C%8C%E9%AB%98%E5%B1%B1%E5%B8%82)_-_panoramio_(2).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11436,7 +11607,7 @@
      ],
      "ref": "Q7677467",
      "revision": 2560824171,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7677467"
     },
     {
@@ -11446,7 +11617,7 @@
      ],
      "ref": "File:大国台 (岐阜県高山市) - panoramio (2).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E5%9B%BD%E5%8F%B0_(%E5%B2%90%E9%98%9C%E7%9C%8C%E9%AB%98%E5%B1%B1%E5%B8%82)_-_panoramio_(2).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11532,7 +11703,7 @@
      ],
      "ref": "Q11669454",
      "revision": 2550866774,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q11669454"
     },
     {
@@ -11542,7 +11713,7 @@
      ],
      "ref": "File:Takayama Jinya inside view 201706.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Takayama_Jinya_inside_view_201706.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11564,7 +11735,7 @@
      ],
      "ref": "way/240742820",
      "url": "https://www.openstreetmap.org/way/240742820",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -11607,7 +11778,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
     "notes": []
    },
@@ -11639,7 +11810,7 @@
      ],
      "ref": "Q1051229",
      "revision": 2524234894,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1051229"
     },
     {
@@ -11649,7 +11820,7 @@
      ],
      "ref": "File:Entrance of the Edo-Tokyo Open Air Architectural Museum.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Entrance_of_the_Edo-Tokyo_Open_Air_Architectural_Museum.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11667,11 +11838,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/35548710",
      "url": "https://www.openstreetmap.org/way/35548710",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -11709,13 +11881,18 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
    "heritage": [],
    "website": "https://www.ghibli-museum.jp/en/",
-   "image": null,
+   "image": {
+    "file": "Garden in the Sky 02.jpg",
+    "author": "Ghibli park",
+    "license": "CC BY-SA 4.0",
+    "ratio": 2.45
+   },
    "wikidata": "Q947907",
    "links": [
     {
@@ -11736,7 +11913,7 @@
      ],
      "ref": "Q947907",
      "revision": 2515889496,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q947907"
     },
     {
@@ -11744,9 +11921,9 @@
      "fields": [
       "image"
      ],
-     "ref": "File:Ghibli-museum-mitaka.jpg",
-     "url": "https://commons.wikimedia.org/wiki/File:Ghibli-museum-mitaka.jpg",
-     "retrieved": "2026-12-06"
+     "ref": "File:Garden in the Sky 02.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Garden_in_the_Sky_02.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11764,11 +11941,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
-     "ref": "way/155535768",
-     "url": "https://www.openstreetmap.org/way/155535768",
-     "retrieved": "2026-12-07"
+     "ref": "relation/21391957",
+     "url": "https://www.openstreetmap.org/relation/21391957",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -11817,7 +11995,12 @@
     "Special Historic Site"
    ],
    "website": "https://www.tokyo-park.or.jp/park/format/index028.html",
-   "image": null,
+   "image": {
+    "file": "2019-09-06 Hama-rikyū Garden 01.jpg",
+    "author": "Sergey Galyonkin",
+    "license": "CC BY-SA 2.0",
+    "ratio": 1.5
+   },
    "wikidata": "Q1033333",
    "links": [
     {
@@ -11838,7 +12021,7 @@
      ],
      "ref": "Q1033333",
      "revision": 2510848320,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1033333"
     },
     {
@@ -11846,9 +12029,9 @@
      "fields": [
       "image"
      ],
-     "ref": "File:Hamarikyu Garden as seen from Shiodome.jpg",
-     "url": "https://commons.wikimedia.org/wiki/File:Hamarikyu_Garden_as_seen_from_Shiodome.jpg",
-     "retrieved": "2026-12-06"
+     "ref": "File:2019-09-06 Hama-rikyū Garden 01.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:2019-09-06_Hama-riky%C5%AB_Garden_01.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -11870,7 +12053,7 @@
      ],
      "ref": "way/7836744",
      "url": "https://www.openstreetmap.org/way/7836744",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -11945,7 +12128,7 @@
      ],
      "ref": "Q776863",
      "revision": 2572041357,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q776863"
     },
     {
@@ -11955,7 +12138,7 @@
      ],
      "ref": "File:Shinjuku Gyoen National Garden - sakura 3.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Shinjuku_Gyoen_National_Garden_-_sakura_3.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
@@ -11964,7 +12147,7 @@
      ],
      "ref": "way/15772074",
      "url": "https://www.openstreetmap.org/way/15772074",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12015,9 +12198,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/toubuk/ueno/index_top.html",
@@ -12047,7 +12232,7 @@
      ],
      "ref": "Q746216",
      "revision": 2577982896,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q746216"
     },
     {
@@ -12057,16 +12242,17 @@
      ],
      "ref": "File:UenoPark Hanami.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:UenoPark_Hanami.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "relation/5413419",
      "url": "https://www.openstreetmap.org/relation/5413419",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12142,7 +12328,7 @@
      ],
      "ref": "Q500681",
      "revision": 2485961839,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q500681"
     },
     {
@@ -12152,7 +12338,7 @@
      ],
      "ref": "File:Tatsumi-yagura, Tokyo Imperial Palace (52158185625).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tatsumi-yagura%2C_Tokyo_Imperial_Palace_(52158185625).jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12240,7 +12426,7 @@
      ],
      "ref": "Q1778881",
      "revision": 2510848105,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1778881"
     },
     {
@@ -12250,7 +12436,7 @@
      ],
      "ref": "File:Koishikawa Korakuen (2008.09).JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Koishikawa_Korakuen_(2008.09).JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12272,7 +12458,7 @@
      ],
      "ref": "way/20028327",
      "url": "https://www.openstreetmap.org/way/20028327",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -12303,7 +12489,7 @@
    "hiddenGem": null,
    "booking": null,
    "openingHours": {
-    "osm": "Jan 06:40-16:20; Feb 06:20-16:50; Mar 05:40-17:20; Apr 05:10-17:50; May 05:00-18:10; Jun 05:00-18:30; Jul 05:00-18:20; Aug 05:00-18:00; Sep 05:20-17:20; Oct 05:40-16:40; Nov 06:10-16:10; Dec 06:40-16:00",
+    "osm": "Nov-Feb 09:00-16:00; Mar-Oct 09:00-16:30",
     "source": "osm"
    },
    "price": null,
@@ -12345,7 +12531,7 @@
      ],
      "ref": "Q287165",
      "revision": 2554383078,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q287165"
     },
     {
@@ -12355,7 +12541,7 @@
      ],
      "ref": "File:Courtyard of Meiji Shrine 20190717.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Courtyard_of_Meiji_Shrine_20190717.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12375,9 +12561,9 @@
      "fields": [
       "openingHours"
      ],
-     "ref": "way/469908925",
-     "url": "https://www.openstreetmap.org/way/469908925",
-     "retrieved": "2026-12-07"
+     "ref": "relation/3603909",
+     "url": "https://www.openstreetmap.org/relation/3603909",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -12417,7 +12603,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
     "notes": []
    },
@@ -12452,7 +12638,7 @@
      ],
      "ref": "Q1889010",
      "revision": 2577981423,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1889010"
     },
     {
@@ -12462,16 +12648,17 @@
      ],
      "ref": "File:Bunkyo Rikugien Panoramic View In Late Autumn 1.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Bunkyo_Rikugien_Panoramic_View_In_Late_Autumn_1.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/249498496",
      "url": "https://www.openstreetmap.org/way/249498496",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12516,7 +12703,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -12548,7 +12735,7 @@
      ],
      "ref": "Q4410434",
      "revision": 2567390023,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q4410434"
     },
     {
@@ -12558,7 +12745,7 @@
      ],
      "ref": "File:Mori Art Museum Entrance 2013.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Mori_Art_Museum_Entrance_2013.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12576,11 +12763,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "node/1420786660",
      "url": "https://www.openstreetmap.org/node/1420786660",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -12650,7 +12838,7 @@
      ],
      "ref": "Q1329959",
      "revision": 2560596865,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1329959"
     },
     {
@@ -12660,7 +12848,7 @@
      ],
      "ref": "File:Mount Takao hike in January 9.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Mount_Takao_hike_in_January_9.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12711,7 +12899,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
     "notes": []
    },
@@ -12745,7 +12933,7 @@
      ],
      "ref": "Q74940",
      "revision": 2545481443,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q74940"
     },
     {
@@ -12755,7 +12943,7 @@
      ],
      "ref": "File:NMNC01s3200.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:NMNC01s3200.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12773,11 +12961,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/203960902",
      "url": "https://www.openstreetmap.org/way/203960902",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -12818,9 +13007,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [
     "Important Cultural Property of Japan"
@@ -12852,7 +13043,7 @@
      ],
      "ref": "Q335612",
      "revision": 2560761915,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q335612"
     },
     {
@@ -12862,7 +13053,7 @@
      ],
      "ref": "File:Nezu Shrine 2010.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Nezu_Shrine_2010.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12880,11 +13071,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/464629204",
      "url": "https://www.openstreetmap.org/way/464629204",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -12922,7 +13114,7 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "limited",
     "minAge": null,
     "notes": []
    },
@@ -12957,7 +13149,7 @@
      ],
      "ref": "Q1889010",
      "revision": 2577981423,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1889010"
     },
     {
@@ -12967,7 +13159,7 @@
      ],
      "ref": "File:Bunkyo Rikugien Panoramic View In Late Autumn 1.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Bunkyo_Rikugien_Panoramic_View_In_Late_Autumn_1.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -12985,11 +13177,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/249498496",
      "url": "https://www.openstreetmap.org/way/249498496",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -13059,7 +13252,7 @@
      ],
      "ref": "Q176821",
      "revision": 2457097073,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q176821"
     },
     {
@@ -13069,7 +13262,7 @@
      ],
      "ref": "File:Ryogoku Great Sumo Hall.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Ryogoku_Great_Sumo_Hall.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13149,7 +13342,7 @@
      ],
      "ref": "Q219122",
      "revision": 2576381635,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q219122"
     },
     {
@@ -13159,7 +13352,7 @@
      ],
      "ref": "File:View of mikoshi from sensoji Sanja Matsuri 2006-3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:View_of_mikoshi_from_sensoji_Sanja_Matsuri_2006-3.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13212,9 +13405,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://www.senso-ji.jp/",
@@ -13244,7 +13439,7 @@
      ],
      "ref": "Q615183",
      "revision": 2573450425,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q615183"
     },
     {
@@ -13254,7 +13449,7 @@
      ],
      "ref": "File:Sensoji 2023.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Sensoji_2023.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13272,11 +13467,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "way/173154847",
      "url": "https://www.openstreetmap.org/way/173154847",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -13315,7 +13511,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": null,
@@ -13345,7 +13543,7 @@
      ],
      "ref": "Q21083961",
      "revision": 2557231206,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q21083961"
     },
     {
@@ -13355,7 +13553,7 @@
      ],
      "ref": "File:Shibuya scramble crossing during Halloween 2023, actually less crowded than usual, high police presence 2.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Shibuya_scramble_crossing_during_Halloween_2023%2C_actually_less_crowded_than_usual%2C_high_police_presence_2.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13369,6 +13567,15 @@
       "booking",
       "suitability.notes"
      ]
+    },
+    {
+     "id": "osm",
+     "fields": [
+      "suitability"
+     ],
+     "ref": "node/291758776",
+     "url": "https://www.openstreetmap.org/node/291758776",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -13440,7 +13647,7 @@
      ],
      "ref": "Q776863",
      "revision": 2572041357,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q776863"
     },
     {
@@ -13450,7 +13657,7 @@
      ],
      "ref": "File:Shinjuku Gyoen National Garden - sakura 3.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Shinjuku_Gyoen_National_Garden_-_sakura_3.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13472,7 +13679,7 @@
      ],
      "ref": "way/15772074",
      "url": "https://www.openstreetmap.org/way/15772074",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -13539,7 +13746,7 @@
      ],
      "ref": "Q3119229",
      "revision": 2564354901,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3119229"
     },
     {
@@ -13549,7 +13756,7 @@
      ],
      "ref": "File:Hanabi in Adachi-ku1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Hanabi_in_Adachi-ku1.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13628,7 +13835,7 @@
      ],
      "ref": "Q40561",
      "revision": 2576839553,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q40561"
     },
     {
@@ -13638,7 +13845,7 @@
      ],
      "ref": "File:Asashoryu fight Jan08.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Asashoryu_fight_Jan08.JPG",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13718,7 +13925,7 @@
      ],
      "ref": "Q843997",
      "revision": 2562304078,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q843997"
     },
     {
@@ -13728,7 +13935,7 @@
      ],
      "ref": "File:Tokyo Disneyland Cinderella Castle 2023-07-02.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_Disneyland_Cinderella_Castle_2023-07-02.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13813,7 +14020,7 @@
      ],
      "ref": "Q653433",
      "revision": 2572166366,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q653433"
     },
     {
@@ -13823,7 +14030,7 @@
      ],
      "ref": "File:Tokyo National Museum, Honkan 2010.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_National_Museum%2C_Honkan_2010.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13845,7 +14052,7 @@
      ],
      "ref": "way/33439660",
      "url": "https://www.openstreetmap.org/way/33439660",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -13917,7 +14124,7 @@
      ],
      "ref": "Q57965",
      "revision": 2552756656,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q57965"
     },
     {
@@ -13927,7 +14134,7 @@
      ],
      "ref": "File:Tokyo Skytree 2023.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Tokyo_Skytree_2023.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -13949,7 +14156,7 @@
      ],
      "ref": "way/288269147",
      "url": "https://www.openstreetmap.org/way/288269147",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -14015,7 +14222,7 @@
      ],
      "ref": "Q1201337",
      "revision": 2523622211,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1201337"
     },
     {
@@ -14025,7 +14232,7 @@
      ],
      "ref": "File:2018 Tsukiji fish market.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:2018_Tsukiji_fish_market.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -14077,9 +14284,11 @@
    "events": [],
    "suitability": {
     "stroller": "unknown",
-    "wheelchair": "unknown",
+    "wheelchair": "yes",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://www.kensetsu.metro.tokyo.lg.jp/jimusho/toubuk/ueno/index_top.html",
@@ -14109,7 +14318,7 @@
      ],
      "ref": "Q746216",
      "revision": 2577982896,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q746216"
     },
     {
@@ -14119,7 +14328,7 @@
      ],
      "ref": "File:UenoPark Hanami.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:UenoPark_Hanami.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -14137,11 +14346,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "relation/5413419",
      "url": "https://www.openstreetmap.org/relation/5413419",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -14214,7 +14424,7 @@
      ],
      "ref": "Q864387",
      "revision": 2473240391,
-     "retrieved": "2026-12-06",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q864387"
     },
     {
@@ -14224,7 +14434,7 @@
      ],
      "ref": "File:Yanaka cemetery.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Yanaka_cemetery.jpg",
-     "retrieved": "2026-12-06"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -14246,7 +14456,7 @@
      ],
      "ref": "relation/13744633",
      "url": "https://www.openstreetmap.org/relation/13744633",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   }
@@ -14376,6 +14586,386 @@
      "id": "wikipedia",
      "ref": "Gozan no Okuribi (en.wikipedia, revision 1355621111)",
      "url": "https://en.wikipedia.org/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-children-s-day",
+   "kind": "event",
+   "label": "Children's Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-05-05",
+      "end": "2026-05-05"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-05-05",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-coming-of-age-day",
+   "kind": "event",
+   "label": "Coming of Age Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-01-12",
+      "end": "2026-01-12"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-01-12",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-constitution-memorial-day",
+   "kind": "event",
+   "label": "Constitution Memorial Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-05-06",
+      "end": "2026-05-06"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-05-06",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-foundation-day",
+   "kind": "event",
+   "label": "Foundation Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-02-11",
+      "end": "2026-02-11"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-02-11",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-greenery-day",
+   "kind": "event",
+   "label": "Greenery Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-05-04",
+      "end": "2026-05-04"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-05-04",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-marine-day",
+   "kind": "event",
+   "label": "Marine Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-07-20",
+      "end": "2026-07-20"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-07-20",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-new-year-s-day",
+   "kind": "event",
+   "label": "New Year's Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-01-01",
+      "end": "2026-01-01"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-01-01",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-showa-day",
+   "kind": "event",
+   "label": "Shōwa Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-04-29",
+      "end": "2026-04-29"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-04-29",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-the-emperor-s-birthday",
+   "kind": "event",
+   "label": "The Emperor's Birthday",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-02-23",
+      "end": "2026-02-23"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-02-23",
+     "url": "https://date.nager.at/"
+    }
+   ]
+  },
+  {
+   "id": "jp:holiday-jp-vernal-equinox-day",
+   "kind": "event",
+   "label": "Vernal Equinox Day",
+   "destinationIds": [
+    "jp:tokyo",
+    "jp:kyoto",
+    "jp:osaka",
+    "jp:nara",
+    "jp:hiroshima",
+    "jp:miyajima",
+    "jp:kanazawa",
+    "jp:takayama",
+    "jp:shirakawago",
+    "jp:nikko",
+    "jp:kawaguchiko",
+    "jp:hakone",
+    "jp:kamakura"
+   ],
+   "window": {
+    "type": "dated",
+    "ranges": [
+     {
+      "start": "2026-03-20",
+      "end": "2026-03-20"
+     }
+    ]
+   },
+   "confidence": "official",
+   "note": "Public holiday; museums and shops may have reduced hours or higher crowds.",
+   "sources": [
+    {
+     "id": "nager",
+     "ref": "JP 2026-03-20",
+     "url": "https://date.nager.at/"
     }
    ]
   },
@@ -14573,6 +15163,75 @@
      "id": "jma-phenology",
      "ref": "Tokyo station: maple colouring normal 11-28",
      "url": "https://www.data.jma.go.jp/sakura/data/phn_014.html"
+    }
+   ]
+  },
+  {
+   "id": "jp:peak-hiroshima",
+   "kind": "operating",
+   "label": "Peak visitor interest in Hiroshima",
+   "destinationIds": [
+    "jp:hiroshima"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Hiroshima",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "jp:peak-kanazawa",
+   "kind": "operating",
+   "label": "Peak visitor interest in Kanazawa",
+   "destinationIds": [
+    "jp:kanazawa"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     12
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Kanazawa",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "jp:peak-miyajima",
+   "kind": "operating",
+   "label": "Peak visitor interest in Miyajima",
+   "destinationIds": [
+    "jp:miyajima"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     5
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Miyajima",
+     "url": "https://wikimedia.org/api/rest_v1/"
     }
    ]
   },

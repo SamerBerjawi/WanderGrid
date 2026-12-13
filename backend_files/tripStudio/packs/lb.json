@@ -3,7 +3,7 @@
  "schema_version": "1.0.0",
  "pack": {
   "id": "lb",
-  "version": "2026.12.07.1",
+  "version": "2026.12.13",
   "title": "Lebanon",
   "description": "Eleven destinations across the small country (Beirut, Jounieh and Jeita, Byblos, Batroun, Tripoli, Bsharri and the Qadisha Valley, Baalbek, Zahle and the Bekaa, Deir el Qamar and the Chouf, Sidon, Tyre), with sourced sites, summer festivals and climate normals. Partial coverage. Travel advice for Lebanon changes often, especially for the south and the Bekaa: check your government's advice before you go.",
   "countries": [
@@ -20,7 +20,7 @@
     "url": "https://www.wikidata.org/",
     "license": "CC0-1.0",
     "attribution": null,
-    "retrieved": "2026-12-07"
+    "retrieved": "2026-12-13"
    },
    {
     "id": "commons",
@@ -28,7 +28,7 @@
     "url": "https://commons.wikimedia.org/",
     "license": "facts-only",
     "attribution": "Each image is credited to its author under its own licence, shown with the image.",
-    "retrieved": "2026-12-07"
+    "retrieved": "2026-12-13"
    },
    {
     "id": "wikipedia",
@@ -40,11 +40,11 @@
    },
    {
     "id": "osm",
-    "name": "OpenStreetMap (opening_hours tags, via the QLever OSM endpoint)",
+    "name": "OpenStreetMap (opening hours, accessibility and booking tags, via QLever / Overpass)",
     "url": "https://www.openstreetmap.org/",
     "license": "ODbL-1.0",
     "attribution": "© OpenStreetMap contributors",
-    "retrieved": "2026-12-07"
+    "retrieved": "2026-12-13"
    },
    {
     "id": "open-meteo",
@@ -61,9 +61,17 @@
     "license": "editorial",
     "attribution": "Descriptions, categories, durations and stay lengths are WanderGrid estimates.",
     "retrieved": "2026-12-07"
+   },
+   {
+    "id": "wikimedia-pageviews",
+    "name": "Wikimedia Pageviews (monthly reader interest)",
+    "url": "https://wikimedia.org/api/rest_v1/",
+    "license": "CC0-1.0",
+    "attribution": null,
+    "retrieved": "2026-12-13"
    }
   ],
-  "builtAt": "2026-12-07"
+  "builtAt": "2026-12-13"
  },
  "destinations": [
   {
@@ -125,7 +133,7 @@
      ],
      "ref": "Q178835",
      "revision": 2578626150,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q178835"
     },
     {
@@ -135,7 +143,7 @@
      ],
      "ref": "File:Temple of Bacchus.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Temple_of_Bacchus.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -218,7 +226,7 @@
      ],
      "ref": "Q3285145",
      "revision": 2563724923,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3285145"
     },
     {
@@ -228,7 +236,7 @@
      ],
      "ref": "File:Batroun Makaad El Mir.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Batroun_Makaad_El_Mir.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -303,7 +311,7 @@
      ],
      "ref": "Q3820",
      "revision": 2573193780,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3820"
     },
     {
@@ -313,7 +321,7 @@
      ],
      "ref": "File:Beirutcity.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Beirutcity.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -393,7 +401,7 @@
      ],
      "ref": "Q181167",
      "revision": 2518105091,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q181167"
     },
     {
@@ -403,7 +411,7 @@
      ],
      "ref": "File:Bsharri (Becharre) village as seen from the slopes of Mt Lebanon, Bsharri, Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Bsharri_(Becharre)_village_as_seen_from_the_slopes_of_Mt_Lebanon%2C_Bsharri%2C_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -479,7 +487,7 @@
      ],
      "ref": "Q173532",
      "revision": 2578789126,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q173532"
     },
     {
@@ -489,7 +497,7 @@
      ],
      "ref": "File:Byblos Libanon 2003.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Byblos_Libanon_2003.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -577,7 +585,7 @@
      ],
      "ref": "Q613943",
      "revision": 2569324550,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q613943"
     },
     {
@@ -587,7 +595,7 @@
      ],
      "ref": "File:DeirAlQamar-Saidet.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:DeirAlQamar-Saidet.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -663,7 +671,7 @@
      ],
      "ref": "Q26155",
      "revision": 2558025082,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q26155"
     },
     {
@@ -673,7 +681,7 @@
      ],
      "ref": "File:Jounieh Bay, Jounieh, Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Jounieh_Bay%2C_Jounieh%2C_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -749,7 +757,7 @@
      ],
      "ref": "Q163490",
      "revision": 2573988438,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q163490"
     },
     {
@@ -759,7 +767,7 @@
      ],
      "ref": "File:SidonNewCity.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:SidonNewCity.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -836,7 +844,7 @@
      ],
      "ref": "Q168954",
      "revision": 2575325351,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q168954"
     },
     {
@@ -846,7 +854,7 @@
      ],
      "ref": "File:The skyline of Tripoli, Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:The_skyline_of_Tripoli%2C_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -922,7 +930,7 @@
      ],
      "ref": "Q82070",
      "revision": 2568496254,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q82070"
     },
     {
@@ -932,7 +940,7 @@
      ],
      "ref": "File:SubmergedEgyptianHarbour TyreSour Lebanon RomanDeckert04112019.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:SubmergedEgyptianHarbour_TyreSour_Lebanon_RomanDeckert04112019.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1004,7 +1012,7 @@
      ],
      "ref": "Q26569",
      "revision": 2565822106,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q26569"
     },
     {
@@ -1014,7 +1022,7 @@
      ],
      "ref": "File:Zahle,Lebanon.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Zahle%2CLebanon.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1091,7 +1099,7 @@
      ],
      "ref": "Q2662166",
      "revision": 2292525640,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2662166"
     },
     {
@@ -1173,7 +1181,7 @@
      ],
      "ref": "Q662865",
      "revision": 2562667501,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q662865"
     },
     {
@@ -1183,7 +1191,7 @@
      ],
      "ref": "File:Baalbek Stone 2.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Baalbek_Stone_2.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1264,7 +1272,7 @@
      ],
      "ref": "Q1991217",
      "revision": 2560062572,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1991217"
     },
     {
@@ -1274,7 +1282,7 @@
      ],
      "ref": "File:Lebanon, Baalbek, Temple of Bacchus 2.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Lebanon%2C_Baalbek%2C_Temple_of_Bacchus_2.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1356,7 +1364,7 @@
      ],
      "ref": "Q21079381",
      "revision": 2560062206,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q21079381"
     },
     {
@@ -1366,7 +1374,7 @@
      ],
      "ref": "File:Baalbeck Temple.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Baalbeck_Temple.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1440,7 +1448,7 @@
      ],
      "ref": "Q126726821",
      "revision": 2578860800,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q126726821"
     },
     {
@@ -1450,7 +1458,7 @@
      ],
      "ref": "File:Temple of Venus, Baalbek, 1891.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Temple_of_Venus%2C_Baalbek%2C_1891.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1530,7 +1538,7 @@
      ],
      "ref": "Q1127667",
      "revision": 2464739470,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1127667"
     },
     {
@@ -1540,7 +1548,7 @@
      ],
      "ref": "File:قلعة المسيلحة.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%D9%82%D9%84%D8%B9%D8%A9_%D8%A7%D9%84%D9%85%D8%B3%D9%8A%D9%84%D8%AD%D8%A9.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1617,7 +1625,7 @@
      ],
      "ref": "Q7110928",
      "revision": 2578829345,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7110928"
     },
     {
@@ -1693,7 +1701,7 @@
      ],
      "ref": "Q120478456",
      "revision": 2563089901,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q120478456"
     },
     {
@@ -1703,7 +1711,7 @@
      ],
      "ref": "File:Lebanon - 20150614 - Batroun - St Stephen's church.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Lebanon_-_20150614_-_Batroun_-_St_Stephen's_church.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1759,7 +1767,9 @@
     "stroller": "unknown",
     "wheelchair": "unknown",
     "minAge": null,
-    "notes": []
+    "notes": [
+     "Free entry (OpenStreetMap)"
+    ]
    },
    "heritage": [],
    "website": "https://www.aub.edu.lb/museum_archeo/Pages/default.aspx",
@@ -1789,7 +1799,7 @@
      ],
      "ref": "Q4785443",
      "revision": 2501213705,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q4785443"
     },
     {
@@ -1799,7 +1809,7 @@
      ],
      "ref": "File:American University of beirut3.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:American_University_of_beirut3.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1817,11 +1827,12 @@
     {
      "id": "osm",
      "fields": [
-      "openingHours"
+      "openingHours",
+      "suitability"
      ],
      "ref": "node/5486326800",
      "url": "https://www.openstreetmap.org/node/5486326800",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -1890,7 +1901,7 @@
      ],
      "ref": "Q3491599",
      "revision": 2376918305,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3491599"
     },
     {
@@ -1900,7 +1911,7 @@
      ],
      "ref": "File:Beirut Souks Downtown.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Beirut_Souks_Downtown.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -1920,9 +1931,9 @@
      "fields": [
       "openingHours"
      ],
-     "ref": "relation/7186324",
-     "url": "https://www.openstreetmap.org/relation/7186324",
-     "retrieved": "2026-12-07"
+     "ref": "node/7444739285",
+     "url": "https://www.openstreetmap.org/node/7444739285",
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -1993,7 +2004,7 @@
      ],
      "ref": "Q4881422",
      "revision": 2308648768,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q4881422"
     },
     {
@@ -2003,7 +2014,7 @@
      ],
      "ref": "File:Yellow House small'.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Yellow_House_small'.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2083,7 +2094,7 @@
      ],
      "ref": "Q728168",
      "revision": 2017832071,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q728168"
     },
     {
@@ -2093,7 +2104,7 @@
      ],
      "ref": "File:Beirut Corniche, Beirut, Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Beirut_Corniche%2C_Beirut%2C_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2169,7 +2180,7 @@
      ],
      "ref": "Q47459312",
      "revision": 2543179486,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q47459312"
     },
     {
@@ -2179,7 +2190,7 @@
      ],
      "ref": "File:Beyrouth - Achrafieh 2.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Beyrouth_-_Achrafieh_2.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2258,7 +2269,7 @@
      ],
      "ref": "Q3126585",
      "revision": 2563440001,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3126585"
     },
     {
@@ -2268,7 +2279,7 @@
      ],
      "ref": "File:Orien Watches.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Orien_Watches.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2344,7 +2355,7 @@
      ],
      "ref": "Q18352478",
      "revision": 2309310374,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q18352478"
     },
     {
@@ -2399,7 +2410,12 @@
    },
    "heritage": [],
    "website": null,
-   "image": null,
+   "image": {
+    "file": "King Faisal at Al-Burj Square, Beirut 1919.jpg",
+    "author": "Unknown photographer",
+    "license": "Public domain",
+    "ratio": 1.29
+   },
    "wikidata": "Q2919220",
    "links": [
     {
@@ -2420,7 +2436,7 @@
      ],
      "ref": "Q2919220",
      "revision": 2265047626,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2919220"
     },
     {
@@ -2428,9 +2444,9 @@
      "fields": [
       "image"
      ],
-     "ref": "File:Ye old opera house..jpg",
-     "url": "https://commons.wikimedia.org/wiki/File:Ye_old_opera_house..jpg",
-     "retrieved": "2026-12-07"
+     "ref": "File:King Faisal at Al-Burj Square, Beirut 1919.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:King_Faisal_at_Al-Burj_Square%2C_Beirut_1919.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2508,7 +2524,7 @@
      ],
      "ref": "Q818674",
      "revision": 2577973035,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q818674"
     },
     {
@@ -2518,7 +2534,7 @@
      ],
      "ref": "File:Syria, Al-Husn, Arabic meze or mezze.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Syria%2C_Al-Husn%2C_Arabic_meze_or_mezze.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2600,7 +2616,7 @@
      ],
      "ref": "Q1942724",
      "revision": 2476250093,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1942724"
     },
     {
@@ -2610,7 +2626,7 @@
      ],
      "ref": "File:Mohammad Al-Amin Mosque during 2019 Lebanese revolution.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Mohammad_Al-Amin_Mosque_during_2019_Lebanese_revolution.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2667,7 +2683,12 @@
    },
    "heritage": [],
    "website": "http://www.rmpm.info/",
-   "image": null,
+   "image": {
+    "file": "Beit Gazaleh RCh 2011 Gazelle DSC 0295.jpg",
+    "author": "François Cristofoli",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.51
+   },
    "wikidata": "Q7347853",
    "links": [
     {
@@ -2688,7 +2709,7 @@
      ],
      "ref": "Q7347853",
      "revision": 2309044677,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7347853"
     },
     {
@@ -2696,9 +2717,9 @@
      "fields": [
       "image"
      ],
-     "ref": "File:Beyrouth Robert Mouawad Private Museum 0584.jpg",
-     "url": "https://commons.wikimedia.org/wiki/File:Beyrouth_Robert_Mouawad_Private_Museum_0584.jpg",
-     "retrieved": "2026-12-07"
+     "ref": "File:Beit Gazaleh RCh 2011 Gazelle DSC 0295.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Beit_Gazaleh_RCh_2011_Gazelle_DSC_0295.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2782,7 +2803,7 @@
      ],
      "ref": "Q2915627",
      "revision": 2464149448,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2915627"
     },
     {
@@ -2792,7 +2813,7 @@
      ],
      "ref": "File:Beirut Museum.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Beirut_Museum.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2814,7 +2835,7 @@
      ],
      "ref": "way/26220147",
      "url": "https://www.openstreetmap.org/way/26220147",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -2856,7 +2877,12 @@
    },
    "heritage": [],
    "website": null,
-   "image": null,
+   "image": {
+    "file": "Mediterranean Sea, Beirut, Lebanon.jpg",
+    "author": "Vyacheslav Argenberg",
+    "license": "CC BY 4.0",
+    "ratio": 1.33
+   },
    "wikidata": "Q7293719",
    "links": [
     {
@@ -2881,8 +2907,17 @@
      ],
      "ref": "Q7293719",
      "revision": 2416202972,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7293719"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Mediterranean Sea, Beirut, Lebanon.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Mediterranean_Sea%2C_Beirut%2C_Lebanon.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -2962,7 +2997,7 @@
      ],
      "ref": "Q22948573",
      "revision": 2305975211,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q22948573"
     },
     {
@@ -2972,7 +3007,7 @@
      ],
      "ref": "File:Roman baths beirut.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Roman_baths_beirut.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3045,7 +3080,7 @@
      ],
      "ref": "Q7564134",
      "revision": 2563909887,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7564134"
     },
     {
@@ -3127,7 +3162,7 @@
      ],
      "ref": "Q10661349",
      "revision": 2561459411,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q10661349"
     },
     {
@@ -3137,7 +3172,7 @@
      ],
      "ref": "File:St. Georg (beirut, griechisch-orthodox).jpg",
      "url": "https://commons.wikimedia.org/wiki/File:St._Georg_(beirut%2C_griechisch-orthodox).jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3217,7 +3252,7 @@
      ],
      "ref": "Q7401302",
      "revision": 2574364444,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7401302"
     },
     {
@@ -3227,7 +3262,7 @@
      ],
      "ref": "File:Saint George Maronite Cathedral and Mohammad Al-Amin Mosque by Lebnen18.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Saint_George_Maronite_Cathedral_and_Mohammad_Al-Amin_Mosque_by_Lebnen18.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3307,7 +3342,7 @@
      ],
      "ref": "Q287360",
      "revision": 2517643307,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q287360"
     },
     {
@@ -3317,7 +3352,7 @@
      ],
      "ref": "File:Sursock house.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Sursock_house.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3400,7 +3435,7 @@
      ],
      "ref": "Q60945",
      "revision": 2541579658,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q60945"
     },
     {
@@ -3410,7 +3445,7 @@
      ],
      "ref": "File:Forest of The cedars of God.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Forest_of_The_cedars_of_God.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3488,7 +3523,7 @@
      ],
      "ref": "Q22948609",
      "revision": 1738831799,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q22948609"
     },
     {
@@ -3498,7 +3533,7 @@
      ],
      "ref": "File:Cedars under the snow.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Cedars_under_the_snow.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3577,7 +3612,7 @@
      ],
      "ref": "Q5559245",
      "revision": 2346088084,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q5559245"
     },
     {
@@ -3587,7 +3622,7 @@
      ],
      "ref": "File:Gibran Museum.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Gibran_Museum.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3645,7 +3680,12 @@
    },
    "heritage": [],
    "website": "http://www.horshehden.org/",
-   "image": null,
+   "image": {
+    "file": "Ehden Nature Reserve's entrance.jpg",
+    "author": "Michelsawan",
+    "license": "CC BY-SA 4.0",
+    "ratio": 1.2
+   },
    "wikidata": "Q3936486",
    "links": [
     {
@@ -3666,8 +3706,17 @@
      ],
      "ref": "Q3936486",
      "revision": 2561507872,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3936486"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Ehden Nature Reserve's entrance.jpg",
+     "url": "https://commons.wikimedia.org/wiki/File:Ehden_Nature_Reserve's_entrance.jpg",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3744,7 +3793,7 @@
      ],
      "ref": "Q6511108",
      "revision": 2353667193,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q6511108"
     },
     {
@@ -3831,7 +3880,7 @@
      ],
      "ref": "Q29384",
      "revision": 2550120651,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q29384"
     },
     {
@@ -3841,7 +3890,7 @@
      ],
      "ref": "File:A mystical canyon of Qadisha (Holy) Valley in northern Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:A_mystical_canyon_of_Qadisha_(Holy)_Valley_in_northern_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -3922,7 +3971,7 @@
      ],
      "ref": "Q28015774",
      "revision": 2549845688,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q28015774"
     },
     {
@@ -4005,7 +4054,7 @@
      ],
      "ref": "Q542263",
      "revision": 2576768324,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q542263"
     },
     {
@@ -4015,7 +4064,7 @@
      ],
      "ref": "File:Qozhaya01072003.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Qozhaya01072003.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4094,7 +4143,7 @@
      ],
      "ref": "Q383537",
      "revision": 2267660438,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q383537"
     },
     {
@@ -4104,7 +4153,7 @@
      ],
      "ref": "File:Afqa Remains of Temple and Cave.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Afqa_Remains_of_Temple_and_Cave.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4185,7 +4234,7 @@
      ],
      "ref": "Q1619788",
      "revision": 2512689438,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1619788"
     },
     {
@@ -4195,7 +4244,7 @@
      ],
      "ref": "File:ByblosCrusaderCastle1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:ByblosCrusaderCastle1.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4270,7 +4319,7 @@
      ],
      "ref": "Q5003958",
      "revision": 2570290891,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q5003958"
     },
     {
@@ -4351,7 +4400,7 @@
      ],
      "ref": "Q3346912",
      "revision": 2574835280,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3346912"
     },
     {
@@ -4361,7 +4410,7 @@
      ],
      "ref": "File:Byblos(js) 10.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Byblos(js)_10.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4441,7 +4490,7 @@
      ],
      "ref": "Q2319181",
      "revision": 2563110146,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2319181"
     },
     {
@@ -4451,7 +4500,7 @@
      ],
      "ref": "File:Byblos(js) 1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Byblos(js)_1.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4531,7 +4580,7 @@
      ],
      "ref": "Q78355364",
      "revision": 2075310986,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q78355364"
     },
     {
@@ -4541,7 +4590,7 @@
      ],
      "ref": "File:ByblosObeliskTemple.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:ByblosObeliskTemple.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4621,7 +4670,7 @@
      ],
      "ref": "Q5003959",
      "revision": 2003922675,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q5003959"
     },
     {
@@ -4631,7 +4680,7 @@
      ],
      "ref": "File:Byblos 6.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Byblos_6.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4705,7 +4754,7 @@
      ],
      "ref": "Q3070111",
      "revision": 2570104778,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3070111"
     },
     {
@@ -4715,7 +4764,7 @@
      ],
      "ref": "File:Betdyn1.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Betdyn1.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4796,7 +4845,7 @@
      ],
      "ref": "Q814899",
      "revision": 2564176021,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q814899"
     },
     {
@@ -4806,7 +4855,7 @@
      ],
      "ref": "File:Courtyard at Beiteddine Palace - 2009.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Courtyard_at_Beiteddine_Palace_-_2009.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4888,7 +4937,7 @@
      ],
      "ref": "Q3906405",
      "revision": 2513545270,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3906405"
     },
     {
@@ -4898,7 +4947,7 @@
      ],
      "ref": "File:Fakhredine mosque - Deir al-Qamar - Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Fakhredine_mosque_-_Deir_al-Qamar_-_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -4979,7 +5028,7 @@
      ],
      "ref": "Q6926158",
      "revision": 2512694225,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q6926158"
     },
     {
@@ -4989,7 +5038,7 @@
      ],
      "ref": "File:Moussa castle from across the valley.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Moussa_castle_from_across_the_valley.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5058,7 +5107,7 @@
      ],
      "ref": "Q22678001",
      "revision": 377649163,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q22678001"
     },
     {
@@ -5140,7 +5189,7 @@
      ],
      "ref": "Q2941131",
      "revision": 2517377672,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2941131"
     },
     {
@@ -5150,7 +5199,7 @@
      ],
      "ref": "File:CasinoduLiban.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:CasinoduLiban.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5233,7 +5282,7 @@
      ],
      "ref": "Q1552568",
      "revision": 2560044120,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1552568"
     },
     {
@@ -5243,7 +5292,7 @@
      ],
      "ref": "File:Upper Jeita Grotto.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Upper_Jeita_Grotto.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5323,7 +5372,7 @@
      ],
      "ref": "Q787069",
      "revision": 2492756134,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q787069"
     },
     {
@@ -5333,7 +5382,7 @@
      ],
      "ref": "File:OyounElSiman.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:OyounElSiman.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5416,7 +5465,7 @@
      ],
      "ref": "Q1963736",
      "revision": 2569284467,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1963736"
     },
     {
@@ -5426,7 +5475,7 @@
      ],
      "ref": "File:Nahr El-Kalb 1965.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Nahr_El-Kalb_1965.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5507,7 +5556,7 @@
      ],
      "ref": "Q2898390",
      "revision": 2388860527,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2898390"
     },
     {
@@ -5517,7 +5566,7 @@
      ],
      "ref": "File:Ladylebanon.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Ladylebanon.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5603,7 +5652,7 @@
      ],
      "ref": "Q16510512",
      "revision": 2003948369,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q16510512"
     },
     {
@@ -5613,7 +5662,7 @@
      ],
      "ref": "File:Ruins of the temple of Adonis at Faqra Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Ruins_of_the_temple_of_Adonis_at_Faqra_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5635,7 +5684,7 @@
      ],
      "ref": "way/313838085",
      "url": "https://www.openstreetmap.org/way/313838085",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     }
    ]
   },
@@ -5705,7 +5754,7 @@
      ],
      "ref": "Q97403226",
      "revision": 2500349929,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q97403226"
     },
     {
@@ -5715,7 +5764,7 @@
      ],
      "ref": "File:Debbane Palace.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Debbane_Palace.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5769,7 +5818,12 @@
    },
    "heritage": [],
    "website": null,
-   "image": null,
+   "image": {
+    "file": "Sidon2009c.JPG",
+    "author": "Ankara",
+    "license": "CC BY-SA 3.0",
+    "ratio": 1.33
+   },
    "wikidata": "Q109974224",
    "links": [
     {
@@ -5790,8 +5844,17 @@
      ],
      "ref": "Q109974224",
      "revision": 2564185686,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q109974224"
+    },
+    {
+     "id": "commons",
+     "fields": [
+      "image"
+     ],
+     "ref": "File:Sidon2009c.JPG",
+     "url": "https://commons.wikimedia.org/wiki/File:Sidon2009c.JPG",
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5870,7 +5933,7 @@
      ],
      "ref": "Q2967982",
      "revision": 2564183944,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2967982"
     },
     {
@@ -5880,7 +5943,7 @@
      ],
      "ref": "File:St. Louis Castle, Sidon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:St._Louis_Castle%2C_Sidon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -5961,7 +6024,7 @@
      ],
      "ref": "Q2918974",
      "revision": 2564181891,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2918974"
     },
     {
@@ -5971,7 +6034,7 @@
      ],
      "ref": "File:SidonSeaCastle.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:SidonSeaCastle.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6052,7 +6115,7 @@
      ],
      "ref": "Q7509465",
      "revision": 2003929247,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7509465"
     },
     {
@@ -6062,7 +6125,7 @@
      ],
      "ref": "File:Soap Museum.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Soap_Museum.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6147,7 +6210,7 @@
      ],
      "ref": "Q1367140",
      "revision": 2520061200,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1367140"
     },
     {
@@ -6157,7 +6220,7 @@
      ],
      "ref": "File:Throne of Ashtart.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Throne_of_Ashtart.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6229,7 +6292,7 @@
      ],
      "ref": "Q115920616",
      "revision": 1799047274,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q115920616"
     },
     {
@@ -6239,7 +6302,7 @@
      ],
      "ref": "File:Khan al-Askar 01.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Khan_al-Askar_01.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6314,7 +6377,7 @@
      ],
      "ref": "Q115921512",
      "revision": 1864965704,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q115921512"
     },
     {
@@ -6324,7 +6387,7 @@
      ],
      "ref": "File:خان الخياطين في طرابلس شمال لبنان.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%D8%AE%D8%A7%D9%86_%D8%A7%D9%84%D8%AE%D9%8A%D8%A7%D8%B7%D9%8A%D9%86_%D9%81%D9%8A_%D8%B7%D8%B1%D8%A7%D8%A8%D9%84%D8%B3_%D8%B4%D9%85%D8%A7%D9%84_%D9%84%D8%A8%D9%86%D8%A7%D9%86.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6406,7 +6469,7 @@
      ],
      "ref": "Q3906652",
      "revision": 2542047470,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3906652"
     },
     {
@@ -6416,7 +6479,7 @@
      ],
      "ref": "File:TripoliLebGreatMosqueMinaret.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:TripoliLebGreatMosqueMinaret.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6495,7 +6558,7 @@
      ],
      "ref": "Q7128050",
      "revision": 2522227343,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q7128050"
     },
     {
@@ -6505,7 +6568,7 @@
      ],
      "ref": "File:Palms Islands.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Palms_Islands.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6580,7 +6643,7 @@
      ],
      "ref": "Q66132776",
      "revision": 2531610725,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q66132776"
     },
     {
@@ -6656,7 +6719,7 @@
      ],
      "ref": "Q139761991",
      "revision": 2528614860,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q139761991"
     },
     {
@@ -6742,7 +6805,7 @@
      ],
      "ref": "Q3906401",
      "revision": 2528572943,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3906401"
     },
     {
@@ -6752,7 +6815,7 @@
      ],
      "ref": "File:Taynal Mosque2009a.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Taynal_Mosque2009a.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6833,7 +6896,7 @@
      ],
      "ref": "Q49977",
      "revision": 2557861030,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q49977"
     },
     {
@@ -6843,7 +6906,7 @@
      ],
      "ref": "File:Citadel of Raymond de Saint-Gilles 2009.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Citadel_of_Raymond_de_Saint-Gilles_2009.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -6923,7 +6986,7 @@
      ],
      "ref": "Q15060274",
      "revision": 2562913998,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q15060274"
     },
     {
@@ -6933,7 +6996,7 @@
      ],
      "ref": "File:Al-Bass Arch Site P1010056.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Al-Bass_Arch_Site_P1010056.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7012,7 +7075,7 @@
      ],
      "ref": "Q3991738",
      "revision": 2575896065,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q3991738"
     },
     {
@@ -7022,7 +7085,7 @@
      ],
      "ref": "File:Columns at Al Mina site, Tyre, Lebanon.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Columns_at_Al_Mina_site%2C_Tyre%2C_Lebanon.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7100,7 +7163,7 @@
      ],
      "ref": "Q22948894",
      "revision": 1822499018,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q22948894"
     },
     {
@@ -7180,7 +7243,7 @@
      ],
      "ref": "Q28194835",
      "revision": 2002723323,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q28194835"
     },
     {
@@ -7190,7 +7253,7 @@
      ],
      "ref": "File:الملعب الروماني.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:%D8%A7%D9%84%D9%85%D9%84%D8%B9%D8%A8_%D8%A7%D9%84%D8%B1%D9%88%D9%85%D8%A7%D9%86%D9%8A.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7266,7 +7329,7 @@
      ],
      "ref": "Q123302044",
      "revision": 2577328733,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q123302044"
     },
     {
@@ -7276,7 +7339,7 @@
      ],
      "ref": "File:Umayyad city of Anjar, March 2017 05.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Umayyad_city_of_Anjar%2C_March_2017_05.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7358,7 +7421,7 @@
      ],
      "ref": "Q1090490",
      "revision": 2421497655,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1090490"
     },
     {
@@ -7368,7 +7431,7 @@
      ],
      "ref": "File:Château Ksara in Beqaa- Zahlé.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Ch%C3%A2teau_Ksara_in_Beqaa-_Zahl%C3%A9.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7448,7 +7511,7 @@
      ],
      "ref": "Q2306372",
      "revision": 2314147853,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q2306372"
     },
     {
@@ -7458,7 +7521,7 @@
      ],
      "ref": "File:Qaraoun Lake.jpg",
      "url": "https://commons.wikimedia.org/wiki/File:Qaraoun_Lake.jpg",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7540,7 +7603,7 @@
      ],
      "ref": "Q1989857",
      "revision": 2569524951,
-     "retrieved": "2026-12-07",
+     "retrieved": "2026-12-13",
      "url": "https://www.wikidata.org/wiki/Q1989857"
     },
     {
@@ -7550,7 +7613,7 @@
      ],
      "ref": "File:Niha Roman Temple.JPG",
      "url": "https://commons.wikimedia.org/wiki/File:Niha_Roman_Temple.JPG",
-     "retrieved": "2026-12-07"
+     "retrieved": "2026-12-13"
     },
     {
      "id": "wandergrid-editorial",
@@ -7644,6 +7707,251 @@
      "id": "wikipedia",
      "ref": "Byblos International Festival (en.wikipedia, revision 1385252526)",
      "url": "https://en.wikipedia.org/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-baalbek",
+   "kind": "operating",
+   "label": "Peak visitor interest in Baalbek",
+   "destinationIds": [
+    "lb:baalbek"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     5
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Baalbek",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-beirut",
+   "kind": "operating",
+   "label": "Peak visitor interest in Beirut",
+   "destinationIds": [
+    "lb:beirut"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     6
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Beirut",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-bsharri",
+   "kind": "operating",
+   "label": "Peak visitor interest in Bsharri",
+   "destinationIds": [
+    "lb:bsharri"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     1,
+     3,
+     12
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Bsharri",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-byblos",
+   "kind": "operating",
+   "label": "Peak visitor interest in Byblos",
+   "destinationIds": [
+    "lb:byblos"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Byblos",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-deir-el-qamar",
+   "kind": "operating",
+   "label": "Peak visitor interest in Deir el Qamar",
+   "destinationIds": [
+    "lb:deir-el-qamar"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Deir el Qamar",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-jounieh",
+   "kind": "operating",
+   "label": "Peak visitor interest in Jounieh",
+   "destinationIds": [
+    "lb:jounieh"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Jounieh",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-sidon",
+   "kind": "operating",
+   "label": "Peak visitor interest in Sidon",
+   "destinationIds": [
+    "lb:sidon"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Sidon",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-tripoli",
+   "kind": "operating",
+   "label": "Peak visitor interest in Tripoli",
+   "destinationIds": [
+    "lb:tripoli"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Tripoli",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-tyre",
+   "kind": "operating",
+   "label": "Peak visitor interest in Tyre",
+   "destinationIds": [
+    "lb:tyre"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     5,
+     6
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Tyre",
+     "url": "https://wikimedia.org/api/rest_v1/"
+    }
+   ]
+  },
+  {
+   "id": "lb:peak-zahle",
+   "kind": "operating",
+   "label": "Peak visitor interest in Zahlé",
+   "destinationIds": [
+    "lb:zahle"
+   ],
+   "window": {
+    "type": "varies",
+    "months": [
+     3,
+     4,
+     12
+    ]
+   },
+   "confidence": "approximate",
+   "note": "Months with the highest Wikipedia reader interest over the last 12 months.",
+   "sources": [
+    {
+     "id": "wikimedia-pageviews",
+     "ref": "Zahlé",
+     "url": "https://wikimedia.org/api/rest_v1/"
     }
    ]
   }

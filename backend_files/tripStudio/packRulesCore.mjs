@@ -161,6 +161,34 @@ export function readVoyageDestinations(wikitext) {
     return out;
 }
 
+/**
+ * Sub-region article titles from a Wikivoyage `==Regions==` section (bulleted `[[links]]` or `{{Regionlist}}` rows).
+ * Used when a country/macro-region page is a hub with fewer than three `==Cities==` / `==Other destinations==` links.
+ */
+export function readVoyageRegions(wikitext) {
+    const out = [];
+    const seen = new Set();
+    const regionLines = sections(wikitext).get('regions') || [];
+    const add = (raw) => {
+        const m = String(raw || '').match(LINK);
+        const title = m ? cleanTitle(m[1]) : null;
+        if (!title || /^(file|image|category):/i.test(title) || seen.has(title)) return;
+        seen.add(title);
+        out.push(title);
+    };
+    for (const call of templateCalls(regionLines.join('\n'))) {
+        const p = templateParams(call);
+        if (p._name !== 'regionlist') continue;
+        for (const [k, v] of Object.entries(p)) {
+            if (/^region\d+name$/.test(k)) add(v);
+        }
+    }
+    for (const line of regionLines) {
+        if (/^\s*\*/.test(line)) add(line);
+    }
+    return out;
+}
+
 const LISTING_TYPES = new Set(['see', 'do']);
 /**
  * The "See" and "Do" listings of a destination article that carry a Wikidata id (`{{see|name=…|wikidata=Q…}}`,
@@ -433,13 +461,13 @@ const slug = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').to
 const cap = (s) => String(s || '').replace(/^(\p{Ll})/u, c => c.toUpperCase());
 
 const TRI_VALUES = new Set(['yes', 'no', 'limited', 'unknown']);
-const osmSuitability = (osm) => {
+export const osmSuitability = (osm) => {
     if (!osm) return null;
     const wheelchair = TRI_VALUES.has(osm.wheelchair) ? osm.wheelchair : 'unknown';
     const stroller = TRI_VALUES.has(osm.stroller) ? osm.stroller : 'unknown';
     return wheelchair !== 'unknown' || stroller !== 'unknown' ? { wheelchair, stroller } : null;
 };
-const osmBooking = (osm) => {
+export const osmBooking = (osm) => {
     if (!osm?.reservation) return null;
     if (osm.reservation === 'required') return 'required';
     if (osm.reservation === 'recommended') return 'recommended';

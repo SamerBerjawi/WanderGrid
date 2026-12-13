@@ -380,3 +380,34 @@ test('Phase 2: Pageviews seasonality, Nager holidays, Wikipedia summaries, photo
     assert.ok(built.doc.seasons.some(s => s.label === 'Good Friday' && s.window.type === 'dated'));
     assert.ok(built.doc.seasons.some(s => s.id.startsWith('zz:peak-') && s.window.type === 'varies'));
 });
+
+test('Phase 3: readVoyageRegions hub detection and gatherDraft checkpoint resume', async () => {
+    const regions = rules.readVoyageRegions(WIKIVOYAGE['Grand Fakeland']);
+    assert.deepEqual(regions, ['North Fakeland', 'South Fakeland', 'West Fakeland']);
+
+    const hubWorld = packWorldFetch();
+    const gHub = await gatherDraft(createPackSources({ fetchImpl: hubWorld.fetchImpl, sleep: noWait }), { ...SCOPE, voyageTitle: 'Grand Fakeland' });
+    assert.ok(gHub.warnings.some(w => /region hub/.test(w)));
+    assert.deepEqual(gHub.curated.destinations.map(d => d.id).sort(), ['alpha-city', 'beta-town', 'gamma-lake']);
+
+    // Checkpointing: abort during climate step after capturing destinations, places, facts and OSM.
+    let savedCp = null;
+    const partialWorld = packWorldFetch({ failClimateAfter: 0 });
+    let abortOnClimate = false;
+    const ctrl = new AbortController();
+    const first = await gatherDraft(createPackSources({ fetchImpl: partialWorld.fetchImpl, sleep: noWait, climateBatchSize: 1 }), SCOPE, {
+        signal: ctrl.signal,
+        onCheckpoint: (cp) => { savedCp = cp; },
+        onProgress: (step) => { if (step === 'climate' && !abortOnClimate) { abortOnClimate = true; ctrl.abort(); } },
+    }).catch(e => e);
+    assert.equal(first.message, 'cancelled');
+    assert.ok(savedCp && Array.isArray(savedCp.destinations) && Object.keys(savedCp.osm || {}).length > 0);
+
+    // Resuming from savedCp skips destination/place discovery & OSM calls completely!
+    const resumeWorld = packWorldFetch();
+    const gResumed = await gatherDraft(createPackSources({ fetchImpl: resumeWorld.fetchImpl, sleep: noWait }), SCOPE, { checkpoint: savedCp });
+    assert.equal(gResumed.curated.destinations.length, 3);
+    assert.equal(gResumed.curated.activities.length, 15);
+    assert.equal(resumeWorld.calls.filter(u => u.includes('en.wikivoyage.org')).length, 0, 'resumed build does not re-fetch Wikivoyage');
+    assert.equal(resumeWorld.calls.filter(u => u.includes('qlever') || u.includes('overpass')).length, 0, 'resumed build does not re-fetch OSM');
+});

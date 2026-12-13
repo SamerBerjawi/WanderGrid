@@ -163,3 +163,4 @@ export interface PackDraftDetail extends PackDraftSummary {
     check: { ok: boolean; errors: string[]; warnings: string[]; counts: Record<string, number> | null; droppedImages: string[] } | null;
 }
 export interface PackPublishResult { success: true; packId: string; version: string; counts: Record<string, number>; warnings: string[] }
+export interface WikidataSearchResult { qid: string; label: string; description: string | null }
