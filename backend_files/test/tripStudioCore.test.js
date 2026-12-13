@@ -122,3 +122,10 @@ test('Commons links are built from the file name only', () => {
     assert.equal(core.commonsThumbUrl('A b.jpg', 320), 'https://commons.wikimedia.org/wiki/Special:FilePath/A_b.jpg?width=320');
     assert.equal(core.commonsPageUrl('A b.jpg'), 'https://commons.wikimedia.org/wiki/File:A_b.jpg');
 });
+
+test('Phase 4: compareVersions compares numeric dotted segments accurately', () => {
+    assert.ok(core.compareVersions('2026.12.13.10', '2026.12.13.2') > 0);
+    assert.ok(core.compareVersions('2026.12.13.2', '2026.12.13.10') < 0);
+    assert.ok(core.compareVersions('2026.12.13.1', '2026.12.13') > 0);
+    assert.equal(core.compareVersions('2026.12.13', '2026.12.13'), 0);
+});

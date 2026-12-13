@@ -114,6 +114,7 @@ export const CONFIDENCE: readonly Confidence[];
 export const PACK_STATUSES: readonly PackStatus[];
 
 export function isSafePublicUrl(value: unknown): boolean;
+export function compareVersions(a: string | null | undefined, b: string | null | undefined): number;
 export function validatePack(doc: unknown, options?: { byteLength?: number }): { ok: boolean; errors: string[]; warnings: string[]; counts: PackManifest['counts'] | null; manifest: PackManifest | null };
 export function foldText(value: unknown): string;
 export function searchTextOf(record: Partial<Place> & Partial<Destination>): string;

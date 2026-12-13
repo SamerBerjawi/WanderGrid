@@ -49,12 +49,19 @@ const Advice: React.FC<{ country: string }> = ({ country }) => {
 const Forecast: React.FC<{ destinationId: string; brief: StudioBrief }> = ({ destinationId, brief }) => {
     const [days, setDays] = useState<StudioForecastDay[] | null>(null);
     const [credit, setCredit] = useState('');
+    const [unavailable, setUnavailable] = useState(false);
     useEffect(() => {
         let live = true;
         setDays(null);
-        studio.forecast(destinationId).then(r => { if (live && r?.forecast?.days.length) { setDays(r.forecast.days); setCredit(r.source.credit); } }).catch(() => undefined);
+        setUnavailable(false);
+        studio.forecast(destinationId).then(r => {
+            if (!live) return;
+            if (r?.forecast?.days.length) { setDays(r.forecast.days); setCredit(r.source.credit); }
+            else if (r?.status === 'unavailable') setUnavailable(true);
+        }).catch(() => { if (live) setUnavailable(true); });
         return () => { live = false; };
     }, [destinationId]);
+    if (unavailable) return <p className="text-xs text-rp-muted">Forecast is temporarily unavailable.</p>;
     if (!days) return null;
     const inTrip = (date: string) => !!brief.start && date >= brief.start && (!brief.end || date <= brief.end);
     return (
@@ -79,12 +86,19 @@ const Forecast: React.FC<{ destinationId: string; brief: StudioBrief }> = ({ des
 const Guide: React.FC<{ destinationId: string }> = ({ destinationId }) => {
     const [guide, setGuide] = useState<StudioGuide | null>(null);
     const [credit, setCredit] = useState('');
+    const [unavailable, setUnavailable] = useState(false);
     useEffect(() => {
         let live = true;
         setGuide(null);
-        studio.guide(destinationId).then(r => { if (live && r?.guide) { setGuide(r.guide); setCredit(r.source.credit); } }).catch(() => undefined);
+        setUnavailable(false);
+        studio.guide(destinationId).then(r => {
+            if (!live) return;
+            if (r?.guide) { setGuide(r.guide); setCredit(r.source.credit); }
+            else if (r?.status === 'unavailable') setUnavailable(true);
+        }).catch(() => { if (live) setUnavailable(true); });
         return () => { live = false; };
     }, [destinationId]);
+    if (unavailable) return <p className="text-xs text-rp-muted">Wikivoyage guide is temporarily unavailable.</p>;
     if (!guide) return null;
     return (
         <div className="flex flex-col gap-1.5">

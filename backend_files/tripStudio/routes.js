@@ -34,13 +34,20 @@ const bundledPackFiles = () => {
     }
 };
 
-/** A bundled pack's manifest without loading its records into the response. */
+const manifestCache = new Map(); // file -> { mtimeMs, size, manifest }
+
+/** A bundled pack's manifest cached by file mtime & size so listing skips disk reads & JSON parsing. */
 const bundledManifest = async (file) => {
+    const stat = await fs.promises.stat(file);
+    const cached = manifestCache.get(file);
+    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.manifest;
     const { validatePack } = await coreModule;
     const raw = await fs.promises.readFile(file, 'utf8');
     const doc = JSON.parse(raw);
     const { manifest } = validatePack({ ...doc, destinations: doc.destinations, places: [], seasons: [], climate: [] });
-    return manifest ? { ...manifest, counts: { destinations: (doc.destinations || []).length, places: (doc.places || []).length, seasons: (doc.seasons || []).length, climate: (doc.climate || []).length } } : null;
+    const out = manifest ? { ...manifest, counts: { destinations: (doc.destinations || []).length, places: (doc.places || []).length, seasons: (doc.seasons || []).length, climate: (doc.climate || []).length } } : null;
+    manifestCache.set(file, { mtimeMs: stat.mtimeMs, size: stat.size, manifest: out });
+    return out;
 };
 
 const str = (v, max = 200) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -48,6 +55,7 @@ const list = (v, max = 30) => (typeof v === 'string' && v ? v.split(',').map(s =
 const intIn = (v, min, max) => { const n = Number.parseInt(v, 10); return Number.isFinite(n) && n >= min && n <= max ? n : null; };
 
 module.exports = function registerTripStudioRoutes(app, { pool, sendError, requireAdmin, withTransaction, runBackgroundJob, HttpError, routeService }) {
+    const catalogCache = new Map(); // packId -> { checksum, destinations, places, seasons, climate, ...indexes }
     const readPackRow = async (client, id) => {
         const { rows } = await client.query('SELECT data FROM catalog_packs WHERE id = $1', [id]);
         return rows[0]?.data || null;
@@ -56,6 +64,54 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
         'INSERT INTO catalog_packs (id, data) VALUES ($1, $2) ON CONFLICT (id) DO UPDATE SET data = $2',
         [row.id, JSON.stringify(row)],
     );
+
+    /** Loads and indexes one installed pack in RAM, keyed by checksum so installs, deletes, and test resets stay consistent. */
+    const loadPackCatalog = async (packRow) => {
+        const checksum = packRow?.installed?.checksum || null;
+        const cached = catalogCache.get(packRow.id);
+        if (cached && checksum && cached.checksum === checksum) return cached;
+
+        const { rows } = await pool.query('SELECT kind, country_code, data FROM catalog_entities WHERE pack_id = $1', [packRow.id]);
+        const destinations = [];
+        const places = [];
+        const seasons = [];
+        const climate = [];
+        const destById = new Map();
+        const placeById = new Map();
+        const climateByDest = new Map();
+        const seasonsById = new Map();
+        const placeCountByDest = new Map();
+        const countryCodeByPlace = new Map();
+        const destSeasonsByDest = new Map();
+
+        for (const r of rows) {
+            if (r.kind === 'destination') {
+                destinations.push(r.data);
+                destById.set(r.data.id, r.data);
+            } else if (r.kind === 'place') {
+                places.push(r.data);
+                placeById.set(r.data.id, r.data);
+                countryCodeByPlace.set(r.data.id, r.country_code || null);
+                placeCountByDest.set(r.data.destinationId, (placeCountByDest.get(r.data.destinationId) || 0) + 1);
+            } else if (r.kind === 'season') {
+                seasons.push(r.data);
+                seasonsById.set(r.data.id, r.data);
+                for (const did of r.data.destinationIds || []) {
+                    if (!destSeasonsByDest.has(did)) destSeasonsByDest.set(did, []);
+                    destSeasonsByDest.get(did).push(r.data);
+                }
+            } else if (r.kind === 'climate') {
+                climate.push(r.data);
+                climateByDest.set(r.data.destinationId, r.data);
+            }
+        }
+        const entry = {
+            checksum, destinations, places, seasons, climate,
+            destById, placeById, climateByDest, seasonsById, placeCountByDest, countryCodeByPlace, destSeasonsByDest,
+        };
+        if (checksum) catalogCache.set(packRow.id, entry);
+        return entry;
+    };
 
     // An install that was running when the server stopped will never finish: say so, keep the last good version.
     const recoverInterrupted = async () => {
@@ -123,6 +179,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
             throw err;
         }
         progress(95);
+        catalogCache.delete(id);
         return { id, version: doc.pack.version, counts: check.counts, warnings: check.warnings };
     };
 
@@ -136,6 +193,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
 
     app.get('/api/studio/packs', async (req, res) => {
         try {
+            const { compareVersions } = await coreModule;
             const { rows } = await pool.query('SELECT data FROM catalog_packs');
             const installed = new Map(rows.map(r => [r.data.id, r.data]));
             const out = [];
@@ -144,7 +202,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
                 let manifest = row?.manifest || null;
                 let bundledVersion = null;
                 try { const m = await bundledManifest(b.file); bundledVersion = m?.version ?? null; if (!manifest) manifest = m; } catch { /* unreadable bundled file: listed without a manifest */ }
-                const stale = row?.status === 'ready' && bundledVersion && row.installed?.version && bundledVersion > row.installed.version;
+                const stale = row?.status === 'ready' && bundledVersion && row.installed?.version && compareVersions(bundledVersion, row.installed.version) > 0;
                 out.push({ id: b.id, bundled: true, bundledVersion, status: row ? (stale ? 'stale' : row.status) : 'not-installed', installed: row?.installed || null, error: row?.error || null, warnings: row?.warnings || [], manifest });
                 installed.delete(b.id);
             }
@@ -204,12 +262,9 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
         try {
             const row = await readPackRow(pool, id);
             if (!row?.installed || !row.manifest) return res.status(404).json({ error: 'Pack not installed' });
-            const { rows } = await pool.query('SELECT kind, data FROM catalog_entities WHERE pack_id = $1', [id]);
-            const records = { destinations: [], places: [], seasons: [], climate: [] };
-            const into = { destination: records.destinations, place: records.places, season: records.seasons, climate: records.climate };
-            for (const r of rows) into[r.kind]?.push(r.data);
+            const cat = await loadPackCatalog(row);
             const core = await coreModule;
-            const doc = core.packFromCatalog(row.manifest, records);
+            const doc = core.packFromCatalog(row.manifest, { destinations: cat.destinations, places: cat.places, seasons: cat.seasons, climate: cat.climate });
             const check = core.validatePack(doc);
             if (!check.ok) return res.status(500).json({ error: 'The stored pack no longer validates; install it again', details: check.errors.slice(0, 10) });
             res.setHeader('Content-Disposition', `attachment; filename="${id}-${doc.pack.version}.json"`);
@@ -228,6 +283,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
                 await client.query('DELETE FROM catalog_entities WHERE pack_id = $1', [id]);
                 await client.query('DELETE FROM catalog_packs WHERE id = $1', [id]);
             });
+            catalogCache.delete(id);
             res.json({ success: true });
         } catch (err) {
             sendError(res, err, 500, 'Failed to remove the pack');
@@ -236,21 +292,6 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
 
     // --- Catalog reads (members) ---
 
-    const loadSeasons = async (destinationIds) => {
-        if (destinationIds && destinationIds.length === 0) return new Map();
-        const params = [];
-        const { rows } = destinationIds
-            ? await pool.query(`SELECT data FROM catalog_entities WHERE kind = 'season' AND ${inList('destination_id', destinationIds, params)}`, params)
-            : await pool.query("SELECT data FROM catalog_entities WHERE kind = 'season'");
-        // A season row is stored under its first destination; others are found through the place's own ids below.
-        return new Map(rows.map(r => [r.data.id, r.data]));
-    };
-    const seasonsByIds = async (ids) => {
-        if (ids.length === 0) return new Map();
-        const params = [];
-        const { rows } = await pool.query(`SELECT data FROM catalog_entities WHERE kind = 'season' AND ${inList('id', ids, params)}`, params);
-        return new Map(rows.map(r => [r.data.id, r.data]));
-    };
     const readyPacks = async () => {
         const { rows } = await pool.query('SELECT data FROM catalog_packs');
         return rows.map(r => r.data).filter(p => p.installed);
@@ -261,28 +302,23 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
             const core = await coreModule;
             const packs = await readyPacks();
             const packId = str(req.query.pack, 40);
-            const params = [];
-            let sql = "SELECT data FROM catalog_entities WHERE kind = 'destination'";
-            if (packId) { params.push(packId); sql += ` AND pack_id = $${params.length}`; }
-            const { rows } = await pool.query(sql, params);
-            const dests = core.filterDestinations(rows.map(r => r.data), { q: str(req.query.q), tags: list(req.query.tags), kind: str(req.query.kind, 10) || undefined });
+            const targetPacks = packId ? packs.filter(p => p.id === packId) : packs;
+            const cats = await Promise.all(targetPacks.map(loadPackCatalog));
+            const rawDests = cats.flatMap(c => c.destinations);
+            const dests = core.filterDestinations(rawDests, { q: str(req.query.q), tags: list(req.query.tags), kind: str(req.query.kind, 10) || undefined });
             const when = core.whenOf(req.query, new Date().getUTCFullYear());
-            const ids = dests.map(d => d.id);
-            let climate = new Map();
-            let seasons = new Map();
-            let placeCounts = new Map();
-            if (ids.length) {
-                const cp = [];
-                const c = await pool.query(`SELECT destination_id, data FROM catalog_entities WHERE kind = 'climate' AND ${inList('destination_id', ids, cp)}`, cp);
-                climate = new Map(c.rows.map(r => [r.destination_id, r.data]));
-                seasons = await loadSeasons(null);
-                const np = [];
-                const n = await pool.query(`SELECT destination_id, COUNT(*) AS n FROM catalog_entities WHERE kind = 'place' AND ${inList('destination_id', ids, np)} GROUP BY destination_id`, np);
-                placeCounts = new Map(n.rows.map(r => [r.destination_id, Number(r.n)]));
-            }
+            const climate = new Map();
+            const placeCounts = new Map();
+            const seasonsByPack = new Map();
+            cats.forEach((cat, idx) => {
+                const pid = targetPacks[idx].id;
+                seasonsByPack.set(pid, cat.seasons);
+                for (const [k, v] of cat.climateByDest) climate.set(k, v);
+                for (const [k, v] of cat.placeCountByDest) placeCounts.set(k, v);
+            });
             res.json({
                 packs: packs.map(p => ({ id: p.id, version: p.installed.version, title: p.manifest?.title, coverage: p.manifest?.coverage })),
-                destinations: dests.map(d => core.destinationCard(d, { climate: climate.get(d.id), seasons: [...seasons.values()], placeCount: placeCounts.get(d.id) || 0, when })),
+                destinations: dests.map(d => core.destinationCard(d, { climate: climate.get(d.id), seasons: seasonsByPack.get(d.id.split(':')[0]) || [], placeCount: placeCounts.get(d.id) || 0, when })),
             });
         } catch (err) {
             sendError(res, err, 500, 'Failed to read destinations');
@@ -292,15 +328,16 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
     app.get('/api/studio/destinations/:id', async (req, res) => {
         try {
             const core = await coreModule;
-            const { rows } = await pool.query("SELECT data FROM catalog_entities WHERE kind = 'destination' AND id = $1", [req.params.id]);
-            if (!rows.length) return res.status(404).json({ error: 'Destination not found' });
-            const d = rows[0].data;
-            const c = await pool.query("SELECT data FROM catalog_entities WHERE kind = 'climate' AND destination_id = $1", [d.id]);
-            const seasons = [...(await loadSeasons(null)).values()].filter(s => s.destinationIds.includes(d.id)).sort((a, b) => (a.id < b.id ? -1 : 1));
-            const packRow = await readPackRow(pool, d.id.split(':')[0]);
+            const packId = String(req.params.id).split(':')[0];
+            const packRow = PACK_ID.test(packId) ? await readPackRow(pool, packId) : null;
+            if (!packRow?.installed) return res.status(404).json({ error: 'Destination not found' });
+            const cat = await loadPackCatalog(packRow);
+            const d = cat.destById.get(req.params.id);
+            if (!d) return res.status(404).json({ error: 'Destination not found' });
+            const seasons = [...(cat.destSeasonsByDest.get(d.id) || [])].sort((a, b) => (a.id < b.id ? -1 : 1));
             const year = intIn(req.query.year, 1900, 2200) || new Date().getUTCFullYear();
             const monthly = core.seasonMonths(seasons, year);
-            res.json({ destination: d, climate: c.rows[0]?.data || null, seasons, seasonMonths: monthly, year, sources: packRow?.manifest?.sources || [] });
+            res.json({ destination: d, climate: cat.climateByDest.get(d.id) || null, seasons, seasonMonths: monthly, year, sources: packRow?.manifest?.sources || [] });
         } catch (err) {
             sendError(res, err, 500, 'Failed to read the destination');
         }
@@ -310,17 +347,24 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
         try {
             const core = await coreModule;
             const destinationId = str(req.query.destination, 200);
-            const params = [];
-            let sql = "SELECT data FROM catalog_entities WHERE kind = 'place'";
-            if (destinationId) { params.push(destinationId); sql += ` AND destination_id = $${params.length}`; }
             const pack = str(req.query.pack, 40);
-            if (pack) { params.push(pack); sql += ` AND pack_id = $${params.length}`; }
             const ids = list(req.query.ids, 200);
-            if (ids.length) sql += ` AND ${inList('id', ids, params)}`;
-            const { rows } = await pool.query(sql, params);
-            const places = rows.map(r => r.data);
-            const seasonIds = [...new Set(places.flatMap(p => [...(p.seasons || []), ...(p.events || [])]))];
-            const seasons = await seasonsByIds(seasonIds);
+            const idSet = ids.length ? new Set(ids) : null;
+            const packs = await readyPacks();
+            const destPack = destinationId ? destinationId.split(':')[0] : '';
+            const idPacks = idSet ? new Set(ids.map(x => x.split(':')[0])) : null;
+            const targetPacks = packs.filter(p => (!pack || p.id === pack) && (!destPack || p.id === destPack) && (!idPacks || idPacks.has(p.id)));
+            const cats = await Promise.all(targetPacks.map(loadPackCatalog));
+            const places = [];
+            const seasons = new Map();
+            for (const cat of cats) {
+                for (const p of cat.places) {
+                    if (destinationId && p.destinationId !== destinationId) continue;
+                    if (idSet && !idSet.has(p.id)) continue;
+                    places.push(p);
+                }
+                for (const [sid, s] of cat.seasonsById) seasons.set(sid, s);
+            }
             const filtered = core.filterPlaces(places, seasons, {
                 q: str(req.query.q),
                 categories: list(req.query.cats),
@@ -348,19 +392,25 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
     app.get('/api/studio/places/:id', async (req, res) => {
         try {
             const core = await coreModule;
-            const { rows } = await pool.query("SELECT data, country_code FROM catalog_entities WHERE kind = 'place' AND id = $1", [req.params.id]);
-            if (!rows.length) return res.status(404).json({ error: 'Place not found' });
-            const p = rows[0].data;
-            const countryCode = rows[0].country_code || null;
-            const seasons = await seasonsByIds([...(p.seasons || []), ...(p.events || [])]);
+            const packId = String(req.params.id).split(':')[0];
+            const packRow = PACK_ID.test(packId) ? await readPackRow(pool, packId) : null;
+            if (!packRow?.installed) return res.status(404).json({ error: 'Place not found' });
+            const cat = await loadPackCatalog(packRow);
+            const p = cat.placeById.get(req.params.id);
+            if (!p) return res.status(404).json({ error: 'Place not found' });
+            const countryCode = cat.countryCodeByPlace.get(p.id) || null;
+            const seasons = new Map();
+            for (const sid of [...(p.seasons || []), ...(p.events || [])]) {
+                const s = cat.seasonsById.get(sid);
+                if (s) seasons.set(sid, s);
+            }
             const when = core.whenOf(req.query, new Date().getUTCFullYear());
-            const packRow = await readPackRow(pool, p.id.split(':')[0]);
             res.json({
                 place: p,
                 fit: core.placeSeasonFit(p, seasons, when),
                 seasons: [...seasons.values()],
                 sources: core.sourcesUsedBy(p, [...seasons.values()], packRow?.manifest?.sources),
-                pack: packRow ? { id: packRow.id, version: packRow.installed?.version ?? null } : null,
+                pack: { id: packRow.id, version: packRow.installed?.version ?? null },
                 countryCode,
             });
         } catch (err) {
@@ -376,10 +426,8 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
             if (!PACK_ID.test(packId)) return res.status(400).json({ error: 'packId is required' });
             const packRow = await readPackRow(pool, packId);
             if (!packRow?.installed) return res.status(404).json({ error: 'Pack not installed' });
-            const { rows } = await pool.query('SELECT kind, data FROM catalog_entities WHERE pack_id = $1', [packId]);
-            const catalog = { destinations: [], places: [], seasons: [], climate: [] };
-            const into = { destination: catalog.destinations, place: catalog.places, season: catalog.seasons, climate: catalog.climate };
-            for (const r of rows) into[r.kind]?.push(r.data);
+            const cat = await loadPackCatalog(packRow);
+            const catalog = { destinations: cat.destinations, places: cat.places, seasons: cat.seasons, climate: cat.climate };
             const { planResponse } = await planModule;
             const year = new Date().getUTCFullYear();
             // First pass on straight lines to learn which legs the plan uses; then ask the route store for them (stored

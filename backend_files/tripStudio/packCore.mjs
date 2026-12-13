@@ -614,6 +614,18 @@ export const sourcesUsedBy = (place, seasons, packSources) => {
 
 const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+/** Compares dotted numeric pack versions (`YYYY.MM.DD[.n]`), returning > 0 when a > b, < 0 when a < b, 0 when equal. */
+export const compareVersions = (a, b) => {
+    const pa = String(a || '').split('.').map(n => Number.parseInt(n, 10) || 0);
+    const pb = String(b || '').split('.').map(n => Number.parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+        const diff = (pa[i] || 0) - (pb[i] || 0);
+        if (diff !== 0) return diff;
+    }
+    return 0;
+};
+
 /**
  * An installed pack as a pack file again, from its stored manifest and records: what an admin downloads to keep, move
  * to another WanderGrid or check. Records come back sorted by id (the store keeps no order); the result re-installs.

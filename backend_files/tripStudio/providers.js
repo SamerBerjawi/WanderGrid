@@ -60,59 +60,78 @@ const createProviderService = ({ pool, workspaceSecret, readWorkspaceSettings, o
 
     const one = async (c, p, place, opts) => {
         const head = { provider: p.id, name: p.name, credit: p.credit };
+        let uncached = false;
+        const finish = (res) => ({ ...res, _uncached: uncached });
         try {
             if (p.id === 'wikipedia') {
                 const article = c.wikipediaArticle(place);
-                if (!article) return { ...head, status: 'no-match', message: 'This place has no linked Wikipedia article' };
+                if (!article) return finish({ ...head, status: 'no-match', message: 'This place has no linked Wikipedia article' });
                 const key = `${article.lang}:${article.title}`;
                 const hit = wikiCache.get(key);
-                if (hit && hit.expiresAt > now()) return { ...head, status: 'ok', details: hit.details };
+                if (hit && hit.expiresAt > now()) return finish({ ...head, status: 'ok', details: hit.details });
+                uncached = true;
                 const r = await call(c.wikipediaRequest(article));
-                if (!r.ok) return { ...head, ...c.failureOf(p.id, r.status) };
+                if (!r.ok) return finish({ ...head, ...c.failureOf(p.id, r.status) });
                 const details = c.readDetails('wikipedia', r.body, { asOf: new Date(now()).toISOString() });
-                if (!details.summary) return { ...head, status: 'no-match', message: 'Wikipedia has no summary for this place' };
+                if (!details.summary) return finish({ ...head, status: 'no-match', message: 'Wikipedia has no summary for this place' });
                 wikiCache.set(key, { details, expiresAt: now() + c.WIKIPEDIA_TTL_MS });
-                return { ...head, status: 'ok', details };
+                return finish({ ...head, status: 'ok', details });
             }
             if (p.id === 'osm' || p.id === 'commons') {
-                if (!open) return { ...head, status: 'not-configured', message: `${p.name} is not available here` };
+                if (!open) return finish({ ...head, status: 'not-configured', message: `${p.name} is not available here` });
                 const asOf = new Date(now()).toISOString();
                 const base = c.readDetails(p.id, {}, { asOf });
                 if (p.id === 'osm') {
-                    if (!/^Q\d+$/.test(String(place.wikidata || ''))) return { ...head, status: 'no-match', message: 'This place has no Wikidata id to find it on OpenStreetMap' };
+                    if (!/^Q\d+$/.test(String(place.wikidata || ''))) return finish({ ...head, status: 'no-match', message: 'This place has no Wikidata id to find it on OpenStreetMap' });
+                    if (!open.isCached || !open.isCached(`osm:${place.wikidata}`)) uncached = true;
                     const o = await open.osm(place.wikidata);
-                    if (!o || !o.facts.length) return { ...head, status: 'no-match', message: 'OpenStreetMap has no opening hours, fee or access details for this place' };
-                    return { ...head, status: 'ok', details: { ...base, url: o.url, website: o.website, facts: o.facts, checked: o.checked } };
+                    if (!o || !o.facts.length) return finish({ ...head, status: 'no-match', message: 'OpenStreetMap has no opening hours, fee or access details for this place' });
+                    return finish({ ...head, status: 'ok', details: { ...base, url: o.url, website: o.website, facts: o.facts, checked: o.checked } });
                 }
-                if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return { ...head, status: 'no-match', message: 'This place has no coordinates' };
+                if (!Number.isFinite(place.lat) || !Number.isFinite(place.lon)) return finish({ ...head, status: 'no-match', message: 'This place has no coordinates' });
+                if (!open.isCached || !open.isCached(`commons:${place.lat.toFixed(4)},${place.lon.toFixed(4)}`)) uncached = true;
                 const photos = await open.photos(place.lat, place.lon);
-                if (!photos.length) return { ...head, status: 'no-match', message: 'No freely licensed photos taken here on Commons' };
-                return { ...head, status: 'ok', details: { ...base, url: `https://commons.wikimedia.org/wiki/Special:Nearby#/coord/${place.lat},${place.lon}`, photos } };
+                if (!photos.length) return finish({ ...head, status: 'no-match', message: 'No freely licensed photos taken here on Commons' });
+                return finish({ ...head, status: 'ok', details: { ...base, url: `https://commons.wikimedia.org/wiki/Special:Nearby#/coord/${place.lat},${place.lon}`, photos } });
             }
             const key = await keyFor(p);
-            if (!key) return { ...head, status: 'not-configured', message: `No ${p.name} key yet (Settings > Integrations)` };
+            if (!key) return finish({ ...head, status: 'not-configured', message: `No ${p.name} key yet (Settings > Integrations)` });
             const withKey = { ...opts, key };
+            const link = await readLink(place.id, p.id);
+            const ageDays = link ? (now() - Date.parse(link.checked_at)) / 86400000 : Infinity;
+            if (!link || (link.external_id ? ageDays >= c.MATCH_TTL_DAYS : ageDays >= c.NO_MATCH_TTL_DAYS)) uncached = true;
             const m = await matchId(c, p, place, withKey);
-            if (m.failure) return { ...head, ...m.failure };
-            if (!m.id) return { ...head, status: 'no-match', message: `${p.name} has no record close enough to this place` };
+            if (m.failure) return finish({ ...head, ...m.failure });
+            if (!m.id) return finish({ ...head, status: 'no-match', message: `${p.name} has no record close enough to this place` });
+            uncached = true;
             const r = await call(c.detailsRequest(p.id, m.id, withKey));
-            if (!r.ok) return { ...head, ...c.failureOf(p.id, r.status) };
-            return { ...head, status: 'ok', details: c.readDetails(p.id, r.body, { asOf: new Date(now()).toISOString() }) };
-        } catch {
-            return { ...head, status: 'error', message: `${p.name} could not be reached` };
+            if (!r.ok) return finish({ ...head, ...c.failureOf(p.id, r.status) });
+            return finish({ ...head, status: 'ok', details: c.readDetails(p.id, r.body, { asOf: new Date(now()).toISOString() }) });
+        } catch (err) {
+            const timedOut = err?.name === 'TimeoutError' || err?.name === 'AbortError';
+            return finish({ ...head, status: 'error', message: timedOut ? `${p.name} timed out` : `${p.name} could not be reached` });
         }
     };
 
-    /** Every asked source's details for one pack place, side by side and never merged. */
-    const live = async (place, { providers, referer } = {}) => {
+    /** Every asked source's details for one pack place, plus whether any uncached upstream call ran. */
+    const liveWithMeta = async (place, { providers, referer } = {}) => {
         const c = await core;
         const settings = readWorkspaceSettings ? await readWorkspaceSettings().catch(() => ({})) : {};
         const opts = { language: 'en', currency: /^[A-Z]{3}$/.test(String(settings?.currency || '')) ? settings.currency : 'EUR', referer };
         const asked = c.PROVIDERS.filter(p => !providers?.length || providers.includes(p.id));
-        return Promise.all(asked.map(p => one(c, p, place, opts)));
+        const raw = await Promise.all(asked.map(p => one(c, p, place, opts)));
+        let uncachedCalls = 0;
+        const results = raw.map(({ _uncached, ...item }) => {
+            if (_uncached) uncachedCalls++;
+            return item;
+        });
+        return { results, uncachedCalls };
     };
 
-    return { status, live };
+    /** Every asked source's details for one pack place, side by side and never merged. */
+    const live = async (place, opts = {}) => (await liveWithMeta(place, opts)).results;
+
+    return { status, live, liveWithMeta };
 };
 
 const registerProviderRoutes = (app, { pool, sendError, workspaceSecret, readWorkspaceSettings, BoundedMap, readPlace, open }) => {
@@ -128,22 +147,23 @@ const registerProviderRoutes = (app, { pool, sendError, workspaceSecret, readWor
     });
 
     // Paid sources bill per call, so live details are asked for (a button on the place sheet), never prefetched,
-    // and each member is held to a modest number per hour.
+    // and each member is held to a modest number per hour (charged only for uncached upstream lookups after 404 checks).
     app.get('/api/studio/places/:id/live', async (req, res) => {
         try {
+            const place = await readPlace(req.params.id);
+            if (!place) return res.status(404).json({ error: 'Place not found' });
             const userId = req.user?.id || 'anon';
             const hour = Math.floor(Date.now() / 3600000);
             const used = perUser.get(userId);
             const count = used && used.hour === hour ? used.count : 0;
             if (count >= LIVE_PER_HOUR) return res.status(429).json({ error: 'Too many live lookups this hour. Try again later.' });
-            perUser.set(userId, { hour, count: count + 1 });
-            const place = await readPlace(req.params.id);
-            if (!place) return res.status(404).json({ error: 'Place not found' });
             const providers = typeof req.query.providers === 'string' ? req.query.providers.split(',').map(s => s.trim()).filter(Boolean).slice(0, 5) : undefined;
             const referer = process.env.PUBLIC_URL ? process.env.PUBLIC_URL.replace(/\/+$/, '') + '/' : undefined;
+            const { results, uncachedCalls } = await service.liveWithMeta(place, { providers, referer });
+            if (uncachedCalls > 0) perUser.set(userId, { hour, count: count + 1 });
             res.set('Cache-Control', 'private, no-store');
             res.set('X-Robots-Tag', 'noindex');
-            res.json({ placeId: place.id, results: await service.live(place, { providers, referer }) });
+            res.json({ placeId: place.id, results });
         } catch (err) {
             sendError(res, err, 500, 'Failed to read live details');
         }

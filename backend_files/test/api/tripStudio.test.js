@@ -264,3 +264,34 @@ test('the planner uses stored routes and your own times, and says which', async 
     assert.equal(tripDay(third).dayTrip.basis, 'own');
     assert.equal(tripDay(third).dayTrip.hours, 1.5);
 });
+
+test('Phase 4: catalog cache invalidates cleanly on pack update/delete and open endpoints report unavailable with no-store', async () => {
+    assert.equal((await installUpload(studioPack())).status, 'Completed');
+    // Populate catalogCache via browse + plan reads.
+    const dest1 = await srv.api('GET', '/api/studio/destinations?pack=tp', { token: member.token });
+    assert.equal(dest1.json.destinations.length, 2);
+
+    // Re-upload updated version with modified destination summary: cache must invalidate immediately.
+    const updated = studioPack({ version: '2026.02.01' });
+    updated.destinations[0].summary = 'Updated harbour summary.';
+    assert.equal((await installUpload(updated)).status, 'Completed');
+    const detail = await srv.api('GET', '/api/studio/destinations/tp:harbour', { token: member.token });
+    assert.equal(detail.json.destination.summary, 'Updated harbour summary.');
+
+    // Guide & forecast when external hosts are blocked report status: 'unavailable' with Cache-Control: no-store.
+    const g = await srv.api('GET', '/api/studio/destinations/tp:harbour/guide', { token: member.token });
+    assert.equal(g.status, 200);
+    assert.equal(g.json.status, 'unavailable');
+    assert.equal(g.json.guide, null);
+    assert.match(String(g.headers.get('cache-control')), /no-store/);
+
+    const f = await srv.api('GET', '/api/studio/destinations/tp:harbour/forecast', { token: member.token });
+    assert.equal(f.status, 200);
+    assert.equal(f.json.status, 'unavailable');
+    assert.equal(f.json.forecast, null);
+    assert.match(String(f.headers.get('cache-control')), /no-store/);
+
+    // Deleting the pack clears the cache cleanly too.
+    assert.equal((await srv.api('DELETE', '/api/studio/packs/tp', { token: admin.token })).status, 200);
+    assert.equal((await srv.api('GET', '/api/studio/destinations/tp:harbour', { token: member.token })).status, 404);
+});

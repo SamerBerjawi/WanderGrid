@@ -162,6 +162,22 @@ describe('provider service', () => {
         const down = service({ googlePlacesApiKey: 'g' }, async () => { throw new Error('offline'); });
         const [d] = await down.svc.live(place, { providers: ['google'] });
         assert.match(d.message, /could not be reached/);
+        const timedOut = service({ googlePlacesApiKey: 'g' }, async () => {
+            const err = new Error('timed out');
+            err.name = 'TimeoutError';
+            throw err;
+        });
+        const [to] = await timedOut.svc.live(place, { providers: ['google'] });
+        assert.match(to.message, /timed out/);
+    });
+
+    test('Phase 4: liveWithMeta counts uncached upstream calls accurately for quota fairness', async () => {
+        const f = fakeFetch([[/wikipedia\.org/, json(200, WIKI)]]);
+        const { svc } = service({}, f);
+        const first = await svc.liveWithMeta(place, { providers: ['wikipedia', 'tripadvisor'] });
+        assert.equal(first.uncachedCalls, 1, 'wikipedia miss counted once; unconfigured tripadvisor not counted');
+        const second = await svc.liveWithMeta(place, { providers: ['wikipedia', 'tripadvisor'] });
+        assert.equal(second.uncachedCalls, 0, 'warm wikipedia cache does not burn hourly quota');
     });
 });
 

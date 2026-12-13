@@ -2,7 +2,7 @@
 // the shape each service documents; nothing reaches the network.
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
-const { createOpenSources } = require('../tripStudio/openSources');
+const { createOpenSources, tzOffsetForDate } = require('../tripStudio/openSources');
 
 const json = (status, body) => ({ status, ok: status >= 200 && status < 300, json: async () => body });
 const fakeFetch = (routes) => {
@@ -140,5 +140,81 @@ describe('open source service', () => {
         assert.match(f.calls[0].init.headers['User-Agent'], /WanderGrid.*github\.com/);
         for (let i = 0; i < 299; i++) await open.transit({ lat: 35, lon: 135 + i / 100 }, { lat: 34, lon: 135 }, '2027-04-03T09:00:00+09:00');
         await assert.rejects(open.transit({ lat: 1, lon: 1 }, { lat: 2, lon: 2 }, '2027-04-03T09:00:00+09:00'), e => e.status === 429);
+    });
+
+    test('Phase 4: tzOffsetForDate computes DST/fractional UTC offsets and studio_open_cache persists across restarts', () => {
+        assert.equal(tzOffsetForDate('Asia/Tokyo', '2026-07-01'), '+09:00');
+        assert.equal(tzOffsetForDate('Europe/Madrid', '2026-01-15'), '+01:00');
+        assert.equal(tzOffsetForDate('Europe/Madrid', '2026-07-15'), '+02:00');
+        assert.equal(tzOffsetForDate('Asia/Kolkata', '2026-05-01'), '+05:30');
+        assert.equal(tzOffsetForDate('Invalid/Zone', '2026-05-01'), null);
+    });
+
+    test('Phase 4: persistent DB cache preserves open-source answers and Transitous daily count across instances', async () => {
+        const table = new Map();
+        const pool = {
+            query: async (sql, params) => {
+                if (/SELECT value, expires_at/.test(sql)) {
+                    const row = table.get(params[0]);
+                    return { rows: row ? [row] : [] };
+                }
+                if (/INSERT INTO studio_open_cache/.test(sql)) {
+                    table.set(params[0], { value: JSON.parse(params[1]), expires_at: params[2] });
+                    return { rows: [] };
+                }
+                return { rows: [] };
+            },
+        };
+        const at = { t: Date.parse('2026-12-07T12:00:00Z') };
+        const f1 = fakeFetch([[/wikivoyage\.org/, json(200, WIKIVOYAGE)], [/transitous\.org/, json(200, TRANSIT)]]);
+        const open1 = createOpenSources({ fetchImpl: f1, now: () => at.t, pool });
+        assert.equal((await open1.guide(['Harbour Town'])).sections.length, 3);
+        await open1.transit({ lat: 35, lon: 135.7 }, { lat: 34.7, lon: 135.5 }, '2027-04-03T09:00:00+09:00');
+        assert.equal(f1.calls.length, 2);
+
+        // Fresh openSources instance (simulating server restart) reads warm cache from DB without hitting upstream.
+        const f2 = fakeFetch([]);
+        const open2 = createOpenSources({ fetchImpl: f2, now: () => at.t + 60000, pool });
+        assert.equal((await open2.guide(['Harbour Town'])).sections.length, 3);
+        assert.equal((await open2.transit({ lat: 35, lon: 135.7 }, { lat: 34.7, lon: 135.5 }, '2027-04-03T09:00:00+09:00')).minutes, 150);
+        assert.equal(f2.calls.length, 0);
+        assert.equal(table.get('transitous:day:2026-12-07')?.value?.count, 1);
+    });
+
+    test('Phase 4: POST /api/studio/transit resolves origin IANA timezone and runs legs concurrently', async () => {
+        const seen = [];
+        let active = 0;
+        let maxActive = 0;
+        const handlers = new Map();
+        const app = { get: (p, h) => handlers.set(`GET ${p}`, h), post: (p, h) => handlers.set(`POST ${p}`, h) };
+        const pool = {
+            query: async () => ({ rows: [{ id: 'jp:tokyo', data: { id: 'jp:tokyo', timezone: 'Asia/Tokyo' } }] }),
+        };
+        const fetchImpl = async (url) => {
+            active++;
+            maxActive = Math.max(maxActive, active);
+            seen.push(url);
+            await new Promise(r => setTimeout(r, 15));
+            active--;
+            return json(200, TRANSIT);
+        };
+        const { registerOpenSourceRoutes } = require('../tripStudio/openSources');
+        registerOpenSourceRoutes(app, { pool, sendError: (res, err) => { throw err; }, open: createOpenSources({ fetchImpl }) });
+        const handler = handlers.get('POST /api/studio/transit');
+        let bodyOut = null;
+        const res = { set: () => {}, json: (b) => { bodyOut = b; } };
+        await handler({
+            body: {
+                legs: [
+                    { id: 'jp:tokyo>jp:kyoto', from: { lat: 35.68, lon: 139.76 }, to: { lat: 35.01, lon: 135.76 }, date: '2026-07-01' },
+                    { id: 'tp:a>tp:b', timezone: 'America/New_York', from: { lat: 40.71, lon: -74.0 }, to: { lat: 42.36, lon: -71.05 }, date: '2026-07-01' },
+                    { id: 'tp:c>tp:d', from: { lat: 48.85, lon: 2.35 }, to: { lat: 45.76, lon: 4.83 }, date: '2026-07-01' },
+                ],
+            },
+        }, res);
+        assert.equal(bodyOut.legs.length, 3);
+        assert.ok(seen.some(u => decodeURIComponent(u).includes('2026-07-01T09:00:00+09:00')));
+        assert.ok(seen.some(u => decodeURIComponent(u).includes('2026-07-01T09:00:00-04:00')));
+        assert.ok(maxActive > 1, `expected concurrent transit calls, got maxActive=${maxActive}`);
     });
 });

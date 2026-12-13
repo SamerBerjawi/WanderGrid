@@ -157,6 +157,15 @@ module.exports = function createInitDb({ pool, onReady }) {
               );
           `);
 
+          // Persistent warm cache for no-key open sources & daily Transitous quota counter.
+          await client.query(`
+              CREATE TABLE IF NOT EXISTS studio_open_cache (
+                key TEXT PRIMARY KEY CHECK (key <> ''),
+                value JSONB NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL
+              );
+          `);
+
           // Flights 2.0 (Phase 3): durable canonical flight monitoring, event history, quota accounting & enrichment jobs.
           await client.query(`
               CREATE TABLE IF NOT EXISTS flight_monitors (

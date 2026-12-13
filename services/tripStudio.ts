@@ -156,7 +156,7 @@ export const studio = {
         return api(`/studio/places${qs(placeParams(q))}`);
     },
     /** No-key open sources: they need the server (it fetches and caches them); local mode answers null. */
-    async guide(destinationId: string): Promise<{ guide: StudioGuide | null; source: StudioSourceCredit } | null> {
+    async guide(destinationId: string): Promise<{ guide: StudioGuide | null; status?: 'ok' | 'none' | 'unavailable'; source: StudioSourceCredit } | null> {
         if (!useServer()) return null;
         return api(`/studio/destinations/${encodeURIComponent(destinationId)}/guide`);
     },
@@ -164,11 +164,11 @@ export const studio = {
         if (!useServer()) return null;
         return api(`/studio/advice/${encodeURIComponent(country)}`);
     },
-    async forecast(destinationId: string): Promise<{ forecast: { timezone: string | null; days: StudioForecastDay[] } | null; source: StudioSourceCredit } | null> {
+    async forecast(destinationId: string): Promise<{ forecast: { timezone: string | null; days: StudioForecastDay[] } | null; status?: 'ok' | 'none' | 'unavailable'; source: StudioSourceCredit } | null> {
         if (!useServer()) return null;
         return api(`/studio/destinations/${encodeURIComponent(destinationId)}/forecast`);
     },
-    async transit(legs: { id: string; from: { lat: number; lon: number }; to: { lat: number; lon: number }; date: string }[]): Promise<{ legs: StudioTransitLeg[]; source: StudioSourceCredit } | null> {
+    async transit(legs: { id: string; from: { lat: number; lon: number }; to: { lat: number; lon: number }; date: string; timezone?: string }[]): Promise<{ legs: StudioTransitLeg[]; source: StudioSourceCredit } | null> {
         if (!useServer() || !legs.length) return null;
         return api('/studio/transit', { method: 'POST', body: JSON.stringify({ legs }) });
     },
