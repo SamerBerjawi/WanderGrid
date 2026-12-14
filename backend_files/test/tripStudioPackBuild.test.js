@@ -5,6 +5,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { createPackSources } = require('../tripStudio/packSources');
+
 let build;
 let core;
 before(async () => {
@@ -112,4 +114,116 @@ test('the validator accepts rule estimates with a rule id and refuses unknown ba
     const badGem = JSON.parse(JSON.stringify(doc));
     badGem.places.find(p => p.hiddenGem).hiddenGem.basis = 'vibes';
     assert.match(core.validatePack(badGem).errors.join('\n'), /hiddenGem\.basis/);
+});
+
+test('buildPack sanitizes overlong/markup Commons artist credits, bad ratios, unsafe URLs, and long OSM hours', () => {
+    const inputs = regionInputs();
+    inputs.packJson.sources.push(
+        { id: 'commons', name: 'Wikimedia Commons', url: 'https://commons.wikimedia.org/', license: 'facts-only', attribution: null, retrieved: '2026-12-08' },
+        { id: 'osm', name: 'OpenStreetMap', url: 'https://www.openstreetmap.org/', license: 'ODbL-1.0', attribution: '© OpenStreetMap contributors', retrieved: '2026-12-08' },
+    );
+    const longArtist = `${'Photographer Name <tag> '.repeat(18)}extra credit`;
+    assert.ok(longArtist.length > 350);
+    inputs.wikidata.rows = [
+        row('Q900001', 'Portvale', 'made-up town', 43.3, -2.0, {
+            image: 'Portvale.jpg',
+            artist: longArtist,
+            license: 'CC BY-SA 4.0',
+            ratio: 0.05, // out of allowed 0.1..10 range -> null
+            web: 'http://localhost/internal', // unsafe private URL -> null
+        }),
+        row('Q900002', 'Eastmere', 'made-up town', 43.4, -1.5),
+        row('Q900011', 'Old Fort', 'made-up fort', 43.31, -2.01, {
+            image: 'Fort.jpg',
+            artist: `${'Archivist Credit & Co. '.repeat(16)}\u0007`,
+            license: 'CC BY 4.0',
+            ratio: 15,
+            web: 'https://192.168.1.10/fort',
+        }),
+        row('Q900012', 'Lake Museum', 'made-up museum', 43.41, -1.49, {
+            image: 'EmptyAuthor.jpg',
+            artist: '   <>   ', // empty after sanitization under CC BY 4.0 -> image dropped cleanly
+            license: 'CC BY 4.0',
+            ratio: 1.5,
+        }),
+    ];
+    inputs.hours = {
+        retrieved: '2026-12-08',
+        hours: {
+            Q900011: { osm: 'Mo-Su 09:00-17:00; '.repeat(35), ref: 'way/123' },
+        },
+    };
+
+    const { doc, result, droppedImages } = build.buildPack(inputs);
+    assert.deepEqual(result.errors, [], `unexpected validation errors: ${result.errors.join('\n')}`);
+    assert.equal(result.ok, true);
+
+    const portvale = doc.destinations.find(d => d.id === 'zz-coast:portvale');
+    assert.ok(portvale.image);
+    assert.ok(portvale.image.author.length >= 1 && portvale.image.author.length <= 300);
+    assert.ok(portvale.image.author.endsWith('…'));
+    assert.equal(/[<>]/.test(portvale.image.author), false);
+    assert.equal(portvale.image.ratio, null);
+    assert.equal(portvale.website, null);
+
+    const fort = doc.places.find(p => p.id === 'zz-coast:portvale:old-fort');
+    assert.ok(fort.image);
+    assert.ok(fort.image.author.length >= 1 && fort.image.author.length <= 300);
+    assert.ok(fort.image.author.endsWith('…'));
+    assert.equal(fort.image.ratio, null);
+    assert.equal(fort.website, null);
+    assert.equal(fort.openingHours, null);
+
+    const museum = doc.places.find(p => p.id === 'zz-coast:eastmere:lake-museum');
+    assert.equal(museum.image, null);
+    assert.ok(droppedImages.some(d => d.startsWith('EmptyAuthor.jpg')));
+});
+
+test('createPackSources cleans overlong and HTML Commons artist credits in images and commonsCategoryImage', async () => {
+    const longHtmlArtist = `<a href="https://example.com">Author One</a> &lt;team&gt; ${'Studio Name '.repeat(30)}`;
+    const fetchImpl = async (url) => {
+        const u = String(url);
+        const body = u.includes('generator=categorymembers')
+            ? {
+                query: {
+                    pages: [{
+                        title: 'File:Cat_View.jpg',
+                        imageinfo: [{
+                            width: 1600,
+                            height: 1000,
+                            extmetadata: {
+                                Artist: { value: longHtmlArtist },
+                                LicenseShortName: { value: 'CC BY-SA 4.0' },
+                            },
+                        }],
+                    }],
+                },
+            }
+            : {
+                query: {
+                    pages: [{
+                        title: 'File:Direct_View.jpg',
+                        imageinfo: [{
+                            width: 1200,
+                            height: 800,
+                            extmetadata: {
+                                Artist: { value: longHtmlArtist },
+                                LicenseShortName: { value: 'CC BY 4.0' },
+                            },
+                        }],
+                    }],
+                },
+            };
+        return { ok: true, status: 200, json: async () => body };
+    };
+    const src = createPackSources({ fetchImpl, sleep: async () => {} });
+    const direct = await src.images(['Direct_View.jpg']);
+    assert.ok(direct['Direct_View.jpg'].artist.length <= 300);
+    assert.ok(direct['Direct_View.jpg'].artist.endsWith('…'));
+    assert.equal(/[<>]/.test(direct['Direct_View.jpg'].artist), false);
+
+    const fromCat = await src.commonsCategoryImage('Test_Category');
+    assert.ok(fromCat.artist.length <= 300);
+    assert.ok(fromCat.artist.endsWith('…'));
+    assert.equal(/[<>]/.test(fromCat.artist), false);
 });

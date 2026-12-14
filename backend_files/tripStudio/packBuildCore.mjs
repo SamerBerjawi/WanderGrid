@@ -16,6 +16,29 @@
  */
 import { validatePack, PACK_FORMAT, IMAGE_LICENSE, isSafePublicUrl } from './packCore.mjs';
 
+const CONTROL_OR_MARKUP = /[<>]|[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
+const sanitizePlain = (raw, max) => {
+    if (raw === undefined || raw === null) return null;
+    const s = String(raw)
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
+        .replace(/[<>]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    if (!s) return null;
+    if (s.length <= max) return s;
+    const cut = s.slice(0, max - 1);
+    const space = cut.lastIndexOf(' ');
+    const head = (space >= Math.floor(max * 0.5) ? cut.slice(0, space) : cut).trimEnd();
+    return `${head || cut}…`;
+};
+const sanitizeIfNeeded = (raw, max) => {
+    if (raw === undefined || raw === null) return null;
+    const s = String(raw);
+    if (s.length > 0 && s.length <= max && !CONTROL_OR_MARKUP.test(s)) return s;
+    return sanitizePlain(s, max);
+};
+const validOsmHours = (osm) => typeof osm === 'string' && osm.length > 0 && osm.length <= 500 && !CONTROL_OR_MARKUP.test(osm);
+
 /**
  * Builds and validates a pack. Throws on inputs that do not fit together (an unknown id, a missing snapshot row).
  * @returns {{ doc: object, json: string, result: ReturnType<typeof validatePack>, droppedImages: string[] }}
@@ -32,7 +55,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         if (!meta.countries?.includes(d.countryCode || build.countryCode)) throw new Error(`destination ${d.id}: country ${d.countryCode || build.countryCode} is not in pack.json countries`);
     }
     // The snapshot column with the local-language label ("ja", "ar"…); none means no local name.
-    const localOf = (r) => (build.localLabel ? r[build.localLabel] || null : null);
+    const localOf = (r) => (build.localLabel ? sanitizeIfNeeded(r[build.localLabel], 200) : null);
     // Words dropped from the end of an English label when the curated entry gives no name (Japan: " Temple").
     const dropSuffix = build.dropNameSuffix ? new RegExp(`${build.dropNameSuffix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : null;
     const wd = wikidata;
@@ -62,13 +85,24 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
     const imageOf = (r) => {
         if (!r.image) return null;
         // Only licences the pack format accepts (free licences met by a credit); others (GFDL, Free Art…) are left out.
-        // The pack format refuses file names with path characters ("/", "\\", ".."), even when Commons allows them.
-        if (/[/\\]|\.\./.test(r.image)) { droppedImages.push(`${r.image} (file name the pack format refuses)`); return null; }
-        if (!IMAGE_LICENSE.test(r.license || '')) { droppedImages.push(`${r.image} (licence ${r.license || 'unknown'})`); return null; }
-        if (!r.artist && !FREE_OF_CREDIT.test(r.license || '')) { droppedImages.push(`${r.image} (no author stated for its licence)`); return null; }
-        return { file: r.image, author: r.artist || null, license: r.license, ratio: r.ratio ?? null };
+        // The pack format refuses file names with path characters ("/", "\\", ".."), markup, control chars, or >300 chars.
+        if (typeof r.image !== 'string' || !r.image.length || r.image.length > 300 || /[/\\]|\.\./.test(r.image) || CONTROL_OR_MARKUP.test(r.image)) {
+            droppedImages.push(`${r.image} (file name the pack format refuses)`);
+            return null;
+        }
+        if (typeof r.license !== 'string' || !r.license.length || r.license.length > 40 || !IMAGE_LICENSE.test(r.license)) {
+            droppedImages.push(`${r.image} (licence ${r.license || 'unknown'})`);
+            return null;
+        }
+        const author = sanitizePlain(r.artist, 300);
+        if (!author && !FREE_OF_CREDIT.test(r.license)) {
+            droppedImages.push(`${r.image} (no author stated for its licence)`);
+            return null;
+        }
+        const ratio = typeof r.ratio === 'number' && Number.isFinite(r.ratio) && r.ratio > 0.1 && r.ratio < 10 ? r.ratio : null;
+        return { file: r.image, author, license: r.license, ratio };
     };
-    const heritageOf = (r) => (r.heritage ? r.heritage.split(' ').map(q => wd.heritageLabels[q]).filter(Boolean) : []);
+    const heritageOf = (r) => (r.heritage ? r.heritage.split(' ').map(q => sanitizePlain(wd.heritageLabels[q], 120)).filter(Boolean).slice(0, 12) : []);
     const linksOf = (r) => [
         ...(r.wikivoyage ? [{ label: 'Wikivoyage', url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(r.wikivoyage.replace(/ /g, '_'))}` }] : []),
         ...(r.wikipedia ? [{ label: 'Wikipedia', url: `https://en.wikipedia.org/wiki/${encodeURIComponent(r.wikipedia.replace(/ /g, '_'))}` }] : []),
@@ -81,7 +115,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
     const sourcesFor = (r, { coords = true, image = true, rule = false } = {}) => {
         const fields = ['name', 'localName', 'website', 'heritage', ...(coords && r.lat !== null ? ['lat', 'lon'] : [])];
         const list = [wikidataSource(r, fields)];
-        if (image && r.image) list.push({ id: 'commons', fields: ['image'], ref: `File:${r.image}`, url: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.image.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
+        if (image && r.image) list.push({ id: 'commons', fields: ['image'], ref: sanitizePlain(`File:${r.image}`, 300), url: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(r.image.replace(/ /g, '_'))}`, retrieved: wd.retrieved });
         if (rule) {
             const manual = rule.manual || {};
             if (!rule.summaryBy && !rule.summarySource) list[0].fields.push('summary');
@@ -107,7 +141,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         const r = need(d.qid, `destination ${d.id}`);
         return {
             id: pid(d.id),
-            name: d.name || r.en,
+            name: sanitizeIfNeeded(d.name || r.en, 200),
             localName: localOf(r),
             countryCode: d.countryCode || build.countryCode,
             region: d.region,
@@ -118,10 +152,10 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             stay: range(d.nights, 'nights', byRule(d) && !d.manual?.nights ? d.rules?.nights || 'nights' : null),
             dayTripFrom: (d.dayTripFrom || []).map(x => pid(x)),
             tags: d.tags,
-            summary: d.summary,
+            summary: sanitizeIfNeeded(d.summary, 600),
             image: imageOf(r),
             wikidata: r.qid,
-            website: r.web || null,
+            website: r.web && isSafePublicUrl(r.web) ? r.web : null,
             links: linksOf(r),
             sources: sourcesFor(r, { rule: byRule(d) && d }),
             ...picksOf('destinations', d.id),
@@ -151,7 +185,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         const hasSuit = hasOsmSuit || (ruleMade && Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap'))));
         const hasBook = hasOsmBook || (ruleMade && Boolean(a.booking));
         const fields = [
-            ...(h.osm ? ['openingHours'] : []),
+            ...(validOsmHours(h.osm) ? ['openingHours'] : []),
             ...(hasSuit ? ['suitability'] : []),
             ...(hasBook ? ['booking'] : []),
             ...(hasOsmWeb ? ['website'] : []),
@@ -196,10 +230,10 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
                 kind,
                 parentId: null,
                 concept: !!a.concept,
-                name: a.name,
+                name: sanitizeIfNeeded(a.name, 200),
                 localName: null,
                 categories: a.cats,
-                summary: a.summary,
+                summary: sanitizeIfNeeded(a.summary, 800),
                 lat: ownPoint ? a.lat : null,
                 lon: ownPoint ? a.lon : null,
                 duration: range(a.dur, undefined, byRule(a) && !a.manual?.duration ? a.rules?.duration || 'duration' : null),
@@ -232,17 +266,18 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         const feeNotes = h?.feeNote && !(a.suitabilityNotes || []).includes(h.feeNote) ? [h.feeNote] : [];
         const osmBook = !a.booking && h?.booking ? h.booking : null;
         const osmWeb = !r.web && h?.website && isSafePublicUrl(h.website) ? h.website : null;
-        const osmCredit = h ? osmSource(h, a, { hasOsmSuit: Boolean(osmSuit || feeNotes.length), hasOsmBook: Boolean(osmBook), hasOsmWeb: Boolean(osmWeb) }) : null;
+        const safeWeb = r.web && isSafePublicUrl(r.web) ? r.web : osmWeb;
+        const osmCredit = h ? osmSource(h, a, { hasOsmSuit: Boolean(osmSuit || feeNotes.length), hasOsmBook: Boolean(osmBook), hasOsmWeb: Boolean(osmWeb && !r.web) }) : null;
         return {
             id: pid(a.dest, a.id),
             destinationId: destId,
             kind,
             parentId: null,
             concept: !!a.concept,
-            name: a.name || (dropSuffix ? r.en.replace(dropSuffix, '') : r.en).replace(/^(\w)/, c => c.toUpperCase()),
+            name: sanitizeIfNeeded(a.name || (dropSuffix ? r.en.replace(dropSuffix, '') : r.en).replace(/^(\w)/, c => c.toUpperCase()), 200),
             localName: localOf(r),
             categories: a.cats,
-            summary: a.summary,
+            summary: sanitizeIfNeeded(a.summary, 800),
             lat: ownPoint ? r.lat : null,
             lon: ownPoint ? r.lon : null,
             duration: range(a.dur, undefined, byRule(a) && !a.manual?.duration ? a.rules?.duration || 'duration' : null),
@@ -251,13 +286,13 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             hiddenGem: a.priority === 'hidden-gem' ? { reason: a.gemReason, basis: byRule(a) && !a.manual?.priority ? 'rule' : 'editorial', ...(byRule(a) && !a.manual?.priority ? { rule: a.rules?.priority || 'priority' } : {}) } : null,
             booking: a.booking || osmBook || null,
             // Only a site's own OSM object gives hours: an experience or an event at the same Wikidata item does not.
-            openingHours: h?.osm ? { osm: h.osm, source: 'osm' } : null,
+            openingHours: validOsmHours(h?.osm) ? { osm: h.osm, source: 'osm' } : null,
             price: a.price || null,
             seasons: [],
             events: (a.events || []).map(sid),
             suitability: suitability([...(a.suitabilityNotes || []), ...feeNotes], a.suitability || osmSuit),
             heritage: heritageOf(r),
-            website: r.web || osmWeb || null,
+            website: safeWeb || null,
             image: imageOf(r),
             wikidata: r.qid,
             links: linksOf(r),

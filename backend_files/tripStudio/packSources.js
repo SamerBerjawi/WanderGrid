@@ -58,7 +58,24 @@ class SourceError extends Error {
 }
 
 const chunk = (list, n) => { const out = []; for (let i = 0; i < list.length; i += n) out.push(list.slice(i, i + n)); return out; };
-const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+const stripHtml = (s) => String(s || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(/&nbsp;|&lt;|&gt;/g, ' ')
+    .replace(/[<>]|[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+const cleanArtist = (raw) => {
+    const s = stripHtml(raw);
+    if (!s) return null;
+    if (s.length <= 300) return s;
+    const cut = s.slice(0, 299);
+    const space = cut.lastIndexOf(' ');
+    const head = (space >= 150 ? cut.slice(0, space) : cut).trimEnd();
+    return `${head || cut}…`;
+};
 const normName = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 const retryAfterMs = (res) => {
@@ -70,9 +87,13 @@ const retryAfterMs = (res) => {
 };
 
 const isUsableImage = (file, info) => Boolean(
-    file
-    && info
+    typeof file === 'string'
+    && file.length > 0
+    && file.length <= 300
     && !/[/\\]|\.\./.test(file)
+    && !/[<>]|[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(file)
+    && info
+    && String(info.license || '').length <= 40
     && IMAGE_LICENSE_RE.test(info.license || '')
     && (info.artist || FREE_OF_CREDIT_RE.test(info.license || '')),
 );
@@ -313,7 +334,7 @@ const createPackSources = ({
                 const file = String(page.title || '').replace(/^File:/, '');
                 const meta = info.extmetadata || {};
                 out[file] = {
-                    artist: stripHtml(meta.Artist?.value) || null,
+                    artist: cleanArtist(meta.Artist?.value),
                     license: stripHtml(meta.LicenseShortName?.value) || null,
                     ratio: info.width && info.height ? Math.round((info.width / info.height) * 100) / 100 : null,
                 };
@@ -335,7 +356,7 @@ const createPackSources = ({
             const meta = info.extmetadata || {};
             const parsed = {
                 file,
-                artist: stripHtml(meta.Artist?.value) || null,
+                artist: cleanArtist(meta.Artist?.value),
                 license: stripHtml(meta.LicenseShortName?.value) || null,
                 ratio: info.width && info.height ? Math.round((info.width / info.height) * 100) / 100 : null,
                 width: info.width || 0,
