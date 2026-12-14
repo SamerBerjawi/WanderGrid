@@ -347,3 +347,19 @@ test('Phase 5: /api/studio/events stays idle without key and returns validated c
         global.fetch = origFetch;
     }
 });
+
+test('/api/studio/places filters by trail difficulty and returns trail metadata on place cards', async () => {
+    const doc = studioPack();
+    const walk = doc.places.find(p => p.id === 'tp:valley:walk');
+    walk.trail = { difficulty: 'moderate', distanceKm: 9.5, ascentM: 340, routeType: 'loop' };
+    assert.equal((await installUpload(doc)).status, 'Completed');
+
+    const mod = await srv.api('GET', '/api/studio/places?pack=tp&difficulty=moderate', { token: member.token });
+    assert.equal(mod.status, 200);
+    assert.deepEqual(mod.json.places.map(p => p.id), ['tp:valley:walk']);
+    assert.deepEqual(mod.json.places[0].trail, { difficulty: 'moderate', distanceKm: 9.5, ascentM: 340, routeType: 'loop' });
+
+    const alp = await srv.api('GET', '/api/studio/places?pack=tp&difficulty=alpine', { token: member.token });
+    assert.equal(alp.status, 200);
+    assert.equal(alp.json.total, 0);
+});

@@ -129,3 +129,27 @@ test('Phase 4: compareVersions compares numeric dotted segments accurately', () 
     assert.ok(core.compareVersions('2026.12.13.1', '2026.12.13') > 0);
     assert.equal(core.compareVersions('2026.12.13', '2026.12.13'), 0);
 });
+
+test('trail validation, difficulty filtering, and placeCard projection', () => {
+    const doc = clone(studioPack());
+    doc.places[2].trail = {
+        difficulty: 'moderate',
+        distanceKm: 11.4,
+        ascentM: 520,
+        elevationM: 1240,
+        routeType: 'loop',
+        sacScale: 'mountain_hiking',
+    };
+    assert.deepEqual(core.validatePack(doc).errors, []);
+
+    const bad = (mut) => { const d = clone(doc); mut(d); return core.validatePack(d).errors.join(); };
+    assert.match(bad(d => { d.places[2].trail.difficulty = 'extreme'; }), /trail\.difficulty/);
+    assert.match(bad(d => { d.places[2].trail.distanceKm = -2; }), /trail\.distanceKm/);
+    assert.match(bad(d => { d.places[2].trail.routeType = 'zigzag'; }), /trail\.routeType/);
+
+    const seasons = new Map(doc.seasons.map(s => [s.id, s]));
+    const mod = core.filterPlaces(doc.places, seasons, { difficulties: ['moderate'] });
+    assert.deepEqual(mod.map(x => x.place.id), [doc.places[2].id]);
+    assert.equal(core.placeCard(mod[0].place, mod[0].fit).trail.distanceKm, 11.4);
+    assert.equal(core.filterPlaces(doc.places, seasons, { difficulties: ['alpine'] }).length, 0);
+});

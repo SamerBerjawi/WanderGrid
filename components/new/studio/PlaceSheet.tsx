@@ -4,7 +4,7 @@ import { studio } from '../../../services/tripStudio';
 import { errorMessage } from '../../../services/toast';
 import { RpSheet } from '../ui';
 import { ArrowSquareOut, Info } from '../../ui/hugeicons';
-import { BOOKING_LABEL, CommonsImage, PRIORITY_LABEL, SETTING_LABEL, SeasonChip, StateButtons, Tag, categoryLabel, formatDuration, seasonWord } from './StudioParts';
+import { BOOKING_LABEL, CommonsImage, PRIORITY_LABEL, SETTING_LABEL, SeasonChip, StateButtons, TRAIL_DIFFICULTY_LABEL, TRAIL_ROUTE_LABEL, Tag, categoryLabel, formatDuration, seasonWord } from './StudioParts';
 import { seasonStatusInMonth } from '../../../backend_files/tripStudio/packCore.mjs';
 import { briefLabel, MONTH_NAMES } from '../../../utils/studioDraft';
 import { SaveStudioPlace } from '../places/SaveStudioPlace';
@@ -98,6 +98,25 @@ export const PlaceSheet: React.FC<{
                                     </li>
                                 ))}
                             </ul>
+                        </section>
+                    ) : null}
+
+                    {p.trail && (p.trail.difficulty || p.trail.distanceKm != null || p.trail.ascentM != null || p.trail.elevationM != null || p.trail.routeType) ? (
+                        <section className="flex flex-col gap-2">
+                            <h3 className="text-xs font-medium text-rp-muted">Trail &amp; outdoor</h3>
+                            <dl className="rounded-rp-inset bg-rp-inset/60 px-3">
+                                {p.trail.difficulty ? (
+                                    <Fact
+                                        label="Difficulty"
+                                        value={TRAIL_DIFFICULTY_LABEL[p.trail.difficulty] || p.trail.difficulty}
+                                        note={p.trail.sacScale ? `OpenStreetMap scale: ${p.trail.sacScale.replace(/_/g, ' ')}` : undefined}
+                                    />
+                                ) : null}
+                                {p.trail.distanceKm != null ? <Fact label="Distance" value={`${p.trail.distanceKm} km`} /> : null}
+                                {p.trail.ascentM != null ? <Fact label="Elevation gain" value={`+${p.trail.ascentM.toLocaleString()} m`} /> : null}
+                                {p.trail.elevationM != null ? <Fact label="Elevation" value={`${p.trail.elevationM.toLocaleString()} m`} /> : null}
+                                {p.trail.routeType ? <Fact label="Route type" value={TRAIL_ROUTE_LABEL[p.trail.routeType] || p.trail.routeType} /> : null}
+                            </dl>
                         </section>
                     ) : null}
 

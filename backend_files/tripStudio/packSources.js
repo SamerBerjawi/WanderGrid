@@ -108,7 +108,21 @@ const extractOsmTags = (ref, t = {}) => ({
     ...(t.reservation ? { reservation: t.reservation } : {}),
     ...(t.indoor ? { indoor: t.indoor } : {}),
     ...(t.seasonal ? { seasonal: t.seasonal } : {}),
+    ...(t.sac_scale ? { sac_scale: t.sac_scale } : {}),
+    ...(t.distance ? { distance: t.distance } : {}),
+    ...(t.ascent ? { ascent: t.ascent } : {}),
+    ...(t.ele ? { ele: t.ele } : {}),
+    ...(t.roundtrip ? { roundtrip: t.roundtrip } : {}),
 });
+const osmSiteUrl = (v) => {
+    if (typeof v !== 'string' || v.length > 2000) return null;
+    try {
+        const u = new URL(v.trim());
+        const h = u.hostname.toLowerCase();
+        if ((u.protocol !== 'https:' && u.protocol !== 'http:') || u.username || u.password || !h.includes('.') || h === 'localhost' || /^[\d.]+$/.test(h)) return null;
+        return u.toString();
+    } catch { return null; }
+};
 
 /**
  * @param {{ fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>, now?: () => number, overpassMirrors?: ReturnType<typeof createMirrors>, qleverMirrors?: ReturnType<typeof createMirrors>, climateBatchSize?: number }} [deps]
@@ -445,7 +459,7 @@ const createPackSources = ({
     const osmTagsQlever = async (part, opts) => {
         const values = part.map(q => `"${q}"`).join(' ');
         const query = `PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
-SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?seasonal WHERE {
+SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?seasonal ?sac ?dist ?ascent ?ele ?roundtrip WHERE {
   VALUES ?wd { ${values} }
   ?osm osmkey:wikidata ?wd.
   OPTIONAL { ?osm osmkey:opening_hours ?hours. }
@@ -456,6 +470,11 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
   OPTIONAL { ?osm osmkey:reservation ?reservation. }
   OPTIONAL { ?osm osmkey:indoor ?indoor. }
   OPTIONAL { ?osm osmkey:seasonal ?seasonal. }
+  OPTIONAL { ?osm osmkey:sac_scale ?sac. }
+  OPTIONAL { ?osm osmkey:distance ?dist. }
+  OPTIONAL { ?osm osmkey:ascent ?ascent. }
+  OPTIONAL { ?osm osmkey:ele ?ele. }
+  OPTIONAL { ?osm osmkey:roundtrip ?roundtrip. }
 }`;
         const data = await getJson(QLEVER_OSM, {
             ...opts,
@@ -480,9 +499,117 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
                 reservation: r.reservation?.value,
                 indoor: r.indoor?.value,
                 seasonal: r.seasonal?.value,
+                sac_scale: r.sac?.value,
+                distance: r.dist?.value,
+                ascent: r.ascent?.value,
+                ele: r.ele?.value,
+                roundtrip: r.roundtrip?.value,
             });
         }
         return out;
+    };
+
+    const runQleverOsm = async (query, opts) => {
+        const data = await getJson(QLEVER_OSM, {
+            ...opts,
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            accept: 'application/sparql-results+json',
+            body: `query=${encodeURIComponent(query)}`,
+            retries: 0,
+        });
+        qlMirrors.ok(QLEVER_OSM);
+        return data?.results?.bindings || [];
+    };
+
+    /**
+     * Named hiking routes (`route=hiking`) and major nature sites (`national_park`, `nature_reserve`, `waterfall`,
+     * Wikidata-linked `peak`) near `(lat, lon)` via QLever OSM Planet. Non-fatal: returns `[]` if unavailable.
+     */
+    const osmNatureAndTrails = async (lat, lon, radiusKm = 15, opts = {}) => {
+        if (!qlMirrors.available().length) return [];
+        const c = await rulesCore;
+        const box = boxAround([{ lat, lon }], Math.max(8, Math.min(30, Number(radiusKm) || 15)));
+        const hikingQuery = `PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+SELECT ?e ?name ?nameEn ?sac ?dist ?ascent ?roundtrip ?wd ?site ?pt WHERE {
+  ?e osmkey:route "hiking" ;
+     osmkey:name ?name ;
+     geo:hasGeometry/geo:asWKT ?geom .
+  BIND(geof:centroid(?geom) AS ?pt)
+  FILTER(geof:latitude(?pt) >= ${box.south} && geof:latitude(?pt) <= ${box.north} && geof:longitude(?pt) >= ${box.west} && geof:longitude(?pt) <= ${box.east})
+  OPTIONAL { ?e <https://www.openstreetmap.org/wiki/Key:name:en> ?nameEn }
+  OPTIONAL { ?e osmkey:sac_scale ?sac }
+  OPTIONAL { ?e osmkey:distance ?dist }
+  OPTIONAL { ?e osmkey:ascent ?ascent }
+  OPTIONAL { ?e osmkey:roundtrip ?roundtrip }
+  OPTIONAL { ?e osmkey:wikidata ?wd }
+  OPTIONAL { ?e osmkey:website ?site }
+} LIMIT 25`;
+        const natureQuery = `PREFIX osmkey: <https://www.openstreetmap.org/wiki/Key:>
+PREFIX geo: <http://www.opengis.net/ont/geosparql#>
+PREFIX geof: <http://www.opengis.net/def/function/geosparql/>
+SELECT ?e ?name ?nameEn ?kind ?ele ?wd ?site ?pt WHERE {
+  { ?e osmkey:boundary "national_park" . BIND("national_park" AS ?kind) }
+  UNION { ?e osmkey:leisure "nature_reserve" . BIND("nature_reserve" AS ?kind) }
+  UNION { ?e osmkey:waterway "waterfall" . BIND("waterfall" AS ?kind) }
+  UNION { ?e osmkey:natural "peak" ; osmkey:wikidata ?wdPeak . BIND("peak" AS ?kind) }
+  ?e osmkey:name ?name ;
+     geo:hasGeometry/geo:asWKT ?geom .
+  BIND(geof:centroid(?geom) AS ?pt)
+  FILTER(geof:latitude(?pt) >= ${box.south} && geof:latitude(?pt) <= ${box.north} && geof:longitude(?pt) >= ${box.west} && geof:longitude(?pt) <= ${box.east})
+  OPTIONAL { ?e <https://www.openstreetmap.org/wiki/Key:name:en> ?nameEn }
+  OPTIONAL { ?e osmkey:ele ?ele }
+  OPTIONAL { ?e osmkey:wikidata ?wd }
+  OPTIONAL { ?e osmkey:website ?site }
+} LIMIT 25`;
+
+        const raw = [];
+        for (const [mode, query] of [['hiking', hikingQuery], ['nature', natureQuery]]) {
+            if (!qlMirrors.available().length) break;
+            try {
+                const rows = await runQleverOsm(query, opts);
+                for (const r of rows) raw.push({ mode, r });
+            } catch (err) {
+                if (err.message === 'cancelled' || opts?.signal?.aborted) throw err;
+                qlMirrors.fail(QLEVER_OSM);
+            }
+        }
+        const byName = new Map();
+        for (const { mode, r } of raw) {
+            const ref = String(r.e?.value || '').replace(/^https?:\/\/www\.openstreetmap\.org\//, '');
+            if (!/^(node|way|relation)\/\d+$/.test(ref)) continue;
+            const pt = c.parseWktPoint(r.pt?.value);
+            if (!pt) continue;
+            const distFromDest = c.kmBetween({ lat, lon }, pt);
+            if (distFromDest > radiusKm) continue;
+            const name = String(r.nameEn?.value || r.name?.value || '').trim();
+            if (!name || name.length > 160 || /[<>]/.test(name)) continue;
+            const wdMatch = /\b(Q[1-9]\d{0,11})$/.exec(String(r.wd?.value || '').trim());
+            const wd = wdMatch ? wdMatch[1] : null;
+            const kind = mode === 'hiking' ? 'hiking' : (r.kind?.value || 'nature_reserve');
+            const trailTags = {
+                ...(r.sac?.value ? { sac_scale: r.sac.value } : {}),
+                ...(r.dist?.value ? { distance: r.dist.value } : {}),
+                ...(r.ascent?.value ? { ascent: r.ascent.value } : {}),
+                ...(r.ele?.value ? { ele: r.ele.value } : {}),
+                ...(r.roundtrip?.value ? { roundtrip: r.roundtrip.value } : {}),
+            };
+            const trail = c.parseOsmTrail(trailTags);
+            const site = osmSiteUrl(r.site?.value);
+            const score = (wd ? 20 : 0)
+                + (trail ? Object.keys(trail).length * 4 : 0)
+                + (kind === 'national_park' || kind === 'nature_reserve' ? 8 : kind === 'waterfall' ? 6 : 4)
+                - distFromDest * 0.1;
+            const key = normName(name);
+            if (!key) continue;
+            const prev = byName.get(key);
+            if (!prev || score > prev.score) {
+                byName.set(key, { ref, name, kind, wd, lat: pt.lat, lon: pt.lon, site, trailTags, trail, score });
+            }
+        }
+        return [...byName.values()].sort((a, b) => b.score - a.score || (a.name < b.name ? -1 : 1));
     };
 
     /**
@@ -560,6 +687,7 @@ SELECT ?osm ?wd ?hours ?web ?wheelchair ?stroller ?fee ?reservation ?indoor ?sea
         holidays,
         unescoSites,
         osmTags,
+        osmNatureAndTrails,
         geoapifyPlaces,
         hasGeoapify: Boolean(geoapifyKey),
         climate,
@@ -607,7 +735,12 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     const opts = { signal };
     const codes = scope.countries.map(c => c.code);
     const timezones = Object.fromEntries(scope.countries.map(c => [c.code, c.timezone]));
-    const scopeKey = JSON.stringify({ countries: codes, voyageTitle: scope.voyageTitle || null });
+    const focus = ['balanced', 'nature-hiking', 'culture'].includes(scope.focus) ? scope.focus : 'balanced';
+    const includeTrails = scope.includeTrails !== undefined ? Boolean(scope.includeTrails) : focus !== 'culture';
+    const natureRadiusKm = Number.isInteger(scope.natureRadiusKm)
+        ? Math.max(8, Math.min(30, scope.natureRadiusKm))
+        : (focus === 'nature-hiking' ? 25 : focus === 'culture' ? 10 : 15);
+    const scopeKey = JSON.stringify({ countries: codes, voyageTitle: scope.voyageTitle || null, focus, includeTrails, natureRadiusKm });
     const cpValid = Boolean(
         checkpoint && checkpoint.scopeKey === scopeKey && checkpoint.facts
         && (!checkpoint.savedAt || (Date.now() - Date.parse(checkpoint.savedAt)) < CP_TTL_MS),
@@ -630,6 +763,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
     const listed = { ...(cp.listed || {}) };
     const listedMeta = { ...(cp.listedMeta || {}) };
     const unlinkedListings = { ...(cp.unlinkedListings || {}) };
+    const osmNature = { ...(cp.osmNature || {}) };
     const goNext = { ...(cp.goNext || {}) };
     let unescoDone = Boolean(cp.unescoDone);
     let unlinkedMatched = Boolean(cp.unlinkedMatched);
@@ -654,6 +788,7 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
             listed,
             listedMeta,
             unlinkedListings,
+            osmNature,
             goNext,
             unescoDone,
             unlinkedMatched,
@@ -756,6 +891,23 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
             warnings.push(`Nearby places could not be read for ${f.en || d.title}; using Wikivoyage listings only`);
         }
         candidates[d.qid] = [...new Set([...listed[d.qid], ...near])];
+        if (includeTrails && src.osmNatureAndTrails) {
+            try {
+                const natList = await src.osmNatureAndTrails(f.lat, f.lon, natureRadiusKm, opts);
+                const extraOsm = [];
+                for (const item of natList) {
+                    if (item.wd) {
+                        if (!candidates[d.qid].includes(item.wd)) candidates[d.qid].push(item.wd);
+                        osm[item.wd] = { ...(osm[item.wd] || { ref: item.ref }), ...(item.trailTags || {}), ...(item.site && !osm[item.wd]?.website ? { website: item.site } : {}) };
+                    } else if ((item.kind === 'hiking' && item.trail) || item.kind === 'national_park' || item.kind === 'nature_reserve' || item.kind === 'waterfall') {
+                        extraOsm.push(item);
+                    }
+                }
+                osmNature[d.qid] = extraOsm;
+            } catch (err) {
+                if (err.message === 'cancelled' || signal?.aborted) throw err;
+            }
+        }
         emitCp();
     }
 
@@ -832,7 +984,10 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         const known = candidates[d.qid].filter(q => facts[q] && facts[q].lat !== null && (facts[q].classes.some(c => rules.PLACE_CLASSES[c]) || listed[d.qid].includes(q)));
         if (!known.length) { osmDone.add(d.qid); continue; }
         try {
-            Object.assign(osm, await src.osmTags(known, boxAround([f, ...known.map(q => facts[q])], 1), opts));
+            const fetchedOsm = await src.osmTags(known, boxAround([f, ...known.map(q => facts[q])], 1), opts);
+            for (const [q, tags] of Object.entries(fetchedOsm)) {
+                osm[q] = { ...(osm[q] || {}), ...tags };
+            }
             osmDone.add(d.qid);
             emitCp();
         } catch (err) {
@@ -871,11 +1026,13 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         listed,
         listedMeta,
         unlinkedListings,
+        osmNature,
         goNext,
         osm,
         pageviews: pageviewsByQid,
         countryOf,
         timezones,
+        options: { focus, includeTrails, natureRadiusKm },
     });
 
     // 5. Wikipedia summaries, photo waterfall, heritage labels, holidays & climate for what was kept.
@@ -1013,9 +1170,12 @@ async function gatherDraft(src, scope, { onProgress = () => {}, signal, climate:
         const o = osm[a.qid];
         if (!o) continue;
         const hasSuit = Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap')));
-        if (o.opening_hours || hasSuit || a.booking) {
+        const isOutdoor = Boolean(o.sac_scale || a.cats?.some(c => rules.OUTDOOR_NATURE_CATS?.includes(c)));
+        const trail = isOutdoor && rules.parseOsmTrail ? rules.parseOsmTrail(o) : null;
+        if (o.opening_hours || hasSuit || a.booking || trail) {
             hours.hours[a.qid] = {
                 ...(o.opening_hours ? { osm: o.opening_hours } : {}),
+                ...(trail ? { trail } : {}),
                 ref: o.ref,
             };
         }

@@ -372,6 +372,7 @@ module.exports = function registerTripStudioRoutes(app, { pool, sendError, requi
                 maxMinutes: intIn(req.query.maxMinutes, 10, 4320) || undefined,
                 priorities: list(req.query.priority),
                 kinds: list(req.query.kinds),
+                difficulties: list(req.query.difficulty).filter(x => core.TRAIL_DIFFICULTIES.includes(x)),
                 when: core.whenOf(req.query, new Date().getUTCFullYear()),
                 inSeasonOnly: req.query.inSeason === '1',
                 includeOutOfSeason: req.query.all === '1' || ids.length > 0,

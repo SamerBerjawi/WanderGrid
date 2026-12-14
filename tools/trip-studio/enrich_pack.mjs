@@ -50,7 +50,67 @@ const hoursPath = 'snapshot/osm_hours.json';
 const hoursFile = fs.existsSync(path.join(dir, hoursPath)) ? read(hoursPath) : { retrieved: today, hours: {} };
 
 const idx = Object.fromEntries(wikidata.fields.map((f, i) => [f, i]));
-const rowByQid = new Map(wikidata.rows.map(r => [r[idx.qid], r]));
+let rowByQid = new Map(wikidata.rows.map(r => [r[idx.qid], r]));
+const localLang = packJson.build?.localLabel || null;
+const langs = ['en', ...(localLang ? [localLang] : [])];
+
+// -------------------------------------------------------------------------------------------------
+// 0. Backfill snapshot/wikidata.json rows for any newly added curated QIDs
+const curatedQids = [...new Set([
+    ...(curated.destinations || []),
+    ...(curated.activities || []),
+    ...(curated.experiences || []),
+    ...(curated.events || []),
+].map(x => x.qid).filter(Boolean))];
+const missingSnapshotQids = curatedQids.filter(q => !rowByQid.has(q));
+if (missingSnapshotQids.length) {
+    console.log(`[${folder}] Fetching ${missingSnapshotQids.length} missing Wikidata rows...`);
+    const { entities } = await src.entities({ ids: missingSnapshotQids, languages: langs });
+    const newFacts = missingSnapshotQids.map(q => entities[q] ? rules.entityFacts(entities[q], localLang) : null).filter(Boolean);
+    const missingHer = [...new Set(newFacts.flatMap(f => f.heritage || []))].filter(h => !wikidata.heritageLabels?.[h]);
+    if (missingHer.length) {
+        const { entities: herEnts } = await src.entities({ ids: missingHer, languages: ['en'] }).catch(() => ({ entities: {} }));
+        wikidata.heritageLabels = { ...(wikidata.heritageLabels || {}) };
+        for (const h of missingHer) if (herEnts[h]?.labels?.en?.value) wikidata.heritageLabels[h] = herEnts[h].labels.en.value;
+    }
+    const wpTitles = newFacts.map(f => f.wikipedia).filter(Boolean);
+    const wpInfo = wpTitles.length ? await src.wikipediaEnrich(wpTitles).catch(() => ({})) : {};
+    const imgFiles = [
+        ...newFacts.map(f => f.image).filter(Boolean),
+        ...newFacts.map(f => wpInfo[f.wikipedia]?.pageimage).filter(Boolean),
+    ];
+    const imgInfo = imgFiles.length ? await src.images(imgFiles).catch(() => ({})) : {};
+    const resolvedNew = [];
+    for (const f of newFacts) {
+        let imgFile = f.image;
+        const wpFile = f.wikipedia ? wpInfo[f.wikipedia]?.pageimage : null;
+        if (!isImageUsable(imgFile, imgInfo[imgFile])) {
+            if (isImageUsable(wpFile, imgInfo[wpFile])) {
+                imgFile = wpFile;
+            } else if (f.commonsCat) {
+                const catImg = await src.commonsCategoryImage(f.commonsCat).catch(() => null);
+                if (catImg && isImageUsable(catImg.file, catImg)) {
+                    imgFile = catImg.file;
+                    imgInfo[catImg.file] = { artist: catImg.artist, license: catImg.license, ratio: catImg.ratio };
+                }
+            }
+        }
+        resolvedNew.push(imgFile !== f.image ? { ...f, image: imgFile } : f);
+    }
+    const snapped = rules.snapshotRows(resolvedNew, {
+        images: imgInfo,
+        localLabel: localLang || 'local',
+        retrieved: today,
+        heritageLabels: wikidata.heritageLabels || {},
+    });
+    const newFieldIdx = Object.fromEntries(snapped.fields.map((f, i) => [f, i]));
+    for (const nr of snapped.rows) {
+        const aligned = wikidata.fields.map(f => (newFieldIdx[f] !== undefined ? nr[newFieldIdx[f]] : null));
+        wikidata.rows.push(aligned);
+    }
+    wikidata.rows.sort((a, b) => (a[idx.qid] < b[idx.qid] ? -1 : a[idx.qid] > b[idx.qid] ? 1 : 0));
+    rowByQid = new Map(wikidata.rows.map(r => [r[idx.qid], r]));
+}
 
 // -------------------------------------------------------------------------------------------------
 // 1. OpenStreetMap tags (opening_hours, wheelchair, stroller, booking, free entry, website)
@@ -71,6 +131,11 @@ if (siteQids.length && coordPts.length) {
     }
 }
 
+const outdoorQids = new Set(
+    (curated.activities || [])
+        .filter(a => a.qid && (a.cats || []).some(c => ['hiking-adventure', 'nature', 'beaches', 'wildlife'].includes(c)))
+        .map(a => a.qid),
+);
 const nextHours = {};
 const allHourQids = [...new Set([...Object.keys(hoursFile.hours || {}), ...Object.keys(osmFetched)])].sort();
 for (const qid of allHourQids) {
@@ -87,8 +152,11 @@ for (const qid of allHourQids) {
     const booking = (curBook && curBook !== 'none') ? curBook : (prev?.booking || null);
     const feeNote = cur?.fee === 'no' ? 'Free entry (OpenStreetMap)' : (prev?.feeNote || null);
     const website = (cur?.website && isSafePublicUrl(cur.website)) ? cur.website : (prev?.website || null);
+    const isOutdoorQid = Boolean(cur?.sac_scale || outdoorQids.has(qid));
+    const parsedTrail = isOutdoorQid && rules.parseOsmTrail ? rules.parseOsmTrail(cur) : null;
+    const trail = isOutdoorQid ? (parsedTrail || prev?.trail || null) : null;
 
-    if (!osm && !wheelchair && !stroller && !booking && !feeNote && !website) continue;
+    if (!osm && !wheelchair && !stroller && !booking && !feeNote && !website && !trail) continue;
     nextHours[qid] = {
         ...(osm ? { osm } : {}),
         ...(wheelchair ? { wheelchair } : {}),
@@ -96,11 +164,12 @@ for (const qid of allHourQids) {
         ...(booking ? { booking } : {}),
         ...(feeNote ? { feeNote } : {}),
         ...(website ? { website } : {}),
+        ...(trail ? { trail } : {}),
         ref,
     };
 }
 write(hoursPath, {
-    $comment: hoursFile.$comment || 'OpenStreetMap tags (opening_hours, wheelchair, stroller, booking, fee, website) of features carrying the place\'s wikidata tag, fetched from QLever OSM / Overpass. © OpenStreetMap contributors, ODbL-1.0.',
+    $comment: hoursFile.$comment || 'OpenStreetMap tags (opening_hours, trail, wheelchair, stroller, booking, fee, website) of features carrying the place\'s wikidata tag, fetched from QLever OSM / Overpass. © OpenStreetMap contributors, ODbL-1.0.',
     retrieved: today,
     hours: nextHours,
 });

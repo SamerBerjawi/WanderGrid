@@ -2176,6 +2176,96 @@
       "setting": "outdoor",
       "priority": "standard",
       "summary": "A small tidal island joined to the coast by a bridge, with shrines, caves and sea views."
+    },
+    {
+      "id": "mount-mitake",
+      "qid": "Q1432565",
+      "dest": "tokyo",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "religious"
+      ],
+      "dur": [
+        180,
+        270,
+        360
+      ],
+      "setting": "outdoor",
+      "priority": "hidden-gem",
+      "gemReason": "Forest and waterfall ridge trails above the Tama River gorge with a summit shrine, reached by train from Tokyo.",
+      "summary": "A forested mountain in Chichibu-Tama-Kai National Park with ridge walks to a summit shrine and waterfalls."
+    },
+    {
+      "id": "mount-hiei",
+      "qid": "Q748040",
+      "dest": "kyoto",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "religious"
+      ],
+      "dur": [
+        180,
+        300,
+        420
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A forested mountain northeast of Kyoto with ridge trails linking Enryaku-ji temple complexes and views over Lake Biwa."
+    },
+    {
+      "id": "kamikochi",
+      "qid": "Q1048234",
+      "dest": "takayama",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "photography"
+      ],
+      "dur": [
+        240,
+        360,
+        480
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "An alpine glacial valley in the Northern Japan Alps with riverside trails along the Azusa River below high peaks; open mid-spring to autumn."
+    },
+    {
+      "id": "mount-nantai",
+      "qid": "Q1964765",
+      "dest": "nikko",
+      "cats": [
+        "hiking-adventure",
+        "nature",
+        "photography"
+      ],
+      "dur": [
+        240,
+        360,
+        480
+      ],
+      "setting": "outdoor",
+      "priority": "highlight",
+      "summary": "A stratovolcano rising north of Lake Chuzenji in Nikko National Park, climbed by a steep forest and scree trail in snow-free months."
+    },
+    {
+      "id": "aokigahara",
+      "qid": "Q615767",
+      "dest": "kawaguchiko",
+      "cats": [
+        "nature",
+        "hiking-adventure"
+      ],
+      "dur": [
+        90,
+        150,
+        240
+      ],
+      "setting": "outdoor",
+      "priority": "standard",
+      "summary": "A dense forest growing over historic lava flows on Mount Fuji's northwest flank, crossed by marked nature trails and lava-tube caves."
     }
   ],
   "variants": [

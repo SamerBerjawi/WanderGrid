@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DraftEdits, PackDraftDetail, PackDraftSummary, SeasonEdit, WikidataSearchResult } from '../../../types/tripStudio';
+import type { DraftEdits, PackDraftDetail, PackDraftSummary, PackFocus, SeasonEdit, WikidataSearchResult } from '../../../types/tripStudio';
 import { studio } from '../../../services/tripStudio';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
@@ -31,6 +31,15 @@ const LINK = 'underline decoration-rp-line underline-offset-2 hover:text-rp-ink'
 const STATUS_TEXT: Record<PackDraftSummary['status'], string> = { building: 'Building…', ready: 'Ready to review', failed: 'Build failed', cancelled: 'Cancelled' };
 const PRIORITY_TEXT: Record<string, string> = { iconic: 'Iconic', highlight: 'Highlight', standard: 'Standard', 'hidden-gem': 'Hidden gem' };
 const KIND_TEXT: Record<string, string> = { phenology: 'Nature (blossom, foliage…)', event: 'Event or festival', operating: 'Open season' };
+const FOCUS_TEXT: Record<PackFocus, { label: string; hint: string }> = {
+    balanced: { label: 'Balanced (cities, culture & outdoors)', hint: 'Mixes main sights with up to 2 nearby hiking trails or nature spots within 15 km.' },
+    'nature-hiking': { label: 'Hiking & Nature', hint: 'Searches up to 25 km for hiking routes, peaks, waterfalls and nature reserves and reserves outdoor slots.' },
+    culture: { label: 'Culture & Cities', hint: 'Prioritises museums, landmarks and city sights within 10 km without extra OSM trail routes.' },
+};
+const defaultOptionsForFocus = (f: PackFocus) => ({
+    includeTrails: f !== 'culture',
+    natureRadiusKm: f === 'nature-hiking' ? 25 : f === 'culture' ? 10 : 15,
+});
 
 const draftTitle = (d: Pick<PackDraftSummary, 'title' | 'scope' | 'packId'>) => d.title || d.scope.voyageTitle || d.scope.countries.map(c => countryName(c.code)).join(', ') || d.packId;
 
@@ -52,10 +61,16 @@ const ScopeFields: React.FC<{
     rows: CountryRow[];
     voyageTitle: string;
     title: string;
+    focus: PackFocus;
+    includeTrails: boolean;
+    natureRadiusKm: number;
     onRows: (updater: (r: CountryRow[]) => CountryRow[]) => void;
     onVoyageTitle: (v: string) => void;
     onTitle: (v: string) => void;
-}> = ({ rows, voyageTitle, title, onRows, onVoyageTitle, onTitle }) => {
+    onFocus: (f: PackFocus) => void;
+    onIncludeTrails: (v: boolean) => void;
+    onNatureRadiusKm: (v: number) => void;
+}> = ({ rows, voyageTitle, title, focus, includeTrails, natureRadiusKm, onRows, onVoyageTitle, onTitle, onFocus, onIncludeTrails, onNatureRadiusKm }) => {
     const options = useMemo(countryOptions, []);
     const zones = useMemo(allZones, []);
     const setCountry = (i: number, code: string) => onRows(r => r.map((x, j) => (j === i ? { code, timezone: mainZone(code) } : x)));
@@ -103,6 +118,28 @@ const ScopeFields: React.FC<{
                 Title (optional)
                 <input className={FIELD} value={title} maxLength={120} onChange={e => onTitle(e.target.value)} />
             </label>
+            <fieldset className="flex flex-col gap-2.5 rounded-rp-inset bg-rp-inset/40 p-3">
+                <legend className="px-1 text-xs font-medium text-rp-muted">Hiking &amp; nature options</legend>
+                <label className="flex flex-col gap-1 text-xs font-medium text-rp-ink">
+                    Pack focus
+                    <select className={FIELD} value={focus} onChange={e => onFocus(e.target.value as PackFocus)}>
+                        {(Object.keys(FOCUS_TEXT) as PackFocus[]).map(f => (
+                            <option key={f} value={f}>{FOCUS_TEXT[f].label}</option>
+                        ))}
+                    </select>
+                    <span className="text-xs font-normal text-rp-muted">{FOCUS_TEXT[focus].hint}</span>
+                </label>
+                <label className="flex min-h-10 items-center gap-2 text-xs text-rp-ink">
+                    <input type="checkbox" className="size-4 accent-rp-ink" checked={includeTrails} onChange={e => onIncludeTrails(e.target.checked)} />
+                    Include hiking trails &amp; nature parks (OpenStreetMap)
+                </label>
+                <label className="flex flex-col gap-1 text-xs text-rp-muted">
+                    Outdoor discovery radius
+                    <select className={FIELD} value={natureRadiusKm} onChange={e => onNatureRadiusKm(Number(e.target.value))}>
+                        {[10, 15, 20, 25, 30].map(km => <option key={km} value={km}>{km} km around each destination</option>)}
+                    </select>
+                </label>
+            </fieldset>
         </>
     );
 };
@@ -111,16 +148,32 @@ const NewBuild: React.FC<{ onStarted: (d: PackDraftSummary) => void; onBack: () 
     const [rows, setRows] = useState<CountryRow[]>([{ code: '', timezone: '' }]);
     const [voyageTitle, setVoyageTitle] = useState('');
     const [title, setTitle] = useState('');
+    const [focus, setFocus] = useState<PackFocus>('balanced');
+    const [includeTrails, setIncludeTrails] = useState(true);
+    const [natureRadiusKm, setNatureRadiusKm] = useState(15);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
     const filled = rows.filter(r => r.code);
     const problem = scopeProblem(rows, voyageTitle);
+    const changeFocus = (f: PackFocus) => {
+        setFocus(f);
+        const def = defaultOptionsForFocus(f);
+        setIncludeTrails(def.includeTrails);
+        setNatureRadiusKm(def.natureRadiusKm);
+    };
 
     const start = async () => {
         if (problem) { setError(problem); return; }
         setBusy(true); setError('');
         try {
-            const d = await studio.packDrafts.build({ countries: filled, voyageTitle: voyageTitle.trim() || null, title: title.trim() || null });
+            const d = await studio.packDrafts.build({
+                countries: filled,
+                voyageTitle: voyageTitle.trim() || null,
+                title: title.trim() || null,
+                focus,
+                includeTrails,
+                natureRadiusKm,
+            });
             onStarted(d);
         } catch (e) {
             setError(errorMessage(e, 'Could not start the build.'));
@@ -131,7 +184,20 @@ const NewBuild: React.FC<{ onStarted: (d: PackDraftSummary) => void; onBack: () 
         <form className="flex flex-col gap-4" onSubmit={e => { e.preventDefault(); void start(); }}>
             <button type="button" className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={onBack}><ArrowLeft size={16} aria-hidden /> Drafts</button>
             <p className="text-sm text-rp-ink">The server reads Wikivoyage, Wikidata, Wikimedia Commons, OpenStreetMap and Open-Meteo, picks destinations and places by written rules, and keeps a draft for you to review. Nothing is published until you do. A build takes a few minutes.</p>
-            <ScopeFields rows={rows} voyageTitle={voyageTitle} title={title} onRows={setRows} onVoyageTitle={setVoyageTitle} onTitle={setTitle} />
+            <ScopeFields
+                rows={rows}
+                voyageTitle={voyageTitle}
+                title={title}
+                focus={focus}
+                includeTrails={includeTrails}
+                natureRadiusKm={natureRadiusKm}
+                onRows={setRows}
+                onVoyageTitle={setVoyageTitle}
+                onTitle={setTitle}
+                onFocus={changeFocus}
+                onIncludeTrails={setIncludeTrails}
+                onNatureRadiusKm={setNatureRadiusKm}
+            />
             {error ? <p role="alert" className="text-sm text-rp-rust">{error}</p> : null}
             <button type="submit" disabled={busy} className={cn(BTN, 'self-start bg-rp-ink text-rp-on-ink')}>{busy ? 'Starting…' : 'Build the draft'}</button>
         </form>
@@ -351,6 +417,9 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
     const [scopeRows, setScopeRows] = useState<CountryRow[]>([]);
     const [scopeVoyage, setScopeVoyage] = useState('');
     const [scopeTitle, setScopeTitle] = useState('');
+    const [scopeFocus, setScopeFocus] = useState<PackFocus>('balanced');
+    const [scopeTrails, setScopeTrails] = useState(true);
+    const [scopeRadius, setScopeRadius] = useState(15);
     const [scopeErr, setScopeErr] = useState('');
     const dirtyRef = useRef(false);
     dirtyRef.current = dirty;
@@ -363,6 +432,11 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
             setScopeRows(d.scope.countries.length ? d.scope.countries.map(c => ({ code: c.code, timezone: c.timezone })) : [{ code: '', timezone: '' }]);
             setScopeVoyage(d.scope.voyageTitle || '');
             setScopeTitle(d.title || d.scope.title || '');
+            const f: PackFocus = d.scope.focus || 'balanced';
+            const def = defaultOptionsForFocus(f);
+            setScopeFocus(f);
+            setScopeTrails(d.scope.includeTrails ?? def.includeTrails);
+            setScopeRadius(d.scope.natureRadiusKm ?? def.natureRadiusKm);
             setScopeErr('');
             setDirty(false);
         }
@@ -440,7 +514,7 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
         setScopeErr('');
         const filled = scopeRows.filter(r => r.code);
         await studio.packDrafts.save(id, {
-            scope: { countries: filled, voyageTitle: scopeVoyage.trim() || null, title: scopeTitle.trim() || null },
+            scope: { countries: filled, voyageTitle: scopeVoyage.trim() || null, title: scopeTitle.trim() || null, focus: scopeFocus, includeTrails: scopeTrails, natureRadiusKm: scopeRadius },
         });
         await studio.packDrafts.rebuild(id, { fresh: true });
         await load();
@@ -454,7 +528,7 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
         <div className="flex flex-col gap-4">
             <button type="button" className={cn(BTN, 'self-start bg-rp-inset text-rp-ink hover:bg-rp-line')} onClick={onBack}><ArrowLeft size={16} aria-hidden /> Drafts</button>
             <div className="flex flex-col gap-1">
-                <p className="text-sm text-rp-muted">{STATUS_TEXT[draft.status]} · pack id {draft.packId}{draft.builtAt ? ` · built ${formatDate(draft.builtAt)}` : ''}{draft.published ? ` · version ${draft.published.version} published ${formatDate(draft.published.at)}` : ''}</p>
+                <p className="text-sm text-rp-muted">{STATUS_TEXT[draft.status]} · pack id {draft.packId}{draft.scope.focus && draft.scope.focus !== 'balanced' ? ` · ${FOCUS_TEXT[draft.scope.focus].label}` : ''}{draft.builtAt ? ` · built ${formatDate(draft.builtAt)}` : ''}{draft.published ? ` · version ${draft.published.version} published ${formatDate(draft.published.at)}` : ''}</p>
                 {!building && draft.gathered ? <p className="rp-tabular text-sm text-rp-ink">{counts.destinations} destinations and {counts.places} places will be published.</p> : null}
             </div>
 
@@ -583,7 +657,25 @@ const Review: React.FC<{ id: string; onBack: () => void; onPublished: () => void
             {!building && !draft.gathered && draft.status !== 'building' ? (
                 <form className="flex flex-col gap-3 rounded-rp-inset bg-rp-inset/40 p-4" onSubmit={e => { e.preventDefault(); void saveAndRetryScope(); }}>
                     <h3 className="text-sm font-medium text-rp-ink">Edit scope and try again</h3>
-                    <ScopeFields rows={scopeRows} voyageTitle={scopeVoyage} title={scopeTitle} onRows={setScopeRows} onVoyageTitle={setScopeVoyage} onTitle={setScopeTitle} />
+                    <ScopeFields
+                        rows={scopeRows}
+                        voyageTitle={scopeVoyage}
+                        title={scopeTitle}
+                        focus={scopeFocus}
+                        includeTrails={scopeTrails}
+                        natureRadiusKm={scopeRadius}
+                        onRows={setScopeRows}
+                        onVoyageTitle={setScopeVoyage}
+                        onTitle={setScopeTitle}
+                        onFocus={f => {
+                            setScopeFocus(f);
+                            const def = defaultOptionsForFocus(f);
+                            setScopeTrails(def.includeTrails);
+                            setScopeRadius(def.natureRadiusKm);
+                        }}
+                        onIncludeTrails={setScopeTrails}
+                        onNatureRadiusKm={setScopeRadius}
+                    />
                     {scopeErr ? <p role="alert" className="text-sm text-rp-rust">{scopeErr}</p> : null}
                     <div className="flex flex-wrap gap-2">
                         <button type="button" disabled={busy !== null} className={cn(BTN, 'bg-rp-ink text-rp-on-ink')} onClick={() => void act('rebuild', async () => { await studio.packDrafts.rebuild(id); await load(); })}><ArrowsClockwise size={16} aria-hidden /> Resume / Retry</button>
@@ -640,6 +732,7 @@ export const PackBuilderSheet: React.FC<{ open: boolean; onClose: () => void; on
                                     <h3 className="text-base font-medium text-rp-ink">{draftTitle(d)}</h3>
                                     <p className="rp-tabular text-xs text-rp-muted">
                                         {d.scope.countries.map(c => countryName(c.code)).join(', ')}
+                                        {d.scope.focus && d.scope.focus !== 'balanced' ? ` · ${FOCUS_TEXT[d.scope.focus].label}` : ''}
                                         {d.counts ? ` · ${d.counts.destinations} destinations · ${d.counts.places} places` : ''}
                                         {d.published ? ` · version ${d.published.version} published` : ''}
                                     </p>

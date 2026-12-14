@@ -21,11 +21,13 @@ export const RULE_TEXT: Record<string, string> = {
     'dest:no-places': 'No place near it passed the rules',
     'place:voyage-listing': 'Listed on Wikivoyage',
     'place:voyage-unlinked': 'Listed on Wikivoyage (with coordinates)',
+    'place:osm-trail': 'Marked hiking trail on OpenStreetMap',
+    'place:osm-nature': 'Nature reserve, park, waterfall or peak on OpenStreetMap',
     'place:unesco': 'UNESCO World Heritage Site nearby',
     'place:wikidata-nearby': 'Near the destination on Wikidata and well known',
     'place:added-by-admin': 'Added by an admin',
     'place:class-unknown': 'Not a kind of place the rules know',
-    'place:too-far': 'More than 8 km from the destination',
+    'place:too-far': 'Outside the discovery radius from the destination',
     'place:little-known': 'Fewer than 2 Wikipedia articles and not listed on Wikivoyage',
     'place:limit': 'Over the limit of 10 places per destination',
     'nights:places-per-night-4': 'One night per four places to see, 1 to 4',
@@ -36,6 +38,7 @@ export const RULE_TEXT: Record<string, string> = {
     'priority:rest': 'The rest',
     'priority:added': 'Added by an admin',
     'duration:default': 'Default visit length',
+    'duration:trail-naismith': 'Estimated from trail distance and ascent (Naismith rule)',
 };
 
 export const ruleText = (id: string | undefined): string => {

@@ -8,8 +8,9 @@ export type { DraftEdits, SeasonEdit, PlaceEdit, DestinationEdit } from '../back
 
 export type {
     CategoryId, Climate, ClimateMonth, Destination, DestinationCard, PackImage, PackManifest, PackSource, PackStatus, Place, PlaceCard,
-    Priority, Season, SeasonHighlight, SeasonStatus, Fit, Setting, Booking, Tri, Range,
+    PlaceTrail, Priority, Season, SeasonHighlight, SeasonStatus, Fit, Setting, Booking, TrailDifficulty, TrailRouteType, Tri, Range,
 } from '../backend_files/tripStudio/packCore.mjs';
+import type { TrailDifficulty } from '../backend_files/tripStudio/packCore.mjs';
 
 export interface StudioPackRow {
     id: string;
@@ -94,6 +95,7 @@ export interface StudioPlaceQuery {
     maxMinutes?: number;
     priority?: string[];
     kinds?: string[];
+    difficulty?: TrailDifficulty[];
     ids?: string[];
     inSeason?: boolean;
     all?: boolean;
@@ -139,7 +141,8 @@ export interface StudioLiveEvent { id: string; name: string; date: string; time:
 
 // --- Pack builder (WG-29, D-34): drafts an admin builds in the app from open sources and reviews before publishing.
 export type PackDraftStatus = 'building' | 'ready' | 'failed' | 'cancelled';
-export interface PackDraftScope { voyageTitle: string | null; title: string | null; countries: { code: string; timezone: string }[]; localLang?: string | null }
+export type PackFocus = 'balanced' | 'nature-hiking' | 'culture';
+export interface PackDraftScope { voyageTitle: string | null; title: string | null; countries: { code: string; timezone: string }[]; localLang?: string | null; focus?: PackFocus; includeTrails?: boolean; natureRadiusKm?: number }
 export interface PackDraftChanges { destinationsAdded: string[]; destinationsRemoved: string[]; placesAdded: string[]; placesRemoved: string[]; hoursChanged: string[] }
 export interface PackDraftSummary {
     id: string; packId: string; title: string | null; scope: PackDraftScope; status: PackDraftStatus;

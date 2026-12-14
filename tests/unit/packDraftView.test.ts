@@ -73,7 +73,10 @@ describe('pack builder review', () => {
     it('groups what was left out by reason, in words, smallest group first', () => {
         const groups = leftOut(draft.gathered!.report);
         expect(groups.map(g => [g.rule, g.lines.length])).toEqual([['place:too-far', 1], ['place:little-known', 2]]);
-        expect(groups[0].text).toBe('More than 8 km from the destination');
+        expect(groups[0].text).toBe('Outside the discovery radius from the destination');
+        expect(ruleText('place:osm-trail')).toBe('Marked hiking trail on OpenStreetMap');
+        expect(ruleText('place:osm-nature')).toBe('Nature reserve, park, waterfall or peak on OpenStreetMap');
+        expect(ruleText('duration:trail-naismith')).toBe('Estimated from trail distance and ascent (Naismith rule)');
         expect(ruleText('duration:short-walk')).toBe('Usual time for a short walk');
         expect(ruleText('something:new')).toBe('something:new');
     });

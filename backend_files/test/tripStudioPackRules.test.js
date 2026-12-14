@@ -451,3 +451,104 @@ test('Phase 5: Geoapify enriches sparse destinations when configured and builds 
     const cafeDoc = built.doc.places.find(p => p.name === 'Gamma Harbour Cafe');
     assert.ok(cafeDoc.sources.some(s => s.id === 'geoapify'));
 });
+
+test('Hiking & Nature: parseOsmTrail, trailDuration, nature-hiking focus, and QLever trail discovery', async () => {
+    // 1. Expanded Wikidata classes + OSM trail parsing & Naismith duration.
+    assert.equal(rules.PLACE_CLASSES.Q8072.cat, 'hiking-adventure');
+    assert.equal(rules.PLACE_CLASSES.Q158454.cat, 'nature');
+    assert.equal(rules.PLACE_CLASSES.Q628179.cat, 'hiking-adventure');
+
+    const trail = rules.parseOsmTrail({
+        sac_scale: 'mountain_hiking',
+        distance: '8.7 km',
+        ascent: '600 m',
+        ele: '1,420 m',
+        roundtrip: 'yes',
+    });
+    assert.deepEqual(trail, {
+        difficulty: 'moderate',
+        distanceKm: 8.7,
+        ascentM: 600,
+        elevationM: 1420,
+        routeType: 'loop',
+        sacScale: 'mountain_hiking',
+    });
+    const dur = rules.trailDuration(trail);
+    assert.ok(Array.isArray(dur) && dur[0] <= dur[1] && dur[1] <= dur[2] && dur[1] >= 180);
+    assert.equal(rules.parseOsmTrail({ opening_hours: '24/7' }), null);
+
+    // 2. gatherDraft with nature-hiking focus discovers OSM trails & nature reserves within wider radius.
+    const base = packWorldFetch().fetchImpl;
+    const hikeWorld = async (url, init) => {
+        const u = String(url);
+        if (u.includes('qlever.cs.uni-freiburg.de/api/osm-planet')) {
+            const q = decodeURIComponent(String(init?.body || ''));
+            if (q.includes('route "hiking"')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        results: {
+                            bindings: [{
+                                e: { value: 'https://www.openstreetmap.org/relation/777001' },
+                                name: { value: 'Ridge Loop Trail' },
+                                sac: { value: 'demanding_mountain_hiking' },
+                                dist: { value: '12.4 km' },
+                                ascent: { value: '750' },
+                                roundtrip: { value: 'yes' },
+                                site: { value: 'https://trails.example.org/ridge' },
+                                pt: { value: 'POINT(4.18 50.05)' }, // ~14 km from Alpha City (50.0, 4.0)
+                            }],
+                        },
+                    }),
+                };
+            }
+            if (q.includes('nature_reserve')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        results: {
+                            bindings: [{
+                                e: { value: 'https://www.openstreetmap.org/way/777002' },
+                                name: { value: 'Silver Gorge Reserve' },
+                                kind: { value: 'nature_reserve' },
+                                pt: { value: 'POINT(4.15 50.02)' },
+                            }],
+                        },
+                    }),
+                };
+            }
+        }
+        return base(url, init);
+    };
+
+    const g = await gatherDraft(createPackSources({ fetchImpl: hikeWorld, sleep: noWait }), {
+        ...SCOPE,
+        focus: 'nature-hiking',
+        includeTrails: true,
+        natureRadiusKm: 25,
+    });
+    const ridge = g.curated.activities.find(a => a.name === 'Ridge Loop Trail');
+    assert.ok(ridge, 'discovers unlinked OSM hiking route beyond urban 8km radius');
+    assert.equal(ridge.placeSource, 'osm');
+    assert.deepEqual(ridge.cats, ['hiking-adventure', 'nature']);
+    assert.equal(ridge.trail.difficulty, 'challenging');
+    assert.equal(ridge.trail.distanceKm, 12.4);
+    assert.equal(ridge.trail.ascentM, 750);
+    assert.equal(ridge.rules.duration, 'duration:trail-naismith');
+    assert.equal(ridge.rules.pick, 'place:osm-trail');
+
+    const reserve = g.curated.activities.find(a => a.name === 'Silver Gorge Reserve');
+    assert.ok(reserve && reserve.placeSource === 'osm' && reserve.rules.pick === 'place:osm-nature');
+
+    const draftCore = await import('../tripStudio/packDraftCore.mjs');
+    const draft = { id: 'pd-hike', packId: 'zz', title: 'Fakeland Trails', scope: g.scope, edits: {}, gathered: g };
+    const { curated, seasons } = draftCore.applyEdits(g.curated, {});
+    const packJson = draftCore.draftManifest(draft, { version: '2026.12.14', retrieved: g.wikidata.retrieved });
+    const built = build.buildPack({ packJson, curated, seasons, wikidata: g.wikidata, climate: g.climate, hours: g.hours });
+    assert.deepEqual(built.result.errors, [], JSON.stringify(built.result.errors));
+    const ridgeDoc = built.doc.places.find(p => p.name === 'Ridge Loop Trail');
+    assert.equal(ridgeDoc.trail.difficulty, 'challenging');
+    assert.ok(ridgeDoc.sources.some(s => s.id === 'osm' && s.fields.includes('trail')));
+});

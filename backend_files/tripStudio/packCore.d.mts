@@ -13,6 +13,8 @@ export type Booking = 'required' | 'required-timed' | 'required-dated' | 'recomm
 export type Tri = 'yes' | 'no' | 'limited' | 'unknown';
 export type SeasonKind = 'phenology' | 'event' | 'operating';
 export type Confidence = 'observed-normal' | 'official' | 'documented' | 'approximate';
+export type TrailDifficulty = 'easy' | 'moderate' | 'challenging' | 'alpine';
+export type TrailRouteType = 'loop' | 'out-and-back' | 'point-to-point';
 export type PackStatus = 'not-installed' | 'importing' | 'ready' | 'stale' | 'failed';
 export type SeasonStatus = 'in' | 'edge' | 'out' | 'unknown';
 
@@ -45,6 +47,15 @@ export interface Season {
     note?: string | null; sources: SourceRef[];
 }
 
+export interface PlaceTrail {
+    difficulty?: TrailDifficulty | null;
+    distanceKm?: number | null;
+    ascentM?: number | null;
+    elevationM?: number | null;
+    routeType?: TrailRouteType | null;
+    sacScale?: string | null;
+}
+
 export interface Place {
     id: string; destinationId: string; kind: PlaceKind; parentId?: string | null; concept?: boolean; name: string;
     localName?: string | null; categories: CategoryId[]; summary: string; lat?: number | null; lon?: number | null;
@@ -53,7 +64,7 @@ export interface Place {
     price?: { amount: number; currency: string; asOf: string; source: string; note?: string | null } | null;
     seasons?: string[]; events?: string[];
     suitability?: { stroller?: Tri; wheelchair?: Tri; minAge?: number | null; notes?: string[] } | null;
-    heritage?: string[]; website?: string | null; image?: PackImage | null; wikidata?: string | null; links?: Link[]; picks?: Pick[];
+    heritage?: string[]; trail?: PlaceTrail | null; website?: string | null; image?: PackImage | null; wikidata?: string | null; links?: Link[]; picks?: Pick[];
     sources: SourceRef[];
 }
 
@@ -82,6 +93,7 @@ export interface PlaceCard {
     id: string; destinationId: string; kind: PlaceKind; parentId: string | null; concept: boolean; name: string; localName: string | null;
     categories: CategoryId[]; summary: string; lat: number | null; lon: number | null; duration: Range | null; setting: Setting | null;
     priority: Priority; hiddenGem: { reason: string } | null; booking: Booking | null; image: PackImage | null; heritage: string[];
+    trail?: PlaceTrail | null;
     seasons: string[]; events: string[]; hasHours: boolean; hasPrice: boolean; fit: Fit | null;
 }
 export interface SeasonHighlight extends StatusResult { id: string; label: string; kind: SeasonKind }
@@ -94,7 +106,7 @@ export interface DestinationCard {
 
 export interface PlaceFilters {
     q?: string; destinationId?: string; categories?: string[]; setting?: Setting; maxMinutes?: number; priorities?: string[];
-    kinds?: string[]; when?: When | null; inSeasonOnly?: boolean; includeOutOfSeason?: boolean;
+    kinds?: string[]; difficulties?: TrailDifficulty[]; when?: When | null; inSeasonOnly?: boolean; includeOutOfSeason?: boolean;
 }
 
 export const PACK_FORMAT: string;
@@ -111,6 +123,8 @@ export const BOOKING: readonly Booking[];
 export const TRI: readonly Tri[];
 export const SEASON_KINDS: readonly SeasonKind[];
 export const CONFIDENCE: readonly Confidence[];
+export const TRAIL_DIFFICULTIES: readonly TrailDifficulty[];
+export const TRAIL_ROUTE_TYPES: readonly TrailRouteType[];
 export const PACK_STATUSES: readonly PackStatus[];
 
 export function isSafePublicUrl(value: unknown): boolean;

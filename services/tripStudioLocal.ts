@@ -111,6 +111,7 @@ export async function localPlaces(q: StudioPlaceQuery): Promise<StudioPlacesResp
     const seasons = new Map<string, Season>(packs.flatMap(p => p.seasons || []).map(s => [s.id, s]));
     const filtered = core.filterPlaces(places, seasons, {
         q: q.q, categories: q.cats, setting: q.setting, maxMinutes: q.maxMinutes, priorities: q.priority, kinds: q.kinds,
+        difficulties: q.difficulty,
         when: core.whenOf(briefQuery(q.brief), thisYear()), inSeasonOnly: q.inSeason, includeOutOfSeason: q.all || !!q.ids?.length,
     });
     const limit = Math.min(60, q.limit || 24);

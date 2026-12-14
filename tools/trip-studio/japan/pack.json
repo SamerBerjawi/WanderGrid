@@ -1,6 +1,6 @@
 {
  "id": "jp",
- "version": "2026.12.13",
+ "version": "2026.12.14.1",
  "title": "Japan",
  "description": "Thirteen destinations on the classic first-trip routes (Tokyo, Kyoto, Osaka, Nara, Hiroshima and Miyajima, Kanazawa, Takayama and Shirakawa-go, Nikko, the Fuji lakes, Hakone, Kamakura), with sourced sites, seasons and climate normals. Partial coverage: other regions are not in this pack.",
  "countries": [
@@ -20,7 +20,7 @@
    "url": "https://www.wikidata.org/",
    "license": "CC0-1.0",
    "attribution": null,
-   "retrieved": "2026-12-13"
+   "retrieved": "2026-12-14"
   },
   {
    "id": "commons",
@@ -28,7 +28,7 @@
    "url": "https://commons.wikimedia.org/",
    "license": "facts-only",
    "attribution": "Each image is credited to its author under its own licence, shown with the image.",
-   "retrieved": "2026-12-13"
+   "retrieved": "2026-12-14"
   },
   {
    "id": "jma-sakura",
@@ -76,7 +76,7 @@
    "url": "https://www.openstreetmap.org/",
    "license": "ODbL-1.0",
    "attribution": "© OpenStreetMap contributors",
-   "retrieved": "2026-12-13"
+   "retrieved": "2026-12-14"
   },
   {
    "id": "open-meteo",

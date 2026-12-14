@@ -1473,6 +1473,61 @@
    "setting": "outdoor",
    "priority": "highlight",
    "summary": "Sandy beaches and wetlands south of the city, protected as a nesting ground for sea turtles."
+  },
+  {
+   "id": "qurnat-as-sawda",
+   "qid": "Q311330",
+   "dest": "bsharri",
+   "cats": [
+    "hiking-adventure",
+    "nature",
+    "photography"
+   ],
+   "dur": [
+    240,
+    360,
+    480
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "The highest peak in Lebanon and the Levant above the Cedars plateau, reached by high-mountain summer tracks from Bsharri and Ehden."
+  },
+  {
+   "id": "baatara-gorge",
+   "qid": "Q38593",
+   "dest": "batroun",
+   "cats": [
+    "nature",
+    "hiking-adventure",
+    "photography"
+   ],
+   "dur": [
+    60,
+    90,
+    150
+   ],
+   "setting": "outdoor",
+   "priority": "highlight",
+   "summary": "A limestone sinkhole waterfall dropping past three natural rock bridges near Tannourine; strongest flow during spring snowmelt."
+  },
+  {
+   "id": "jabal-moussa",
+   "qid": "Q22948575",
+   "dest": "byblos",
+   "cats": [
+    "nature",
+    "hiking-adventure",
+    "wildlife"
+   ],
+   "dur": [
+    180,
+    270,
+    360
+   ],
+   "setting": "outdoor",
+   "priority": "hidden-gem",
+   "gemReason": "A UNESCO Biosphere Reserve of oak and juniper forests with waymarked mountain loops and Hadrian's Roman stairs.",
+   "summary": "A protected mountain reserve in Keserwan-Jbeil crossed by marked loop trails through oak woodland and karst ridges."
   }
  ],
  "variants": [],

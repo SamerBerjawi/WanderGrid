@@ -44,6 +44,9 @@ export const BOOKING = Object.freeze(['required', 'required-timed', 'required-da
 export const TRI = Object.freeze(['yes', 'no', 'limited', 'unknown']);
 export const SEASON_KINDS = Object.freeze(['phenology', 'event', 'operating']);
 export const CONFIDENCE = Object.freeze(['observed-normal', 'official', 'documented', 'approximate']);
+/** Trail difficulty & route taxonomy (sourced from OpenStreetMap sac_scale / roundtrip when mapped). */
+export const TRAIL_DIFFICULTIES = Object.freeze(['easy', 'moderate', 'challenging', 'alpine']);
+export const TRAIL_ROUTE_TYPES = Object.freeze(['loop', 'out-and-back', 'point-to-point']);
 /** Pack statuses as the API reports them. */
 export const PACK_STATUSES = Object.freeze(['not-installed', 'importing', 'ready', 'stale', 'failed']);
 
@@ -338,6 +341,18 @@ export const validatePack = (doc, { byteLength } = {}) => {
         }
         if (r.heritage !== undefined && (!Array.isArray(r.heritage) || r.heritage.length > 12)) errors.push(`${p}.heritage: list`);
         else (r.heritage || []).forEach((h, k) => text(h, `${p}.heritage[${k}]`, errors, { max: 120 }));
+        if (r.trail !== undefined && r.trail !== null) {
+            const tr = r.trail;
+            if (!isObj(tr)) errors.push(`${p}.trail: must be an object`);
+            else {
+                if (tr.difficulty !== undefined && tr.difficulty !== null && !TRAIL_DIFFICULTIES.includes(tr.difficulty)) errors.push(`${p}.trail.difficulty: ${TRAIL_DIFFICULTIES.join(', ')}`);
+                if (tr.distanceKm !== undefined && tr.distanceKm !== null && !(isNum(tr.distanceKm) && tr.distanceKm > 0 && tr.distanceKm <= 5000)) errors.push(`${p}.trail.distanceKm: 0.1-5000 km`);
+                if (tr.ascentM !== undefined && tr.ascentM !== null && !(isNum(tr.ascentM) && tr.ascentM >= 0 && tr.ascentM <= 15000)) errors.push(`${p}.trail.ascentM: 0-15000 m`);
+                if (tr.elevationM !== undefined && tr.elevationM !== null && !(isNum(tr.elevationM) && tr.elevationM >= -500 && tr.elevationM <= 9000)) errors.push(`${p}.trail.elevationM: -500-9000 m`);
+                if (tr.routeType !== undefined && tr.routeType !== null && !TRAIL_ROUTE_TYPES.includes(tr.routeType)) errors.push(`${p}.trail.routeType: ${TRAIL_ROUTE_TYPES.join(', ')}`);
+                if (tr.sacScale !== undefined && tr.sacScale !== null) text(tr.sacScale, `${p}.trail.sacScale`, errors, { max: 40 });
+            }
+        }
         if (r.website !== undefined && r.website !== null && !isSafePublicUrl(r.website)) errors.push(`${p}.website: must be a public http(s) URL`);
         checkPicks(r.picks, `${p}.picks`, errors);
         if (r.wikidata !== undefined && r.wikidata !== null && !QID.test(r.wikidata)) errors.push(`${p}.wikidata: Q-id`);
@@ -517,6 +532,7 @@ export const filterPlaces = (places, seasonsById, filters = {}) => {
     const cats = new Set(filters.categories || []);
     const prios = new Set(filters.priorities || []);
     const kinds = new Set(filters.kinds || []);
+    const diffs = new Set(Array.isArray(filters.difficulties) ? filters.difficulties : (filters.difficulty ? [filters.difficulty] : []));
     const out = [];
     for (const p of places) {
         if (filters.destinationId && p.destinationId !== filters.destinationId) continue;
@@ -525,6 +541,7 @@ export const filterPlaces = (places, seasonsById, filters = {}) => {
         if (filters.maxMinutes && (!p.duration || p.duration.min > filters.maxMinutes)) continue;
         if (prios.size && !prios.has(p.priority)) continue;
         if (kinds.size && !kinds.has(p.kind)) continue;
+        if (diffs.size && (!p.trail?.difficulty || !diffs.has(p.trail.difficulty))) continue;
         if (filters.q && !matchesQuery(p.search || searchTextOf(p), filters.q)) continue;
         const fit = placeSeasonFit(p, seasonsById, filters.when);
         if (fit && isSeasonGated(p) && fit.status === 'out' && !filters.includeOutOfSeason) continue;
@@ -577,6 +594,7 @@ export const placeCard = (p, fit) => ({
     name: p.name, localName: p.localName ?? null, categories: p.categories, summary: p.summary,
     lat: p.lat ?? null, lon: p.lon ?? null, duration: p.duration ?? null, setting: p.setting ?? null, priority: p.priority,
     hiddenGem: p.hiddenGem ?? null, booking: p.booking ?? null, image: p.image ?? null, heritage: p.heritage || [],
+    trail: p.trail ?? null,
     seasons: p.seasons || [], events: p.events || [], hasHours: !!p.openingHours, hasPrice: !!p.price,
     fit: fit || null,
 });

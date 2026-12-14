@@ -8,6 +8,7 @@
  */
 import { PRIORITIES, SEASON_KINDS, CATEGORIES, validMonthDay } from './packCore.mjs';
 
+export const PACK_FOCUSES = Object.freeze(['balanced', 'nature-hiking', 'culture']);
 export const DRAFT_STATUSES = Object.freeze(['building', 'ready', 'failed', 'cancelled']);
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const QID = /^Q[1-9]\d{0,11}$/;
@@ -133,7 +134,7 @@ export function draftSources(edits = {}, retrieved, { hasGeoapify = false } = {}
         { id: 'wikipedia', name: 'English Wikipedia (place and destination summaries)', url: 'https://en.wikipedia.org/', license: 'CC-BY-SA-4.0', attribution: 'Summaries from Wikipedia, CC BY-SA 4.0.', retrieved },
         { id: 'wikimedia-pageviews', name: 'Wikimedia Pageviews (monthly reader interest)', url: 'https://wikimedia.org/api/rest_v1/', license: 'CC0-1.0', attribution: null, retrieved },
         { id: 'nager', name: 'Nager.Date (public holidays)', url: 'https://date.nager.at/', license: 'MIT', attribution: null, retrieved },
-        { id: 'osm', name: 'OpenStreetMap (opening hours, accessibility and booking tags, via QLever / Overpass)', url: 'https://www.openstreetmap.org/', license: 'ODbL-1.0', attribution: '© OpenStreetMap contributors', retrieved },
+        { id: 'osm', name: 'OpenStreetMap (opening hours, trails, nature features, accessibility and booking tags, via QLever / Overpass)', url: 'https://www.openstreetmap.org/', license: 'ODbL-1.0', attribution: '© OpenStreetMap contributors', retrieved },
         { id: 'open-meteo', name: 'Open-Meteo historical weather API (ERA5 reanalysis), monthly normals 1991-2020', url: 'https://open-meteo.com/en/docs/historical-weather-api', license: 'CC-BY-4.0', attribution: 'Weather data by Open-Meteo.com', retrieved },
         ...(hasGeoapify ? [{ id: 'geoapify', name: 'Geoapify Places (OpenStreetMap-derived POIs)', url: 'https://www.geoapify.com/', license: 'ODbL-1.0', attribution: 'Powered by Geoapify; © OpenStreetMap contributors', retrieved }] : []),
         { id: 'wandergrid-rules', name: 'WanderGrid pack builder rules', url: 'https://github.com/SamerBerjawi/WanderGrid/blob/main/docs/TRIP_STUDIO.md', license: 'editorial', attribution: 'Picks, categories, durations, stay lengths and priorities follow the builder rules; each value names its rule.', retrieved },
@@ -164,7 +165,7 @@ export function packIdFor(scope, takenIds = []) {
     return id;
 }
 
-/** A build request, checked: { title?, voyageTitle?, countries: [{ code, timezone }] }. Returns { scope } or { error }. */
+/** A build request, checked: { title?, voyageTitle?, countries: [{ code, timezone }], focus?, includeTrails?, natureRadiusKm? }. Returns { scope } or { error }. */
 export function readBuildRequest(body, { isTimeZone }) {
     if (!isObj(body)) return { error: 'Send the countries to build' };
     const countries = Array.isArray(body.countries) ? body.countries : [];
@@ -181,7 +182,26 @@ export function readBuildRequest(body, { isTimeZone }) {
     if (countries.length > 1 && !voyageTitle) return { error: 'A pack across several countries needs its Wikivoyage region article' };
     const title = body.title ? String(body.title).trim() : null;
     if (title !== null && !isText(title, 120)) return { error: 'The title is not valid' };
-    return { scope: { voyageTitle, title, countries: countries.map(c => ({ code: c.code, timezone: c.timezone })) } };
+    if (body.focus !== undefined && body.focus !== null && !PACK_FOCUSES.includes(body.focus)) return { error: 'Pack focus is not valid' };
+    if (body.includeTrails !== undefined && typeof body.includeTrails !== 'boolean') return { error: 'includeTrails must be true or false' };
+    let natureRadiusKm;
+    if (body.natureRadiusKm !== undefined && body.natureRadiusKm !== null) {
+        if (!Number.isInteger(body.natureRadiusKm) || body.natureRadiusKm < 8 || body.natureRadiusKm > 30) {
+            return { error: 'Outdoor radius must be 8 to 30 km' };
+        }
+        natureRadiusKm = body.natureRadiusKm;
+    }
+    const focus = body.focus && PACK_FOCUSES.includes(body.focus) ? body.focus : undefined;
+    return {
+        scope: {
+            voyageTitle,
+            title,
+            countries: countries.map(c => ({ code: c.code, timezone: c.timezone })),
+            ...(focus && focus !== 'balanced' ? { focus } : {}),
+            ...(body.includeTrails !== undefined ? { includeTrails: body.includeTrails } : {}),
+            ...(natureRadiusKm !== undefined ? { natureRadiusKm } : {}),
+        },
+    };
 }
 
 /** The pack.json a draft builds with. */

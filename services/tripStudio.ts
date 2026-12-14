@@ -2,7 +2,7 @@
 // from the bundled pack in the browser (services/tripStudioLocal.ts) with the same shapes, so the page is the same.
 import type {
     StudioDestinationDetail, StudioDestinationsResponse, StudioDraft, StudioPackRow, StudioPlaceDetail, StudioPlaceQuery, StudioPlacesResponse, StudioBrief,
-    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg, StudioLiveEvent, WikidataSearchResult,
+    StudioLiveResult, StudioProvider, PackDraftSummary, PackDraftDetail, PackFocus, PackPublishResult, DraftEdits, StudioAdvice, StudioForecastDay, StudioGuide, StudioSourceCredit, StudioTransitLeg, StudioLiveEvent, WikidataSearchResult,
 } from '../types/tripStudio';
 import { dataService } from './dataService';
 import { briefQuery } from '../utils/studioDraft';
@@ -57,6 +57,7 @@ const placeParams = (q: StudioPlaceQuery) => ({
     maxMinutes: q.maxMinutes ? String(q.maxMinutes) : undefined,
     priority: q.priority?.length ? q.priority.join(',') : undefined,
     kinds: q.kinds?.length ? q.kinds.join(',') : undefined,
+    difficulty: q.difficulty?.length ? q.difficulty.join(',') : undefined,
     ids: q.ids?.length ? q.ids.join(',') : undefined,
     inSeason: q.inSeason ? '1' : undefined,
     all: q.all ? '1' : undefined,
@@ -110,13 +111,13 @@ export const studio = {
         async list(): Promise<PackDraftSummary[]> {
             return (await api<{ drafts: PackDraftSummary[] }>('/studio/pack-drafts')).drafts;
         },
-        build(req: { countries: { code: string; timezone: string }[]; voyageTitle?: string | null; title?: string | null }): Promise<PackDraftSummary> {
+        build(req: { countries: { code: string; timezone: string }[]; voyageTitle?: string | null; title?: string | null; focus?: PackFocus; includeTrails?: boolean; natureRadiusKm?: number }): Promise<PackDraftSummary> {
             return api('/studio/pack-drafts', { method: 'POST', body: JSON.stringify(req) });
         },
         get(id: string): Promise<PackDraftDetail> {
             return api(`/studio/pack-drafts/${encodeURIComponent(id)}`);
         },
-        save(id: string, change: { edits?: DraftEdits; title?: string; scope?: { countries: { code: string; timezone: string }[]; voyageTitle?: string | null; title?: string | null } }): Promise<PackDraftDetail> {
+        save(id: string, change: { edits?: DraftEdits; title?: string; scope?: { countries: { code: string; timezone: string }[]; voyageTitle?: string | null; title?: string | null; focus?: PackFocus; includeTrails?: boolean; natureRadiusKm?: number } }): Promise<PackDraftDetail> {
             return api(`/studio/pack-drafts/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(change) });
         },
         async searchPlace(q: string): Promise<WikidataSearchResult[]> {

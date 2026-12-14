@@ -1,6 +1,6 @@
 {
  "$comment": "Snapshot of Wikidata items (CC0) and their Wikimedia Commons image credits, retrieved 2026-12-07 through the Wikidata and Commons APIs. Row: qid, Wikidata revision, English label, Arabic label, English description, latitude, longitude, official website (P856), heritage designations (P1435), English Wikivoyage title, English Wikipedia title, Commons file (P18), image author (Commons Artist field, wiki markup and 'assumed' boilerplate removed), image licence, image width/height ratio.",
- "retrieved": "2026-12-13",
+ "retrieved": "2026-12-14",
  "fields": [
   "qid",
   "rev",
@@ -503,6 +503,23 @@
    1.5
   ],
   [
+   "Q22948575",
+   1539370068,
+   "Jabal Moussa Biosphere Reserve",
+   "محمية جبل موسى للمحيط الحيوي",
+   "Reserve",
+   34.062203,
+   35.7694,
+   "http://www.jabalmoussa.org",
+   null,
+   null,
+   "Jabal Moussa Biosphere Reserve",
+   "Jabal Moussa.jpg",
+   "Mlbassil",
+   "CC BY-SA 4.0",
+   1.5
+  ],
+  [
    "Q22948609",
    1738831799,
    "Cedars Ski Resort",
@@ -809,6 +826,23 @@
    1.5
   ],
   [
+   "Q311330",
+   2576105447,
+   "Qurnat as Sawda'",
+   "القرنة السوداء",
+   "mountain in Lebanon",
+   34.3,
+   36.116667,
+   null,
+   null,
+   null,
+   "Qurnat as Sawda'",
+   "Qurnat As Sawda top of Lebanon 9 June 1985-EF-Bild-33.JPG",
+   "Erwin Franzen",
+   "Public domain",
+   1.42
+  ],
+  [
    "Q3126585",
    2563440001,
    "Hamra Street",
@@ -909,6 +943,23 @@
    "Seoras2005",
    "CC BY 3.0",
    1.5
+  ],
+  [
+   "Q38593",
+   2579419000,
+   "Baatara gorge waterfall",
+   "شلالات بالوع بالعا",
+   "waterfall",
+   34.173433,
+   35.870367,
+   null,
+   null,
+   null,
+   "Baatara gorge waterfall",
+   "Baatara gorge.JPG",
+   "Eli +",
+   "CC BY-SA 3.0",
+   0.75
   ],
   [
    "Q3906401",

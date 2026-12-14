@@ -1,7 +1,8 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
-    CategoryId, DestinationCard, StudioBrief, StudioDestinationDetail, StudioDraft, StudioItemState, StudioPackRow, PlaceCard,
+    CategoryId, DestinationCard, StudioBrief, StudioDestinationDetail, StudioDraft, StudioItemState, StudioPackRow, PlaceCard, TrailDifficulty,
 } from '../../types/tripStudio';
+import { TRAIL_DIFFICULTIES } from '../../backend_files/tripStudio/packCore.mjs';
 import { studio, StudioApiError } from '../../services/tripStudio';
 import { errorMessage, toast } from '../../services/toast';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
@@ -14,7 +15,7 @@ import {
 const StudioDiscover = lazy(() => import('../../components/new/places/StudioDiscover'));
 import { addCandidates } from '../../utils/collectionStudio';
 import {
-    CommonsImage, MonthPicker, PlaceTile, SeasonChip, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
+    CommonsImage, MonthPicker, PlaceTile, SeasonChip, TRAIL_DIFFICULTY_LABEL, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
 } from '../../components/new/studio/StudioParts';
 import { DraftPanel, type SaveState } from '../../components/new/studio/DraftPanel';
 import { DestinationGuide } from '../../components/new/studio/DestinationGuide';
@@ -44,7 +45,8 @@ const CARD = 'rounded-rp-card bg-rp-surface rp-shadow-rest';
 // Destinations hold at most a few dozen places: one page shows them all on the list and the map.
 const PAGE = 60;
 const CHIP = 'shrink-0 whitespace-nowrap';
-const FILTER_CATS: CategoryId[] = ['culture-history', 'religious', 'nature', 'parks-gardens', 'museums-art', 'food-markets', 'events-festivals', 'hiking-adventure', 'wellness', 'family', 'shopping', 'nightlife'];
+const FILTER_CATS: CategoryId[] = ['culture-history', 'religious', 'nature', 'parks-gardens', 'beaches', 'wildlife', 'museums-art', 'food-markets', 'events-festivals', 'hiking-adventure', 'wellness', 'family', 'shopping', 'nightlife'];
+const HIKING_NATURE_CATS: CategoryId[] = ['hiking-adventure', 'nature', 'beaches', 'wildlife'];
 
 const sessionIsAdmin = () => {
     try { return JSON.parse(localStorage.getItem('wandergrid_session_user') || 'null')?.role === 'Admin'; } catch { return false; }
@@ -403,10 +405,13 @@ const DestinationGrid: React.FC<{
     visits: Map<string, StudioVisit>;
 }> = ({ dests, brief, query, draft, onOpen, onToggle, visits }) => {
     const [newOnly, setNewOnly] = useState(false);
+    const [natureOnly, setNatureOnly] = useState(false);
     if (dests === null) return <p className="px-1 text-sm text-rp-muted">Loading destinations…</p>;
     const q = query.trim().toLowerCase();
+    const hasNature = dests.some(d => d.tags.some(t => HIKING_NATURE_CATS.includes(t) || t === 'parks-gardens'));
     const shown = (q ? dests.filter(d => `${d.name} ${d.localName || ''} ${d.region || ''} ${d.summary}`.toLowerCase().includes(q)) : dests)
-        .filter(d => !newOnly || !visits.has(d.id));
+        .filter(d => !newOnly || !visits.has(d.id))
+        .filter(d => !natureOnly || d.tags.some(t => HIKING_NATURE_CATS.includes(t) || t === 'parks-gardens'));
     if (!shown.length) return <div className={CARD}><RpEmpty title="No destinations match">Try another word.</RpEmpty></div>;
     return (
         <section aria-label="Destinations" className="flex flex-col gap-3">
@@ -425,7 +430,10 @@ const DestinationGrid: React.FC<{
             <p className="px-1 text-2xs text-rp-muted">Green: in your draft. Dashed: a day trip from that base. Bigger dots have more places.</p>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <h2 className="text-sm font-medium text-rp-muted">{shown.length} destinations{brief.month ? ` · ${briefLabel(brief)}` : ''}</h2>
-                {visits.size ? <RpChip selected={newOnly} onClick={() => setNewOnly(v => !v)} className={CHIP}>Only places I have not been</RpChip> : null}
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {hasNature ? <RpChip selected={natureOnly} onClick={() => setNatureOnly(v => !v)} className={CHIP}>Hiking &amp; Nature</RpChip> : null}
+                    {visits.size ? <RpChip selected={newOnly} onClick={() => setNewOnly(v => !v)} className={CHIP}>Only places I have not been</RpChip> : null}
+                </div>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {shown.map(d => {
@@ -487,6 +495,7 @@ const DestinationView: React.FC<{
     const [error, setError] = useState('');
     const [cats, setCats] = useState<string[]>([]);
     const [setting, setSetting] = useState<'indoor' | 'outdoor' | undefined>();
+    const [difficulty, setDifficulty] = useState<TrailDifficulty[]>([]);
     const [gems, setGems] = useState(false);
     const [inSeason, setInSeason] = useState(false);
     const [showAll, setShowAll] = useState(false);
@@ -502,7 +511,7 @@ const DestinationView: React.FC<{
         return () => { live = false; };
     }, [id, year]);
 
-    const filterKey = JSON.stringify([id, brief.month, brief.year, query.trim(), cats, setting, gems, inSeason, showAll]);
+    const filterKey = JSON.stringify([id, brief.month, brief.year, query.trim(), cats, setting, difficulty, gems, inSeason, showAll]);
     const lastKey = useRef(filterKey);
     useEffect(() => {
         // New filters start from the first page.
@@ -511,7 +520,7 @@ const DestinationView: React.FC<{
             if (offset !== 0) { setOffset(0); return; }
         }
         let live = true;
-        studio.places({ destination: id, brief, q: query, cats, setting, priority: gems ? ['hidden-gem'] : undefined, inSeason, all: showAll, limit: PAGE, offset })
+        studio.places({ destination: id, brief, q: query, cats, setting, difficulty, priority: gems ? ['hidden-gem'] : undefined, inSeason, all: showAll, limit: PAGE, offset })
             .then(r => { if (!live) return; setTotal(r.total); setPlaces(prev => (offset === 0 ? r.places : [...prev, ...r.places.filter(p => !prev.some(x => x.id === p.id))])); })
             .catch(e => { if (live) setError(errorMessage(e, 'Could not read places.')); });
         return () => { live = false; };
@@ -610,18 +619,36 @@ const DestinationView: React.FC<{
             ) : !error ? <p className="text-sm text-rp-muted">Loading…</p> : null}
 
             <section aria-label="Places" className="flex flex-col gap-3">
-                <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Filter places">
-                    {month ? <RpChip className={CHIP} selected={inSeason} onClick={() => setInSeason(v => !v)}>In season</RpChip> : null}
-                    <RpChip className={CHIP} selected={gems} onClick={() => setGems(v => !v)}>Hidden gems</RpChip>
-                    <RpChip className={CHIP} selected={setting === 'indoor'} onClick={() => setSetting(s => (s === 'indoor' ? undefined : 'indoor'))}>Indoors</RpChip>
-                    <RpChip className={CHIP} selected={setting === 'outdoor'} onClick={() => setSetting(s => (s === 'outdoor' ? undefined : 'outdoor'))}>Outdoors</RpChip>
-                    {FILTER_CATS.map(c => (
-                        <RpChip key={c} className={CHIP} selected={cats.includes(c)} onClick={() => setCats(list => (list.includes(c) ? list.filter(x => x !== c) : [...list, c]))}>{categoryLabel(c)}</RpChip>
-                    ))}
-                    {cats.length || setting || gems || inSeason ? (
-                        <button type="button" onClick={() => { setCats([]); setSetting(undefined); setGems(false); setInSeason(false); }} className={cn(PILL, 'text-rp-muted hover:text-rp-ink')}><X size={14} aria-hidden />Clear</button>
-                    ) : null}
-                </div>
+                {(() => {
+                    const isHikingNature = HIKING_NATURE_CATS.every(c => cats.includes(c));
+                    const showDiffs = isHikingNature || cats.includes('hiking-adventure') || cats.includes('nature') || difficulty.length > 0 || places.some(p => p.trail?.difficulty);
+                    const toggleHikingNature = () => setCats(list => (isHikingNature ? list.filter(x => !HIKING_NATURE_CATS.includes(x as CategoryId)) : [...new Set([...list, ...HIKING_NATURE_CATS])]));
+                    return (
+                        <>
+                            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Filter places">
+                                <RpChip className={CHIP} selected={isHikingNature} onClick={toggleHikingNature}>Hiking &amp; Nature</RpChip>
+                                {month ? <RpChip className={CHIP} selected={inSeason} onClick={() => setInSeason(v => !v)}>In season</RpChip> : null}
+                                <RpChip className={CHIP} selected={gems} onClick={() => setGems(v => !v)}>Hidden gems</RpChip>
+                                <RpChip className={CHIP} selected={setting === 'indoor'} onClick={() => setSetting(s => (s === 'indoor' ? undefined : 'indoor'))}>Indoors</RpChip>
+                                <RpChip className={CHIP} selected={setting === 'outdoor'} onClick={() => setSetting(s => (s === 'outdoor' ? undefined : 'outdoor'))}>Outdoors</RpChip>
+                                {FILTER_CATS.map(c => (
+                                    <RpChip key={c} className={CHIP} selected={cats.includes(c)} onClick={() => setCats(list => (list.includes(c) ? list.filter(x => x !== c) : [...list, c]))}>{categoryLabel(c)}</RpChip>
+                                ))}
+                                {cats.length || setting || difficulty.length || gems || inSeason ? (
+                                    <button type="button" onClick={() => { setCats([]); setSetting(undefined); setDifficulty([]); setGems(false); setInSeason(false); }} className={cn(PILL, 'text-rp-muted hover:text-rp-ink')}><X size={14} aria-hidden />Clear</button>
+                                ) : null}
+                            </div>
+                            {showDiffs ? (
+                                <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Trail difficulty">
+                                    <span className="shrink-0 text-xs text-rp-muted">Trail difficulty:</span>
+                                    {TRAIL_DIFFICULTIES.map(diff => (
+                                        <RpChip key={diff} className={CHIP} selected={difficulty.includes(diff)} onClick={() => setDifficulty(list => (list.includes(diff) ? list.filter(x => x !== diff) : [...list, diff]))}>{TRAIL_DIFFICULTY_LABEL[diff] || diff}</RpChip>
+                                    ))}
+                                </div>
+                            ) : null}
+                        </>
+                    );
+                })()}
                 <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                     <h2 className="text-sm font-medium text-rp-muted">{total === null ? 'Loading places…' : `${total} ${total === 1 ? 'place' : 'places'}${month ? ` for ${briefLabel(brief)}` : ''}`}</h2>
                     {month ? (

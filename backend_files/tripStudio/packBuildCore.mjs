@@ -14,7 +14,7 @@
  *   hours      OpenStreetMap opening hours by Wikidata id (optional)
  * A destination may carry its own `countryCode` and `timezone`: a region pack spans several countries and zones.
  */
-import { validatePack, PACK_FORMAT, IMAGE_LICENSE, isSafePublicUrl } from './packCore.mjs';
+import { validatePack, PACK_FORMAT, IMAGE_LICENSE, TRAIL_DIFFICULTIES, TRAIL_ROUTE_TYPES, isSafePublicUrl } from './packCore.mjs';
 
 const CONTROL_OR_MARKUP = /[<>]|[\u0000-\u0008\u000B\u000C\u000E-\u001F]/;
 const sanitizePlain = (raw, max) => {
@@ -38,6 +38,18 @@ const sanitizeIfNeeded = (raw, max) => {
     return sanitizePlain(s, max);
 };
 const validOsmHours = (osm) => typeof osm === 'string' && osm.length > 0 && osm.length <= 500 && !CONTROL_OR_MARKUP.test(osm);
+const cleanTrail = (t) => {
+    if (!t || typeof t !== 'object' || Array.isArray(t)) return null;
+    const out = {};
+    if (TRAIL_DIFFICULTIES.includes(t.difficulty)) out.difficulty = t.difficulty;
+    if (typeof t.distanceKm === 'number' && Number.isFinite(t.distanceKm) && t.distanceKm > 0 && t.distanceKm <= 5000) out.distanceKm = Math.round(t.distanceKm * 10) / 10;
+    if (typeof t.ascentM === 'number' && Number.isFinite(t.ascentM) && t.ascentM >= 0 && t.ascentM <= 15000) out.ascentM = Math.round(t.ascentM);
+    if (typeof t.elevationM === 'number' && Number.isFinite(t.elevationM) && t.elevationM >= -500 && t.elevationM <= 9000) out.elevationM = Math.round(t.elevationM);
+    if (TRAIL_ROUTE_TYPES.includes(t.routeType)) out.routeType = t.routeType;
+    const sac = sanitizePlain(t.sacScale, 40);
+    if (sac) out.sacScale = sac;
+    return Object.keys(out).length ? out : null;
+};
 
 /**
  * Builds and validates a pack. Throws on inputs that do not fit together (an unknown id, a missing snapshot row).
@@ -180,7 +192,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
     const seasonIds = new Set(seasons.map(s => s.id));
     const sid = (x) => { const id = pid(x); if (!seasonIds.has(id)) throw new Error(`unknown season ${x}`); return id; };
 
-    const osmSource = (h, a, { hasOsmSuit = false, hasOsmBook = false, hasOsmWeb = false } = {}) => {
+    const osmSource = (h, a, { hasOsmSuit = false, hasOsmBook = false, hasOsmWeb = false, hasOsmTrail = false } = {}) => {
         const ruleMade = byRule(a);
         const hasSuit = hasOsmSuit || (ruleMade && Boolean(a.suitability || a.suitabilityNotes?.some(n => n.includes('OpenStreetMap'))));
         const hasBook = hasOsmBook || (ruleMade && Boolean(a.booking));
@@ -189,6 +201,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             ...(hasSuit ? ['suitability'] : []),
             ...(hasBook ? ['booking'] : []),
             ...(hasOsmWeb ? ['website'] : []),
+            ...(hasOsmTrail ? ['trail'] : []),
         ];
         if (!fields.length) return null;
         return {
@@ -208,6 +221,11 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         if (!a.qid) {
             const ownPoint = kind === 'site' && Number.isFinite(a.lat) && Number.isFinite(a.lon);
             const isGeoapify = a.placeSource === 'geoapify';
+            const isOsm = a.placeSource === 'osm';
+            const osmRef = typeof a.osmRef === 'string' && /^(node|way|relation)\/\d+$/.test(a.osmRef) ? a.osmRef : null;
+            const osmUrl = osmRef ? `https://www.openstreetmap.org/${osmRef}` : 'https://www.openstreetmap.org/';
+            const trail = cleanTrail(a.trail);
+            const safeUrl = a.website && isSafePublicUrl(a.website) ? a.website : null;
             const voyageTitle = a.voyagePage || null;
             const voyageUrl = voyageTitle
                 ? `https://en.wikivoyage.org/wiki/${encodeURIComponent(voyageTitle.replace(/ /g, '_'))}`
@@ -217,8 +235,10 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
                 .filter(f => !((f === 'duration' && manual.duration) || (f === 'priority' && manual.priority)));
             const edited = [...(a.summaryBy === 'admin' ? ['summary'] : []), ...(manual.name ? ['name'] : []), ...(manual.duration ? ['duration'] : []), ...(manual.priority ? ['priority', 'hiddenGem'] : [])];
             const primarySource = isGeoapify
-                ? { id: 'geoapify', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(a.website ? ['website'] : []), ...(a.suitability ? ['suitability'] : [])], ref: a.name, url: 'https://www.geoapify.com/', retrieved: wd.retrieved }
-                : { id: 'wikivoyage', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(a.website ? ['website'] : [])], ref: voyageTitle || a.name, url: voyageUrl, retrieved: wd.retrieved };
+                ? { id: 'geoapify', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(safeUrl ? ['website'] : []), ...(a.suitability ? ['suitability'] : [])], ref: a.name, url: 'https://www.geoapify.com/', retrieved: wd.retrieved }
+                : isOsm
+                    ? { id: 'osm', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(trail ? ['trail'] : []), ...(safeUrl ? ['website'] : [])], ref: osmRef || a.name, url: osmUrl, retrieved: wd.retrieved }
+                    : { id: 'wikivoyage', fields: ['name', ...(!manual.summary ? ['summary'] : []), ...(ownPoint ? ['lat', 'lon'] : []), ...(safeUrl ? ['website'] : [])], ref: voyageTitle || a.name, url: voyageUrl, retrieved: wd.retrieved };
             const sources = [
                 primarySource,
                 { id: 'wandergrid-rules', fields: ruled },
@@ -247,10 +267,11 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
                 events: (a.events || []).map(sid),
                 suitability: suitability(a.suitabilityNotes, a.suitability),
                 heritage: [],
-                website: a.website || null,
+                ...(trail ? { trail } : {}),
+                website: safeUrl,
                 image: null,
                 wikidata: null,
-                links: !isGeoapify && voyageTitle ? [{ label: 'Wikivoyage', url: voyageUrl }] : [],
+                links: isOsm ? (osmRef ? [{ label: 'OpenStreetMap', url: osmUrl }] : []) : (!isGeoapify && voyageTitle ? [{ label: 'Wikivoyage', url: voyageUrl }] : []),
                 sources,
                 ...picksOf('places', a.id),
                 ...extra,
@@ -267,7 +288,10 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
         const osmBook = !a.booking && h?.booking ? h.booking : null;
         const osmWeb = !r.web && h?.website && isSafePublicUrl(h.website) ? h.website : null;
         const safeWeb = r.web && isSafePublicUrl(r.web) ? r.web : osmWeb;
-        const osmCredit = h ? osmSource(h, a, { hasOsmSuit: Boolean(osmSuit || feeNotes.length), hasOsmBook: Boolean(osmBook), hasOsmWeb: Boolean(osmWeb && !r.web) }) : null;
+        const curatedTrail = cleanTrail(a.trail);
+        const osmTrail = cleanTrail(h?.trail);
+        const trail = curatedTrail || osmTrail;
+        const osmCredit = h ? osmSource(h, a, { hasOsmSuit: Boolean(osmSuit || feeNotes.length), hasOsmBook: Boolean(osmBook), hasOsmWeb: Boolean(osmWeb && !r.web), hasOsmTrail: Boolean(!curatedTrail && osmTrail) }) : null;
         return {
             id: pid(a.dest, a.id),
             destinationId: destId,
@@ -292,6 +316,7 @@ export function buildPack({ packJson, curated: curatedIn, seasons: seasonsFile, 
             events: (a.events || []).map(sid),
             suitability: suitability([...(a.suitabilityNotes || []), ...feeNotes], a.suitability || osmSuit),
             heritage: heritageOf(r),
+            ...(trail ? { trail } : {}),
             website: safeWeb || null,
             image: imageOf(r),
             wikidata: r.qid,

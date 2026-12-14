@@ -1,6 +1,6 @@
 {
  "id": "lb",
- "version": "2026.12.13",
+ "version": "2026.12.14.1",
  "title": "Lebanon",
  "description": "Eleven destinations across the small country (Beirut, Jounieh and Jeita, Byblos, Batroun, Tripoli, Bsharri and the Qadisha Valley, Baalbek, Zahle and the Bekaa, Deir el Qamar and the Chouf, Sidon, Tyre), with sourced sites, summer festivals and climate normals. Partial coverage. Travel advice for Lebanon changes often, especially for the south and the Bekaa: check your government's advice before you go.",
  "countries": [
@@ -22,7 +22,7 @@
    "url": "https://www.wikidata.org/",
    "license": "CC0-1.0",
    "attribution": null,
-   "retrieved": "2026-12-13"
+   "retrieved": "2026-12-14"
   },
   {
    "id": "commons",
@@ -30,7 +30,7 @@
    "url": "https://commons.wikimedia.org/",
    "license": "facts-only",
    "attribution": "Each image is credited to its author under its own licence, shown with the image.",
-   "retrieved": "2026-12-13"
+   "retrieved": "2026-12-14"
   },
   {
    "id": "wikipedia",
@@ -46,7 +46,7 @@
    "url": "https://www.openstreetmap.org/",
    "license": "ODbL-1.0",
    "attribution": "© OpenStreetMap contributors",
-   "retrieved": "2026-12-13"
+   "retrieved": "2026-12-14"
   },
   {
    "id": "open-meteo",

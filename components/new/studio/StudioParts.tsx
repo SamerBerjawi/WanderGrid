@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import type { CategoryId, ClimateMonth, PackImage, PlaceCard, Range, SeasonStatus, StudioItemState } from '../../../types/tripStudio';
+import type { CategoryId, ClimateMonth, PackImage, PlaceCard, PlaceTrail, Range, SeasonStatus, StudioItemState } from '../../../types/tripStudio';
 import { CATEGORIES, commonsPageUrl, commonsThumbUrl } from '../../../backend_files/tripStudio/packCore.mjs';
 import { BookmarkSimple, Clock, Flower, Prohibit, Star, Sun, Ticket, ImageSquare as ImageIcon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
@@ -72,6 +72,26 @@ export const SETTING_LABEL: Record<string, string> = { indoor: 'Indoors', outdoo
 export const BOOKING_LABEL: Record<string, string> = {
     required: 'Booking required', 'required-timed': 'Timed tickets', 'required-dated': 'Book a date', recommended: 'Booking advised', none: 'No booking',
 };
+export const TRAIL_DIFFICULTY_LABEL: Record<string, string> = {
+    easy: 'Easy',
+    moderate: 'Moderate',
+    challenging: 'Challenging',
+    alpine: 'Alpine',
+};
+export const TRAIL_ROUTE_LABEL: Record<string, string> = {
+    loop: 'Loop',
+    'out-and-back': 'Out and back',
+    'point-to-point': 'Point to point',
+};
+export const formatTrailSummary = (trail: PlaceTrail | null | undefined) => {
+    if (!trail) return null;
+    const parts = [
+        trail.distanceKm != null ? `${trail.distanceKm} km` : null,
+        trail.ascentM != null ? `+${trail.ascentM.toLocaleString()} m` : null,
+        trail.elevationM != null && trail.distanceKm == null ? `${trail.elevationM.toLocaleString()} m` : null,
+    ].filter(Boolean);
+    return parts.length ? parts.join(' · ') : null;
+};
 
 const STATE_BTN: { state: StudioItemState; label: string; icon: typeof Star; on: string }[] = [
     { state: 'must', label: 'Must do', icon: Star, on: 'bg-rp-mustard text-rp-on-mustard' },
@@ -106,6 +126,7 @@ export const StateButtons: React.FC<{ value: StudioItemState | null; onChange: (
 /** A place in the explorer grid. */
 export const PlaceTile: React.FC<{ place: PlaceCard; state: StudioItemState | null; onOpen: () => void; onState: (s: StudioItemState) => void }> = ({ place, state, onOpen, onState }) => {
     const dur = formatDuration(place.duration);
+    const trailText = formatTrailSummary(place.trail);
     return (
         <article className={cn('flex flex-col overflow-hidden rounded-rp-tile bg-rp-surface rp-shadow-rest', state === 'skip' && 'opacity-60')}>
             <button type="button" onClick={onOpen} className="group flex flex-1 flex-col text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rp-muted">
@@ -113,6 +134,7 @@ export const PlaceTile: React.FC<{ place: PlaceCard; state: StudioItemState | nu
                 <div className="flex flex-1 flex-col gap-2 p-4">
                     <div className="flex flex-wrap items-center gap-1.5">
                         {place.priority !== 'standard' ? <Tag tone={place.priority === 'iconic' ? 'ink' : place.priority === 'hidden-gem' ? 'green' : 'inset'}>{PRIORITY_LABEL[place.priority]}</Tag> : null}
+                        {place.trail?.difficulty ? <Tag tone={place.trail.difficulty === 'alpine' || place.trail.difficulty === 'challenging' ? 'mustard' : 'green'}>{TRAIL_DIFFICULTY_LABEL[place.trail.difficulty] || place.trail.difficulty}</Tag> : null}
                         {place.kind === 'event' ? <Tag><Ticket size={12} aria-hidden />Event</Tag> : null}
                         {place.kind === 'experience' ? <Tag><Sun size={12} aria-hidden />Experience</Tag> : null}
                         {place.fit ? <SeasonChip status={place.fit.status} label={place.fit.label} title={place.fit.reason} /> : null}
@@ -121,6 +143,7 @@ export const PlaceTile: React.FC<{ place: PlaceCard; state: StudioItemState | nu
                     <p className="line-clamp-3 text-sm text-rp-muted">{place.summary}</p>
                     <p className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-xs text-rp-muted">
                         {dur ? <span className="inline-flex items-center gap-1"><Clock size={12} aria-hidden />{dur}</span> : null}
+                        {trailText ? <span className="rp-tabular">{trailText}</span> : null}
                         {place.setting ? <span>{SETTING_LABEL[place.setting]}</span> : null}
                         {place.booking ? <span>{BOOKING_LABEL[place.booking]}</span> : null}
                         <span>{place.categories.slice(0, 2).map(categoryLabel).join(' · ')}</span>

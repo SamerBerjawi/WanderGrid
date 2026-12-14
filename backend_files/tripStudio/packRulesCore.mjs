@@ -370,15 +370,26 @@ export const PLACE_CLASSES = Object.freeze({
     Q35509: { cat: 'nature', setting: 'mixed', dur: 'site' }, // cave
     Q23397: { cat: 'nature', setting: 'outdoor', dur: 'park' }, // lake
     Q39816: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // valley
-    Q133056: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // gorge
+    Q133056: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // mountain pass
+    Q150784: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // canyon / gorge
     Q107679: { cat: 'nature', setting: 'outdoor', dur: 'viewpoint' }, // cliff
     Q23442: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // island
     Q185113: { cat: 'nature', setting: 'outdoor', dur: 'viewpoint' }, // cape
     Q39594: { cat: 'nature', setting: 'outdoor', dur: 'viewpoint' }, // bay
-    Q207326: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // glacier
+    Q207326: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // summit
+    Q35666: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // glacier
+    Q158454: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // biosphere reserve
+    Q728904: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // nature park
+    Q473972: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // protected area
+    Q170321: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // wetland
+    Q4421: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // forest
     Q685309: { cat: 'nature', setting: 'outdoor', dur: 'nature' }, // forest
     Q8502: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // mountain
+    Q8072: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // volcano
+    Q46831: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // mountain range
     Q2143825: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // hiking trail
+    Q628179: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // trail
+    Q13405588: { cat: 'hiking-adventure', setting: 'outdoor', dur: 'nature' }, // long-distance trail
     Q40080: { cat: 'beaches', setting: 'outdoor', dur: 'beach' }, // beach
     Q6017969: { cat: 'photography', setting: 'outdoor', dur: 'viewpoint' }, // scenic viewpoint
     Q177380: { cat: 'wellness', setting: 'outdoor', dur: 'site' }, // hot spring
@@ -457,6 +468,7 @@ export function notability(f, { listed = false, osm = null, annualViews = 0 } = 
 }
 
 const classOf = (f) => f.classes.map(c => PLACE_CLASSES[c]).find(Boolean) || null;
+const foldSimple = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const slug = (s) => String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'place';
 const cap = (s) => String(s || '').replace(/^(\p{Ll})/u, c => c.toUpperCase());
 
@@ -474,6 +486,90 @@ export const osmBooking = (osm) => {
     if (osm.reservation === 'no') return 'none';
     return null;
 };
+
+export const OUTDOOR_NATURE_CATS = Object.freeze(['hiking-adventure', 'nature', 'beaches', 'wildlife']);
+
+const SAC_TO_DIFFICULTY = Object.freeze({
+    hiking: 'easy',
+    t1: 'easy',
+    mountain_hiking: 'moderate',
+    t2: 'moderate',
+    demanding_mountain_hiking: 'challenging',
+    t3: 'challenging',
+    alpine_hiking: 'alpine',
+    demanding_alpine_hiking: 'alpine',
+    difficult_alpine_hiking: 'alpine',
+    t4: 'alpine',
+    t5: 'alpine',
+    t6: 'alpine',
+});
+
+/** Parses `"POINT(lon lat)"` WKT coordinates from QLever GeoSPARQL centroids. */
+export function parseWktPoint(wkt) {
+    const m = /^POINT\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)$/i.exec(String(wkt || '').trim());
+    if (!m) return null;
+    const lon = Number(m[1]);
+    const lat = Number(m[2]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
+    return { lat: Math.round(lat * 1e6) / 1e6, lon: Math.round(lon * 1e6) / 1e6 };
+}
+
+const parseDistanceKm = (raw) => {
+    if (raw === undefined || raw === null) return null;
+    const s = String(raw).trim().toLowerCase().replace(/,/g, '.');
+    const m = /^(\d+(?:\.\d+)?)\s*(km|k|mi|miles?|m)?\b/.exec(s);
+    if (!m) return null;
+    let val = Number(m[1]);
+    if (!Number.isFinite(val) || val <= 0) return null;
+    const unit = m[2] || 'km';
+    if (unit === 'mi' || unit.startsWith('mile')) val *= 1.60934;
+    else if (unit === 'm') val /= 1000;
+    if (val <= 0 || val > 5000) return null;
+    return Math.round(val * 10) / 10;
+};
+
+const parseMeters = (raw, min, max) => {
+    if (raw === undefined || raw === null) return null;
+    const normalized = String(raw).trim().replace(/(\d),(\d{3})(?!\d)/g, '$1$2').replace(/,/g, '.');
+    const m = /([-+]?\d+(?:\.\d+)?)/.exec(normalized);
+    if (!m) return null;
+    const val = Math.round(Number(m[1]));
+    return Number.isFinite(val) && val >= min && val <= max ? val : null;
+};
+
+/** Extracts structured, strictly sourced hiking & elevation facts from OpenStreetMap tags. */
+export function parseOsmTrail(osm) {
+    if (!osm || typeof osm !== 'object') return null;
+    const sacRaw = typeof osm.sac_scale === 'string' ? osm.sac_scale.trim() : '';
+    const sacKey = sacRaw.toLowerCase();
+    const difficulty = SAC_TO_DIFFICULTY[sacKey] || null;
+    const distanceKm = parseDistanceKm(osm.distance);
+    const ascentM = parseMeters(osm.ascent, 0, 15000);
+    const elevationM = parseMeters(osm.ele, -500, 9000);
+    const rtRaw = String(osm.roundtrip || '').trim().toLowerCase();
+    const routeType = rtRaw === 'yes' || rtRaw === 'true' ? 'loop' : rtRaw === 'no' || rtRaw === 'false' ? 'point-to-point' : null;
+    const sacScale = sacRaw && sacRaw.length <= 40 && !/[<>]/.test(sacRaw) ? sacRaw : null;
+    const out = {
+        ...(difficulty ? { difficulty } : {}),
+        ...(distanceKm !== null ? { distanceKm } : {}),
+        ...(ascentM !== null ? { ascentM } : {}),
+        ...(elevationM !== null ? { elevationM } : {}),
+        ...(routeType ? { routeType } : {}),
+        ...(sacScale ? { sacScale } : {}),
+    };
+    return Object.keys(out).length ? out : null;
+}
+
+/** Transparent Naismith hiking duration estimate [min, typical, max] in minutes from distance & ascent. */
+export function trailDuration(trail) {
+    if (!trail || !(typeof trail.distanceKm === 'number' && trail.distanceKm > 0)) return null;
+    const round15 = (m) => Math.max(30, Math.round(m / 15) * 15);
+    const rawTyp = (trail.distanceKm / 4) * 60 + ((trail.ascentM || 0) / 600) * 60;
+    const typical = round15(Math.max(30, Math.min(720, rawTyp)));
+    const min = round15(Math.max(30, Math.min(typical, typical * 0.8)));
+    const max = round15(Math.max(typical, Math.min(720, typical * 1.35)));
+    return [min, typical, max];
+}
 
 /** Rule limits, kept together so the review screen can show them. */
 export const LIMITS = Object.freeze({
@@ -629,13 +725,24 @@ export function applyRules({
     listed = {},
     listedMeta = {},
     unlinkedListings = {},
+    osmNature = {},
     goNext = {},
     osm = {},
     pageviews = {},
     summaries = {},
     countryOf,
     timezones,
+    options = {},
 }) {
+    const focus = ['balanced', 'nature-hiking', 'culture'].includes(options.focus) ? options.focus : 'balanced';
+    const includeTrails = options.includeTrails !== undefined ? Boolean(options.includeTrails) : focus !== 'culture';
+    const natureRadiusKm = Number.isInteger(options.natureRadiusKm)
+        ? Math.max(8, Math.min(30, options.natureRadiusKm))
+        : (focus === 'nature-hiking' ? 25 : focus === 'culture' ? 10 : 15);
+    const maxPlaces = focus === 'nature-hiking' ? 12 : LIMITS.placesPerDestination;
+    const minOutdoorSlots = focus === 'nature-hiking' ? 6 : focus === 'balanced' ? 2 : 0;
+    const maxOsmNature = includeTrails ? (focus === 'nature-hiking' ? 4 : focus === 'balanced' ? 2 : 0) : 0;
+
     const report = [];
     const usedIds = new Set();
     const idFor = (base) => {
@@ -663,6 +770,7 @@ export function applyRules({
     const takenPlaces = new Set();
     const placesByDest = new Map();
     const unlinkedByDest = new Map();
+    const osmNatureByDest = new Map();
     for (const { f: df } of dests) {
         const listedSet = new Set(listed[df.qid] || []);
         const metaMap = listedMeta[df.qid] || {};
@@ -677,41 +785,79 @@ export function applyRules({
                 cls = LISTING_FALLBACK_CLASS[meta?.type] || LISTING_FALLBACK_CLASS.see;
             }
             if (!cls) { report.push({ rule: 'place:class-unknown', qid, dest: df.qid, kept: false }); continue; }
-            const maxKm = f.heritage?.includes('Q9259') ? LIMITS.unescoRadiusKm : LIMITS.placeRadiusKm;
+            const isOutdoor = OUTDOOR_NATURE_CATS.includes(cls.cat);
+            const maxKm = Math.max(
+                LIMITS.placeRadiusKm,
+                f.heritage?.includes('Q9259') ? LIMITS.unescoRadiusKm : 0,
+                isOutdoor ? natureRadiusKm : 0,
+            );
             if (f.lat === null || kmBetween(df, f) > maxKm) { report.push({ rule: 'place:too-far', qid, dest: df.qid, kept: false }); continue; }
             if (!isListed && f.wikipedias < LIMITS.minWikipedias) { report.push({ rule: 'place:little-known', qid, dest: df.qid, kept: false }); continue; }
             if (!f.en) continue;
             const pv = pageviews[qid];
+            const baseScore = notability(f, { listed: isListed, osm: osm[qid], annualViews: pv?.annualViews || 0 });
+            const score = focus === 'nature-hiking' && isOutdoor ? Math.round(Math.min(100, baseScore + 15) * 10) / 10 : baseScore;
             ranked.push({
                 f,
                 cls,
+                isOutdoor,
                 listed: isListed,
                 meta,
-                score: notability(f, { listed: isListed, osm: osm[qid], annualViews: pv?.annualViews || 0 }),
+                score,
             });
         }
         ranked.sort((a, b) => (b.score - a.score) || (b.f.wikipedias - a.f.wikipedias) || (a.f.qid < b.f.qid ? -1 : 1));
-        const kept = ranked.slice(0, LIMITS.placesPerDestination);
-        for (const p of ranked.slice(LIMITS.placesPerDestination)) report.push({ rule: 'place:limit', qid: p.f.qid, dest: df.qid, kept: false });
+        let kept = ranked.slice(0, maxPlaces);
+        let dropped = ranked.slice(maxPlaces);
+        if (minOutdoorSlots > 0 && dropped.some(p => p.isOutdoor)) {
+            const outdoorCount = kept.filter(p => p.isOutdoor).length;
+            const deficit = minOutdoorSlots - outdoorCount;
+            if (deficit > 0) {
+                const promote = dropped.filter(p => p.isOutdoor).slice(0, deficit);
+                const demoteIndices = [];
+                for (let idx = kept.length - 1; idx >= 0 && demoteIndices.length < promote.length; idx--) {
+                    if (!kept[idx].isOutdoor) demoteIndices.push(idx);
+                }
+                const demoteSet = new Set(demoteIndices);
+                const promoteSet = new Set(promote);
+                kept = [...kept.filter((_, idx) => !demoteSet.has(idx)), ...promote]
+                    .sort((a, b) => (b.score - a.score) || (b.f.wikipedias - a.f.wikipedias) || (a.f.qid < b.f.qid ? -1 : 1));
+                dropped = ranked.filter(p => !kept.includes(p));
+            }
+        }
+        for (const p of dropped) report.push({ rule: 'place:limit', qid: p.f.qid, dest: df.qid, kept: false });
         for (const p of kept) takenPlaces.add(p.f.qid);
         placesByDest.set(df.qid, kept);
 
         // Unlinked Wikivoyage listings (eat/drink/buy/see/do with coordinates and description, no QID).
-        const seenNames = new Set(kept.map(p => String(p.f.en || '').toLowerCase()));
+        const seenNames = new Set(kept.map(p => foldSimple(p.f.en)));
         const extras = [];
         for (const l of unlinkedListings[df.qid] || []) {
             if (extras.length >= LIMITS.voyageExtrasPerDestination) break;
             if (!l.name || l.lat === null || l.lon === null || !l.content) continue;
             if (kmBetween(df, l) > LIMITS.placeRadiusKm) continue;
-            const norm = l.name.toLowerCase();
-            if (seenNames.has(norm)) continue;
+            const norm = foldSimple(l.name);
+            if (!norm || seenNames.has(norm)) continue;
             seenNames.add(norm);
             extras.push(l);
         }
         unlinkedByDest.set(df.qid, extras);
+
+        // Unlinked OSM hiking trails and nature features within natureRadiusKm.
+        const osmExtras = [];
+        for (const item of osmNature[df.qid] || []) {
+            if (osmExtras.length >= maxOsmNature) break;
+            if (!item?.name || item.lat === null || item.lon === null) continue;
+            if (kmBetween(df, item) > natureRadiusKm) continue;
+            const norm = foldSimple(item.name);
+            if (!norm || seenNames.has(norm)) continue;
+            seenNames.add(norm);
+            osmExtras.push(item);
+        }
+        osmNatureByDest.set(df.qid, osmExtras);
     }
 
-    const keptDests = dests.filter(x => (placesByDest.get(x.f.qid) || []).length + (unlinkedByDest.get(x.f.qid) || []).length > 0);
+    const keptDests = dests.filter(x => (placesByDest.get(x.f.qid) || []).length + (unlinkedByDest.get(x.f.qid) || []).length + (osmNatureByDest.get(x.f.qid) || []).length > 0);
     for (const x of dests) if (!keptDests.includes(x)) report.push({ rule: 'dest:no-places', qid: x.f.qid, title: x.d.title, kept: false });
 
     const destIdOf = new Map();
@@ -720,12 +866,12 @@ export function applyRules({
     // --- Day trips: a destination within 20-90 km of a larger one, or linked via Wikivoyage ==Go next== within 150 km.
     const dayTripFrom = new Map();
     for (const a of keptDests) {
-        const aCount = placesByDest.get(a.f.qid).length + unlinkedByDest.get(a.f.qid).length;
+        const aCount = placesByDest.get(a.f.qid).length + unlinkedByDest.get(a.f.qid).length + osmNatureByDest.get(a.f.qid).length;
         const aNames = new Set([a.f.en, a.f.wikivoyage, a.d.title].filter(Boolean).map(s => s.toLowerCase()));
         const from = keptDests
             .filter(b => {
                 if (b === a) return false;
-                const bCount = placesByDest.get(b.f.qid).length + unlinkedByDest.get(b.f.qid).length;
+                const bCount = placesByDest.get(b.f.qid).length + unlinkedByDest.get(b.f.qid).length + osmNatureByDest.get(b.f.qid).length;
                 return bCount > aCount || (bCount === aCount && b.d.list === 'cities' && a.d.list !== 'cities');
             })
             .map(b => {
@@ -745,7 +891,8 @@ export function applyRules({
     for (const x of keptDests) {
         const places = placesByDest.get(x.f.qid);
         const extras = unlinkedByDest.get(x.f.qid) || [];
-        const n = places.length + extras.length;
+        const natExtras = osmNatureByDest.get(x.f.qid) || [];
+        const n = places.length + extras.length + natExtras.length;
         // Nights: one per four places to see, between one and four; a short stop from a nearby base needs none.
         const typical = Math.max(1, Math.min(4, Math.round(n / 4)));
         const trips = dayTripFrom.get(x.f.qid);
@@ -755,6 +902,10 @@ export function applyRules({
         for (const p of places) catCount.set(p.cls.cat, (catCount.get(p.cls.cat) || 0) + 1);
         for (const l of extras) {
             const c = (LISTING_FALLBACK_CLASS[l.type] || LISTING_FALLBACK_CLASS.see).cat;
+            catCount.set(c, (catCount.get(c) || 0) + 1);
+        }
+        for (const item of natExtras) {
+            const c = item.kind === 'hiking' || item.kind === 'peak' ? 'hiking-adventure' : 'nature';
             catCount.set(c, (catCount.get(c) || 0) + 1);
         }
         const tags = [...catCount.entries()].sort((a, b) => (b[1] - a[1]) || (a[0] < b[0] ? -1 : 1)).slice(0, 4).map(([c]) => c);
@@ -782,6 +933,10 @@ export function applyRules({
             const booking = osmBooking(o);
             const setting = o?.indoor === 'yes' ? 'indoor' : o?.indoor === 'no' ? 'outdoor' : p.cls.setting;
             const suitabilityNotes = o?.fee === 'no' ? ['Free entry (OpenStreetMap)'] : [];
+            const trail = (p.isOutdoor || o?.sac_scale) ? parseOsmTrail(o) : null;
+            const tDur = p.cls.cat === 'hiking-adventure' ? trailDuration(trail) : null;
+            const dur = tDur || [...DURATIONS[p.cls.dur]];
+            const durRule = tDur ? 'duration:trail-naismith' : `duration:${p.cls.dur}`;
 
             const wikiText = cleanSummary(summaries[p.f.qid]);
             const voyageText = p.meta?.content ? cleanSummary(p.meta.content) : null;
@@ -802,19 +957,20 @@ export function applyRules({
             activities.push({
                 id: pid, qid: p.f.qid, dest: id,
                 cats: [...new Set(cats)],
-                dur: [...DURATIONS[p.cls.dur]],
+                dur,
                 setting,
                 priority,
                 ...(booking ? { booking } : {}),
                 ...(suit ? { suitability: suit } : {}),
                 ...(suitabilityNotes.length ? { suitabilityNotes } : {}),
+                ...(trail ? { trail } : {}),
                 ...(priority === 'hidden-gem' ? { gemReason: `A designated heritage site with articles in only ${p.f.wikipedias} Wikipedia language${p.f.wikipedias === 1 ? '' : 's'}.` } : {}),
                 ...(summary ? { summary } : { summary: `A ${p.cls.dur.replace('-', ' ')} in ${x.f.en || x.d.title}.`, summaryBy: 'rule' }),
                 ...(summarySource ? { summarySource } : {}),
                 ...(summarySource === 'wikivoyage' && x.f.wikivoyage ? { voyagePage: x.f.wikivoyage } : {}),
                 name: p.f.en,
                 basis: 'rule',
-                rules: { duration: `duration:${p.cls.dur}`, priority: priorityRule, pick: pickRule },
+                rules: { duration: durRule, priority: priorityRule, pick: pickRule },
                 score: p.score,
             });
             report.push({ rule: pickRule, qid: p.f.qid, dest: x.f.qid, kept: true, score: p.score, priority });
@@ -848,6 +1004,57 @@ export function applyRules({
                 score: null,
             });
             report.push({ rule: l.placeSource === 'geoapify' ? 'place:geoapify' : 'place:voyage-unlinked', title: l.name, dest: x.f.qid, kept: true, priority });
+        }
+
+        for (const item of natExtras) {
+            const pid = idFor(item.name);
+            const isHiking = item.kind === 'hiking' || item.kind === 'peak';
+            const cats = item.kind === 'waterfall' ? ['nature', 'photography'] : isHiking ? ['hiking-adventure', 'nature'] : ['nature', 'hiking-adventure'];
+            const trail = item.trail || parseOsmTrail(item.trailTags);
+            const tDur = isHiking ? trailDuration(trail) : null;
+            const dur = tDur || [...DURATIONS[item.kind === 'waterfall' ? 'viewpoint' : 'nature']];
+            const durRule = tDur ? 'duration:trail-naismith' : `duration:${item.kind === 'waterfall' ? 'viewpoint' : 'nature'}`;
+            const pickRule = item.kind === 'hiking' ? 'place:osm-trail' : 'place:osm-nature';
+            const destLabel = x.f.en || x.d.title;
+            const parts = [
+                trail?.distanceKm ? `${trail.distanceKm} km` : null,
+                trail?.ascentM !== undefined && trail?.ascentM !== null ? `+${trail.ascentM} m ascent` : null,
+                trail?.elevationM !== undefined && trail?.elevationM !== null ? `${trail.elevationM} m` : null,
+                trail?.routeType ? trail.routeType : null,
+                trail?.difficulty ? trail.difficulty : null,
+            ].filter(Boolean);
+            const noun = item.kind === 'hiking'
+                ? 'Marked hiking route'
+                : item.kind === 'national_park'
+                    ? 'National park'
+                    : item.kind === 'nature_reserve'
+                        ? 'Nature reserve'
+                        : item.kind === 'waterfall'
+                            ? 'Waterfall'
+                            : 'Mountain peak';
+            const summary = `${noun} near ${destLabel}${parts.length ? ` (${parts.join(', ')})` : ''}, mapped on OpenStreetMap.`;
+            activities.push({
+                id: pid,
+                qid: null,
+                dest: id,
+                cats,
+                dur,
+                setting: 'outdoor',
+                priority: 'standard',
+                ...(trail ? { trail } : {}),
+                summary,
+                summarySource: 'osm',
+                placeSource: 'osm',
+                osmRef: item.ref,
+                lat: item.lat,
+                lon: item.lon,
+                ...(item.site ? { website: item.site } : {}),
+                name: cap(item.name),
+                basis: 'rule',
+                rules: { duration: durRule, priority: 'priority:rest', pick: pickRule },
+                score: null,
+            });
+            report.push({ rule: pickRule, title: item.name, dest: x.f.qid, kept: true, priority: 'standard' });
         }
     }
 

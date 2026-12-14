@@ -280,3 +280,54 @@ test('Phase 5: optional Geoapify enrichment in build and Gemini grounded polish 
     assert.equal(polished.json.check.ok, true);
     assert.equal(polished.json.pack.destinations.find(x => x.id === 'zz:alpha-city').summary, 'Alpha City pairs grand museums with riverside parks.');
 });
+
+test('Hiking & Nature options: validates focus/radius, persists scope options, and builds OSM trail places', async () => {
+    const a = as(admin.token);
+    assert.equal((await a('POST', '/api/studio/pack-drafts', { ...BUILD, focus: 'invalid' })).status, 400);
+    assert.equal((await a('POST', '/api/studio/pack-drafts', { ...BUILD, natureRadiusKm: 50 })).status, 400);
+
+    const world = packWorldFetch().fetchImpl;
+    packDrafts.state.fetch = async (url, init) => {
+        if (String(url).includes('qlever.cs.uni-freiburg.de/api/osm-planet')) {
+            const q = decodeURIComponent(String(init?.body || ''));
+            if (q.includes('route "hiking"')) {
+                return {
+                    ok: true,
+                    status: 200,
+                    json: async () => ({
+                        results: {
+                            bindings: [{
+                                e: { value: 'https://www.openstreetmap.org/relation/888111' },
+                                name: { value: 'Lakeside Path' },
+                                sac: { value: 'hiking' },
+                                dist: { value: '6.2 km' },
+                                ascent: { value: '180 m' },
+                                roundtrip: { value: 'yes' },
+                                pt: { value: 'POINT(4.02 50.01)' },
+                            }],
+                        },
+                    }),
+                };
+            }
+        }
+        return world(url, init);
+    };
+
+    const started = await a('POST', '/api/studio/pack-drafts', {
+        ...BUILD,
+        focus: 'nature-hiking',
+        includeTrails: true,
+        natureRadiusKm: 25,
+    });
+    assert.equal(started.status, 202, JSON.stringify(started.json));
+    assert.equal(started.json.scope.focus, 'nature-hiking');
+    assert.equal(started.json.scope.includeTrails, true);
+    assert.equal(started.json.scope.natureRadiusKm, 25);
+
+    const done = await waitReady(started.json.id);
+    assert.equal(done.status, 'ready', done.error);
+    assert.equal(done.check.ok, true, JSON.stringify(done.check.errors));
+    const trail = done.pack.places.find(p => p.name === 'Lakeside Path');
+    assert.ok(trail, 'OSM hiking route built into draft pack');
+    assert.deepEqual(trail.trail, { difficulty: 'easy', distanceKm: 6.2, ascentM: 180, routeType: 'loop', sacScale: 'hiking' });
+});

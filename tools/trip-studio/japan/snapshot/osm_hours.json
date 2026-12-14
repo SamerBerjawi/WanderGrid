@@ -1,6 +1,6 @@
 {
  "$comment": "Opening hours tags (opening_hours) of OpenStreetMap features that carry the place's wikidata tag, fetched once from the Overpass API on 2026-12-07. Raw OSM syntax, shown as written; check before you go. © OpenStreetMap contributors, ODbL-1.0.",
- "retrieved": "2026-12-13",
+ "retrieved": "2026-12-14",
  "hours": {
   "Q1013399": {
    "osm": "Mo-Su 08:45-17:00",
@@ -81,6 +81,12 @@
    "osm": "Mo-Su 09:00-21:00",
    "ref": "way/554879249"
   },
+  "Q1329959": {
+   "trail": {
+    "elevationM": 599
+   },
+   "ref": "node/675449030"
+  },
   "Q1348249": {
    "osm": "Apr-Oct Mo-Su 08:00-17:00; Nov-Mar 08:00-16:00",
    "ref": "way/699236460"
@@ -89,6 +95,12 @@
    "osm": "Mo-Su 08:30-16:30",
    "website": "https://www.kenchoji.com",
    "ref": "way/695599052"
+  },
+  "Q1432565": {
+   "trail": {
+    "elevationM": 929
+   },
+   "ref": "node/2906613942"
   },
   "Q147286": {
    "osm": "Tu-Su 09:00-17:30",
@@ -108,10 +120,22 @@
    "osm": "Mo-Fr 09:00-17:00; Dec 29-Jan 01 off",
    "ref": "way/20028327"
   },
+  "Q187053": {
+   "trail": {
+    "elevationM": 723
+   },
+   "ref": "relation/10349338"
+  },
   "Q1889010": {
    "osm": "Mo-Su 09:00-17:00",
    "wheelchair": "limited",
    "ref": "way/249498496"
+  },
+  "Q1964765": {
+   "trail": {
+    "elevationM": 2484
+   },
+   "ref": "node/3684227754"
   },
   "Q21083961": {
    "feeNote": "Free entry (OpenStreetMap)",
@@ -166,6 +190,12 @@
    "osm": "09:00-17:00",
    "website": "https://www.kyotobotanicalgardens.jp",
    "ref": "way/98106475"
+  },
+  "Q3109237": {
+   "trail": {
+    "elevationM": 535
+   },
+   "ref": "node/1702632098"
   },
   "Q3146363": {
    "osm": "Mo-Su 09:00-16:00",
@@ -286,6 +316,12 @@
    "wheelchair": "yes",
    "feeNote": "Free entry (OpenStreetMap)",
    "ref": "relation/5413419"
+  },
+  "Q748040": {
+   "trail": {
+    "elevationM": 848
+   },
+   "ref": "node/6392004805"
   },
   "Q74940": {
    "osm": "Tu-Su 09:00-17:00",
