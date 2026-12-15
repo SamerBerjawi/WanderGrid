@@ -44,3 +44,6 @@ postgres_data/
 /backend_files/areas/
 /.cache/
 tools/city-areas/__pycache__/
+
+# Local reference screenshots
+docs/flighty-screenshots/
