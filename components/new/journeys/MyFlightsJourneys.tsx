@@ -18,6 +18,8 @@ import { RpCarrierLogo } from '../CarrierLogos';
 import { RpEmpty } from '../ui';
 import { TripMenu, type TripMenuItem } from '../trips/TripMenu';
 import { StatusTimeReadout } from './AviationPrimitives';
+import { getAirport } from '../../../services/airportIndex';
+import { countryFlagEmoji } from '../../../utils/aviationPassportModel';
 import { cn } from '../../../utils/cn';
 
 /**
@@ -65,31 +67,27 @@ const LegRow: React.FC<{
     const toCode = placeCode(f.destination, f.mode);
     const fromCity = placeName(f.origin) || fromCode;
     const toCity = placeName(f.destination) || toCode;
+    const fromFlag = countryFlagEmoji(getAirport(fromCode)?.country);
+    const toFlag = countryFlagEmoji(getAirport(toCode)?.country);
+    const depSubtitle = f.departureTerminal
+        ? `Terminal ${f.departureTerminal.replace(/^T(?:erminal)?\s*/i, '')}`
+        : fromCity;
+    const arrSubtitle = f.arrivalTerminal
+        ? `Terminal ${f.arrivalTerminal.replace(/^T(?:erminal)?\s*/i, '')}`
+        : toCity;
 
     const pill = (
-        <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-2xs font-bold uppercase tracking-wider', STATUS_PILL[timing.stateTone])}>
+        <span className={cn('shrink-0 rounded-lg px-2.5 py-1 text-2xs font-bold uppercase tracking-wider', STATUS_PILL[timing.stateTone])}>
             {timing.stateBadge}
         </span>
     );
-    const endpoint = (code: string, city: string, side: 'left' | 'right') => (
-        <button
-            type="button"
-            onClick={() => onOpen(rec)}
-            className={cn('group flex min-w-0 flex-col gap-1 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted', side === 'right' ? 'items-end text-right' : 'items-start text-left')}
-        >
-            <span className="flex min-w-0 items-baseline gap-2">
-                <span className="rp-tabular text-2xl leading-none font-bold tracking-tight text-rp-ink group-hover:underline">{code}</span>
-                <span className="hidden max-w-[9rem] truncate text-sm text-rp-muted lg:inline">{city}</span>
-            </span>
-            <span className="max-w-full truncate text-xs text-rp-muted lg:hidden">{city}</span>
-        </button>
-    );
 
-    // One row on wide screens (carrier | route | status) so the route doesn't stretch across the whole card.
+    // ByAir-inspired vertical leg layout across all screen sizes:
+    // Header (carrier + flight number + date | status badge) -> 3-col body (dep time/flag/IATA/sub | plane + countdown | arr time/IATA/flag/sub).
     return (
-        <div className="grid gap-3 py-4 md:grid-cols-[12rem_minmax(0,1fr)_auto] md:items-center md:gap-6">
-            <div className="flex min-w-0 items-center justify-between gap-2 md:justify-start">
-                <span className="flex min-w-0 items-center gap-2.5">
+        <div className="flex flex-col gap-3 py-4">
+            <div className="flex min-w-0 items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-2">
                     <RpCarrierLogo
                         provider={f.provider}
                         identifier={f.identifier}
@@ -97,20 +95,23 @@ const LegRow: React.FC<{
                         brandfetchApiKey={brandfetchApiKey}
                         carriers={carriers}
                         fallback={Airplane}
-                        size="md"
+                        size="sm"
                     />
-                    <span className="flex min-w-0 flex-col">
-                        <span className="rp-tabular truncate text-sm font-semibold text-rp-ink">{f.identifier || f.provider || f.mode}</span>
-                        {f.identifier && f.provider ? <span className="truncate text-xs text-rp-muted">{f.provider}</span> : null}
-                        {showDate && f.departureDate ? <span className="rp-tabular text-xs text-rp-muted">{formatDate(f.departureDate, 'short')}</span> : null}
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm">
+                        <span className="rp-tabular truncate font-semibold text-rp-ink">{f.identifier || f.provider || f.mode}</span>
+                        {f.identifier && f.provider ? (
+                            <span className="hidden truncate text-xs text-rp-muted sm:inline">· {f.provider}</span>
+                        ) : null}
+                        {showDate && f.departureDate ? (
+                            <span className="rp-tabular truncate text-xs text-rp-muted">· {formatDate(f.departureDate, 'short-with-year')}</span>
+                        ) : null}
                     </span>
                 </span>
-                <span className="md:hidden">{pill}</span>
+                {pill}
             </div>
 
-            <div className="grid grid-cols-[minmax(0,auto)_minmax(4rem,1fr)_minmax(0,auto)] items-start gap-3 sm:gap-5">
-                <div className="flex min-w-0 flex-col gap-1.5">
-                    {endpoint(fromCode, fromCity, 'left')}
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+                <div className="flex min-w-0 flex-col items-start">
                     <StatusTimeReadout
                         primaryTime={timing.depPrimary}
                         scheduledTime={timing.depScheduled}
@@ -118,28 +119,35 @@ const LegRow: React.FC<{
                         tone={timing.depTone}
                         sublabel={timing.depSublabel}
                         align="left"
+                        size="hero"
                     />
+                    <button
+                        type="button"
+                        onClick={() => onOpen(rec)}
+                        className="group mt-1.5 flex min-w-0 items-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    >
+                        {fromFlag ? <span aria-hidden className="shrink-0 text-sm leading-none">{fromFlag}</span> : null}
+                        <span className="rp-tabular text-sm font-bold tracking-tight text-rp-ink group-hover:underline sm:text-base">{fromCode}</span>
+                    </button>
+                    <span className="mt-0.5 max-w-full truncate text-xs text-rp-muted">{depSubtitle}</span>
                 </div>
+
                 <button
                     type="button"
                     onClick={() => onOpen(rec)}
                     aria-label={`Inspect ${f.identifier || fromCode + ' to ' + toCode}`}
-                    className="flex min-h-11 flex-col items-center justify-center gap-1 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    className="flex min-h-11 flex-col items-center justify-center gap-1 px-2 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                 >
-                    <span className="flex w-full items-center gap-2" aria-hidden>
-                        <span className="h-0 flex-1 border-t-2 border-dotted border-rp-muted/40" />
-                        <Airplane size={18} className={cn('shrink-0', timing.stateTone === 'live' ? 'text-rp-sea' : 'text-rp-muted')} />
-                        <span className="h-0 flex-1 border-t-2 border-dotted border-rp-muted/40" />
-                    </span>
+                    <Airplane size={18} className={cn('shrink-0', timing.stateTone === 'live' ? 'text-rp-sea' : 'text-rp-muted')} aria-hidden />
                     <span className={cn(
-                        'rp-tabular whitespace-nowrap text-xs font-semibold',
-                        timing.centerTone === 'early' ? 'text-av-early' : timing.centerTone === 'late' ? 'text-av-late' : 'text-rp-muted',
+                        'rp-tabular whitespace-nowrap text-base font-bold sm:text-lg',
+                        timing.centerTone === 'early' ? 'text-av-early' : timing.centerTone === 'late' ? 'text-av-late' : 'text-rp-ink',
                     )}>
                         {timing.centerLabel}
                     </span>
                 </button>
-                <div className="flex min-w-0 flex-col items-end gap-1.5">
-                    {endpoint(toCode, toCity, 'right')}
+
+                <div className="flex min-w-0 flex-col items-end text-right">
                     <StatusTimeReadout
                         primaryTime={timing.arrPrimary}
                         scheduledTime={timing.arrScheduled}
@@ -148,11 +156,19 @@ const LegRow: React.FC<{
                         sublabel={timing.arrSublabel}
                         dayOffset={timing.arrRollover}
                         align="right"
+                        size="hero"
                     />
+                    <button
+                        type="button"
+                        onClick={() => onOpen(rec)}
+                        className="group mt-1.5 flex min-w-0 items-center justify-end gap-1.5 text-right outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    >
+                        <span className="rp-tabular text-sm font-bold tracking-tight text-rp-ink group-hover:underline sm:text-base">{toCode}</span>
+                        {toFlag ? <span aria-hidden className="shrink-0 text-sm leading-none">{toFlag}</span> : null}
+                    </button>
+                    <span className="mt-0.5 max-w-full truncate text-xs text-rp-muted">{arrSubtitle}</span>
                 </div>
             </div>
-
-            <span className="hidden md:block">{pill}</span>
 
             {onOpenAirport ? (
                 <div className="sr-only">
@@ -195,19 +211,19 @@ const JourneyCard: React.FC<{
         <article
             aria-label={`Journey ${card.title}`}
             className={cn(
-                'rounded-rp-card bg-rp-surface px-4 py-3.5 rp-shadow-rest transition-shadow sm:px-5',
+                'overflow-hidden rounded-rp-card bg-rp-surface rp-shadow-rest transition-shadow',
                 allSelected && 'ring-2 ring-rp-ink',
             )}
         >
             {/* Card header */}
-            <div className="flex items-center justify-between gap-2 border-b border-rp-line pb-2.5">
+            <div className="flex items-center justify-between gap-2 border-b border-rp-line bg-rp-inset/45 px-4 py-2.5 sm:px-5">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <h3 className="truncate text-base font-semibold text-rp-ink">{card.title}</h3>
+                    <h3 className="truncate text-sm font-semibold text-rp-ink sm:text-base">{card.title}</h3>
                     {hasLinkedTrip && onOpenTrip ? (
                         <button
                             type="button"
                             onClick={() => onOpenTrip(first.trip.id)}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-rp-inset px-2.5 text-2xs font-medium text-rp-ink hover:bg-rp-line"
+                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-rp-surface px-2.5 text-2xs font-medium text-rp-ink hover:bg-rp-line"
                         >
                             <LinkSimple size={11} aria-hidden />
                             <span>Trip</span>
@@ -227,14 +243,14 @@ const JourneyCard: React.FC<{
             </div>
 
             {/* Chronological legs + inline separators */}
-            <div className="divide-y divide-rp-line">
+            <div className="px-4 py-1 sm:px-5">
                 {card.visibleLegs.map((rec, idx) => {
                     const sep = idx > 0 ? card.separators[idx - 1] : null;
                     const showDate = idx > 0 && (rec.flight.departureDate || '').slice(0, 10) !== card.departureDate;
                     return (
                         <React.Fragment key={rec.flight.id}>
                             {sep ? (
-                                <div className="py-2 md:ml-[13.5rem]">
+                                <div className="py-1.5">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -245,7 +261,7 @@ const JourneyCard: React.FC<{
                                             setOpenSepIdx(cur => (cur === idx ? null : idx));
                                         }}
                                         aria-expanded={openSepIdx === idx}
-                                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-rp-inset bg-rp-inset/75 px-3 py-2 text-left text-xs transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-rp-inset/80 px-3.5 py-2 text-left text-xs transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
                                     >
                                         <span className="flex min-w-0 items-center gap-2 font-medium text-rp-ink">
                                             <SeparatorIcon sep={sep} />
@@ -257,7 +273,7 @@ const JourneyCard: React.FC<{
                                         </span>
                                     </button>
                                     {openSepIdx === idx ? (
-                                        <div className="mt-1.5 rounded-rp-inset bg-rp-inset/45 px-3 py-2 text-xs text-rp-muted">
+                                        <div className="mt-1.5 rounded-xl bg-rp-inset/45 px-3.5 py-2 text-xs text-rp-muted">
                                             <p className="font-medium text-rp-ink">{sep.label}{sep.detail ? ` · ${sep.detail}` : ''}</p>
                                             {sep.connection ? (
                                                 <p className="mt-1">
@@ -274,6 +290,8 @@ const JourneyCard: React.FC<{
                                         </div>
                                     ) : null}
                                 </div>
+                            ) : idx > 0 ? (
+                                <div className="border-t border-rp-line" />
                             ) : null}
                             <LegRow
                                 rec={rec}
