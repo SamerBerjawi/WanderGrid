@@ -270,17 +270,7 @@ export default function App() {
   const openMemberNew = (id: string) => navigateTo(PATHS.member(id));
 
   if (!isAuthReady) {
-      return (
-        <div className="flex h-screen w-full overflow-hidden bg-gradient-to-br from-indigo-50/50 via-slate-100/60 to-blue-50/50 dark:from-slate-950 dark:via-slate-900/90 dark:to-indigo-950/95 transition-colors duration-500 text-gray-900 dark:text-gray-100 relative safe-top safe-bottom safe-x">
-            <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-                <div className="absolute -top-40 -left-40 w-[550px] h-[550px] rounded-full bg-blue-500/2 dark:bg-blue-600/3 blur-[120px] animate-[pulse_10s_infinite]" />
-                <div className="absolute -bottom-40 -right-40 w-[600px] h-[600px] rounded-full bg-purple-500/2 dark:bg-purple-600/3 blur-[130px] animate-[pulse_14s_infinite] delay-1000" />
-            </div>
-            <div className="w-full h-full relative z-raised flex items-center justify-center">
-                <ViewLoader />
-            </div>
-        </div>
-      );
+      return <ViewLoader view={route.page} fullScreen />;
   }
 
   // Signed out: AuthNew in place on any URL, so a deep link survives signing in.
