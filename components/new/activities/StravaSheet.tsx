@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { StravaStatus } from '../../../types';
 import { dataService } from '../../../services/dataService';
-import { errorMessage } from '../../../services/toast';
+import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
 import { defaultSyncFrom, stravaCadence, stravaStatusLine } from '../../../utils/stravaSync';
 import ParticleButton from '../../kokonutui/particle-button';
@@ -14,6 +14,9 @@ import { CANCEL_BTN, StatusChip } from '../settings/SettingsParts';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const activitiesChanged = () => window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['activities'] } }));
+const isStandaloneMode = () =>
+    typeof window !== 'undefined' &&
+    (window.matchMedia('(display-mode: standalone)').matches || (window.navigator as { standalone?: boolean }).standalone === true);
 
 /**
  * Hike, Bike, Run (D-10): the member's own Strava connection. They pick a day to sync from; the server adds every
@@ -24,6 +27,7 @@ export const StravaSheet: React.FC<{ open: boolean; onClose: () => void; activit
     const [syncFrom, setSyncFrom] = useState('');
     const [error, setError] = useState('');
     const [disconnecting, setDisconnecting] = useState(false);
+    const [awaitingReturn, setAwaitingReturn] = useState(false);
     const wasSyncing = useRef(false);
 
     const load = useCallback(async () => {
@@ -42,11 +46,34 @@ export const StravaSheet: React.FC<{ open: boolean; onClose: () => void; activit
 
     useEffect(() => {
         if (!open) return;
-        setError(''); setDisconnecting(false);
+        setError(''); setDisconnecting(false); setAwaitingReturn(false);
         void load().then(s => setSyncFrom(s?.syncFrom || defaultSyncFrom(activities, today())));
         // The list of activities only sets the first suggestion.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, load]);
+
+    // While waiting for Strava OAuth in a separate browser window (standalone PWA), re-check on return/focus.
+    useEffect(() => {
+        if (!open || !awaitingReturn) return;
+        const check = () => {
+            if (document.visibilityState !== 'visible') return;
+            void load().then(s => {
+                if (s?.connected) {
+                    setAwaitingReturn(false);
+                    activitiesChanged();
+                    toast.success('Connected to Strava.');
+                }
+            });
+        };
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('focus', check);
+        const id = window.setInterval(check, 3000);
+        return () => {
+            document.removeEventListener('visibilitychange', check);
+            window.removeEventListener('focus', check);
+            window.clearInterval(id);
+        };
+    }, [open, awaitingReturn, load]);
 
     // While a sync runs on the server, look again every two seconds.
     useEffect(() => {
@@ -58,8 +85,15 @@ export const StravaSheet: React.FC<{ open: boolean; onClose: () => void; activit
     const connect = async () => {
         setError('');
         try {
+            if (isStandaloneMode()) {
+                const url = await dataService.connectStrava(syncFrom, { standalone: true });
+                setAwaitingReturn(true);
+                const opened = window.open(url, '_blank', 'noopener');
+                if (!opened) window.location.assign(url);
+                return;
+            }
             window.location.assign(await dataService.connectStrava(syncFrom));
-        } catch (e) { setError(errorMessage(e, "Strava couldn't be reached. Try again.")); throw e; }
+        } catch (e) { setAwaitingReturn(false); setError(errorMessage(e, "Strava couldn't be reached. Try again.")); throw e; }
     };
     const changeSyncFrom = async () => {
         setError('');
@@ -102,6 +136,9 @@ export const StravaSheet: React.FC<{ open: boolean; onClose: () => void; activit
                             <ParticleButton onClick={connect} successDuration={2000} onError={() => undefined} pendingLabel="Opening Strava" successLabel="Opening Strava" icon={<Plugs aria-hidden />} className="!min-h-11 self-start" disabled={!syncFrom}>
                                 Connect with Strava
                             </ParticleButton>
+                            {awaitingReturn ? (
+                                <p role="status" className="text-xs text-rp-muted">Finish signing in with Strava in the browser window, then close it and return here.</p>
+                            ) : null}
                         </>
                     ) : (
                         <>

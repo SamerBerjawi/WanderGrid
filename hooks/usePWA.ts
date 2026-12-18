@@ -6,20 +6,50 @@ export interface StorageEstimateInfo {
   percentage: number;
 }
 
+export type PWAPlatform = 'ios' | 'ipados' | 'macos-safari' | 'android' | 'desktop';
+
+/** Identifies the runtime platform so iPadOS 13+ and macOS Safari receive accurate install guidance. */
+export function detectPWAPlatform(ua: string, navPlatform = '', maxTouchPoints = 0): PWAPlatform {
+  if (/iPhone|iPod/.test(ua)) return 'ios';
+  if (/iPad/.test(ua) || ((navPlatform === 'MacIntel' || /Macintosh/.test(ua)) && maxTouchPoints > 1)) return 'ipados';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox|FxiOS|CriOS/.test(ua)) {
+    return 'macos-safari';
+  }
+  return 'desktop';
+}
+
+export type PWAUpdateCheckResult = 'update_found' | 'up_to_date' | 'unavailable';
+
 export interface PWAState {
   isInstalled: boolean;
   isInstallable: boolean;
   isOnline: boolean;
   isUpdateAvailable: boolean;
-  platform: 'ios' | 'android' | 'desktop';
+  platform: PWAPlatform;
   promptInstall: () => Promise<{ outcome: 'accepted' | 'dismissed' | 'instructions_needed' }>;
   updateApp: () => void;
+  checkForUpdate: () => Promise<PWAUpdateCheckResult>;
   getStorageEstimate: () => Promise<StorageEstimateInfo | null>;
   clearAppCache: () => Promise<void>;
 }
 
-// Global reference for deferred install prompt
+// Global reference for deferred install prompt and controlled SW updates
 let globalDeferredPrompt: any = null;
+let reloadOnControllerChange = false;
+let lastUpdateCheckAt = 0;
+const UPDATE_CHECK_MIN_INTERVAL_MS = 30 * 60 * 1000;
+
+/** True when returning to the app should trigger a throttled service worker update check. */
+export function shouldCheckForUpdate(
+  visibilityState: string,
+  online: boolean,
+  lastCheckAt: number,
+  now: number,
+  minIntervalMs = UPDATE_CHECK_MIN_INTERVAL_MS,
+): boolean {
+  return visibilityState === 'visible' && online && now - lastCheckAt >= minIntervalMs;
+}
 
 export function usePWA(): PWAState {
   const [isInstalled, setIsInstalled] = useState<boolean>(() => {
@@ -37,16 +67,13 @@ export function usePWA(): PWAState {
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
 
   // Platform detection
-  const platform = ((): 'ios' | 'android' | 'desktop' => {
-    if (typeof window === 'undefined') return 'desktop';
-    const ua = window.navigator.userAgent;
-    if (/iPad|iPhone|iPod/.test(ua) && !(window as any).MSStream) {
-      return 'ios';
-    }
-    if (/Android/.test(ua)) {
-      return 'android';
-    }
-    return 'desktop';
+  const platform: PWAPlatform = (() => {
+    if (typeof window === 'undefined' || (window as any).MSStream) return 'desktop';
+    return detectPWAPlatform(
+      window.navigator.userAgent,
+      window.navigator.platform || '',
+      window.navigator.maxTouchPoints || 0,
+    );
   })();
 
   // Track online/offline status
@@ -103,30 +130,78 @@ export function usePWA(): PWAState {
     };
   }, []);
 
-  // Monitor Service Worker updates
+  // Monitor Service Worker updates and check when returning to the app
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
 
-    navigator.serviceWorker.getRegistration().then((reg) => {
-      if (!reg) return;
+    let active = true;
+    let currentReg: ServiceWorkerRegistration | null = null;
+    let refreshing = false;
 
+    const onControllerChange = () => {
+      if (reloadOnControllerChange && !refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    };
+
+    const watchWorker = (worker: ServiceWorker | null) => {
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (!active) return;
+        if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+          setWaitingWorker(worker);
+          setIsUpdateAvailable(true);
+        }
+      });
+    };
+
+    const onUpdateFound = () => {
+      if (currentReg) watchWorker(currentReg.installing);
+    };
+
+    const watchRegistration = (reg: ServiceWorkerRegistration) => {
+      if (!active) return;
+      if (currentReg && currentReg !== reg) {
+        currentReg.removeEventListener('updatefound', onUpdateFound);
+      }
+      currentReg = reg;
       if (reg.waiting) {
         setWaitingWorker(reg.waiting);
         setIsUpdateAvailable(true);
       }
+      reg.removeEventListener('updatefound', onUpdateFound);
+      reg.addEventListener('updatefound', onUpdateFound);
+    };
 
-      reg.addEventListener('updatefound', () => {
-        const newWorker = reg.installing;
-        if (!newWorker) return;
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
-        newWorker.addEventListener('statechange', () => {
-          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-            setWaitingWorker(newWorker);
-            setIsUpdateAvailable(true);
-          }
-        });
-      });
-    });
+    navigator.serviceWorker.getRegistration().then((reg) => {
+      if (!active) return;
+      if (reg) {
+        watchRegistration(reg);
+        return;
+      }
+      navigator.serviceWorker.ready.then(watchRegistration).catch(() => undefined);
+    }).catch(() => undefined);
+
+    const onVisibilityChange = () => {
+      const now = Date.now();
+      if (!currentReg || !shouldCheckForUpdate(document.visibilityState, navigator.onLine !== false, lastUpdateCheckAt, now)) {
+        return;
+      }
+      lastUpdateCheckAt = now;
+      void currentReg.update().catch(() => undefined);
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      active = false;
+      currentReg?.removeEventListener('updatefound', onUpdateFound);
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }, []);
 
   // Trigger Install Prompt
@@ -148,20 +223,57 @@ export function usePWA(): PWAState {
       }
     }
 
-    if (platform === 'ios') {
+    if (platform === 'ios' || platform === 'ipados' || platform === 'macos-safari') {
       return { outcome: 'instructions_needed' };
     }
 
     return { outcome: 'dismissed' };
   }, [platform]);
 
-  // Activate pending update and reload
+  // Activate pending update and reload only after the user asks for it
   const updateApp = useCallback(() => {
     if (waitingWorker) {
+      reloadOnControllerChange = true;
       waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+      window.setTimeout(() => window.location.reload(), 2000);
+      return;
     }
     window.location.reload();
   }, [waitingWorker]);
+
+  // Manually check for a new service worker version
+  const checkForUpdate = useCallback(async (): Promise<PWAUpdateCheckResult> => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return 'unavailable';
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) return 'unavailable';
+      lastUpdateCheckAt = Date.now();
+      await reg.update();
+      if (reg.waiting) {
+        setWaitingWorker(reg.waiting);
+        setIsUpdateAvailable(true);
+        return 'update_found';
+      }
+      const installing = reg.installing;
+      if (!installing) return 'up_to_date';
+      return await new Promise<PWAUpdateCheckResult>((resolve) => {
+        const timer = window.setTimeout(() => resolve('up_to_date'), 5000);
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            window.clearTimeout(timer);
+            setWaitingWorker(installing);
+            setIsUpdateAvailable(true);
+            resolve('update_found');
+          } else if (installing.state === 'redundant' || installing.state === 'activated') {
+            window.clearTimeout(timer);
+            resolve('up_to_date');
+          }
+        });
+      });
+    } catch {
+      return 'unavailable';
+    }
+  }, []);
 
   // Estimate storage usage
   const getStorageEstimate = useCallback(async (): Promise<StorageEstimateInfo | null> => {
@@ -210,6 +322,7 @@ export function usePWA(): PWAState {
     platform,
     promptInstall,
     updateApp,
+    checkForUpdate,
     getStorageEstimate,
     clearAppCache,
   };

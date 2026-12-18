@@ -148,22 +148,16 @@ export default defineConfig(({ mode }) => {
         react(),
         viteDevApiPlugin(env.VITE_LOCAL_MODE === 'true'),
         VitePWA({
-          registerType: 'autoUpdate',
-          includeAssets: [
-            'apple-touch-icon.png', 
-            'favicon.ico', 
-            'favicon-32x32.png', 
-            'favicon-16x16.png', 
-            'app-icon-192.png', 
-            'app-icon-512.png',
-            'manifest.json'
-          ],
+          registerType: 'prompt',
+          includeAssets: [],
           manifest: false, // Maintained in /public/manifest.json
           workbox: {
             // Precache only the app shell (PERF-006). Route chunks, map libraries and datasets are cached
             // at runtime the first time they are used (see the same-origin /assets/ rule below).
             globPatterns: [
               'index.html',
+              'theme-init.js',
+              'icon.svg',
               'assets/index-*.{js,css}',
               'assets/runtime-helpers-*.js',
               'assets/vendor-motion-*.js',
@@ -177,8 +171,6 @@ export default defineConfig(({ mode }) => {
             navigateFallback: '/index.html',
             // city-map.html is its own page (the 3D city map's frame), not the app shell.
             navigateFallbackDenylist: [/^\/api\//, /^\/city-map\.html/],
-            skipWaiting: true,
-            clientsClaim: true,
             cleanupOutdatedCaches: true,
             runtimeCaching: [
               {

@@ -7,7 +7,7 @@
  */
 import { unzip, type Unzipped } from 'fflate';
 import type { ActivityStreams, SportActivity, SportActivitySummary } from '../types';
-import { ACTIVITY_FILE_PATTERN, parseActivityFile, parseGpx, toSportActivity, withinLimits } from '../utils/activityFiles';
+import { ACTIVITY_FILE_PATTERN, parseActivityFile, parseGpx, stripActivityExtension, toSportActivity, withinLimits } from '../utils/activityFiles';
 import { activityFromRow, findArchiveFile, readActivitiesCsv } from '../utils/stravaExport';
 import { withMissingCells } from '../utils/activityCells';
 import { buildStreams } from '../utils/activityStreams';
@@ -201,7 +201,7 @@ export const importActivityFiles = async (files: File[], onProgress?: (p: Import
                 if (draft.streams && wantsStreams(known.get(id), me)) streams.set(id, draft.streams);
                 continue;
             }
-            const act = withinLimits({ ...draft, id, name: draft.name || f.name.replace(ACTIVITY_FILE_PATTERN, '') });
+            const act = withinLimits({ ...draft, id, name: draft.name || stripActivityExtension(f.name) });
             if (dupes.take(act)) continue;
             if (!act.track) report.withoutRoute++;
             out.set(id, act);

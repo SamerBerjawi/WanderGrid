@@ -389,7 +389,7 @@ export const TrackPanel: React.FC<{
                     {onSave ? (
                         <label className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full bg-rp-inset px-3.5 text-sm font-medium text-rp-ink transition-colors hover:bg-rp-line">
                             <UploadSimple size={15} aria-hidden /> Import GPX/KML
-                            <input type="file" accept=".gpx,.kml,.geojson,.json" onChange={e => void handleImportTrackFile(e)} className="sr-only" />
+                            <input type="file" onChange={e => void handleImportTrackFile(e)} className="sr-only" />
                         </label>
                     ) : null}
                     {canSave ? (

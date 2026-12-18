@@ -9,6 +9,7 @@ import { buildPassportStamps } from '../../../utils/achievements';
 import { computeAtlasAnalytics } from '../../../utils/atlasAnalytics';
 import { FlagBadge } from './AtlasParts';
 import { RpChip, RpSheet } from '../ui';
+import { downloadBlob } from '../../../utils/downloadBlob';
 
 const escapeXml = (s: string) => s.replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c] || c));
 
@@ -117,13 +118,7 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
 
     const downloadSvg = () => {
         const svg = buildPassportSvg();
-        const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `wandergrid-passport-${periodMode === 'year' ? selectedYear : 'all'}.svg`;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `wandergrid-passport-${periodMode === 'year' ? selectedYear : 'all'}.svg`);
     };
 
     const downloadPng = () => {
@@ -141,12 +136,7 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
                 ctx.drawImage(img, 0, 0);
                 canvas.toBlob(pngBlob => {
                     if (!pngBlob) return;
-                    const pUrl = URL.createObjectURL(pngBlob);
-                    const a = document.createElement('a');
-                    a.href = pUrl;
-                    a.download = `wandergrid-passport-${periodMode === 'year' ? selectedYear : 'all'}.png`;
-                    a.click();
-                    URL.revokeObjectURL(pUrl);
+                    downloadBlob(pngBlob, `wandergrid-passport-${periodMode === 'year' ? selectedYear : 'all'}.png`);
                 }, 'image/png');
             }
             URL.revokeObjectURL(url);

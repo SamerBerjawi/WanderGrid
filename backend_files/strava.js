@@ -26,6 +26,46 @@ const STRAVA = 'https://www.strava.com';
 const SCOPE = 'read,activity:read_all';
 const LINK_PREFIX = 'strava_link:';
 const APP_KEY = 'strava_app';
+const STANDALONE_RESULTS = {
+    connected: { title: 'Strava connected', body: 'Your Strava account is linked and syncing has started. Close this window (or tap Done) to return to WanderGrid.' },
+    denied: { title: 'Connection cancelled', body: 'Strava access was not granted. Close this window to return to WanderGrid.' },
+    scope: { title: 'Permission missing', body: 'Strava needs activity read permission to sync workouts. Close this window and try again in WanderGrid.' },
+    taken: { title: 'Account already linked', body: 'This Strava account is already connected to another member. Close this window to return to WanderGrid.' },
+    expired: { title: 'Link expired', body: 'This Strava sign-in link expired. Close this window and start again from WanderGrid.' },
+    error: { title: 'Could not connect Strava', body: 'Something went wrong while connecting Strava. Close this window and try again from WanderGrid.' },
+};
+
+const renderStandaloneResult = (result) => {
+    const key = Object.prototype.hasOwnProperty.call(STANDALONE_RESULTS, result) ? result : 'error';
+    const { title, body } = STANDALONE_RESULTS[key];
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>${title} · WanderGrid</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #EBE8E1; --card: #F6F4EF; --ink: #181A1A; --muted: #676A66; --btn: #181A1A; --btn-ink: #FFFFFF; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #111412; --card: #1C201E; --ink: #F1EEE8; --muted: #A3A6A0; --btn: #F1EEE8; --btn-ink: #17191A; }
+    }
+    body { margin: 0; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    main { width: 100%; max-width: 400px; background: var(--card); border-radius: 24px; padding: 28px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12); text-align: center; }
+    h1 { margin: 0 0 10px; font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+    p { margin: 0 0 22px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+    a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--btn); color: var(--btn-ink); font-size: 14px; font-weight: 500; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${title}</h1>
+    <p>${body}</p>
+    <a href="/activities?strava=${key}">Open WanderGrid</a>
+  </main>
+</body>
+</html>`;
+};
+
 const STATE_TTL_MS = 10 * 60000;
 const PER_PAGE = 100;
 const MAX_PAGES = 30;
@@ -426,9 +466,10 @@ module.exports = function registerStravaRoutes(app, {
             if (problem) return res.status(400).json({ error: problem });
             const creds = await appCredentials();
             if (!creds) return res.status(409).json({ error: 'An admin needs to add the Strava app in Settings > Integrations first.' });
+            const standalone = req.body?.standalone === true;
             const state = crypto.randomBytes(24).toString('hex');
             const redirectUri = `${baseUrl(req)}/api/strava/callback`;
-            states.set(state, { userId: req.user.id, syncFrom, redirectUri, expires: Date.now() + STATE_TTL_MS });
+            states.set(state, { userId: req.user.id, syncFrom, redirectUri, standalone, expires: Date.now() + STATE_TTL_MS });
             const url = new URL('/oauth/authorize', STRAVA);
             url.search = new URLSearchParams({ client_id: creds.clientId, response_type: 'code', redirect_uri: redirectUri, approval_prompt: 'auto', scope: SCOPE, state }).toString();
             res.json({ url: url.toString() });
@@ -439,10 +480,13 @@ module.exports = function registerStravaRoutes(app, {
 
     // Strava sends the browser back here (no session token: the one-time state names the member).
     app.get('/api/strava/callback', async (req, res) => {
-        const back = (result) => res.redirect(303, `/activities?strava=${result}`);
         const state = typeof req.query.state === 'string' ? req.query.state : '';
         const pending = state ? states.get(state) : null;
         if (state) states.delete(state);
+        const isStandalone = Boolean(pending?.standalone);
+        const back = (result) => isStandalone
+            ? res.status(200).set('Cache-Control', 'no-store').type('html').send(renderStandaloneResult(result))
+            : res.redirect(303, `/activities?strava=${result}`);
         if (!pending || pending.expires < Date.now()) return back('expired');
         if (req.query.error) return back('denied');
         const scope = String(req.query.scope || '');

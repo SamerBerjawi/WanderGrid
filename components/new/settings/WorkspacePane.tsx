@@ -1,16 +1,23 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import type { WorkspaceSettings } from '../../../types';
 import { dataService } from '../../../services/mockDb';
 import { calendarService } from '../../../services/calendarExport';
+import { storageSummary } from '../../../services/offlinePack';
 import { calendarFeedUrl } from '../../../utils/icsContext';
+import { describeBytes } from '../../../utils/offlinePack';
+import { downloadText } from '../../../utils/downloadBlob';
+import { usePWA } from '../../../hooks/usePWA';
+import { APP_VERSION } from '../../../version';
 import { errorMessage, toast } from '../../../services/toast';
 import type { SettingsData } from '../../../hooks/useSettingsData';
 import { StackPanel, type StackPage } from '../../kokonutui/stack-panel';
 import SwitchButton from '../../kokonutui/switch-button';
 import { RpSection, RpSheet } from '../ui';
 import { BASEMAPS, BasemapCard } from '../map/MapSettingsSheet';
-import { Airport, Buildings, CalendarBlank, Clock, Copy, CurrencyDollar, DownloadSimple, Gear, MapsGlobal, Moon, Palette, Seat, Sun, Desktop, Train, UserAdd, ArrowsClockwise } from '../../ui/hugeicons';
+import { Airport, Buildings, CalendarBlank, CheckCircle, Clock, Copy, CurrencyDollar, Database, Desktop, DeviceMobile, DownloadSimple, Gear, Info, MapsGlobal, Moon, Palette, Seat, ShieldCheck, Sun, Train, Trash, UserAdd, ArrowsClockwise } from '../../ui/hugeicons';
 import { attempt, card, HoldSheet, PaneHeader, TextSheet } from './SettingsParts';
+
+const IosInstallHelp = lazy(() => import('../IosInstallHelp'));
 
 type Theme = 'light' | 'dark' | 'auto';
 
@@ -51,16 +58,7 @@ const daysLabel = (days: number[]) => {
     return names.length > 3 ? `${names.length} of 7 days` : names.join(', ');
 };
 
-const download = (name: string, text: string, type: string) => {
-    const url = URL.createObjectURL(new Blob([text], { type }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-};
+const download = (name: string, text: string, type: string) => downloadText(text, name, type);
 
 /** Default basemaps for light and dark: the Map settings cards, one row of choices for each theme. */
 const BasemapSheet: React.FC<{ open: boolean; onClose: () => void; settings: WorkspaceSettings; onPick: (key: 'defaultBasemapLight' | 'defaultBasemapDark', value: string) => void }> = ({ open, onClose, settings, onPick }) => {
@@ -98,8 +96,53 @@ export const WorkspacePane: React.FC<{
     onThemeChange: (theme: Theme) => void;
 }> = ({ data, theme, isDark, onThemeChange }) => {
     const { settings, isAdmin } = data;
-    const [sheet, setSheet] = useState<'name' | 'airport' | 'basemaps' | 'reset-link' | null>(null);
+    const pwa = usePWA();
+    const [sheet, setSheet] = useState<'name' | 'airport' | 'basemaps' | 'reset-link' | 'clear-cache' | null>(null);
+    const [storage, setStorage] = useState<Awaited<ReturnType<typeof storageSummary>> | null>(null);
+    const [checkingUpdate, setCheckingUpdate] = useState(false);
+    const [showInstallHelp, setShowInstallHelp] = useState(false);
+    const [installHelpMounted, setInstallHelpMounted] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        void storageSummary().then(s => { if (active) setStorage(s); });
+        return () => { active = false; };
+    }, []);
+
     if (!settings) return null;
+
+    const handleInstall = async () => {
+        const res = await pwa.promptInstall();
+        if (res.outcome === 'accepted') {
+            toast.success('Installed. Open WanderGrid from your home screen or Dock.');
+        } else if (res.outcome === 'instructions_needed') {
+            setInstallHelpMounted(true);
+            setShowInstallHelp(true);
+        }
+    };
+
+    const handleCheckUpdate = async () => {
+        if (checkingUpdate) return;
+        setCheckingUpdate(true);
+        try {
+            const result = await pwa.checkForUpdate();
+            if (result === 'update_found') toast.info('A new version of WanderGrid is ready.');
+            else if (result === 'up_to_date') toast.success("You're on the latest version.");
+            else toast.info('Automatic updates are active in the installed production app.');
+        } finally {
+            setCheckingUpdate(false);
+        }
+    };
+
+    const handleRequestPersist = async () => {
+        if (typeof navigator === 'undefined' || !navigator.storage?.persist) return;
+        const granted = await navigator.storage.persist().catch(() => false);
+        setStorage(await storageSummary());
+        if (granted) toast.success('Offline storage is now protected.');
+        else toast.info('The browser kept its default storage policy. Installing the app helps protect offline copies.');
+    };
+
+    const canOfferInstall = pwa.isInstallable || pwa.platform === 'ios' || pwa.platform === 'ipados' || pwa.platform === 'macos-safari';
 
     const change = (changes: Partial<WorkspaceSettings>) => void attempt(() => data.save(changes));
     const days = settings.workingDays ?? [1, 2, 3, 4, 5];
@@ -182,6 +225,70 @@ export const WorkspacePane: React.FC<{
                     rows: [
                         wide({ id: 'days', icon: Clock, label: 'Working days', detail: daysLabel(days) }, { to: 'days' }),
                         { id: 'sync', icon: CalendarBlank, label: 'Calendar sync', to: 'sync' },
+                    ],
+                },
+                {
+                    title: 'This device',
+                    rows: [
+                        {
+                            id: 'app',
+                            icon: pwa.platform === 'macos-safari' || pwa.platform === 'desktop' ? Desktop : DeviceMobile,
+                            label: 'App & offline',
+                            detail: pwa.isUpdateAvailable ? 'Update ready' : pwa.isInstalled ? 'Installed' : 'Browser',
+                            to: 'app',
+                        },
+                    ],
+                },
+            ],
+        },
+        app: {
+            title: 'App & offline',
+            sections: [
+                {
+                    title: 'Application',
+                    rows: [
+                        pwa.isInstalled
+                            ? { id: 'install-state', icon: CheckCircle, label: 'Installed app', detail: 'Active' }
+                            : canOfferInstall
+                                ? {
+                                    id: 'install-app',
+                                    icon: DownloadSimple,
+                                    label: pwa.platform === 'macos-safari' ? 'Add to Dock' : 'Install WanderGrid',
+                                    detail: 'Offline ready',
+                                    onSelect: () => void handleInstall(),
+                                }
+                                : { id: 'install-state', icon: Info, label: 'Install status', detail: 'Browser' },
+                        { id: 'version', icon: Info, label: 'Version', detail: APP_VERSION },
+                        pwa.isUpdateAvailable
+                            ? { id: 'apply-update', icon: ArrowsClockwise, label: 'Reload to update', detail: 'New version ready', onSelect: pwa.updateApp }
+                            : {
+                                id: 'check-update',
+                                icon: ArrowsClockwise,
+                                label: checkingUpdate ? 'Checking…' : 'Check for updates',
+                                disabled: checkingUpdate,
+                                onSelect: () => void handleCheckUpdate(),
+                            },
+                    ],
+                },
+                {
+                    title: 'Offline storage',
+                    rows: [
+                        ...(storage?.usage != null && storage.quota
+                            ? [{ id: 'storage-usage', icon: Database, label: 'Device storage', detail: `${describeBytes(storage.usage)} of ${describeBytes(storage.quota)}` }]
+                            : []),
+                        ...(storage?.persisted != null
+                            ? [
+                                storage.persisted
+                                    ? { id: 'storage-persist', icon: ShieldCheck, label: 'Storage protection', detail: 'Protected' }
+                                    : { id: 'storage-persist', icon: ShieldCheck, label: 'Protect offline storage', detail: 'Not protected', onSelect: () => void handleRequestPersist() },
+                            ]
+                            : []),
+                    ],
+                    footer: 'Saved offline trips and map tiles stay on this device and are removed when you sign out.',
+                },
+                {
+                    rows: [
+                        { id: 'clear-cache', icon: Trash, label: 'Reset app cache', tone: 'danger' as const, onSelect: () => setSheet('clear-cache') },
                     ],
                 },
             ],
@@ -282,6 +389,20 @@ export const WorkspacePane: React.FC<{
             >
                 Calendars that use your current link stop updating. The new link is copied for you to share.
             </HoldSheet>
+            <HoldSheet
+                open={sheet === 'clear-cache'}
+                title="Reset app cache?"
+                holdLabel="Hold to clear cache"
+                onClose={() => setSheet(null)}
+                onConfirm={pwa.clearAppCache}
+            >
+                Clears cached app files and offline map tiles, unregisters the service worker, and reloads WanderGrid. Your server data and saved trip records stay intact.
+            </HoldSheet>
+            {installHelpMounted ? (
+                <Suspense fallback={null}>
+                    <IosInstallHelp open={showInstallHelp} platform={pwa.platform} onClose={() => setShowInstallHelp(false)} />
+                </Suspense>
+            ) : null}
         </section>
     );
 };

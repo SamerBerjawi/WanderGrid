@@ -9,6 +9,7 @@ import {
 } from '../../../utils/reportShareCanvas';
 import { DownloadSimple, Export, X } from '../../ui/hugeicons';
 import { toast } from '../../../services/toast';
+import { downloadBlob } from '../../../utils/downloadBlob';
 import { cn } from '../../../utils/cn';
 
 /**
@@ -44,26 +45,12 @@ export const ReportShareModal: React.FC<{
         setBusy(true);
         try {
             const blob = await renderSvgToPngBlob(svg, width, height);
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `wandergrid-${request.kind}-${request.periodLabel}-${layout}.png`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            downloadBlob(blob, `wandergrid-${request.kind}-${request.periodLabel}-${layout}.png`);
             toast.success('Downloaded high-resolution PNG card');
         } catch {
             // Clean SVG fallback if browser canvas PNG fails
             const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `wandergrid-${request.kind}-${request.periodLabel}-${layout}.svg`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            URL.revokeObjectURL(url);
+            downloadBlob(blob, `wandergrid-${request.kind}-${request.periodLabel}-${layout}.svg`);
             toast.info('Saved vector SVG fallback');
         } finally {
             setBusy(false);

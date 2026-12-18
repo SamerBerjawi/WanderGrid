@@ -7,14 +7,13 @@
   "scope": "/",
   "display": "standalone",
   "display_override": [
-    "window-controls-overlay",
     "standalone",
     "minimal-ui",
     "browser"
   ],
   "orientation": "any",
   "background_color": "#2C5D4F",
-  "theme_color": "#050505",
+  "theme_color": "#111412",
   "lang": "en",
   "dir": "ltr",
   "categories": [

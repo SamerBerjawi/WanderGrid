@@ -242,7 +242,7 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
     };
 
     return (
-        <main className="rp-root min-h-dvh bg-rp-canvas px-3 pt-3 pb-10 safe-top safe-bottom text-rp-ink sm:px-6">
+        <main className="rp-root min-h-dvh bg-rp-canvas pt-[calc(12px+env(safe-area-inset-top,0px))] pb-[calc(40px+env(safe-area-inset-bottom,0px))] pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] text-rp-ink sm:pl-[calc(24px+env(safe-area-inset-left,0px))] sm:pr-[calc(24px+env(safe-area-inset-right,0px))]">
             <div className="mx-auto flex max-w-xl flex-col gap-3">
                 <header className={cn(panel, 'flex flex-col items-start gap-3')}>
                     <button type="button" className={button} onClick={onBack}><ArrowLeft size={16} aria-hidden /> {online ? 'Back to trip' : 'Back to trips'}</button>

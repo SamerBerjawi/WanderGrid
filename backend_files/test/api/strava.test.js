@@ -311,3 +311,24 @@ test('without the Strava app nobody can connect', async () => {
     assert.equal(s.available, false);
     assert.equal((await srv.api('POST', '/api/strava/connect', { token: member.token, body: { syncFrom: '2026-11-01' } })).status, 409);
 });
+
+test('standalone PWA OAuth returns a CSP-safe completion page instead of redirecting', async () => {
+    const started = await srv.api('POST', '/api/strava/connect', { token: member.token, body: { syncFrom: '2026-11-01', standalone: true } });
+    assert.equal(started.status, 200);
+    const state = new URL(started.json.url).searchParams.get('state');
+    const okRes = await originalFetch(`${srv.base}/api/strava/callback?state=${state}&code=code-1&scope=read,activity:read_all`, { redirect: 'manual' });
+    assert.equal(okRes.status, 200);
+    assert.match(okRes.headers.get('content-type') || '', /text\/html/i);
+    assert.equal(okRes.headers.get('cache-control'), 'no-store');
+    const okHtml = await okRes.text();
+    assert.match(okHtml, /Strava connected/);
+    assert.doesNotMatch(okHtml, /<script/i, 'must not contain inline scripts (SEC-011 CSP)');
+    const status = await waitForSync(member.token);
+    assert.equal(status.connected, true);
+
+    const deniedStart = await srv.api('POST', '/api/strava/connect', { token: admin.token, body: { syncFrom: '2026-11-01', standalone: true } });
+    const deniedState = new URL(deniedStart.json.url).searchParams.get('state');
+    const deniedRes = await originalFetch(`${srv.base}/api/strava/callback?state=${deniedState}&error=access_denied`, { redirect: 'manual' });
+    assert.equal(deniedRes.status, 200);
+    assert.match(await deniedRes.text(), /Connection cancelled/);
+});

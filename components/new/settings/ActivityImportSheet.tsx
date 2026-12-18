@@ -63,21 +63,21 @@ export const ActivityImportSheet: React.FC<{ open: boolean; onClose: () => void;
             )}
         >
             <div className="flex flex-col gap-3">
-                <button type="button" disabled={busy} onClick={() => zipRef.current?.click()} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => { if (zipRef.current) { zipRef.current.value = ''; zipRef.current.click(); } }} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
                     <UploadSimple aria-hidden size={20} />
                     <span className="flex flex-col">
                         <span>Strava export (.zip)</span>
                         <span className="text-xs font-normal text-rp-muted">On strava.com: Settings, My Account, Download or Delete Your Account, then Request Your Archive.</span>
                     </span>
                 </button>
-                <button type="button" disabled={busy} onClick={() => appleRef.current?.click()} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => { if (appleRef.current) { appleRef.current.value = ''; appleRef.current.click(); } }} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
                     <UploadSimple aria-hidden size={20} />
                     <span className="flex flex-col">
                         <span>Apple Health export (.zip)</span>
                         <span className="text-xs font-normal text-rp-muted">In the Health app on iPhone: your picture, then Export All Health Data. Every workout comes in, with its route and heart rate. A workout already here from Strava isn't added twice.</span>
                     </span>
                 </button>
-                <button type="button" disabled={busy} onClick={() => filesRef.current?.click()} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
+                <button type="button" disabled={busy} onClick={() => { if (filesRef.current) { filesRef.current.value = ''; filesRef.current.click(); } }} className="flex min-h-11 items-center gap-3 rounded-xl bg-rp-inset px-4 py-3 text-left text-sm font-medium text-rp-ink disabled:opacity-50">
                     <UploadSimple aria-hidden size={20} />
                     <span className="flex flex-col">
                         <span>Activity files</span>
@@ -101,9 +101,9 @@ export const ActivityImportSheet: React.FC<{ open: boolean; onClose: () => void;
                 ) : null}
                 {error ? <p role="alert" className="text-sm break-words text-rp-rust">{error}</p> : null}
             </div>
-            <input ref={zipRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-label="Strava export archive" onChange={e => { pickZip(e.target.files?.[0]); e.target.value = ''; }} />
-            <input ref={appleRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-label="Apple Health export archive" onChange={e => { pickApple(e.target.files?.[0]); e.target.value = ''; }} />
-            <input ref={filesRef} type="file" multiple accept=".fit,.gpx,.tcx,.gz" className="sr-only" tabIndex={-1} aria-label="Activity files" onChange={e => { pickFiles(e.target.files); e.target.value = ''; }} />
+            <input ref={zipRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-label="Strava export archive" onChange={e => { pickZip(e.target.files?.[0]); }} />
+            <input ref={appleRef} type="file" accept=".zip,application/zip" className="sr-only" tabIndex={-1} aria-label="Apple Health export archive" onChange={e => { pickApple(e.target.files?.[0]); }} />
+            <input ref={filesRef} type="file" multiple className="sr-only" tabIndex={-1} aria-label="Activity files" onChange={e => { pickFiles(e.target.files); }} />
         </RpSheet>
     );
 };

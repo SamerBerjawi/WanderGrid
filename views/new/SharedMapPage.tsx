@@ -51,7 +51,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
 
     if (loading) {
         return (
-            <main className="rp-root flex min-h-screen items-center justify-center bg-rp-canvas p-6 font-rp text-rp-ink">
+            <main className="rp-root flex min-h-dvh items-center justify-center bg-rp-canvas p-6 font-rp text-rp-ink">
                 <p className="text-sm text-rp-muted">Loading shared map snapshot…</p>
             </main>
         );
@@ -59,7 +59,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
 
     if (notFound || !payload || !model) {
         return (
-            <main className="rp-root flex min-h-screen items-center justify-center bg-rp-canvas p-6 font-rp text-rp-ink">
+            <main className="rp-root flex min-h-dvh items-center justify-center bg-rp-canvas p-6 font-rp text-rp-ink">
                 <div className="max-w-md rounded-rp-card bg-rp-surface p-6 text-center rp-shadow-float">
                     <h1 className="text-lg font-semibold text-rp-ink">Shared map unavailable</h1>
                     <p className="mt-2 text-sm text-rp-muted">
@@ -73,7 +73,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
     const { snapshot } = payload;
 
     return (
-        <div className="rp-root relative h-screen w-screen overflow-hidden bg-rp-canvas font-rp text-rp-ink">
+        <div className="rp-root relative h-dvh w-full overflow-hidden bg-rp-canvas font-rp text-rp-ink">
             <RpMapCanvas
                 className="absolute inset-0"
                 model={model}
@@ -92,7 +92,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
                 padding={{ top: 96, right: 24, bottom: 72, left: 24 }}
             />
 
-            <header className="pointer-events-none absolute inset-x-0 top-4 z-float flex justify-center px-4">
+            <header className="pointer-events-none absolute inset-x-0 top-[calc(16px+env(safe-area-inset-top,0px))] z-float flex justify-center px-4">
                 <div className="pointer-events-auto flex flex-wrap items-center gap-4 rounded-rp-card bg-rp-surface/95 px-5 py-3 rp-shadow-raised backdrop-blur-md">
                     <div>
                         <p className="text-2xs font-semibold uppercase tracking-wide text-rp-muted">
@@ -114,7 +114,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
                 </div>
             </header>
 
-            <footer className="pointer-events-none absolute inset-x-4 bottom-12 z-float sm:right-auto">
+            <footer className="pointer-events-none absolute inset-x-4 bottom-[calc(48px+env(safe-area-inset-bottom,0px))] z-float sm:right-auto">
                 <div className="rounded-full bg-rp-surface/95 px-4 py-2 text-2xs text-rp-muted rp-shadow-soft">
                     Shared on {formatDate(payload.createdAt, 'short-with-year')}
                     {payload.expiresAt ? ` · Expires ${formatDate(payload.expiresAt, 'short-with-year')}` : ''}

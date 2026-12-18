@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { gzipSync, strToU8 } from 'fflate';
 import { compactTrack, decodePolyline, encodePolyline, haversineM, summarizeTrack, type TrackPoint } from '../../utils/activityTrack';
 import { T0, buildFit, gpx, line, tcx } from './activityFixtures';
-import { declareMissingPrefixes, normalizeSport, parseActivityFile, parseFit, parseGpx, parseTcx, toSportActivity, withinLimits } from '../../utils/activityFiles';
+import { declareMissingPrefixes, normalizeSport, parseActivityFile, parseFit, parseGpx, parseGpxBytes, parseTcx, stripActivityExtension, toSportActivity, withinLimits } from '../../utils/activityFiles';
 
 describe('activityTrack', () => {
     it('encodes and decodes polylines (the reference example)', () => {
@@ -101,6 +101,43 @@ describe('activityFiles', () => {
         expect(parseActivityFile('run.gpx.gz', gzipSync(strToU8(gpx))).sport).toBe('Run');
         expect(() => parseActivityFile('notes.txt', strToU8('hello'))).toThrow();
         expect(() => parseActivityFile('broken.gpx', strToU8('<gpx'))).toThrow();
+    });
+
+    it('sniffs GPX, TCX and FIT content when iOS/macOS Files alters or omits the extension', () => {
+        expect(parseActivityFile('trail.gpx.xml', strToU8(gpx)).points).toHaveLength(11);
+        expect(parseActivityFile('trail.xml', strToU8(gpx)).points).toHaveLength(11);
+        expect(parseActivityFile('trail.gpx.txt', strToU8(gpx)).sport).toBe('Run');
+        expect(parseActivityFile('trail', strToU8(gpx)).points).toHaveLength(11);
+        expect(parseActivityFile('trail-export', gzipSync(strToU8(gpx))).sport).toBe('Run');
+        expect(parseActivityFile('ride.bin', strToU8(tcx)).sport).toBe('Ride');
+        expect(parseActivityFile('workout', buildFit()).points).toHaveLength(11);
+        expect(parseGpxBytes(strToU8(gpx)).points).toHaveLength(11);
+        expect(parseGpxBytes(gzipSync(strToU8(gpx))).points).toHaveLength(11);
+        expect(stripActivityExtension('trail.gpx.xml')).toBe('trail');
+        expect(stripActivityExtension('run.gpx.gz')).toBe('run');
+        expect(stripActivityExtension('ride.fit')).toBe('ride');
+    });
+
+    it('recovers unescaped ampersands and reads fallback time outside empty metadata', () => {
+        const messy = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Rocks & Ridge</name></metadata>
+  <trk><name>Trail & Creek</name><time>2026-06-01T08:00:00Z</time>
+    <trkseg>
+      <trkpt lat="46.0" lon="7.0"><ele>1500</ele></trkpt>
+      <trkpt lat="46.001" lon="7.001"><ele>1510</ele></trkpt>
+    </trkseg>
+  </trk>
+</gpx>`;
+        const parsed = parseGpx(messy);
+        expect(parsed.name).toBe('Trail & Creek');
+        expect(parsed.points).toHaveLength(2);
+        expect(parsed.startTime).toBe('2026-06-01T08:00:00.000Z');
+    });
+
+    it('explains that route-only GPX files without timestamps belong in Plan a hike', () => {
+        const routeOnly = parseGpx('<gpx version="1.1"><rte><rtept lat="1" lon="2"/><rtept lat="1.01" lon="2.01"/></rte></gpx>');
+        expect(() => toSportActivity(routeOnly, { id: 'r1', source: 'file' })).toThrow(/Plan a hike/);
     });
 
     it('makes a stored activity, preferring the device totals', () => {

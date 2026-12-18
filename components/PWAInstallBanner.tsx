@@ -51,8 +51,8 @@ export const PWAInstallBanner: React.FC = () => {
   }, [isUpdateAvailable, updateApp]);
 
   useEffect(() => {
-    // Only when not installed, and installable (or on iOS), and not closed in the last week.
-    if (isInstalled || !(isInstallable || platform === 'ios') || Date.now() - readDismissedAt() < DISMISS_DURATION_MS) {
+    // Only when not installed, and installable (or on Apple Safari), and not closed in the last week.
+    if (isInstalled || !(isInstallable || platform === 'ios' || platform === 'ipados' || platform === 'macos-safari') || Date.now() - readDismissedAt() < DISMISS_DURATION_MS) {
       toast.dismiss('install');
       return;
     }
@@ -77,7 +77,7 @@ export const PWAInstallBanner: React.FC = () => {
 
   return iosMounted ? (
     <Suspense fallback={null}>
-      <IosInstallHelp open={showIosInstructions} onClose={() => setShowIosInstructions(false)} />
+      <IosInstallHelp open={showIosInstructions} platform={platform} onClose={() => setShowIosInstructions(false)} />
     </Suspense>
   ) : null;
 };

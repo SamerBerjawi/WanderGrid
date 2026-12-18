@@ -289,7 +289,7 @@ export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle
                     exit={reduce ? { opacity: 0 } : { opacity: 0, x: 32 }}
                     transition={{ duration: 0.35, ease: [0.32, 0.72, 0, 1] }}
                     style={{ width, top: topOffset }}
-                    className="absolute right-3 bottom-3 z-modal flex flex-col overflow-hidden rounded-rp-card bg-rp-surface rp-shadow-float outline-none"
+                    className="absolute right-[calc(12px+env(safe-area-inset-right,0px))] bottom-[calc(12px+env(safe-area-inset-bottom,0px))] z-modal flex flex-col overflow-hidden rounded-rp-card bg-rp-surface rp-shadow-float outline-none"
                 >
                     <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-3">
                         <div className="min-w-0">

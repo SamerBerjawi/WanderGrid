@@ -7,6 +7,7 @@ import { loadCarrierIndex } from '../../../services/carrierIndex';
 import { ALL_OFF, ALL_ON, BACKUP_CATEGORIES, availableCategories, countBackup, parseBackupText, type BackupCategory, type BackupCounts } from '../../../utils/backupModel';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
+import { downloadText } from '../../../utils/downloadBlob';
 import { StackPanel, type StackPage } from '../../kokonutui/stack-panel';
 import ParticleButton from '../../kokonutui/particle-button';
 import HoldButton from '../../kokonutui/hold-button';
@@ -39,16 +40,7 @@ const Progress: React.FC<{ percent: number; label: string }> = ({ percent, label
 const CATEGORY_LABEL = Object.fromEntries(BACKUP_CATEGORIES.map(c => [c.key, c.label])) as Record<BackupCategory, string>;
 const picked = (sel: Required<BackupSelectionOptions>) => BACKUP_CATEGORIES.filter(c => sel[c.key]).length;
 
-const download = (name: string, text: string) => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-};
+const download = (name: string, text: string) => downloadText(text, name, 'application/json');
 
 /** Pick what goes in a backup, then download it. With a server the tables are read by a background job. */
 const BackupSheet: React.FC<{ open: boolean; data: SettingsData; onClose: () => void }> = ({ open, data, onClose }) => {

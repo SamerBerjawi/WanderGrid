@@ -78,7 +78,7 @@ export function showBlob(blob: Blob, a: Pick<Attachment, 'name' | 'mediaType'>, 
     const link = document.createElement('a');
     link.href = url; link.download = a.name;
     document.body.appendChild(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
 }
 
 export const formatBytes = (n: number) => n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;

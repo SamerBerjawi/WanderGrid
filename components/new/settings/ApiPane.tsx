@@ -4,6 +4,7 @@ import { createApiToken, fetchOpenApi, listApiTokens, revokeApiToken, type ApiTo
 import { dataService } from '../../../services/mockDb';
 import { errorMessage, toast } from '../../../services/toast';
 import { formatDate } from '../../../utils/formatters';
+import { downloadText } from '../../../utils/downloadBlob';
 import { RpEmpty, RpSection, RpSheet, RpToggle } from '../ui';
 import { RpField } from '../fields';
 import { Copy, DownloadSimple, Key, Plus, Trash, Warning } from '../../ui/hugeicons';
@@ -17,16 +18,7 @@ import { cn } from '../../../utils/cn';
 
 const day = (iso?: string | null) => (iso ? formatDate(iso.slice(0, 10), 'short-with-year') : '');
 
-const download = (name: string, text: string) => {
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-};
+const download = (name: string, text: string) => downloadText(text, name, 'application/json');
 
 const NewTokenSheet: React.FC<{ open: boolean; onClose: () => void; onMade: () => void }> = ({ open, onClose, onMade }) => {
     const [name, setName] = useState('');

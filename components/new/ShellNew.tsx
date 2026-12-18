@@ -144,7 +144,7 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
             {/* Header: floats over full-bleed pages */}
             <header
                 className={cn(
-                    'pointer-events-none z-sticky flex items-center justify-between gap-3 px-3 pt-[calc(12px+env(safe-area-inset-top,0px))] sm:px-4',
+                    'pointer-events-none z-sticky flex items-center justify-between gap-3 pt-[calc(12px+env(safe-area-inset-top,0px))] pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] sm:pl-[calc(16px+env(safe-area-inset-left,0px))] sm:pr-[calc(16px+env(safe-area-inset-right,0px))]',
                     fullBleed ? 'absolute inset-x-0 top-0' : 'relative pb-3'
                 )}
             >
@@ -185,7 +185,7 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
             <main className="relative min-h-0 flex-1"><CarrierLogoProvider>{children}</CarrierLogoProvider></main>
 
             {/* Mobile bottom tab bar (decision 7) */}
-            <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-sticky px-3 pb-[calc(10px+env(safe-area-inset-bottom,0px))] md:hidden">
+            <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-sticky pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] pb-[calc(10px+env(safe-area-inset-bottom,0px))] md:hidden">
                 <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-full bg-rp-surface p-1.5 rp-shadow-soft">
                     {MOBILE_TABS.map(path => <TabButton key={path} path={path} active={currentPath === path} onClick={() => go(path)} />)}
                     <button

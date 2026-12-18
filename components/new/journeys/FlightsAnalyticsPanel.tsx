@@ -12,6 +12,7 @@ import {
     type AnalyticsHorizon,
 } from '../../../utils/flightAnalytics';
 import { formatCurrency } from '../../../utils/formatters';
+import { downloadText } from '../../../utils/downloadBlob';
 import { Airplane, ChartBar, Clock, DownloadSimple, Star, Trophy, Users } from '../../ui/hugeicons';
 import { RpCarrierLogo } from '../CarrierLogos';
 import { RpChip } from '../ui';
@@ -80,15 +81,11 @@ export const FlightsAnalyticsPanel: React.FC<{
 
     const downloadRecap = (format: 'json' | 'csv') => {
         const text = buildRecapExportPayload(recap, format);
-        const blob = new Blob([text], { type: format === 'json' ? 'application/json' : 'text/csv;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `wandergrid-aviation-recap-${recap.year}.${format}`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
+        downloadText(
+            text,
+            `wandergrid-aviation-recap-${recap.year}.${format}`,
+            format === 'json' ? 'application/json' : 'text/csv;charset=utf-8',
+        );
     };
 
     const maxMonth = Math.max(1, ...adv.byMonth.map(m => m.count));

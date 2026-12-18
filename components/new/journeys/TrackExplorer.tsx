@@ -15,6 +15,7 @@ import { RouteLegendChip } from './AviationPrimitives';
 import { ArrowLeft, ArrowRight, Compass, DownloadSimple, UploadSimple } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
 import { toast } from '../../../services/toast';
+import { downloadText } from '../../../utils/downloadBlob';
 
 function prefersReducedMotion(): boolean {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
@@ -26,15 +27,7 @@ function prefersReducedMotion(): boolean {
 }
 
 function downloadTextFile(filename: string, content: string, mime: string) {
-    const blob = new Blob([content], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadText(content, filename, mime);
 }
 
 const TelemetrySvgChart: React.FC<{
@@ -249,7 +242,6 @@ export const TrackExplorer: React.FC<{
                         <input
                             ref={fileInputRef}
                             type="file"
-                            accept=".gpx,.kml,.geojson,.json"
                             onChange={e => void handleUploadFile(e)}
                             className="sr-only"
                             aria-label="Import observed track file"

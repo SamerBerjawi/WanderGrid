@@ -14,7 +14,7 @@ import { getEffectiveBasemap } from '../../../types/mapAppearance';
 import { initMapLibre } from '../map/mapEngineInit';
 import { styleFor, token, useIsDark } from './activityMapStyle';
 import { decodePolyline } from '../../../utils/activityTrack';
-import { parseGpx } from '../../../utils/activityFiles';
+import { parseGpxBytes, stripActivityExtension } from '../../../utils/activityFiles';
 import { resolveRoutes } from '../../../services/discovery';
 import { plannedRoutes, type PlannedRouteRecord } from '../../../services/plannedRoutes';
 import { plannedRouteGpx, routeMetrics, routeProfile, thinPoints, trackMatch, type RoutePoint } from '../../../backend_files/outdoor/plannedRouteCore.mjs';
@@ -165,13 +165,13 @@ export const PlanHikeSheet: React.FC<Props> = ({ open, route, trips, activities,
 
     const importGpx = async (file: File) => {
         try {
-            const parsed = parseGpx(await file.text());
+            const parsed = parseGpxBytes(new Uint8Array(await file.arrayBuffer()));
             if (parsed.points.length < 2) throw new Error('That file has no route or track to plan with.');
             const pts = thinPoints(parsed.points.map(p => [p.lat, p.lon, p.ele ?? null] as RoutePoint));
             const withEle = pts.filter(p => p[2] != null).length / pts.length;
             setImported(pts); setLegs([]); setElev(null); setDrawing(false);
             setElevSource(withEle >= 0.9 ? 'gpx' : 'none');
-            if (!name.trim()) setName(parsed.name || file.name.replace(/\.gpx$/i, ''));
+            if (!name.trim()) setName(parsed.name || stripActivityExtension(file.name));
             toast.info(`Imported ${pts.length} points as a plan. It is not added to your activities.`);
         } catch (e) { toast.error(errorMessage(e, "That file couldn't be read as GPX.")); }
     };
@@ -266,8 +266,8 @@ export const PlanHikeSheet: React.FC<Props> = ({ open, route, trips, activities,
                     ) : (
                         <button type="button" onClick={() => { setImported(null); setElev(null); setElevSource('none'); setDrawing(true); }} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Draw instead</button>
                     )}
-                    <button type="button" onClick={() => fileRef.current?.click()} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}><UploadSimple size={16} aria-hidden /> Import GPX</button>
-                    <input ref={fileRef} type="file" accept=".gpx,application/gpx+xml" className="sr-only" aria-label="GPX file" onChange={e => { const f = e.target.files?.[0]; if (f) void importGpx(f); e.target.value = ''; }} />
+                    <button type="button" onClick={() => { if (fileRef.current) { fileRef.current.value = ''; fileRef.current.click(); } }} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}><UploadSimple size={16} aria-hidden /> Import GPX</button>
+                    <input ref={fileRef} type="file" className="sr-only" aria-label="GPX file" onChange={e => { const f = e.target.files?.[0]; if (f) void importGpx(f); }} />
                 </div>
                 {!imported ? <RpToggle label="Follow paths" hint="New stretches follow walking paths where the router knows one; otherwise they stay straight." checked={follow} onChange={setFollow} /> : null}
 

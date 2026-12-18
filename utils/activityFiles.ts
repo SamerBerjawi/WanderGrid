@@ -64,14 +64,19 @@ export const normalizeSport = (raw: unknown): string => {
 
 /* -------------------------------------------------------------------- XML -------------------------------------------------------------------- */
 
+const escapeBareAmpersands = (xml: string): string =>
+    xml.replace(/&(?!#(?:\d+|x[\da-fA-F]+);|[A-Za-z][\w.-]*;)/g, '&amp;');
+
 const parseXml = (text: string): Document => {
-    const doc = new DOMParser().parseFromString(text.replace(/^﻿/, '').trim(), 'application/xml');
-    if (doc.getElementsByTagName('parsererror').length) {
-        const repaired = new DOMParser().parseFromString(declareMissingPrefixes(text.replace(/^﻿/, '').trim()), 'application/xml');
-        if (repaired.getElementsByTagName('parsererror').length) throw new Error('The file is not valid XML');
-        return repaired;
-    }
-    return doc;
+    const cleaned = text.replace(/^\uFEFF/, '').trim();
+    const doc = new DOMParser().parseFromString(cleaned, 'application/xml');
+    if (!doc.getElementsByTagName('parsererror').length) return doc;
+    const withPrefixes = declareMissingPrefixes(cleaned);
+    const repaired = new DOMParser().parseFromString(withPrefixes, 'application/xml');
+    if (!repaired.getElementsByTagName('parsererror').length) return repaired;
+    const escaped = new DOMParser().parseFromString(escapeBareAmpersands(withPrefixes), 'application/xml');
+    if (!escaped.getElementsByTagName('parsererror').length) return escaped;
+    throw new Error('The file is not valid XML');
 };
 
 /**
@@ -123,10 +128,12 @@ export const parseGpx = (text: string): ParsedActivity => {
         cad: num(textOf(el, 'cad')),
         pw: num(textOf(el, 'power')),
     })).filter(isValidPoint);
+    const meta = first(doc, 'metadata');
+    const fallbackMs = (meta ? time(textOf(meta, 'time')) : undefined) ?? time(textOf(doc, 'time'));
     return {
         sport: normalizeSport(trk ? textOf(trk, 'type') : undefined),
         name: (trk && textOf(trk, 'name')) || textOf(doc, 'name'),
-        startTime: startOf(points) || (time(textOf(first(doc, 'metadata') || doc, 'time')) !== undefined ? new Date(time(textOf(first(doc, 'metadata') || doc, 'time'))!).toISOString() : undefined),
+        startTime: startOf(points) || (fallbackMs !== undefined ? new Date(fallbackMs).toISOString() : undefined),
         points,
         totals: {},
     };
@@ -331,13 +338,38 @@ export const parseFit = (bytes: Uint8Array): ParsedActivity => {
 
 export const ACTIVITY_FILE_PATTERN = /\.(fit|gpx|tcx)(\.gz)?$/i;
 
-/** Parses one activity file by its name: .fit, .gpx or .tcx, each optionally .gz. */
+/** Removes trailing activity and wrapper extensions (.fit, .gpx, .tcx, .xml, .txt, .gz) from a filename. */
+export const stripActivityExtension = (name: string): string =>
+    name.replace(/(?:\.(?:fit|gpx|tcx))?(?:\.(?:xml|txt|gz))+$/i, '').replace(ACTIVITY_FILE_PATTERN, '');
+
+const maybeGunzip = (bytes: Uint8Array): Uint8Array => {
+    const gzipped = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+    if (!gzipped) return bytes;
+    try {
+        return gunzipSync(bytes);
+    } catch {
+        throw new Error('The compressed file could not be unpacked');
+    }
+};
+
+const sniffActivityKind = (raw: Uint8Array): 'fit' | 'gpx' | 'tcx' | undefined => {
+    if (raw.length >= 12 && String.fromCharCode(raw[8], raw[9], raw[10], raw[11]) === '.FIT') return 'fit';
+    const head = strFromU8(raw.subarray(0, 8192));
+    if (/<(?:\w+:)?gpx[\s>]/i.test(head)) return 'gpx';
+    if (/<(?:\w+:)?TrainingCenterDatabase[\s>]/i.test(head)) return 'tcx';
+    return undefined;
+};
+
+/** Reads GPX bytes (plain or gzipped), useful when iOS/macOS Files adds .xml or omits the extension. */
+export const parseGpxBytes = (bytes: Uint8Array): ParsedActivity =>
+    parseGpx(strFromU8(maybeGunzip(bytes)));
+
+/** Parses one activity file by its name or magic bytes/content: .fit, .gpx or .tcx, each optionally .gz. */
 export const parseActivityFile = (name: string, bytes: Uint8Array): ParsedActivity => {
-    const m = ACTIVITY_FILE_PATTERN.exec(name);
-    if (!m) throw new Error('Not a FIT, GPX or TCX file');
-    const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b;
-    const raw = gzipped ? gunzipSync(bytes) : bytes;
-    const kind = m[1].toLowerCase();
+    const raw = maybeGunzip(bytes);
+    const extKind = ACTIVITY_FILE_PATTERN.exec(name)?.[1]?.toLowerCase() as 'fit' | 'gpx' | 'tcx' | undefined;
+    const kind = extKind ?? sniffActivityKind(raw);
+    if (!kind) throw new Error('Not a FIT, GPX or TCX file');
     if (kind === 'fit') return parseFit(raw);
     // TCX files from some devices start with spaces before the XML declaration; parseXml trims them.
     const text = strFromU8(raw);
@@ -358,7 +390,7 @@ export const toSportActivity = (
     const s = summarizeTrack(parsed.points);
     const t = parsed.totals;
     const startTime = parsed.startTime || s.startTime;
-    if (!startTime) throw new Error('The file has no start time');
+    if (!startTime) throw new Error('The file has no recording timestamps. Route-only GPX files can be imported under Plan a hike.');
     const track = compactTrack(parsed.points);
     return clean({
         id: meta.id,

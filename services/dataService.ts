@@ -2078,8 +2078,11 @@ class DataService {
     return this.fetchOnce<StravaStatus>('/strava/status');
   }
   /** Starts connecting: the Strava page to send the browser to. */
-  async connectStrava(syncFrom: string): Promise<string> {
-    const r = await this.runQuiet(() => this.fetchOnce<{ url: string }>('/strava/connect', { method: 'POST', body: JSON.stringify({ syncFrom }) }));
+  async connectStrava(syncFrom: string, options?: { standalone?: boolean }): Promise<string> {
+    const r = await this.runQuiet(() => this.fetchOnce<{ url: string }>('/strava/connect', {
+      method: 'POST',
+      body: JSON.stringify({ syncFrom, ...(options?.standalone ? { standalone: true } : {}) }),
+    }));
     return r.url;
   }
   async setStravaSyncFrom(syncFrom: string): Promise<StravaStatus> {

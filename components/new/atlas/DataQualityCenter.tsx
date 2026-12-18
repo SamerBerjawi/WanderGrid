@@ -14,6 +14,7 @@ import {
 } from '../../../utils/atlasImportExport';
 import { RpChip, RpSheet } from '../ui';
 import { toast } from '../../../services/toast';
+import { downloadText } from '../../../utils/downloadBlob';
 import { cn } from '../../../utils/cn';
 
 type QualityTab = 'health' | 'migration' | 'io' | 'providers';
@@ -65,13 +66,7 @@ export const DataQualityCenter: React.FC<DataQualityCenterProps> = ({
     );
 
     const triggerDownload = (content: string, filename: string, mime: string) => {
-        const blob = new Blob([content], { type: mime });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.click();
-        URL.revokeObjectURL(url);
+        downloadText(content, filename, mime);
     };
 
     const handleFilePick = async (e: React.ChangeEvent<HTMLInputElement>) => {

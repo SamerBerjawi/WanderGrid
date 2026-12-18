@@ -12,6 +12,7 @@ import {
 import type { FlightFilterState } from '../../../utils/flightFilters';
 import type { CarrierAttribution } from '../../../utils/flightReportScope';
 import { formatDate } from '../../../utils/formatters';
+import { downloadText } from '../../../utils/downloadBlob';
 import { formatMinutes, type JourneyRecord } from '../../../utils/journeysModel';
 import {
     Airplane, ArrowLeft, ArrowsClockwise, CheckCircle, Clock, DownloadSimple, Export, Globe, MapTrifold, X,
@@ -55,15 +56,7 @@ function downloadPassportJson(data: AviationPassportReportData, periodLabel: str
         })),
         countries: data.countries,
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `wandergrid-aviation-passport-${periodLabel}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    downloadText(JSON.stringify(payload, null, 2), `wandergrid-aviation-passport-${periodLabel}.json`, 'application/json');
 }
 
 const FlightRecordMiniList: React.FC<{

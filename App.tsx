@@ -182,13 +182,13 @@ export default function App() {
         // A Golden Hour / Departure Board choice stored by the removed interface is ignored; drop its classes.
         root.classList.remove('theme-golden', 'theme-board');
 
-        // Update meta theme-color for iOS / Android PWA status bar
+        // Update meta theme-color for iOS / Android PWA status bar & macOS window titlebar
         const metaThemeColor = document.getElementById('theme-color-meta');
         if (metaThemeColor) {
-            metaThemeColor.setAttribute('content', isDark ? '#050505' : '#FAFAFA');
+            metaThemeColor.setAttribute('content', isDark ? '#111412' : '#EBE8E1');
         }
         document.querySelectorAll('meta[name="theme-color"]').forEach(el => {
-            el.setAttribute('content', isDark ? '#050505' : '#FAFAFA');
+            el.setAttribute('content', isDark ? '#111412' : '#EBE8E1');
         });
     };
     
