@@ -33,7 +33,7 @@ test('build, review, edit and publish a pack', async ({ page, request }) => {
   const alpha = page.getByRole('article').filter({ has: page.getByRole('checkbox', { name: 'Alpha City' }) });
   await expect(alpha).toContainText('Picked: Listed under Cities on Wikivoyage');
   // What the rules left out, and why.
-  await page.getByText(/More than 8 km from the destination/).click();
+  await page.getByText(/Outside the discovery radius from the destination/).click();
   await expect(page.getByRole('link', { name: 'Q991007' })).toBeVisible();
 
   // Edits: a place off, a destination renamed, a season with its source.
