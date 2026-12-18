@@ -18,6 +18,9 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PREVIEW_PORT}`,
     channel: 'chrome', // use the locally installed Google Chrome; no browser download needed
+    launchOptions: {
+      args: ['--enable-unsafe-swiftshader'],
+    },
     serviceWorkers: 'block', // the PWA service worker would otherwise cache between tests
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',

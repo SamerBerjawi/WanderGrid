@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import type { Transport } from '../../../types';
 import { dataService } from '../../../services/mockDb';
 import { computeDataQualityCounts, type FlightFilterState } from '../../../utils/flightFilters';
-import { isIndependent, journeyKm, journeyMinutes, type JourneyRecord } from '../../../utils/journeysModel';
+import { journeyKm, journeyMinutes, partitionFlightUpdates, type JourneyRecord } from '../../../utils/journeysModel';
 import { Check, Sparkle, UploadSimple, Warning } from '../../ui/hugeicons';
 import { RpChip, RpSection, RpSheet } from '../ui';
 import { toast } from '../../../services/toast';
@@ -188,16 +188,16 @@ export const DataQualitySheet: React.FC<{
         if (proposals.length === 0 || dryRun) return;
         setRunning(true);
         try {
-            const upsertFlights = proposals.map(p => ({
-                tripId: isIndependent(p.rec.trip.id) ? 'unassigned' : p.rec.trip.id,
-                flight: { ...p.rec.flight, ...p.patch },
-            }));
+            const { upsertTrips, upsertFlights } = partitionFlightUpdates(
+                proposals.map(p => ({ rec: p.rec, nextFlight: { ...p.rec.flight, ...p.patch } })),
+            );
             await dataService.applyBatch({
-                upsertFlights,
+                ...(upsertTrips.length ? { upsertTrips } : {}),
+                ...(upsertFlights.length ? { upsertFlights } : {}),
                 idempotencyKey: `dq-enrich-${Date.now().toString(36)}`,
             });
             await onApplied();
-            toast.success(`Updated ${upsertFlights.length} ${upsertFlights.length === 1 ? 'flight' : 'flights'} safely`);
+            toast.success(`Updated ${proposals.length} ${proposals.length === 1 ? 'flight' : 'flights'} safely`);
             setProposals([]);
         } catch (err) {
             toast.error(err instanceof Error ? err.message : 'Enrichment failed');
