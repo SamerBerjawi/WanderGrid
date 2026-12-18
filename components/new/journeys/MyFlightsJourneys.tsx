@@ -100,7 +100,7 @@ const LegRow: React.FC<{
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-sm">
                         <span className="rp-tabular truncate font-semibold text-rp-ink">{f.identifier || f.provider || f.mode}</span>
                         {f.identifier && f.provider ? (
-                            <span className="hidden truncate text-xs text-rp-muted sm:inline">· {f.provider}</span>
+                            <span className="truncate text-xs text-rp-muted">· {f.provider}</span>
                         ) : null}
                         {showDate && f.departureDate ? (
                             <span className="rp-tabular truncate text-xs text-rp-muted">· {formatDate(f.departureDate, 'short-with-year')}</span>

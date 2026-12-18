@@ -8,7 +8,7 @@ import { stripEphemeralFlightFields } from '../../utils/flightTime';
 import { errorMessage, toast } from '../../services/toast';
 import { mapLink } from '../../utils/mapLinks';
 import {
-    SORT_LABEL, byAirport, byCarrier, carrierLabel, groupJourneys, placeCode, isIndependent, journeyStatus, isLiveWindow, sortJourneys,
+    SORT_LABEL, byAirport, byCarrier, carrierLabel, groupJourneys, placeCode, isIndependent, journeyStatus, isLiveWindow, partitionFlightUpdates, sortJourneys,
     type JourneyGroup, type JourneyRecord, type JourneySortKey, type JourneyState,
 } from '../../utils/journeysModel';
 import {
@@ -469,12 +469,12 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
 
     const bulkUpdateFlights = (records: JourneyRecord[], mutate: (f: Transport) => Transport, successMessage: string) => attempt(async () => {
         if (records.length === 0) return;
-        const upsertFlights = records.map(r => ({
-            tripId: tripIdForRecord(r),
-            flight: mutate(r.flight),
-        }));
+        const { upsertTrips, upsertFlights } = partitionFlightUpdates(
+            records.map(r => ({ rec: r, nextFlight: mutate(r.flight) })),
+        );
         await dataService.applyBatch({
-            upsertFlights,
+            ...(upsertTrips.length ? { upsertTrips } : {}),
+            ...(upsertFlights.length ? { upsertFlights } : {}),
             idempotencyKey: `flights-bulk-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         });
         await log.refreshData();

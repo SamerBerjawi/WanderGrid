@@ -28,6 +28,30 @@ export type JourneyRecord = { flight: Transport; trip: Trip };
 export const isIndependent = (tripId: string) => tripId === 'unassigned' || tripId.startsWith('unassigned');
 
 /**
+ * Splits updated flights into `/api/batch` `upsertFlights` (standalone flights) and `upsertTrips`
+ * (flights embedded inside a trip's `transports` array).
+ */
+export function partitionFlightUpdates(
+    updates: ReadonlyArray<{ rec: JourneyRecord; nextFlight: Transport }>,
+): { upsertTrips: Trip[]; upsertFlights: Transport[] } {
+    const upsertFlights: Transport[] = [];
+    const touchedTrips = new Map<string, Trip>();
+    for (const { rec, nextFlight } of updates) {
+        if (isIndependent(rec.trip.id)) {
+            upsertFlights.push(nextFlight);
+            continue;
+        }
+        let trip = touchedTrips.get(rec.trip.id);
+        if (!trip) {
+            trip = { ...rec.trip, transports: [...(rec.trip.transports || [])] };
+            touchedTrips.set(trip.id, trip);
+        }
+        trip.transports = (trip.transports || []).map(t => (t.id === nextFlight.id ? nextFlight : t));
+    }
+    return { upsertTrips: Array.from(touchedTrips.values()), upsertFlights };
+}
+
+/**
  * IATA-style code when the value is short, otherwise the start of the place name. For a land or sea journey
  * (`mode` other than Flight) there are no codes: the label is the place's own name up to the first comma
  * ("Amsterdam", "Gare du Nord"), shortened with an ellipsis when it is long.
