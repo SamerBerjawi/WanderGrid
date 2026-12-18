@@ -67,8 +67,10 @@ const LegRow: React.FC<{
     const toCode = placeCode(f.destination, f.mode);
     const fromCity = placeName(f.origin) || fromCode;
     const toCity = placeName(f.destination) || toCode;
-    const fromFlag = countryFlagEmoji(getAirport(fromCode)?.country);
-    const toFlag = countryFlagEmoji(getAirport(toCode)?.country);
+    const fromIso = getAirport(fromCode)?.countryCode;
+    const toIso = getAirport(toCode)?.countryCode;
+    const fromFlag = fromIso ? countryFlagEmoji(fromIso) : '';
+    const toFlag = toIso ? countryFlagEmoji(toIso) : '';
     const depSubtitle = f.departureTerminal
         ? `Terminal ${f.departureTerminal.replace(/^T(?:erminal)?\s*/i, '')}`
         : fromCity;
@@ -77,7 +79,7 @@ const LegRow: React.FC<{
         : toCity;
 
     const pill = (
-        <span className={cn('shrink-0 rounded-lg px-2.5 py-1 text-2xs font-bold uppercase tracking-wider', STATUS_PILL[timing.stateTone])}>
+        <span className={cn('shrink-0 rounded-lg px-2 py-0.5 text-2xs font-bold uppercase tracking-wider', STATUS_PILL[timing.stateTone])}>
             {timing.stateBadge}
         </span>
     );
@@ -85,7 +87,7 @@ const LegRow: React.FC<{
     // ByAir-inspired vertical leg layout across all screen sizes:
     // Header (carrier + flight number + date | status badge) -> 3-col body (dep time/flag/IATA/sub | plane + countdown | arr time/IATA/flag/sub).
     return (
-        <div className="flex flex-col gap-3 py-4">
+        <div className="flex flex-col gap-1.5 py-2.5">
             <div className="flex min-w-0 items-center justify-between gap-2">
                 <span className="flex min-w-0 items-center gap-2">
                     <RpCarrierLogo
@@ -110,7 +112,7 @@ const LegRow: React.FC<{
                 {pill}
             </div>
 
-            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 sm:gap-6">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
                 <div className="flex min-w-0 flex-col items-start">
                     <StatusTimeReadout
                         primaryTime={timing.depPrimary}
@@ -124,27 +126,30 @@ const LegRow: React.FC<{
                     <button
                         type="button"
                         onClick={() => onOpen(rec)}
-                        className="group mt-1.5 flex min-w-0 items-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        className="group mt-1 flex min-w-0 items-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                     >
-                        {fromFlag ? <span aria-hidden className="shrink-0 text-sm leading-none">{fromFlag}</span> : null}
+                        {fromFlag && fromFlag !== '🏳️' ? <span aria-hidden className="shrink-0 text-sm leading-none">{fromFlag}</span> : null}
                         <span className="rp-tabular text-sm font-bold tracking-tight text-rp-ink group-hover:underline sm:text-base">{fromCode}</span>
                     </button>
-                    <span className="mt-0.5 max-w-full truncate text-xs text-rp-muted">{depSubtitle}</span>
+                    <span className="mt-0.5 max-w-full truncate text-xs leading-tight text-rp-muted">{depSubtitle}</span>
                 </div>
 
                 <button
                     type="button"
                     onClick={() => onOpen(rec)}
                     aria-label={`Inspect ${f.identifier || fromCode + ' to ' + toCode}`}
-                    className="flex min-h-11 flex-col items-center justify-center gap-1 px-2 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    className="flex min-h-11 flex-col items-center justify-center gap-0.5 px-1.5 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                 >
-                    <Airplane size={18} className={cn('shrink-0', timing.stateTone === 'live' ? 'text-rp-sea' : 'text-rp-muted')} aria-hidden />
+                    <Airplane size={16} className={cn('shrink-0', timing.stateTone === 'live' ? 'text-rp-sea' : 'text-rp-muted')} aria-hidden />
                     <span className={cn(
-                        'rp-tabular whitespace-nowrap text-base font-bold sm:text-lg',
+                        'rp-tabular whitespace-nowrap text-sm font-bold sm:text-base',
                         timing.centerTone === 'early' ? 'text-av-early' : timing.centerTone === 'late' ? 'text-av-late' : 'text-rp-ink',
                     )}>
                         {timing.centerLabel}
                     </span>
+                    {timing.durationMinutes > 0 && timing.centerLabel.startsWith('in ') ? (
+                        <span className="rp-tabular whitespace-nowrap text-2xs text-rp-muted">{formatMinutes(timing.durationMinutes)}</span>
+                    ) : null}
                 </button>
 
                 <div className="flex min-w-0 flex-col items-end text-right">
@@ -161,12 +166,12 @@ const LegRow: React.FC<{
                     <button
                         type="button"
                         onClick={() => onOpen(rec)}
-                        className="group mt-1.5 flex min-w-0 items-center justify-end gap-1.5 text-right outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        className="group mt-1 flex min-w-0 items-center justify-end gap-1.5 text-right outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
                     >
                         <span className="rp-tabular text-sm font-bold tracking-tight text-rp-ink group-hover:underline sm:text-base">{toCode}</span>
-                        {toFlag ? <span aria-hidden className="shrink-0 text-sm leading-none">{toFlag}</span> : null}
+                        {toFlag && toFlag !== '🏳️' ? <span aria-hidden className="shrink-0 text-sm leading-none">{toFlag}</span> : null}
                     </button>
-                    <span className="mt-0.5 max-w-full truncate text-xs text-rp-muted">{arrSubtitle}</span>
+                    <span className="mt-0.5 max-w-full truncate text-xs leading-tight text-rp-muted">{arrSubtitle}</span>
                 </div>
             </div>
 
@@ -216,7 +221,7 @@ const JourneyCard: React.FC<{
             )}
         >
             {/* Card header */}
-            <div className="flex items-center justify-between gap-2 border-b border-rp-line bg-rp-inset/45 px-4 py-2.5 sm:px-5">
+            <div className="flex items-center justify-between gap-2 border-b border-rp-line bg-rp-inset/45 px-3.5 py-2 sm:px-4">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <h3 className="truncate text-sm font-semibold text-rp-ink sm:text-base">{card.title}</h3>
                     {hasLinkedTrip && onOpenTrip ? (
@@ -243,14 +248,14 @@ const JourneyCard: React.FC<{
             </div>
 
             {/* Chronological legs + inline separators */}
-            <div className="px-4 py-1 sm:px-5">
+            <div className="px-3.5 py-0.5 sm:px-4">
                 {card.visibleLegs.map((rec, idx) => {
                     const sep = idx > 0 ? card.separators[idx - 1] : null;
                     const showDate = idx > 0 && (rec.flight.departureDate || '').slice(0, 10) !== card.departureDate;
                     return (
                         <React.Fragment key={rec.flight.id}>
                             {sep ? (
-                                <div className="py-1.5">
+                                <div className="py-0.5">
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -261,7 +266,7 @@ const JourneyCard: React.FC<{
                                             setOpenSepIdx(cur => (cur === idx ? null : idx));
                                         }}
                                         aria-expanded={openSepIdx === idx}
-                                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-rp-inset/80 px-3.5 py-2 text-left text-xs transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-xl bg-rp-inset/80 px-3 py-1.5 text-left text-xs transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
                                     >
                                         <span className="flex min-w-0 items-center gap-2 font-medium text-rp-ink">
                                             <SeparatorIcon sep={sep} />
@@ -561,11 +566,11 @@ export const MyFlightsJourneys: React.FC<{
                     onOpen={onOpen}
                 />
             ) : (
-                <div className="flex flex-col gap-5">
+                <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
                     {datedGroups.map(group => (
-                        <section key={group.dateKey} aria-label={group.heading} className="flex flex-col gap-2.5">
+                        <section key={group.dateKey} aria-label={group.heading} className="flex flex-col gap-1.5">
                             <h2 className="rp-tabular px-1 text-sm font-semibold text-rp-ink">{group.heading}</h2>
-                            <div className="flex flex-col gap-3">
+                            <div className="flex flex-col gap-2.5">
                                 {group.cards.map(card => (
                                     <JourneyCard
                                         key={card.id}
