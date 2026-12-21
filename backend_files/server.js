@@ -297,7 +297,7 @@ function authenticateToken(req, res, next) {
         .catch(err => sendError(res, err, 503, 'Unable to verify session'));
 }
 
-const SESSION_TTL = process.env.SESSION_TTL || '24h';
+const SESSION_TTL = process.env.SESSION_TTL || '30d';
 const signSession = (user) =>
     jwt.sign({ id: user.id, email: user.email, role: user.role, tv: user.tokenVersion || 0 }, JWT_SECRET, { expiresIn: SESSION_TTL });
 

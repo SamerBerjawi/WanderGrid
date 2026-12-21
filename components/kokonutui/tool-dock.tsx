@@ -1260,6 +1260,7 @@ export function Toolbar({
       <motion.div
         className={cn(
           "absolute z-raised cursor-auto",
+          vertical ? "max-h-[calc(100%-24px)]" : "max-w-[calc(100%-24px)]",
           measured ? "top-0 left-0" : RESTING[edge]
         )}
         data-edge={edge}
@@ -1270,10 +1271,10 @@ export function Toolbar({
           aria-label={ariaLabel}
           aria-orientation={vertical ? "vertical" : "horizontal"}
           className={cn(
-            "flex items-center gap-0.5 p-1.5",
+            "flex items-center gap-0.5 p-1.5 no-scrollbar",
             tone === "ink" ? "bg-rp-ink" : "bg-rp-surface",
             "transition-shadow duration-200 ease-out",
-            vertical && "flex-col",
+            vertical ? "flex-col max-h-full overflow-y-auto touch-pan-y" : "max-w-full overflow-x-auto touch-pan-x",
             tone === "ink" ? "rp-shadow-ink" : dragging ? "rp-shadow-float" : "rp-shadow-soft",
             jump && "[&_*]:transition-none",
             dockClassName

@@ -85,7 +85,7 @@ matters for the auth middleware and the `*` fallback. The split is complete; the
 
 ## Authentication and authorisation
 
-- JWT, `SESSION_TTL` (default 24 h), payload `{id, email, role, tv}`; `tv` must match `users.data.tokenVersion`,
+- JWT, `SESSION_TTL` (default 30 d), payload `{id, email, role, tv}`; `tv` must match `users.data.tokenVersion`,
   so logout, password change and role change revoke every session.
 - Roles: `Admin`, `Partner` (anything else is treated as non-admin).
 - Policies (`OWNERSHIP` in `server.js`): trips readable by admins, participants, or anyone when `privacy=Public`;

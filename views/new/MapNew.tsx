@@ -1342,7 +1342,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                     ariaLabel="Map tools"
                     className={cn(
                         'pointer-events-none absolute z-float',
-                        mobile ? 'top-[calc(env(safe-area-inset-top,0px)-6px)] left-0 right-[108px] h-[68px] w-auto overflow-visible' : 'inset-x-0 top-[128px] bottom-0'
+                        mobile ? 'top-[calc(env(safe-area-inset-top,0px)-6px)] left-[env(safe-area-inset-left,0px)] right-[calc(112px+env(safe-area-inset-right,0px))] h-[68px] w-auto overflow-hidden' : 'inset-x-0 top-[128px] bottom-0'
                     )}
                     dockClassName="pointer-events-auto"
                     key={mobile ? 'mobile' : 'desktop'}

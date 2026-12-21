@@ -303,6 +303,13 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         setMapInitFailed(null);
         map.setStyle(baseStyle as any, styleOptionsRef.current() as any);
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
+        // Start collapsed so the compact attribution pill never covers the bottom mobile nav bar.
+        if (window.matchMedia('(max-width: 767px)').matches) {
+            requestAnimationFrame(() => {
+                map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+                map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.removeAttribute('open');
+            });
+        }
         attachMissingImageLoader(map);
         map.touchZoomRotate.disableRotation();
 

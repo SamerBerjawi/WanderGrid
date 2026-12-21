@@ -271,3 +271,26 @@
   letter-spacing: 0.12em;
   font-variant-numeric: tabular-nums;
 }
+
+/* MapLibre attribution: theme to match Rapport light/dark tokens and clear mobile bottom nav bar */
+.rp-root .maplibregl-ctrl-attrib {
+  background-color: rgb(var(--rp-surface) / 0.85) !important;
+  color: rgb(var(--rp-muted)) !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.12) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.rp-root .maplibregl-ctrl-attrib a {
+  color: rgb(var(--rp-ink)) !important;
+}
+:root.dark .rp-root .maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button {
+  background-color: transparent !important;
+  filter: invert(1) opacity(0.8);
+}
+@media (max-width: 767px) {
+  .rp-root .maplibregl-ctrl-bottom-right {
+    margin-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+    margin-right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+}
