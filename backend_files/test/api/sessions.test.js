@@ -59,7 +59,7 @@ test('the role comes from the database, not the token', async () => {
     assert.equal((await srv.api('GET', '/api/backup', { token: promoted.token })).status, 401);
 });
 
-test('sessions expire after 24 hours by default', async () => {
+test('sessions expire after 30 days by default', async () => {
     const { exp, iat } = jwt.decode(admin.token);
-    assert.equal(exp - iat, 24 * 3600);
+    assert.equal(exp - iat, 30 * 24 * 3600);
 });
