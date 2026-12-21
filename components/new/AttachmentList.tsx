@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { acceptFor, attachments, attachmentsAvailable, checkFile, formatBytes, shareBlob, showBlob, type Attachment, type AttachmentKind, type AttachmentStatus } from '../../services/attachments';
+import { attachments, attachmentsAvailable, checkFile, formatBytes, shareBlob, showBlob, type Attachment, type AttachmentKind, type AttachmentStatus } from '../../services/attachments';
 import { confirmDialog } from '../../services/confirm';
 import { errorMessage, toast } from '../../services/toast';
 import { DownloadSimple, Eye, FileText, ImageSquare, Lock, Paperclip, Trash, UploadSimple } from '../ui/hugeicons';
@@ -121,11 +121,11 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({ kind, entityId, 
                 <h3 className="flex items-center gap-1.5 text-xs font-medium text-rp-muted"><Paperclip size={14} aria-hidden />{title}</h3>
                 {canAdd && ready ? (
                     <>
-                        <button type="button" disabled={busy} onClick={() => input.current?.click()} className={cn(PILL, 'min-h-9 bg-rp-inset px-3 text-rp-ink hover:bg-rp-line')}>
+                        <button type="button" disabled={busy} onClick={() => { if (input.current) { input.current.value = ''; input.current.click(); } }} className={cn(PILL, 'min-h-9 bg-rp-inset px-3 text-rp-ink hover:bg-rp-line')}>
                             <UploadSimple size={16} aria-hidden />{busy ? 'Adding' : 'Add'}
                         </button>
-                        <input ref={input} type="file" multiple accept={acceptFor(kind)} className="sr-only" tabIndex={-1} aria-label={`Add to ${title.toLowerCase()}`}
-                            onChange={e => { const f = Array.from(e.target.files || []); e.target.value = ''; if (f.length) void add(f); }} />
+                        <input ref={input} type="file" multiple className="sr-only" tabIndex={-1} aria-label={`Add to ${title.toLowerCase()}`}
+                            onChange={e => { const f = Array.from(e.target.files || []); if (f.length) void add(f); }} />
                     </>
                 ) : null}
             </div>

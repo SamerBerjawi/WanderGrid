@@ -2,6 +2,7 @@
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { LiveTravel } from './views/new/LiveTravel';
 import { askPersistence, purgeOffline } from './services/offlinePack';
+import { updateAppBadge } from './hooks/useAppBadge';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { User } from './types';
 import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
@@ -235,6 +236,7 @@ export default function App() {
   const handleLogout = (options?: { keepLocation?: boolean }) => {
       // Signing out removes this account's offline copies (WG-15); an expired session keeps them for the same member.
       if (!options?.keepLocation && currentUser?.id) purgeOffline(currentUser.id);
+      updateAppBadge(0);
       void dataService.logout(); // reads the token synchronously before it is cleared below
       setCurrentUser(null);
       setIsAuthReady(true);

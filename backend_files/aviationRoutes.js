@@ -40,6 +40,7 @@ module.exports = function registerAviationRoutes(app, {
     memoryAirports,
     policyEngine = createPolicyEngine({ pool }),
     checkCooldownMs = 30_000,
+    onEventCreated,
 }) {
     let monitorInterval = null;
     const manualCheckTimestamps = new Map();
@@ -341,6 +342,7 @@ module.exports = function registerAviationRoutes(app, {
                     aerodatabox,
                     aviationstackKey,
                     limit: 5,
+                    onEventCreated,
                 });
             } catch (err) {
                 console.warn('[AVIATION_MONITOR] Sweep skipped:', err && err.message ? err.message : err);

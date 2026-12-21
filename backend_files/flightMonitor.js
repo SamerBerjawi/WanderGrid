@@ -447,7 +447,7 @@ function matchBestCandidate(candidates, monitor) {
     return dated.length === 1 ? dated[0] : null;
 }
 
-async function applyObservationToSubscribers(client, refs, candidate, events, { instanceId, nowIso, withNextVersion }) {
+async function applyObservationToSubscribers(client, refs, candidate, events, { instanceId, nowIso, withNextVersion, dispatchedEvents }) {
     const obs = candidateToObservation(candidate, { fetchedAt: nowIso });
     if (!obs) return 0;
     const touchedUsers = new Set();
@@ -501,6 +501,9 @@ async function applyObservationToSubscribers(client, refs, candidate, events, { 
                     ]
                 );
                 eventsCreated++;
+                if (dispatchedEvents) {
+                    dispatchedEvents.push({ userId: uid, title: ev.title, detail: ev.detail || '', tripId: ref.tripId || null, eventType: ev.eventType });
+                }
             }
         }
     }
@@ -526,6 +529,7 @@ async function runMonitorCycle({
     instanceId,
     withTransaction,
     withNextVersion,
+    onEventCreated,
 } = {}) {
     if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function') {
         return { checked: 0, updated: 0, eventsCreated: 0, archived: 0 };
@@ -574,11 +578,13 @@ async function runMonitorCycle({
                 const nextInterval = computeNextCheckIntervalMs(synthFlight, now);
                 const nextStatus = nextInterval == null ? 'completed' : 'active';
                 const nextCheckAt = nextInterval == null ? null : new Date(now + nextInterval).toISOString();
+                const dispatchedEvents = [];
                 eventsCreated += await withTransaction(async client => {
                     const count = await applyObservationToSubscribers(client, refs, candidate, events, {
                         instanceId: mon.instance_id,
                         nowIso,
                         withNextVersion,
+                        dispatchedEvents,
                     });
                     await client.query(
                         `UPDATE flight_monitors
@@ -598,6 +604,11 @@ async function runMonitorCycle({
                     );
                     return count;
                 });
+                if (typeof onEventCreated === 'function' && dispatchedEvents.length > 0) {
+                    for (const ev of dispatchedEvents) {
+                        Promise.resolve(onEventCreated(ev)).catch(() => undefined);
+                    }
+                }
                 updated++;
                 if (nextStatus === 'completed') archived++;
             } else {

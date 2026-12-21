@@ -12,7 +12,7 @@
     "browser"
   ],
   "orientation": "any",
-  "background_color": "#2C5D4F",
+  "background_color": "#111412",
   "theme_color": "#111412",
   "lang": "en",
   "dir": "ltr",
@@ -54,7 +54,7 @@
       "name": "Planner",
       "short_name": "Planner",
       "description": "Open Trip Planner and Itineraries",
-      "url": "/planner?source=pwa",
+      "url": "/trips?source=pwa",
       "icons": [
         {
           "src": "/app-icon-192.png?v=2",
@@ -103,6 +103,18 @@
       "short_name": "Map",
       "description": "View Interactive 3D World Expedition Map",
       "url": "/map?source=pwa",
+      "icons": [
+        {
+          "src": "/app-icon-192.png?v=2",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Moves",
+      "short_name": "Moves",
+      "description": "View Hikes, Rides, Runs, and Planned Routes",
+      "url": "/activities?source=pwa",
       "icons": [
         {
           "src": "/app-icon-192.png?v=2",

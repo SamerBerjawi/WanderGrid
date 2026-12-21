@@ -43,6 +43,13 @@ export async function keepTripFiles(memberId: string, tripId: string): Promise<O
     await cache.put(indexKey(tripId), new Response(JSON.stringify(kept), { headers: { 'Content-Type': 'application/json' } }));
     const keep = new Set(kept.map(a => a.id));
     for (const a of previous) if (!keep.has(a.id)) await cache.delete(fileKey(a.id));
+    // Warm the PDF.js worker into the service worker's app-assets cache so offline PDF viewing works even on first open.
+    if (kept.some(a => a.mediaType === 'application/pdf')) {
+        void import('pdfjs-dist/build/pdf.worker.min.mjs?url')
+            .then(m => fetch(m.default))
+            .then(r => r.arrayBuffer())
+            .catch(() => undefined);
+    }
     return { kept: kept.length, skipped, failed };
 }
 

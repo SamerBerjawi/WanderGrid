@@ -840,6 +840,15 @@ const { routeService } = registerProxyRoutes(app, {
 const aviation = registerAviationRoutes(app, {
     pool, requireAdmin, sendError, readWorkspaceSettings, withTransaction, withNextVersion, invalidateSecretsCache, workspaceSecret, memoryAirports,
     policyEngine: aviationPolicyEngine,
+    onEventCreated: (ev) => {
+        if (!ev?.userId || ev.userId === 'workspace') return;
+        return push.notifyUser(ev.userId, {
+            title: ev.title || 'Flight update',
+            body: ev.detail || '',
+            url: ev.tripId ? `/trip/${encodeURIComponent(ev.tripId)}` : '/flights',
+            tag: `flight-${ev.eventType || 'update'}`,
+        });
+    },
 });
 
 // --- Calendar subscription feed ---

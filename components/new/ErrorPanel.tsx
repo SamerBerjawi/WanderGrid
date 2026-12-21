@@ -55,7 +55,7 @@ export const ErrorPanel: React.FC<ErrorPanelProps> = ({ error, fullScreen, onRet
     };
 
     return (
-        <div id="app-error-boundary-container" className={cn('rp-root flex w-full items-center justify-center p-4 sm:p-6', fullScreen ? 'min-h-screen bg-rp-canvas' : 'min-h-[28rem]')}>
+        <div id="app-error-boundary-container" className={cn('rp-root flex w-full items-center justify-center p-4 sm:p-6', fullScreen ? 'min-h-dvh bg-rp-canvas' : 'min-h-[28rem]')}>
             <div id="app-error-boundary-card" role="alert" className="flex w-full max-w-lg flex-col items-center gap-5 rounded-rp-card bg-rp-surface p-6 text-center text-rp-ink rp-shadow-rest sm:p-8">
                 <span id="app-error-boundary-icon-bg" className="flex size-14 items-center justify-center rounded-full bg-rp-rust/15 text-rp-rust">
                     <Warning size={26} aria-hidden />

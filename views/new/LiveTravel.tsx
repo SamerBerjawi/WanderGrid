@@ -157,6 +157,13 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
     const { has } = useOfflinePacks(memberId);
     const pack = has(tripId) ? getPack(memberId, tripId) : null;
 
+    // IndexedDB offline packs hydrate asynchronously after first paint: pick up kept visits when they arrive.
+    useEffect(() => {
+        if (online || visits.length > 0 || !pack?.visits?.length) return;
+        const kept = liveVisits.read(memberId, tripId);
+        setVisits(kept.length ? kept : pack.visits);
+    }, [online, visits.length, pack, memberId, tripId]);
+
     useEffect(() => {
         const timer = window.setInterval(() => setNow(new Date()), 30_000);
         return () => window.clearInterval(timer);
