@@ -67,18 +67,49 @@ export const attachments = {
     },
 };
 
+import { downloadBlob } from '../utils/downloadBlob';
+
+/** True when the browser supports sharing this file via the native OS share sheet (iOS Wallet, Files, AirDrop). */
+export function canShareBlob(blob: Blob, a: Pick<Attachment, 'name' | 'mediaType'>): boolean {
+    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') {
+        return false;
+    }
+    try {
+        const type = blob.type || a.mediaType;
+        const file = new File([blob], a.name, { type });
+        return navigator.canShare({ files: [file] });
+    } catch {
+        return false;
+    }
+}
+
+/** Shares a file via the native share sheet when supported (e.g. .pkpass to Apple Wallet), else downloads it. */
+export async function shareBlob(blob: Blob, a: Pick<Attachment, 'name' | 'mediaType' | 'label'>): Promise<'shared' | 'downloaded' | 'cancelled'> {
+    if (canShareBlob(blob, a)) {
+        try {
+            const type = blob.type || a.mediaType;
+            const file = new File([blob], a.name, { type });
+            await navigator.share({ files: [file], title: a.label || a.name });
+            return 'shared';
+        } catch (err: any) {
+            if (err?.name === 'AbortError') return 'cancelled';
+        }
+    }
+    showBlob(blob, a, true);
+    return 'downloaded';
+}
+
 /** Opens a file in a new tab (PDFs and images) or saves it (everything else). */
 export function showBlob(blob: Blob, a: Pick<Attachment, 'name' | 'mediaType'>, download = false) {
-    const url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: a.mediaType }));
+    const typed = blob.type ? blob : new Blob([blob], { type: a.mediaType });
     if (!download && MEDIA_TYPES[a.mediaType]?.inline) {
         // Only PDFs and images open in place; they cannot run script, and the new tab is cut from this one.
+        const url = URL.createObjectURL(typed);
         const w = window.open(url, '_blank');
         if (w) { w.opener = null; window.setTimeout(() => URL.revokeObjectURL(url), 60_000); return; }
+        URL.revokeObjectURL(url);
     }
-    const link = document.createElement('a');
-    link.href = url; link.download = a.name;
-    document.body.appendChild(link); link.click(); link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
+    downloadBlob(typed, a.name);
 }
 
 export const formatBytes = (n: number) => n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.round(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;

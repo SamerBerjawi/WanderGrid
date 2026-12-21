@@ -171,6 +171,7 @@ export default defineConfig(({ mode }) => {
             navigateFallback: '/index.html',
             // city-map.html is its own page (the 3D city map's frame), not the app shell.
             navigateFallbackDenylist: [/^\/api\//, /^\/city-map\.html/],
+            importScripts: ['/sw-push.js'],
             cleanupOutdatedCaches: true,
             runtimeCaching: [
               {

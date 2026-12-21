@@ -7,6 +7,7 @@ import { calendarFeedUrl } from '../../../utils/icsContext';
 import { describeBytes } from '../../../utils/offlinePack';
 import { downloadText } from '../../../utils/downloadBlob';
 import { usePWA } from '../../../hooks/usePWA';
+import { getPushStatus, isPushSupported, sendTestPush, subscribeToPush, unsubscribeFromPush, type PushStatus } from '../../../services/push';
 import { APP_VERSION } from '../../../version';
 import { errorMessage, toast } from '../../../services/toast';
 import type { SettingsData } from '../../../hooks/useSettingsData';
@@ -14,7 +15,7 @@ import { StackPanel, type StackPage } from '../../kokonutui/stack-panel';
 import SwitchButton from '../../kokonutui/switch-button';
 import { RpSection, RpSheet } from '../ui';
 import { BASEMAPS, BasemapCard } from '../map/MapSettingsSheet';
-import { Airport, Buildings, CalendarBlank, CheckCircle, Clock, Copy, CurrencyDollar, Database, Desktop, DeviceMobile, DownloadSimple, Gear, Info, MapsGlobal, Moon, Palette, Seat, ShieldCheck, Sun, Train, Trash, UserAdd, ArrowsClockwise } from '../../ui/hugeicons';
+import { Airport, Bell, Buildings, CalendarBlank, CheckCircle, Clock, Copy, CurrencyDollar, Database, Desktop, DeviceMobile, DownloadSimple, Gear, Info, MapsGlobal, Moon, Palette, Seat, ShieldCheck, Sun, Train, Trash, UserAdd, ArrowsClockwise } from '../../ui/hugeicons';
 import { attempt, card, HoldSheet, PaneHeader, TextSheet } from './SettingsParts';
 
 const IosInstallHelp = lazy(() => import('../IosInstallHelp'));
@@ -102,10 +103,13 @@ export const WorkspacePane: React.FC<{
     const [checkingUpdate, setCheckingUpdate] = useState(false);
     const [showInstallHelp, setShowInstallHelp] = useState(false);
     const [installHelpMounted, setInstallHelpMounted] = useState(false);
+    const [pushStatus, setPushStatus] = useState<PushStatus | null>(null);
+    const [pushBusy, setPushBusy] = useState(false);
 
     useEffect(() => {
         let active = true;
         void storageSummary().then(s => { if (active) setStorage(s); });
+        void getPushStatus().then(s => { if (active) setPushStatus(s); });
         return () => { active = false; };
     }, []);
 
@@ -140,6 +144,40 @@ export const WorkspacePane: React.FC<{
         setStorage(await storageSummary());
         if (granted) toast.success('Offline storage is now protected.');
         else toast.info('The browser kept its default storage policy. Installing the app helps protect offline copies.');
+    };
+
+    const handleTogglePush = async () => {
+        if (pushBusy || !pushStatus) return;
+        setPushBusy(true);
+        try {
+            if (pushStatus.subscribed) {
+                await unsubscribeFromPush();
+                setPushStatus(prev => (prev ? { ...prev, subscribed: false, count: Math.max(0, prev.count - 1) } : prev));
+                toast.info('Notifications turned off on this device.');
+            } else if (pushStatus.publicKey) {
+                await subscribeToPush(pushStatus.publicKey);
+                setPushStatus(prev => (prev ? { ...prev, subscribed: true, count: prev.count + 1 } : prev));
+                toast.success('Notifications enabled.');
+            }
+        } catch (err) {
+            toast.error(errorMessage(err, 'Could not update notifications.'));
+        } finally {
+            setPushBusy(false);
+        }
+    };
+
+    const handleTestPush = async () => {
+        if (pushBusy) return;
+        setPushBusy(true);
+        try {
+            const res = await sendTestPush();
+            if (res.sent > 0) toast.success('Test notification sent.');
+            else toast.error('The notification service did not accept the test message.');
+        } catch (err) {
+            toast.error(errorMessage(err, 'Could not send test notification.'));
+        } finally {
+            setPushBusy(false);
+        }
     };
 
     const canOfferInstall = pwa.isInstallable || pwa.platform === 'ios' || pwa.platform === 'ipados' || pwa.platform === 'macos-safari';
@@ -286,6 +324,42 @@ export const WorkspacePane: React.FC<{
                     ],
                     footer: 'Saved offline trips and map tiles stay on this device and are removed when you sign out.',
                 },
+                {
+                    title: 'Notifications',
+                    rows: pushStatus ? [
+                        {
+                            id: 'push-toggle',
+                            icon: Bell,
+                            label: 'Push notifications',
+                            checked: pushStatus.subscribed,
+                            disabled: pushBusy,
+                            onSelect: () => void handleTogglePush(),
+                        },
+                        ...(pushStatus.subscribed ? [{
+                            id: 'push-test',
+                            icon: Bell,
+                            label: 'Send test notification',
+                            disabled: pushBusy,
+                            onSelect: () => void handleTestPush(),
+                        }] : []),
+                    ] : [
+                        {
+                            id: 'push-unavailable',
+                            icon: Bell,
+                            label: 'Push notifications',
+                            detail: !isPushSupported() ? (pwa.platform === 'ios' || pwa.platform === 'ipados' ? 'Add to Home Screen first' : 'Unavailable') : 'Needs server',
+                        },
+                    ],
+                    footer: 'Optional alerts and app icon badges for flight updates. On iPhone and iPad, iOS requires adding WanderGrid to your Home Screen first.',
+                },
+                ...(pwa.platform === 'macos-safari' || pwa.platform === 'desktop' || pwa.platform === 'ipados' ? [{
+                    title: 'Keyboard shortcuts',
+                    rows: [
+                        { id: 'kb-tabs', label: 'Switch tabs', detail: '⌘1 – ⌘7' },
+                        { id: 'kb-settings', label: 'Settings', detail: '⌘,' },
+                        { id: 'kb-history', label: 'Back / Forward', detail: '⌘[  ⌘]' },
+                    ],
+                }] : []),
                 {
                     rows: [
                         { id: 'clear-cache', icon: Trash, label: 'Reset app cache', tone: 'danger' as const, onSelect: () => setSheet('clear-cache') },

@@ -11,6 +11,8 @@ import { RpSheet } from './ui';
 import { cn } from '../../utils/cn';
 import { PATHS, resolveRoute } from '../../utils/routes';
 import { mobileTabs } from '../../utils/modules';
+import { useAppShortcuts } from '../../hooks/useAppShortcuts';
+import { useAppBadge } from '../../hooks/useAppBadge';
 import './new.css';
 import { CarrierLogoProvider } from './CarrierLogos';
 
@@ -138,6 +140,8 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
     const MOBILE_TABS = mobileTabs(nav.map(i => i.path));
     const navItems = Object.fromEntries(nav.map(i => [i.path, { name: i.label, shortName: i.shortLabel, icon: i.icon }]));
     const go = (path: string) => { setSheet(null); onNavigate(path); };
+    useAppShortcuts(nav.map(i => i.path), go);
+    useAppBadge(!localMode);
 
     return (
         <div className="rp-root rp-canvas-glow fixed inset-0 flex h-full w-full flex-col overflow-hidden bg-rp-canvas font-rp text-rp-ink antialiased">

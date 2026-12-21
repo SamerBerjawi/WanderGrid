@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { LiveTravel } from './views/new/LiveTravel';
-import { purgeOffline } from './services/offlinePack';
+import { askPersistence, purgeOffline } from './services/offlinePack';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { User } from './types';
 import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
@@ -81,6 +81,13 @@ export default function App() {
       }
       setRoute(readRoute());
   };
+
+  useEffect(() => {
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (window.navigator as { standalone?: boolean }).standalone === true;
+    if (isStandalone) askPersistence();
+  }, []);
 
   useEffect(() => {
       const handlePopState = () => setRoute(readRoute());

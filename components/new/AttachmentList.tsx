@@ -1,9 +1,12 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { acceptFor, attachments, attachmentsAvailable, checkFile, formatBytes, showBlob, type Attachment, type AttachmentKind, type AttachmentStatus } from '../../services/attachments';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { acceptFor, attachments, attachmentsAvailable, checkFile, formatBytes, shareBlob, showBlob, type Attachment, type AttachmentKind, type AttachmentStatus } from '../../services/attachments';
 import { confirmDialog } from '../../services/confirm';
 import { errorMessage, toast } from '../../services/toast';
 import { DownloadSimple, Eye, FileText, ImageSquare, Lock, Paperclip, Trash, UploadSimple } from '../ui/hugeicons';
 import { cn } from '../../utils/cn';
+
+const TicketViewerSheet = lazy(() => import('./TicketViewerSheet'));
+const PREVIEWABLE = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/gif']);
 
 /**
  * Files kept with a trip, a workout or a journal entry (WG-30, C-06, UI decision 380): a list with open, save and
@@ -51,6 +54,7 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({ kind, entityId, 
     const [list, setList] = useState<Attachment[] | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [viewing, setViewing] = useState<{ attachment: Attachment; blob: Blob } | null>(null);
 
     const load = useCallback(async () => {
         const st = await attachments.status();
@@ -87,8 +91,18 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({ kind, entityId, 
         }
     };
     const open = async (a: Attachment, download = false) => {
-        try { showBlob(await attachments.blob(a.id), a, download); }
-        catch (e) { toast.error(errorMessage(e, "Couldn't open the file.")); }
+        try {
+            const blob = await attachments.blob(a.id);
+            if (!download && PREVIEWABLE.has(a.mediaType)) {
+                setViewing({ attachment: a, blob });
+                return;
+            }
+            if (!download && a.mediaType === 'application/vnd.apple.pkpass') {
+                await shareBlob(blob, a);
+                return;
+            }
+            showBlob(blob, a, download);
+        } catch (e) { toast.error(errorMessage(e, "Couldn't open the file.")); }
     };
     const remove = async (a: Attachment) => {
         if (!(await confirmDialog({ title: 'Delete this file?', message: `${a.name} is removed from the server. This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
@@ -149,6 +163,11 @@ export const AttachmentList: React.FC<AttachmentListProps> = ({ kind, entityId, 
                 )}
                 {status?.enabled ? <p className="flex items-center gap-1.5 pt-1 text-xs text-rp-muted"><Lock size={12} aria-hidden />Only you see files you add.</p> : null}
             </div>
+            {viewing ? (
+                <Suspense fallback={null}>
+                    <TicketViewerSheet open attachment={viewing.attachment} blob={viewing.blob} onClose={() => setViewing(null)} />
+                </Suspense>
+            ) : null}
         </section>
     );
 };

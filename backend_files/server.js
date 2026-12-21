@@ -45,6 +45,7 @@ const { registerProviderRoutes: registerStudioProviderRoutes } = require('./trip
 const { registerOpenSourceRoutes: registerStudioOpenRoutes } = require('./tripStudio/openSources');
 const registerProxyRoutes = require('./proxy');
 const registerAviationRoutes = require('./aviationRoutes');
+const registerPushRoutes = require('./push');
 const { registerAtlasRegionRoutes } = require('./atlasRegions');
 const createInitDb = require('./dbSchema');
 const fxRates = require('./fxRates');
@@ -462,7 +463,7 @@ app.use(express.static(path.join(__dirname, 'client_build'), {
             res.setHeader('Accept-Ranges', 'bytes');
             res.setHeader('Content-Type', 'application/vnd.pmtiles');
         }
-        if (filePath.endsWith('.html') || filePath.endsWith('.geojson') || filePath.endsWith('sw.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('theme-init.js') || filePath.endsWith('manifest.json') || /(?:^|[\\/])(?:icon\.svg|favicon[^\\/]*|apple-touch-icon\.png|app-icon[^\\/]*\.png)$/.test(filePath)) {
+        if (filePath.endsWith('.html') || filePath.endsWith('.geojson') || filePath.endsWith('sw.js') || filePath.endsWith('sw-push.js') || filePath.endsWith('registerSW.js') || filePath.endsWith('theme-init.js') || filePath.endsWith('manifest.json') || /(?:^|[\\/])(?:icon\.svg|favicon[^\\/]*|apple-touch-icon\.png|app-icon[^\\/]*\.png)$/.test(filePath)) {
             res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, proxy-revalidate, max-age=0');
             res.setHeader('Pragma', 'no-cache');
         }
@@ -1025,6 +1026,9 @@ const strava = registerStravaRoutes(app, {
     movesEnabled: () => modules.moduleEnabled('activities'),
 });
 
+// Optional Web Push notifications (VAPID keys & per-user subscriptions): see push.js
+const push = registerPushRoutes(app, { pool, sendError, EXTERNAL_FETCH_TIMEOUT_MS });
+
 // Background jobs, backup, restore and wipe: see jobs.js
 const { activeJobs, runBackgroundJob } = registerJobRoutes(app, {
     pool, sendError, requireAdmin, withTransaction, bulkUpsert, loadGlobalData, refreshAllGlobalDatasets, repairAfterRefresh, tripKind,
@@ -1161,4 +1165,4 @@ process.on('SIGINT', () => gracefulShutdown('SIGINT'));
 
 module.exports.gracefulShutdown = gracefulShutdown;
 // Internals exercised directly by the API test-suite.
-module.exports.__test = { routeService, strava, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };
+module.exports.__test = { routeService, strava, push, BoundedMap, GLOBAL_DATASETS, parseDatasetLines, refreshGlobalDataset, activeJobs, loadGlobalData, repairAfterRefresh, memoryAirports };

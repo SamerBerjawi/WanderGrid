@@ -22,6 +22,145 @@ import type { VisitRecord } from '../backend_files/places/visitCore.mjs';
  * - Copies belong to one account in one workspace and are removed when that account signs out (`purgeOffline`).
  */
 
+const IDB_NAME = 'wandergrid_offline_packs_v1';
+const IDB_STORE = 'packs';
+
+const hasIdb = () => typeof indexedDB !== 'undefined';
+
+// In-memory write-through cache hydrated from IndexedDB (when available) so synchronous callers keep working
+// while real browsers store offline trip bundles in IndexedDB instead of the ~5 MB localStorage cap.
+const memoryPacks = new Map<string, PackSnapshot>();
+const memoryBytes = new Map<string, number>();
+let idbPromise: Promise<IDBDatabase | null> | null = null;
+let hydrateStarted = false;
+
+const openIdb = (): Promise<IDBDatabase | null> => {
+    if (!hasIdb()) return Promise.resolve(null);
+    if (!idbPromise) {
+        idbPromise = new Promise<IDBDatabase | null>(resolve => {
+            try {
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = () => {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE);
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+                req.onblocked = () => resolve(null);
+            } catch {
+                resolve(null);
+            }
+        });
+    }
+    return idbPromise;
+};
+
+const idbPut = (key: string, snap: PackSnapshot): Promise<boolean> =>
+    openIdb().then(db => {
+        if (!db) return false;
+        return new Promise<boolean>(resolve => {
+            try {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).put(snap, key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+                tx.onabort = () => resolve(false);
+            } catch {
+                resolve(false);
+            }
+        });
+    });
+
+const idbDelete = (key: string): Promise<boolean> =>
+    openIdb().then(db => {
+        if (!db) return false;
+        return new Promise<boolean>(resolve => {
+            try {
+                const tx = db.transaction(IDB_STORE, 'readwrite');
+                tx.objectStore(IDB_STORE).delete(key);
+                tx.oncomplete = () => resolve(true);
+                tx.onerror = () => resolve(false);
+            } catch {
+                resolve(false);
+            }
+        });
+    });
+
+const idbLoadAll = (): Promise<Array<[string, PackSnapshot]>> =>
+    openIdb().then(db => {
+        if (!db) return [];
+        return new Promise<Array<[string, PackSnapshot]>>(resolve => {
+            try {
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const storeObj = tx.objectStore(IDB_STORE);
+                const keysReq = storeObj.getAllKeys();
+                const valsReq = storeObj.getAll();
+                tx.oncomplete = () => {
+                    const out: Array<[string, PackSnapshot]> = [];
+                    const keys = keysReq.result || [];
+                    const vals = valsReq.result || [];
+                    for (let i = 0; i < keys.length; i++) {
+                        if (typeof keys[i] === 'string' && vals[i]) {
+                            out.push([keys[i] as string, vals[i] as PackSnapshot]);
+                        }
+                    }
+                    resolve(out);
+                };
+                tx.onerror = () => resolve([]);
+            } catch {
+                resolve([]);
+            }
+        });
+    });
+
+/** Hydrates memory from IndexedDB and migrates any legacy localStorage v2/v3 offline packs into IndexedDB. */
+export const hydrateOfflinePacks = async (): Promise<void> => {
+    if (!hasIdb()) return;
+    let changed = false;
+    const rows = await idbLoadAll();
+    for (const [key, snap] of rows) {
+        if (!memoryPacks.has(key)) {
+            memoryPacks.set(key, snap);
+            try { memoryBytes.set(key, JSON.stringify(snap).length * 2); } catch { /* ignore */ }
+            changed = true;
+        }
+    }
+    if (typeof localStorage !== 'undefined') {
+        const legacyEntries: Array<{ lsKey: string; idbKey: string; snap: PackSnapshot }> = [];
+        for (let i = 0; i < localStorage.length; i++) {
+            const lsKey = localStorage.key(i);
+            if (!lsKey || !/^wandergrid_offline_v[23]:(server|local):/.test(lsKey)) continue;
+            const parsed = parse(localStorage.getItem(lsKey));
+            if (!parsed || !parsed.trip?.id) continue;
+            const snap = lsKey.startsWith('wandergrid_offline_v2:') ? migratePack(parsed) : parsed;
+            const idbKey = lsKey.replace(/^wandergrid_offline_v[23]:/, 'wandergrid_offline_v3:');
+            legacyEntries.push({ lsKey, idbKey, snap });
+        }
+        for (const entry of legacyEntries) {
+            if (!memoryPacks.has(entry.idbKey)) {
+                memoryPacks.set(entry.idbKey, entry.snap);
+                try { memoryBytes.set(entry.idbKey, JSON.stringify(entry.snap).length * 2); } catch { /* ignore */ }
+                changed = true;
+            }
+            const ok = await idbPut(entry.idbKey, entry.snap);
+            if (ok) {
+                try { localStorage.removeItem(entry.lsKey); } catch { /* ignore */ }
+            }
+        }
+    }
+    if (changed && typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
+    }
+};
+
+const ensureHydrated = () => {
+    if (hydrateStarted || !hasIdb()) return;
+    hydrateStarted = true;
+    void hydrateOfflinePacks().catch(() => undefined);
+};
+
 const workspace = () => (dataService.isDatabaseMode() ? 'server' : 'local');
 // localStorage already isolates origins. Local demo data and the server are separate workspaces.
 const packPrefix = (memberId: string) => `wandergrid_offline_v3:${workspace()}:${encodeURIComponent(memberId)}:`;
@@ -47,18 +186,31 @@ const parse = (raw: string | null): PackSnapshot | null => {
     try { return raw ? JSON.parse(raw) : null; } catch { return null; }
 };
 
-/** The stored record, migrated from format 2 when needed; `null` when there is none for this trip. */
+/** The stored record, read from memory/IndexedDB or migrated from localStorage; `null` when absent. */
 const readRecord = (memberId: string, tripId: string): PackSnapshot | null => {
+    ensureHydrated();
     const key = packPrefix(memberId) + tripId;
+    const fromMem = memoryPacks.get(key);
+    if (fromMem) return fromMem?.tripId === tripId && fromMem.trip?.id === tripId ? fromMem : null;
     const value = parse(localStorage.getItem(key));
     if (value) return value?.tripId === tripId && value.trip?.id === tripId ? value : null;
     const old = parse(localStorage.getItem(legacyPrefix(memberId) + tripId));
     if (!old || old.tripId !== tripId || old.trip?.id !== tripId) return null;
     const next = migratePack(old);
-    try {
-        localStorage.setItem(key, JSON.stringify(next));
-        localStorage.removeItem(legacyPrefix(memberId) + tripId);
-    } catch { /* no room: read the migrated copy from memory, the old one stays */ }
+    if (hasIdb()) {
+        memoryPacks.set(key, next);
+        try { memoryBytes.set(key, JSON.stringify(next).length * 2); } catch { /* ignore */ }
+        void idbPut(key, next).then(ok => {
+            if (ok) {
+                try { localStorage.removeItem(legacyPrefix(memberId) + tripId); } catch { /* ignore */ }
+            }
+        });
+    } else {
+        try {
+            localStorage.setItem(key, JSON.stringify(next));
+            localStorage.removeItem(legacyPrefix(memberId) + tripId);
+        } catch { /* no room: read the migrated copy from memory, the old one stays */ }
+    }
     return next;
 };
 
@@ -68,16 +220,21 @@ export const getPack = (memberId: string, tripId: string): PackSnapshot | null =
     return pack && packIntact(pack) ? pack : null;
 };
 
-const metaOf = (p: PackSnapshot, raw?: string): PackMeta => {
+const metaOf = (p: PackSnapshot, rawBytes?: number): PackMeta => {
     const { trip: _trip, placesKept: _places, visits: _visits, checksum: _checksum, ...meta } = p;
-    return { ...meta, bytes: raw ? raw.length * 2 : meta.bytes, ...(packIntact(p) ? {} : { damaged: true }) };
+    return { ...meta, bytes: rawBytes ?? meta.bytes, ...(packIntact(p) ? {} : { damaged: true }) };
 };
 
 /** Each saved trip is one atomic record. Damaged copies are listed (to update or remove) but never opened. */
 export const listPacks = (memberId: string): PackMeta[] => {
     if (!isPackMember(memberId)) return [];
+    ensureHydrated();
+    const prefix3 = packPrefix(memberId);
     const ids = new Set<string>();
-    for (const prefix of [packPrefix(memberId), legacyPrefix(memberId)]) {
+    for (const key of memoryPacks.keys()) {
+        if (key.startsWith(prefix3)) ids.add(key.slice(prefix3.length));
+    }
+    for (const prefix of [prefix3, legacyPrefix(memberId)]) {
         for (let i = 0; i < localStorage.length; i++) {
             const key = localStorage.key(i);
             if (key?.startsWith(prefix)) ids.add(key.slice(prefix.length));
@@ -86,14 +243,17 @@ export const listPacks = (memberId: string): PackMeta[] => {
     const packs: PackMeta[] = [];
     for (const id of ids) {
         const pack = readRecord(memberId, id);
-        if (pack) packs.push(metaOf(pack, localStorage.getItem(packPrefix(memberId) + id) || undefined));
+        if (!pack) continue;
+        const key = prefix3 + id;
+        const rawBytes = memoryBytes.get(key) ?? (localStorage.getItem(key)?.length ?? 0) * 2;
+        packs.push(metaOf(pack, rawBytes || undefined));
     }
     return packs.sort((a, b) => b.savedAt - a.savedAt);
 };
 
 type Extras = Pick<PackSnapshot, 'placesKept' | 'visits' | 'coverage' | 'failures'>;
 
-/** Writes the whole bundle in one step; on failure (no room) the previous copy is left exactly as it was. */
+/** Writes the whole bundle in one step (IndexedDB when available, else localStorage). */
 const store = (memberId: string, trip: Trip, tiles: number, extras: Extras, savedAt = Date.now()): PackMeta => {
     if (!isPackMember(memberId)) throw new Error('Sign in again to save this trip.');
     const body = { trip: packTrip(trip), placesKept: extras.placesKept || [], visits: extras.visits || [] };
@@ -102,15 +262,30 @@ const store = (memberId: string, trip: Trip, tiles: number, extras: Extras, save
         version: PACK_VERSION, failures: extras.failures || [], coverage: extras.coverage ?? null, places: body.placesKept.length,
         ...body, checksum: packChecksum(body),
     };
+    const key = packPrefix(memberId) + trip.id;
     const raw = JSON.stringify(snap);
-    try {
-        localStorage.setItem(packPrefix(memberId) + trip.id, raw);
-    } catch {
-        throw new Error("There isn't room on this device to keep a copy. Remove another saved trip and try again.");
+    const bytes = raw.length * 2;
+    if (hasIdb()) {
+        memoryPacks.set(key, snap);
+        memoryBytes.set(key, bytes);
+        void idbPut(key, snap).then(ok => {
+            if (ok) {
+                try {
+                    localStorage.removeItem(key);
+                    localStorage.removeItem(legacyPrefix(memberId) + trip.id);
+                } catch { /* ignore */ }
+            }
+        });
+    } else {
+        try {
+            localStorage.setItem(key, raw);
+        } catch {
+            throw new Error("There isn't room on this device to keep a copy. Remove another saved trip and try again.");
+        }
+        localStorage.removeItem(legacyPrefix(memberId) + trip.id);
     }
-    localStorage.removeItem(legacyPrefix(memberId) + trip.id);
     window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
-    return metaOf(snap, raw);
+    return metaOf(snap, bytes);
 };
 
 const extrasOf = (p: PackSnapshot | null): Extras => ({ placesKept: p?.placesKept, visits: p?.visits, coverage: p?.coverage, failures: p?.failures });
@@ -171,7 +346,7 @@ export const warmTiles = async (trip: Trip, onProgress?: (done: number, total: n
 
 let persistAsked = false;
 /** Asks the browser to keep this site's storage under pressure (once a session); the answer is shown in the sheet. */
-const askPersistence = () => {
+export const askPersistence = () => {
     if (persistAsked || typeof navigator === 'undefined' || !navigator.storage?.persist) return;
     persistAsked = true;
     void navigator.storage.persist().catch(() => false);
@@ -239,7 +414,11 @@ export const syncPacks = (memberId: string, trips: Trip[]): number => {
 
 export const removePack = (memberId: string, tripId: string): void => {
     if (!isPackMember(memberId)) return;
-    localStorage.removeItem(packPrefix(memberId) + tripId);
+    const key = packPrefix(memberId) + tripId;
+    memoryPacks.delete(key);
+    memoryBytes.delete(key);
+    if (hasIdb()) void idbDelete(key);
+    localStorage.removeItem(key);
     localStorage.removeItem(legacyPrefix(memberId) + tripId);
     void dropTripFiles(memberId, tripId).catch(() => { /* nothing kept */ });
     window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
@@ -253,6 +432,15 @@ export const removePack = (memberId: string, tripId: string): void => {
 export const purgeOffline = (memberId: string): number => {
     if (!memberId) return 0;
     const who = `:${encodeURIComponent(memberId)}:`;
+    let removed = 0;
+    for (const key of Array.from(memoryPacks.keys())) {
+        if (key.includes(who)) {
+            memoryPacks.delete(key);
+            memoryBytes.delete(key);
+            if (hasIdb()) void idbDelete(key);
+            removed += 1;
+        }
+    }
     const doomed: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
@@ -260,8 +448,8 @@ export const purgeOffline = (memberId: string): number => {
     }
     doomed.forEach(k => localStorage.removeItem(k));
     void purgeOfflineFiles(memberId).catch(() => { /* no file cache */ });
-    if (doomed.length) window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
-    return doomed.length;
+    if (doomed.length || removed) window.dispatchEvent(new CustomEvent(PACKS_CHANGED));
+    return Math.max(doomed.length, removed);
 };
 
 export interface Readiness {
