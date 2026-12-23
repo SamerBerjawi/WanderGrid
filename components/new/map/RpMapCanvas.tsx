@@ -305,10 +305,13 @@ export const RpMapCanvas = forwardRef<RpMapHandle, RpMapCanvasProps>(function Rp
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
         // Start collapsed so the compact attribution pill never covers the bottom mobile nav bar.
         if (window.matchMedia('(max-width: 767px)').matches) {
-            requestAnimationFrame(() => {
-                map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
-                map.getContainer().querySelector('.maplibregl-ctrl-attrib')?.removeAttribute('open');
-            });
+            const collapseAttrib = () => {
+                const el = map.getContainer().querySelector('.maplibregl-ctrl-attrib');
+                el?.classList.remove('maplibregl-compact-show');
+                el?.removeAttribute('open');
+            };
+            requestAnimationFrame(collapseAttrib);
+            map.once('load', collapseAttrib);
         }
         attachMissingImageLoader(map);
         map.touchZoomRotate.disableRotation();

@@ -18,6 +18,8 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Bed, BookOpen, CalendarBlank, Chec
 import { cn } from '../../utils/cn';
 import { WeatherChip } from '../../components/new/WeatherChip';
 import { TravelTicketFiles } from '../../components/new/trip/TravelTicketFiles';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
+import { RpEmpty, useIsMobile } from '../../components/new/ui';
 import '../../components/new/new.css';
 
 const button = 'inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted disabled:opacity-40';
@@ -248,11 +250,27 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
         finally { setSaving(false); }
     };
 
+    const mobile = useIsMobile();
+    const dayEmpty = Boolean(daily) && !daily!.next && daily!.stays.length === 0 && liveList.length === 0 && shownTickets.length === 0;
+
     return (
-        <main className="rp-root min-h-dvh bg-rp-canvas pt-[calc(12px+env(safe-area-inset-top,0px))] pb-[calc(40px+env(safe-area-inset-bottom,0px))] pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] text-rp-ink sm:pl-[calc(24px+env(safe-area-inset-left,0px))] sm:pr-[calc(24px+env(safe-area-inset-right,0px))]">
+        <main className="rp-root min-h-dvh bg-rp-canvas pt-[env(safe-area-inset-top,0px)] pb-[calc(40px+env(safe-area-inset-bottom,0px))] pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] text-rp-ink sm:pl-[calc(24px+env(safe-area-inset-left,0px))] sm:pr-[calc(24px+env(safe-area-inset-right,0px))] md:pt-[calc(12px+env(safe-area-inset-top,0px))]">
             <div className="mx-auto flex max-w-xl flex-col gap-3">
+                <MobileNavBar
+                    variant="pushed"
+                    title={trip?.name ?? 'Travel mode'}
+                    backLabel={online ? 'Trip' : 'Trips'}
+                    onBack={onBack}
+                    revealTitleOnScroll
+                    bleedClassName="-mx-3 sm:-mx-6 px-2 sm:px-4"
+                    trailing={online && live && !pack && !usingPack ? (
+                        <MobileNavButton label="Save for offline" onClick={save} disabled={saving}>
+                            <DownloadSimple size={20} aria-hidden />
+                        </MobileNavButton>
+                    ) : null}
+                />
                 <header className={cn(panel, 'flex flex-col items-start gap-3')}>
-                    <button type="button" className={button} onClick={onBack}><ArrowLeft size={16} aria-hidden /> {online ? 'Back to trip' : 'Back to trips'}</button>
+                    <button type="button" className={cn(button, 'hidden md:inline-flex')} onClick={onBack}><ArrowLeft size={16} aria-hidden /> {online ? 'Back to trip' : 'Back to trips'}</button>
                     <div>
                         <p className="text-sm font-medium text-rp-muted">Travel mode</p>
                         <h1 className="text-2xl font-semibold tracking-tight">{trip?.name ?? 'Your trip'}</h1>
@@ -291,6 +309,14 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
                             <button type="button" aria-label="Next day" className={button} disabled={dayIndex + 1 >= days.length}
                                 onClick={() => setPickedDay(days[dayIndex + 1].date)}><ArrowRight size={16} aria-hidden /></button>
                         </nav>
+                        {mobile && dayEmpty ? (
+                            <section aria-label="Empty day" className={panel}>
+                                <RpEmpty title="Nothing scheduled for this day">
+                                    No timed commitments, stays, itinerary items, or booking references for this day.
+                                </RpEmpty>
+                            </section>
+                        ) : (
+                        <>
                         <section aria-labelledby="travel-next" className={cn(panel, 'flex flex-col gap-3')}>
                             <h2 id="travel-next" className="flex items-center gap-2 font-semibold"><Ticket size={18} aria-hidden /> {day === today ? 'Next commitment' : 'First commitment'}</h2>
                             {daily.next ? (
@@ -346,6 +372,8 @@ export function LiveTravel({ memberId, tripId, onBack }: { memberId: string; tri
                             <p className="text-xs text-rp-muted">From the trip's own bookings.</p>
                             <TravelTicketFiles memberId={memberId} tripId={tripId} online={online} />
                         </section>
+                        </>
+                        )}
                         {pack?.placesKept?.length ? (
                             <section aria-labelledby="travel-places" className={cn(panel, 'flex flex-col gap-2')}>
                                 <h2 id="travel-places" className="flex items-center gap-2 font-semibold"><MapPin size={18} aria-hidden /> Places kept for this trip</h2>

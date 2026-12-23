@@ -3,6 +3,7 @@ import type { Carrier } from '../../../types';
 import { ArrowRight, ArrowUp, Check, CaretDown, Path, Stack, Star } from '../../ui/hugeicons';
 import type { FlightDensity } from '../../../utils/flightFilters';
 import { TripMenu, type TripMenuItem } from '../trips/TripMenu';
+import { SwipeRow, type SwipeAction } from '../mobile/SwipeRow';
 import { modeLook } from '../trips/transportModes';
 import { RpCarrierLogo } from '../CarrierLogos';
 import { CarrierCell, DelayChip, StatusPill, layoverTone } from './JourneyParts';
@@ -127,12 +128,22 @@ const Row: React.FC<RowProps> = ({ rec, now, selectedId, onOpen, menu, selecting
             </div>
         );
     }
+    const rowMenuItems = menu(rec);
+    const swipeActions: SwipeAction[] = [];
+    const editItem = rowMenuItems.find(i => i.id === 'edit');
+    if (editItem) swipeActions.push({ id: 'edit', label: editItem.label, icon: editItem.icon, tone: 'neutral', onSelect: editItem.onSelect });
+    const deleteItem = rowMenuItems.find(i => i.id === 'delete');
+    if (deleteItem) swipeActions.push({ id: 'delete', label: deleteItem.label, icon: deleteItem.icon, tone: 'danger', onSelect: deleteItem.onSelect });
+
     return (
+        <SwipeRow disabled={Boolean(selecting)} actions={swipeActions} className="border-t border-rp-line first:border-t-0">
         <div
             role="row"
             aria-selected={selecting ? Boolean(ticked) : selectedId === t.id}
             className={cn(
                 'group/row relative flex items-center gap-3 rounded-rp-inset border-t border-rp-line px-3 first:border-t-0 [content-visibility:auto] [contain-intrinsic-size:auto_72px]',
+                !selecting && swipeActions.length > 0 && 'border-t-0 md:border-t',
+                !selecting && swipeActions.length > 0 && !(selectedId === t.id || ticked) && 'bg-rp-surface md:bg-transparent',
                 compact ? 'py-1.5 md:py-0.5' : 'py-2.5 md:py-1',
                 GRID_MD, GRID_LG, 'transition-colors duration-150 hover:bg-rp-inset',
                 nested && 'ml-3 border-l-2 border-l-rp-line pl-3 sm:ml-5',
@@ -206,9 +217,10 @@ const Row: React.FC<RowProps> = ({ rec, now, selectedId, onOpen, menu, selecting
                 <DelayChip delay={status.delay} />
             </div>
             <div role="cell" className="relative z-raised shrink-0 self-start md:self-center">
-                {selecting ? null : <TripMenu label={`More for ${label}`} items={menu(rec)} />}
+                {selecting ? null : <TripMenu label={`More for ${label}`} items={rowMenuItems} />}
             </div>
         </div>
+        </SwipeRow>
     );
 };
 
@@ -260,7 +272,7 @@ const JourneyHeader: React.FC<{ group: JourneyGroup; hiddenCount?: number; open:
     return (
         <div role="row" className={cn('group/row relative flex items-center gap-3 rounded-rp-inset border-t border-rp-line px-3 py-2.5 first:border-t-0 md:py-1.5', GRID_MD, GRID_LG, 'bg-rp-inset/50 hover:bg-rp-inset')}>
             <div role="cell" className="min-w-0 md:col-span-2">
-                <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-w-0 max-w-full items-center gap-3 text-left outline-none after:absolute after:inset-0 after:rounded-rp-inset focus-visible:after:ring-2 focus-visible:after:ring-rp-muted">
+                <button type="button" aria-expanded={open} onClick={onToggle} className="flex min-h-11 min-w-0 max-w-full items-center gap-3 text-left outline-none after:absolute after:inset-0 after:rounded-rp-inset focus-visible:after:ring-2 focus-visible:after:ring-rp-muted">
                     {uniqueCarriers.length >= 2 ? (
                         <span className="flex size-9 shrink-0 items-center justify-center -space-x-2" aria-hidden>
                             {uniqueCarriers.map((c, idx) => (

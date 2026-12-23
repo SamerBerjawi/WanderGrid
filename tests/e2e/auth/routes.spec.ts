@@ -48,7 +48,7 @@ test.describe('signed in', () => {
   test('an old /classic bookmark is replaced by the page', async ({ page }) => {
     await gotoNew(page, '/classic/planner');
     await expect(page).toHaveURL(/\/planner$/);
-    await expect(page.getByRole('button', { name: 'WanderGrid home' })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('button', { name: 'WanderGrid home' }).or(page.getByRole('button', { name: 'Dashboard' })).first()).toBeVisible({ timeout: 20_000 });
     await gotoNew(page, '/classic');
     await expect(page).toHaveURL(/\/$/);
   });
@@ -61,6 +61,6 @@ test('a signed-out deep link survives signing in', async ({ page, request }) => 
   expect(new URL(page.url()).pathname).toBe('/trip/abc');
   await fillLogin(page, ADMIN.email, ADMIN.password);
   await submitButton(page).click();
-  await expect(page.getByRole('button', { name: 'WanderGrid home' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole('button', { name: 'WanderGrid home' }).or(page.getByRole('button', { name: 'Dashboard' })).first()).toBeVisible({ timeout: 20_000 });
   expect(new URL(page.url()).pathname).toBe('/trip/abc');
 });

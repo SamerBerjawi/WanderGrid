@@ -11,6 +11,7 @@ import { formatProperLocationName } from '../../services/geocoding';
 import { errorMessage, toast } from '../../services/toast';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import { RpEmpty } from '../../components/new/ui';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import NumberFlow from '@number-flow/react';
 import { PATHS } from '../../utils/routes';
 import { openPage } from '../../utils/appNavigation';
@@ -306,16 +307,32 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     const pill = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2 active:scale-[0.98]';
 
     return (
-        <div ref={scrollRef} className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div ref={scrollRef} className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 lg:gap-6">
-                <div>
+                <MobileNavBar
+                    variant="pushed"
+                    title={trip.name}
+                    backLabel="Trips"
+                    onBack={onBack}
+                    revealTitleOnScroll
+                    scrollRef={scrollRef}
+                    trailing={
+                        <>
+                            <MobileNavButton label={`Edit ${trip.name}`} onClick={() => setSheet({ kind: 'edit', trip })}>
+                                <PencilSimple size={20} aria-hidden />
+                            </MobileNavButton>
+                            <TripMenu label={`${trip.name} actions`} items={menu} />
+                        </>
+                    }
+                />
+                <div className="hidden md:block">
                     <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-sm font-medium text-rp-muted outline-none hover:text-rp-ink focus-visible:ring-2 focus-visible:ring-rp-muted">
                         <ArrowLeft size={16} aria-hidden /> Trips
                     </button>
                 </div>
 
                 <header className={cn('overflow-hidden rounded-rp-card rp-shadow-rest lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]', skin.card)}>
-                    <div className="min-w-0 p-4 sm:p-5">
+                    <div className="min-w-0 p-3.5 sm:p-5">
                         <div className="flex items-center justify-between gap-3">
                             <p className={cn('rp-tabular flex min-w-0 items-center gap-2 text-sm', skin.muted)}>
                                 <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full', skin.panel)}>
@@ -323,7 +340,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                                 </span>
                                 <span className="truncate">{trip.startDate ? formatDateRange(trip.startDate, trip.endDate || trip.startDate) : 'No dates yet'}</span>
                             </p>
-                            <div className="flex shrink-0 items-center gap-2">
+                            <div className="hidden shrink-0 items-center gap-2 md:flex">
                                 <button type="button" aria-label={`Edit ${trip.name}`} onClick={() => setSheet({ kind: 'edit', trip })} className={circleBtn}><PencilSimple size={18} aria-hidden /></button>
                                 <TripMenu label={`${trip.name} actions`} items={menu} triggerClassName={cn('!size-11 !rounded-full border !text-current', skin.ring)} />
                             </div>
@@ -454,7 +471,29 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
 
                 <NextFlight records={(trip.transports || []).filter(t => t.mode === 'Flight' && !isProposed(t)).map(f => ({ flight: f, trip }))} brandfetchApiKey={data.brandfetchApiKey} showTrip={false} onOpen={() => openPage('/flights')} />
 
-                <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:gap-4">
+                {/* Mobile: unified 3-column summary strip instead of 3 neon KPI blocks */}
+                <div className="grid grid-cols-3 divide-x divide-rp-line/60 rounded-rp-tile bg-rp-surface py-3 text-center rp-shadow-rest md:hidden">
+                    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                        <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">
+                            <NumberFlow value={days} format={{ maximumFractionDigits: 0 }} />
+                        </span>
+                        <span className="text-2xs font-medium text-rp-muted">{days === 1 ? 'Day' : 'Days'}</span>
+                    </div>
+                    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                        <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">
+                            <NumberFlow value={stats.distanceKm} format={{ maximumFractionDigits: 0 }} />
+                        </span>
+                        <span className="text-2xs font-medium text-rp-muted">km</span>
+                    </div>
+                    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                        <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">
+                            <NumberFlow value={(trip.accommodations || []).length} format={{ maximumFractionDigits: 0 }} />
+                        </span>
+                        <span className="text-2xs font-medium text-rp-muted">{(trip.accommodations || []).length === 1 ? 'Stay' : 'Stays'}</span>
+                    </div>
+                </div>
+
+                <div className="hidden grid-cols-3 gap-2 sm:gap-3 md:grid lg:gap-4">
                     <StatTile
                         tone="ink"
                         icon={CalendarBlank}
@@ -479,7 +518,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                     />
                 </div>
 
-                <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
+                <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
                     <SwipeTabs
                         items={tabItems}
                         value={tab}

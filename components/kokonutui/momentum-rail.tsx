@@ -631,26 +631,26 @@ const RailCard = ({
       </div>
 
       <div className="px-0.5 pt-3">
-        <h3 className="truncate font-medium text-sm text-rp-ink">
+        <h3 className="font-medium text-sm text-rp-ink">
           {/* The link is stretched over the card; the heart sits above it. */}
           {/* Without an href this is a button: a bare "#" link would navigate. */}
           {item.href ? (
             <a
-              className={STRETCHED}
+              className={cn(STRETCHED, "flex min-h-11 -my-3 w-full items-center md:my-0 md:block md:min-h-0")}
               data-rail-link=""
               draggable={false}
               href={item.href}
             >
-              {item.title}
+              <span className="block truncate">{item.title}</span>
             </a>
           ) : (
             <button
-              className={cn(STRETCHED, "cursor-pointer text-left")}
+              className={cn(STRETCHED, "flex min-h-11 -my-3 w-full cursor-pointer items-center text-left md:my-0 md:block md:min-h-0")}
               data-rail-link=""
               onClick={() => onSelect?.(item)}
               type="button"
             >
-              {item.title}
+              <span className="block truncate">{item.title}</span>
             </button>
           )}
         </h3>

@@ -56,6 +56,7 @@ import {
 } from '../../utils/mapPresets';
 import { activeSessionUserId } from '../../hooks/useExpeditionMapData';
 import { RpEmpty, useIsMobile } from '../../components/new/ui';
+import { TripMenu } from '../../components/new/trips/TripMenu';
 import { cn } from '../../utils/cn';
 import { mapLink, MAP_PATH, readMapLink, resolveMapLinkTarget } from '../../utils/mapLinks';
 import { formatProperLocationName } from '../../services/geocoding';
@@ -1054,7 +1055,7 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
         { id: 'land_sea', title: MODE_CONFIG.land_sea.shortLabel, icon: MountainSnow, badge: metrics.land_sea.count, iconClassName: MODE_CONFIG.land_sea.iconClassName },
         { id: 'scratch', title: MODE_CONFIG.scratch.shortLabel, icon: Maping, badge: metrics.scratch.count, iconClassName: MODE_CONFIG.scratch.iconClassName },
         { id: 'analytics', title: MODE_CONFIG.analytics.shortLabel, icon: ChartBar, iconClassName: MODE_CONFIG.analytics.iconClassName },
-    ] as const).map(item => ({ ...item, hideTitle: mobile && item.id !== mode }));
+    ] as const).map(item => ({ ...item, hideTitle: false }));
 
     const onUpdateCountryStatus = (code: string, name: string, status: CountryResidenceStatus[] | 'none') => {
         void data.handleUpdateCountryStatus(code, name, status);
@@ -1259,12 +1260,12 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
 
             {!presentation && revealed && replaySettings.captions ? <div className="pointer-events-none absolute inset-x-0 z-float" style={{ top: mobile ? 72 : sheetTop + 8 }}><ReplayCaption news={replayView?.news ?? null} /></div> : null}
 
-            {/* Mode tabs at the bottom: above the tool dock on phones, bottom centre otherwise */}
+            {/* Mode tabs at the bottom: above the tab bar on phones, bottom centre otherwise */}
             {!presentation ? (
                 <div
                     className={cn(
                         'pointer-events-none absolute inset-x-0 z-float flex justify-center px-3',
-                        mobile ? 'bottom-[calc(88px+env(safe-area-inset-bottom,0px))]' : 'bottom-4'
+                        mobile ? 'bottom-[calc(64px+env(safe-area-inset-bottom,0px))]' : 'bottom-4'
                     )}
                 >
                         {temporalSnapshot ? (
@@ -1311,14 +1312,15 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                                 onSettings={changeReplaySettings}
                             />
                         ) : (
-                        <div className="pointer-events-auto max-w-full">
+                        <div className={cn('pointer-events-auto max-w-full', mobile && 'rp-mob-scroll-fade overflow-x-auto rounded-full [scrollbar-width:none]')}>
                             <SwipeTabs
                                 items={modeItems}
                                 value={mode}
                                 onChange={id => changeMode(id as Mode)}
                                 panels={false}
                                 label="What to show"
-                                className="w-auto"
+                                className={mobile ? 'w-max' : 'w-auto'}
+                                compact={mobile}
                                 listClassName="bg-rp-surface rp-shadow-soft"
                                 activeColor={MODE_CONFIG[mode].pillBg}
                                 activeTextColor={MODE_CONFIG[mode].pillText}
@@ -1328,27 +1330,127 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                 </div>
             ) : null}
 
-            {/* The tool dock */}
+            {/* Mobile native floating map chrome vs desktop left dock */}
             {!presentation ? (
-                <Toolbar
-                    tools={tools}
-                    value={tool}
-                    onValueChange={id => openTool(id as Tool)}
-                    toggleTo="explore"
-                    tone="surface"
-                    defaultEdge={mobile ? 'top' : 'left'}
-                    fixed={mobile}
-                    shortcuts="global"
-                    ariaLabel="Map tools"
-                    className={cn(
-                        'pointer-events-none absolute z-float',
-                        mobile ? 'top-[calc(env(safe-area-inset-top,0px)-6px)] left-[env(safe-area-inset-left,0px)] right-[calc(112px+env(safe-area-inset-right,0px))] h-[68px] w-auto overflow-hidden' : 'inset-x-0 top-[128px] bottom-0'
-                    )}
-                    dockClassName="pointer-events-auto"
-                    key={mobile ? 'mobile' : 'desktop'}
-                >
-                    <span />
-                </Toolbar>
+                mobile ? (
+                    <>
+                        {tool !== 'search' ? (
+                            <div
+                                className="pointer-events-none absolute left-3 z-float flex items-center gap-2"
+                                style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+                            >
+                                <button
+                                    type="button"
+                                    aria-label="Search the map"
+                                    onClick={() => openTool('search')}
+                                    className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-surface/90 px-4 text-sm font-medium text-rp-ink rp-shadow-soft backdrop-blur-md active:scale-[0.97]"
+                                >
+                                    <MagnifyingGlass size={18} aria-hidden />
+                                    <span>Search</span>
+                                </button>
+                                {!isOnline ? (
+                                    <span role="status" className="inline-flex items-center gap-1 rounded-full bg-rp-surface/90 px-2.5 py-1.5 text-2xs font-medium text-rp-rust rp-shadow-soft backdrop-blur-md">
+                                        <WifiSlash size={13} aria-hidden />
+                                        <span>Offline</span>
+                                    </span>
+                                ) : null}
+                            </div>
+                        ) : null}
+
+                        <div
+                            className="pointer-events-none absolute right-3 z-float flex flex-col items-center gap-2"
+                            style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
+                        >
+                            <button
+                                type="button"
+                                aria-label="Map settings"
+                                aria-pressed={tool === 'layers'}
+                                onClick={() => openTool(tool === 'layers' ? 'explore' : 'layers')}
+                                className={cn(
+                                    'pointer-events-auto flex size-11 items-center justify-center rounded-full rp-shadow-soft backdrop-blur-md active:scale-[0.97]',
+                                    tool === 'layers' ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-surface/90 text-rp-ink'
+                                )}
+                            >
+                                <Settings04 size={20} aria-hidden />
+                            </button>
+                            <button
+                                type="button"
+                                aria-label={data.activeFilterCount ? `Filter (${data.activeFilterCount})` : 'Filter'}
+                                aria-pressed={tool === 'filter'}
+                                onClick={() => openTool(tool === 'filter' ? 'explore' : 'filter')}
+                                className={cn(
+                                    'pointer-events-auto relative flex size-11 items-center justify-center rounded-full rp-shadow-soft backdrop-blur-md active:scale-[0.97]',
+                                    tool === 'filter' ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-surface/90 text-rp-ink'
+                                )}
+                            >
+                                <Funnel size={20} aria-hidden />
+                                {data.activeFilterCount > 0 ? (
+                                    <span aria-hidden className="absolute top-2 right-2 size-2.5 rounded-full bg-rp-rust ring-2 ring-rp-surface" />
+                                ) : null}
+                            </button>
+                            {steps.length > 0 ? (
+                                <button
+                                    type="button"
+                                    aria-label={replayOpen ? 'Close replay' : 'Replay your travels'}
+                                    aria-pressed={replayOpen}
+                                    onClick={() => { setReplayOpen(o => !o); setTimelineConfig(c => ({ ...c, enabled: false })); setSelectedRef(null); }}
+                                    className={cn(
+                                        'pointer-events-auto flex size-11 items-center justify-center rounded-full rp-shadow-soft backdrop-blur-md active:scale-[0.97]',
+                                        replayOpen ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-surface/90 text-rp-ink'
+                                    )}
+                                >
+                                    <ClockCounterClockwise size={20} aria-hidden />
+                                </button>
+                            ) : null}
+                            <div className="pointer-events-auto">
+                                <TripMenu
+                                    label="More map tools"
+                                    triggerClassName="!size-11 !rounded-full bg-rp-surface/90 text-rp-ink rp-shadow-soft backdrop-blur-md"
+                                    items={[
+                                        { id: 'measure', label: 'Measure distance', icon: Path, selected: tool === 'measure', onSelect: () => openTool(tool === 'measure' ? 'explore' : 'measure') },
+                                        {
+                                            id: 'timeline',
+                                            label: timelineConfig.enabled ? 'Close timeline' : 'Historical timeline',
+                                            icon: Calendar,
+                                            selected: timelineConfig.enabled,
+                                            onSelect: () => {
+                                                setReplayOpen(false);
+                                                setTimelineConfig(c => ({
+                                                    ...c,
+                                                    enabled: !c.enabled,
+                                                    cutoffDate: c.cutoffDate || tlBounds.maxDate,
+                                                    startDate: c.startDate || tlBounds.minDate,
+                                                }));
+                                            },
+                                        },
+                                        { id: 'discover', label: 'Discover nearby places', icon: Sparkle, separated: true, onSelect: () => { setTool('explore'); setSelectedRef(null); setRecapOpen(false); setExportOpen(false); setDiscoveryOpen(o => !o); } },
+                                        { id: 'recap', label: 'Travel story & recap', icon: BookOpen, onSelect: () => { setTool('explore'); setSelectedRef(null); setDiscoveryOpen(false); setExportOpen(false); setRecapOpen(o => !o); } },
+                                        { id: 'export', label: 'Export & share map', icon: Export, onSelect: () => { setTool('explore'); setSelectedRef(null); setDiscoveryOpen(false); setRecapOpen(false); setExportOpen(o => !o); } },
+                                        { id: 'fit', label: 'Fit all', icon: CornersOut, separated: true, onSelect: () => mapRef.current?.fitAll() },
+                                        { id: 'north', label: cameraTilted ? 'Reset north & tilt' : 'Reset north', icon: Compass, onSelect: () => mapRef.current?.resetNorth() },
+                                    ]}
+                                />
+                            </div>
+                        </div>
+                    </>
+                ) : (
+                    <Toolbar
+                        tools={tools}
+                        value={tool}
+                        onValueChange={id => openTool(id as Tool)}
+                        toggleTo="explore"
+                        tone="surface"
+                        defaultEdge="left"
+                        fixed={false}
+                        shortcuts="global"
+                        ariaLabel="Map tools"
+                        className="pointer-events-none absolute inset-x-0 top-[128px] bottom-0 z-float"
+                        dockClassName="pointer-events-auto"
+                        key="desktop"
+                    >
+                        <span />
+                    </Toolbar>
+                )
             ) : null}
 
             {/* Totals & status pills: top-left, under the header */}
@@ -1514,21 +1616,15 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                 </div>
             ) : null}
 
-            {/* Legend pill (bottom-left on desktop, top-right on mobile so attribution & dock stay clear) */}
-            {!presentation && !revealed ? (
-                <div
-                    className={cn(
-                        'pointer-events-none absolute z-float',
-                        mobile ? 'right-3' : 'bottom-4 left-4'
-                    )}
-                    style={mobile ? { top: HEADER + 8 } : undefined}
-                >
+            {/* Legend pill (desktop bottom-left; hidden on <768px to keep the map unobstructed) */}
+            {!presentation && !revealed && !mobile ? (
+                <div className="pointer-events-none absolute bottom-4 left-4 z-float">
                     <MapLegend
                         mode={mode}
                         appearance={appearance}
                         lightBasemap={isLightEffectiveBasemap(getEffectiveBasemap(appearance.basemap, isDark, settings?.defaultBasemapLight, settings?.defaultBasemapDark))}
                         radarStatus={radarStatus}
-                        mobile={mobile}
+                        mobile={false}
                     />
                 </div>
             ) : null}

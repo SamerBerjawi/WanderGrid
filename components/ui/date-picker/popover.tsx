@@ -27,7 +27,7 @@ export const PickerPopover = ({ triggerRef, label, className, children }: {
                 )
             }
         >
-            <AriaDialog aria-label={label} className={cn('rounded-rp-card bg-rp-surface ring-1 ring-rp-line rp-shadow-float outline-none', className)}>
+            <AriaDialog aria-label={label} className={cn('max-w-[calc(100vw-24px)] rounded-rp-card bg-rp-surface ring-1 ring-rp-line rp-shadow-float outline-none', className)}>
                 {children}
             </AriaDialog>
         </AriaPopover>
@@ -36,4 +36,4 @@ export const PickerPopover = ({ triggerRef, label, className, children }: {
 
 /** The trigger style: a 44px field like RP_FIELD, with the calendar icon on the left. */
 export const TRIGGER =
-    'rp-tabular flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-rp-inset bg-rp-surface px-3 text-left text-sm text-rp-ink outline-none transition-colors';
+    'rp-tabular flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-rp-inset bg-rp-surface px-3 text-left text-base md:text-sm text-rp-ink outline-none transition-colors';

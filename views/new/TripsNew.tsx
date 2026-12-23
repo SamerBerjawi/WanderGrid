@@ -7,6 +7,7 @@ import { errorMessage, toast } from '../../services/toast';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
 import { useUndoToast } from '../../components/new/UndoToast';
@@ -119,6 +120,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
     const [detailsId, setDetailsId] = useState<string | null>(null);
     const [detailsOrigin, setDetailsOrigin] = useState<TripOrigin | null>(null);
     const [sheet, setSheet] = useState<TripSheetTarget | null>(null);
+    const stagePickedRef = useRef(false);
     /** A leave entry the next new trip takes over (from "Plan a trip for these days" on the Calendar). */
     const linkLeave = useRef<string | null>(null);
     const [deleting, setDeleting] = useState<Trip | null>(null);
@@ -187,6 +189,14 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
     useEffect(() => {
         if ((scope === 'archived' && data.archived.length === 0) || (scope === 'cancelled' && data.cancelled.length === 0)) setScope('active');
     }, [scope, data.archived.length, data.cancelled.length]);
+    // One-shot smart default: if the saved/default stage bucket is empty once trips load, pick the first non-empty bucket.
+    useEffect(() => {
+        if (stagePickedRef.current || data.loading || scope !== 'active') return;
+        stagePickedRef.current = true;
+        if (columns[stage].length > 0) return;
+        const firstNonEmpty = (['confirmed', 'planned', 'past'] as TripBucket[]).find(b => columns[b].length > 0);
+        if (firstNonEmpty) setStage(firstNonEmpty);
+    }, [data.loading, scope, stage, columns]);
     const shown = columns.planned.length + columns.confirmed.length + columns.past.length;
     const filtering = Boolean(query.trim()) || year !== 'all' || classification !== 'all';
     const classificationsUsed = useMemo(() => {
@@ -311,10 +321,19 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
 
     return (
         <LeavePlannerContext.Provider value={planner}>
-        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
-            <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
+        <div className="custom-scrollbar h-full overflow-y-auto overflow-x-clip px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
+            <div className="mx-auto flex w-full max-w-[1180px] max-w-full flex-col gap-6">
+                <MobileNavBar
+                    variant="root"
+                    title="Trips"
+                    trailing={
+                        <MobileNavButton label="New trip" tone="ink" onClick={() => setSheet({ kind: 'create', bucket: 'planned' })}>
+                            <Plus size={20} aria-hidden />
+                        </MobileNavButton>
+                    }
+                />
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Trips</h1>
+                    <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Trips</h1>
                     <RpPageToolbar
                         tools={tools}
                         value={view}
@@ -370,7 +389,7 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
                         </div>
                     ) : null}
 
-                    <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
+                    <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
                         <div className="flex items-center gap-2" role="group" aria-label="Filters">
                             {years.length > 1 ? (
                                 <>

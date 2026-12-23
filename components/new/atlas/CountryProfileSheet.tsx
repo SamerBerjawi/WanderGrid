@@ -18,7 +18,8 @@ import { formatDateRange } from '../../../utils/formatters';
 import { computeNonOverlappingDuration, formatPartialVisitDate, summarizePlaceEpisodes } from '../../../utils/atlasVisitEngine';
 import { computeRegionalCoverage, toggleManualRegionEvent, type AdminSubdivision } from '../../../utils/atlasRegions';
 import type { AtlasData } from '../../../hooks/useAtlasData';
-import { RpChip, RpSheet } from '../ui';
+import { RpChip, RpSheet, useIsMobile } from '../ui';
+import SwipeTabs, { type SwipeTabItem } from '../../kokonutui/swipe-tabs';
 import { RpDatePicker } from '../DateFields';
 import HoldButton from '../../kokonutui/hold-button';
 import ParticleButton from '../../kokonutui/particle-button';
@@ -30,6 +31,14 @@ import type { CountryTarget } from './AtlasSheets';
 import { cn } from '../../../utils/cn';
 
 type ProfileTab = 'overview' | 'history' | 'log' | 'links';
+
+const MOBILE_STATUS_STYLE: Record<CountryResidenceStatus, { chip: string; icon: string }> = {
+    visited: { chip: 'border-rp-green/60 bg-rp-green/15 text-rp-ink', icon: 'text-rp-green' },
+    lived_past: { chip: 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink', icon: 'text-rp-ink' },
+    lived_current: { chip: 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink', icon: 'text-rp-ink' },
+    wishlist: { chip: 'border-at-gold/60 bg-at-gold-soft text-rp-ink', icon: 'text-at-gold' },
+    layover: { chip: 'border-rp-muted/60 bg-rp-line/70 text-rp-ink', icon: 'text-rp-muted' },
+};
 
 export interface CountryProfileSheetProps {
     target: CountryTarget | null;
@@ -48,6 +57,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
     onOpenCity,
     onNavigate,
 }) => {
+    const isMobile = useIsMobile();
     const item = target?.item;
     const [tab, setTab] = useState<ProfileTab>('overview');
     const [statuses, setStatuses] = useState<CountryResidenceStatus[]>(['visited']);
@@ -266,7 +276,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                     aria-pressed={favorite}
                                     onClick={() => setFavorite(f => !f)}
                                     className={cn(
-                                        'p-2 rounded-full transition-colors',
+                                        'inline-flex size-11 items-center justify-center rounded-full transition-colors md:size-9',
                                         favorite ? 'bg-at-gold/25 text-at-gold' : 'opacity-70 hover:opacity-100',
                                     )}
                                 >
@@ -279,7 +289,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                     onClick={() => setPrivacy(p => (p === 'private' ? 'workspace' : 'private'))}
                                     title={privacy === 'private' ? 'Private (only visible to you)' : 'Workspace shared'}
                                     className={cn(
-                                        'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium border border-current/25 transition-colors',
+                                        'inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-xs font-medium border border-current/25 transition-colors md:min-h-7 md:px-2.5 md:py-1',
                                         privacy === 'private' ? 'bg-at-gold/20 text-at-gold' : 'opacity-85 hover:opacity-100',
                                     )}
                                 >
@@ -307,7 +317,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                         aria-label={`Rate ${n} star${n > 1 ? 's' : ''}`}
                                         onClick={() => setRating(r => (r === n ? undefined : n))}
                                         className={cn(
-                                            'p-1 rounded transition-colors',
+                                            'inline-flex size-11 items-center justify-center rounded transition-colors md:size-auto md:p-1',
                                             (rating || 0) >= n ? 'text-at-gold' : 'opacity-35 hover:opacity-80',
                                         )}
                                     >
@@ -348,34 +358,96 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                     </div>
 
                     {/* Status Selector (`visited` can coexist with `wishlist`) */}
-                    <div className="space-y-1.5">
-                        <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">Classification</p>
-                        <div className="flex flex-wrap gap-1.5">
-                            {STATUS_OPTIONS.map(opt => (
-                                <RpChip
-                                    key={opt.value}
-                                    selected={statuses.includes(opt.value)}
-                                    onClick={() => toggleStatus(opt.value)}
-                                >
-                                    {opt.label}
-                                </RpChip>
-                            ))}
-                        </div>
-                    </div>
+                    {(() => {
+                        const manualVisitCount = visitEvents.filter(e => !e.id.startsWith('reg_')).length;
+                        if (isMobile) {
+                            const mobileProfileTabs: SwipeTabItem[] = [
+                                { id: 'overview', title: 'Overview' },
+                                { id: 'history', title: 'History', badge: manualVisitCount },
+                                { id: 'log', title: 'Log' },
+                                { id: 'links', title: 'Links' },
+                            ];
+                            return (
+                                <>
+                                    <div className="rounded-rp-inset border border-rp-line/70 bg-rp-inset/45 p-3 space-y-2.5">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">Classification</p>
+                                            <span className="text-xs text-rp-muted">Multi-select</span>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2" role="group" aria-label="Classification">
+                                            {STATUS_OPTIONS.map(opt => {
+                                                const active = statuses.includes(opt.value);
+                                                const tone = MOBILE_STATUS_STYLE[opt.value];
+                                                return (
+                                                    <button
+                                                        key={opt.value}
+                                                        type="button"
+                                                        aria-pressed={active}
+                                                        onClick={() => toggleStatus(opt.value)}
+                                                        className={cn(
+                                                            'inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors duration-150',
+                                                            'outline-none focus-visible:ring-2 focus-visible:ring-rp-muted focus-visible:ring-offset-1 focus-visible:ring-offset-rp-surface',
+                                                            active
+                                                                ? tone.chip
+                                                                : 'border-rp-line bg-rp-surface text-rp-muted hover:text-rp-ink',
+                                                        )}
+                                                    >
+                                                        <opt.icon size={15} className={active ? tone.icon : 'text-rp-muted'} aria-hidden />
+                                                        <span>{opt.label}</span>
+                                                        {active ? <Check size={13} weight="bold" className={tone.icon} aria-hidden /> : null}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
 
-                    {/* Segmented Profile Sections */}
-                    <div className="flex flex-wrap gap-1.5 border-b border-rp-line pb-3" role="tablist" aria-label="Country profile sections">
-                        {([
-                            ['overview', 'Overview & Regions'],
-                            ['history', `Visit History (${visitEvents.filter(e => !e.id.startsWith('reg_')).length})`],
-                            ['log', 'Log & Upcoming'],
-                            ['links', 'Wishlist & Links'],
-                        ] as Array<[ProfileTab, string]>).map(([id, label]) => (
-                            <RpChip key={id} selected={tab === id} onClick={() => setTab(id)}>
-                                {label}
-                            </RpChip>
-                        ))}
-                    </div>
+                                    <div className="overflow-x-auto pb-0.5 [scrollbar-width:none]">
+                                        <SwipeTabs
+                                            items={mobileProfileTabs}
+                                            value={tab}
+                                            onChange={id => setTab(id as ProfileTab)}
+                                            label="Country profile sections"
+                                            panels={false}
+                                            compact
+                                            stretch
+                                        />
+                                    </div>
+                                </>
+                            );
+                        }
+                        return (
+                            <>
+                                <div className="space-y-1.5">
+                                    <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">Classification</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {STATUS_OPTIONS.map(opt => (
+                                            <RpChip
+                                                key={opt.value}
+                                                selected={statuses.includes(opt.value)}
+                                                onClick={() => toggleStatus(opt.value)}
+                                            >
+                                                {opt.label}
+                                            </RpChip>
+                                        ))}
+                                    </div>
+                                </div>
+
+                                {/* Segmented Profile Sections */}
+                                <div className="flex flex-wrap gap-1.5 border-b border-rp-line pb-3" role="tablist" aria-label="Country profile sections">
+                                    {([
+                                        ['overview', 'Overview & Regions'],
+                                        ['history', `Visit History (${manualVisitCount})`],
+                                        ['log', 'Log & Upcoming'],
+                                        ['links', 'Wishlist & Links'],
+                                    ] as Array<[ProfileTab, string]>).map(([id, label]) => (
+                                        <RpChip key={id} selected={tab === id} onClick={() => setTab(id)}>
+                                            {label}
+                                        </RpChip>
+                                    ))}
+                                </div>
+                            </>
+                        );
+                    })()}
 
                     {tab === 'overview' ? (
                         <div className="space-y-5">
@@ -401,7 +473,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                                 key={c.id}
                                                 type="button"
                                                 onClick={() => { if (onOpenCity) { onClose(); onOpenCity(c); } }}
-                                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-rp-line bg-rp-inset px-3 py-1 text-xs font-medium text-rp-ink hover:border-rp-ink"
+                                                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rp-line bg-rp-inset px-3 py-1 text-xs font-medium text-rp-ink hover:border-rp-ink md:min-h-9"
                                             >
                                                 <Buildings size={12} className="text-rp-muted" />
                                                 {c.name}
@@ -435,7 +507,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                                 key={t}
                                                 type="button"
                                                 onClick={() => setTags(cur => cur.filter(x => x !== t))}
-                                                className="rounded-full bg-rp-inset border border-rp-line px-2.5 py-0.5 text-xs text-rp-ink hover:border-rp-terra"
+                                                className="inline-flex min-h-11 items-center rounded-full bg-rp-inset border border-rp-line px-3 text-xs text-rp-ink hover:border-rp-terra md:min-h-0 md:px-2.5 md:py-0.5"
                                             >
                                                 {t} ×
                                             </button>
@@ -448,12 +520,12 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                             onChange={e => setTagInput(e.target.value)}
                                             onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addTag(); } }}
                                             placeholder="Add tag (e.g. gastronomy, rail)"
-                                            className="h-10 flex-1 rounded-rp-inset border border-rp-line bg-rp-surface px-3 text-sm text-rp-ink outline-none focus:border-rp-ink"
+                                            className="min-h-11 flex-1 rounded-rp-inset border border-rp-line bg-rp-surface px-3 text-sm text-rp-ink outline-none focus:border-rp-ink md:h-10 md:min-h-0"
                                         />
                                         <button
                                             type="button"
                                             onClick={addTag}
-                                            className="rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                                            className="min-h-11 rounded-full border border-rp-line bg-rp-surface px-4 text-xs font-medium text-rp-ink hover:bg-rp-inset md:min-h-0 md:px-3.5"
                                         >
                                             Add
                                         </button>
@@ -517,7 +589,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                                     <button
                                                         type="button"
                                                         onClick={() => onTripClick(ev.evidence.tripId!)}
-                                                        className="shrink-0 inline-flex items-center gap-1 rounded-full bg-rp-surface border border-rp-line px-2.5 py-1 text-xs font-medium text-rp-ink hover:border-rp-ink"
+                                                        className="shrink-0 inline-flex min-h-11 items-center gap-1 rounded-full bg-rp-surface border border-rp-line px-3 text-xs font-medium text-rp-ink hover:border-rp-ink md:min-h-0 md:px-2.5 md:py-1"
                                                     >
                                                         Open <ArrowUpRight size={12} />
                                                     </button>
@@ -549,7 +621,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                                 </span>
                                                 <span className="text-rp-muted shrink-0 rp-tabular">{formatDateRange(t.startDate, t.endDate)}</span>
                                                 {onTripClick ? (
-                                                    <button type="button" onClick={() => onTripClick(t.id)} className="text-rp-ink hover:underline shrink-0">Open</button>
+                                                    <button type="button" onClick={() => onTripClick(t.id)} className="inline-flex min-h-11 items-center px-2 text-rp-ink hover:underline shrink-0 md:min-h-0 md:px-0">Open</button>
                                                 ) : null}
                                             </li>
                                         ))}

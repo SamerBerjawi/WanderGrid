@@ -16,8 +16,9 @@ import { useSheetFlag } from '../../hooks/useOverlayA11y';
 /** True below the tablet breakpoint (768px), where sheets become bottom sheets. */
 export const useIsMobile = () => {
     const query = '(max-width: 767px)';
-    const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
+    const [mobile, setMobile] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(query).matches);
     useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
         const mq = window.matchMedia(query);
         const sync = () => setMobile(mq.matches);
         mq.addEventListener('change', sync);
@@ -71,13 +72,15 @@ export const RpToggle: React.FC<{
     disabled?: boolean;
 }> = ({ label, hint, icon: IconC, checked, onChange, disabled }) => {
     const id = useId();
+    const labelId = useId();
+    const hintId = useId();
     return (
         <div className={cn('flex min-h-11 items-center justify-between gap-3', disabled && 'opacity-50')}>
             <label htmlFor={id} className="flex min-w-0 items-center gap-3">
                 {IconC ? <IconC size={18} className="shrink-0 text-rp-muted" aria-hidden /> : null}
                 <span className="flex min-w-0 flex-col">
-                    <span className="text-sm font-medium text-rp-ink">{label}</span>
-                    {hint ? <span className="text-xs text-rp-muted">{hint}</span> : null}
+                    <span id={labelId} className="text-sm font-medium text-rp-ink">{label}</span>
+                    {hint ? <span id={hintId} className="text-xs text-rp-muted">{hint}</span> : null}
                 </span>
             </label>
             <button
@@ -85,6 +88,8 @@ export const RpToggle: React.FC<{
                 type="button"
                 role="switch"
                 aria-checked={checked}
+                aria-labelledby={labelId}
+                aria-describedby={hint ? hintId : undefined}
                 disabled={disabled}
                 onClick={() => onChange(!checked)}
                 className={cn(
@@ -95,7 +100,7 @@ export const RpToggle: React.FC<{
                 <span className={cn('absolute inset-x-0 top-1/2 h-7 -translate-y-1/2 rounded-full transition-colors duration-200', checked ? 'bg-rp-green' : 'bg-rp-line')} />
                 <span
                     className={cn(
-                        'relative ml-1 size-5 rounded-full bg-rp-surface rp-shadow-raised transition-transform duration-200',
+                        'relative ml-1 size-5 rounded-full bg-white rp-shadow-raised transition-transform duration-200',
                         checked ? 'translate-x-7' : 'translate-x-0'
                     )}
                 />
@@ -197,8 +202,8 @@ export interface RpSheetProps {
     /** Distance from the top on desktop, to clear a header. */
     topOffset?: number;
     /**
-     * Phone only: trap focus, lock page scroll and blur the page behind (Vaul's modal mode). Off by default,
-     * so a map stays explorable behind a settings sheet; the shell's More sheet turns it on.
+     * Phone only: trap focus, lock page scroll and blur the page behind (Vaul's modal mode). Defaults to true
+     * so forms/details behave as true iOS modal sheets; interactive Map exploration sheets opt out with false.
      */
     modal?: boolean;
 }
@@ -206,9 +211,10 @@ export interface RpSheetProps {
 /**
  * Settings and detail panel. Desktop: a floating panel on the right that leaves the page usable
  * (non-modal, so the map can still be explored while it is open). Mobile: a Vaul bottom sheet with
- * snap points. Escape closes both; focus moves into the panel and returns to the trigger.
+ * sticky footer actions, dimmed backdrop (when modal), and safe-area insets. Escape closes both;
+ * focus moves into the panel and returns to the trigger.
  */
-export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle, children, footer, width = 400, topOffset = 12, modal = false }) => {
+export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle, children, footer, width = 400, topOffset = 12, modal = true }) => {
     const mobile = useIsMobile();
     const reduce = useReducedMotion();
     const panelRef = useRef<HTMLDivElement>(null);
@@ -257,17 +263,25 @@ export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle
                         aria-describedby={undefined}
                     >
                         <div className="mx-auto mt-2 h-1.5 w-10 shrink-0 rounded-full bg-rp-line" aria-hidden />
-                        <div className="flex items-start justify-between gap-3 px-5 pt-3 pb-2">
+                        <div className="flex shrink-0 items-start justify-between gap-3 px-5 pt-3 pb-2">
                             <div className="min-w-0">
                                 <Drawer.Title className="text-lg font-medium text-rp-ink">{title}</Drawer.Title>
                                 {subtitle ? <div className="text-sm text-rp-muted">{subtitle}</div> : null}
                             </div>
-                            <RpIconButton label="Close" tone="ghost" onClick={onClose}><X size={20} /></RpIconButton>
+                            <div data-vaul-no-drag className="shrink-0">
+                                <Drawer.Close asChild>
+                                    <RpIconButton label="Close" tone="ghost" data-vaul-no-drag onClick={onClose}><X size={20} /></RpIconButton>
+                                </Drawer.Close>
+                            </div>
                         </div>
-                        <div className="custom-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]" data-vaul-no-drag>
+                        <div className={cn('custom-scrollbar min-h-0 flex-1 overflow-y-auto px-5', footer ? 'pb-4' : 'pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]')} data-vaul-no-drag>
                             {children}
-                            {footer ? <div className="mt-6 flex items-center justify-between gap-3 border-t border-rp-line pt-4">{footer}</div> : null}
                         </div>
+                        {footer ? (
+                            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-rp-line/70 bg-rp-surface px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom,0px))]" data-vaul-no-drag>
+                                {footer}
+                            </div>
+                        ) : null}
                     </Drawer.Content>
                 </Drawer.Portal>
             </Drawer.Root>
@@ -341,14 +355,18 @@ export const RpLogo: React.FC<{
     return <LogoChip sources={sources} alt={name ? `${name} logo` : ''} fallback={fallback} iconClassName={iconClassName} size={size} className={className} />;
 };
 
-/** The white chip behind a logo: tries each source in turn, then shows the icon. */
+/** The chip behind a logo: shows the muted fallback until a real logo finishes loading, then swaps to white. */
 export const LogoChip: React.FC<{ sources: string[]; alt: string; fallback: Icon; iconClassName?: string; size?: 'sm' | 'md'; className?: string }> = ({ sources, alt, fallback: Fallback, iconClassName, size = 'md', className }) => {
     const [attempt, setAttempt] = useState(0);
-    useEffect(() => setAttempt(0), [sources]);
+    const [loaded, setLoaded] = useState(false);
+    useEffect(() => { setAttempt(0); setLoaded(false); }, [sources]);
     const src = sources[attempt];
+    useEffect(() => { setLoaded(false); }, [src]);
     const px = size === 'sm' ? 28 : 36;
+    const showLogo = Boolean(src && loaded);
     return (
-        <span className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white', size === 'sm' ? 'size-7' : 'size-9', className)}>
+        <span className={cn('relative flex shrink-0 items-center justify-center overflow-hidden rounded-[10px] transition-colors duration-150', showLogo ? 'bg-white' : 'bg-rp-inset', size === 'sm' ? 'size-7' : 'size-9', className)}>
+            {!showLogo ? <Fallback size={size === 'sm' ? 14 : 16} className={cn('text-rp-muted', iconClassName)} aria-hidden /> : null}
             {src ? (
                 <img
                     src={src}
@@ -357,15 +375,21 @@ export const LogoChip: React.FC<{ sources: string[]; alt: string; fallback: Icon
                     height={px}
                     loading="lazy"
                     decoding="async"
-                    className="h-full w-full object-contain"
+                    className={cn('absolute inset-0 h-full w-full object-contain transition-opacity duration-150', loaded ? 'opacity-100' : 'opacity-0')}
                     referrerPolicy="no-referrer"
-                    onError={() => setAttempt(a => a + 1)}
-                    // The favicon service answers an unknown site with a 16px globe: that is "no logo", so use the icon.
-                    onLoad={e => { if (src.includes('google.com/s2/favicons') && e.currentTarget.naturalWidth <= 32) setAttempt(a => a + 1); }}
+                    onError={() => { setLoaded(false); setAttempt(a => a + 1); }}
+                    // Reject 1x1 tracking pixels and Google's 16px unknown-site globe so we fall back to the icon.
+                    onLoad={e => {
+                        const { naturalWidth, naturalHeight } = e.currentTarget;
+                        if (naturalWidth <= 1 || naturalHeight <= 1 || (src.includes('google.com/s2/favicons') && naturalWidth <= 32)) {
+                            setLoaded(false);
+                            setAttempt(a => a + 1);
+                            return;
+                        }
+                        setLoaded(true);
+                    }}
                 />
-            ) : (
-                <Fallback size={size === 'sm' ? 14 : 16} className={cn('text-rp-muted', iconClassName)} aria-hidden />
-            )}
+            ) : null}
         </span>
     );
 };

@@ -11,6 +11,7 @@ import {
 } from '../../utils/activityStats';
 import { formatDate } from '../../utils/formatters';
 import { RpChip, RpEmpty, RpMoreButton } from '../../components/new/ui';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import {
     ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Workout, X, type Icon,
@@ -112,22 +113,33 @@ export const ActivitiesNew: React.FC = () => {
     const openSummary = open ? all.find(a => a.id === open.id) ?? null : null;
 
     const header = (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Run, Bike, Hike, and More!</h1>
-            <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setStravaOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                    <ArrowsClockwise size={16} aria-hidden /> Strava
-                </button>
-                {plannedRoutesAvailable() ? (
-                    <button type="button" onClick={() => setPlanHike(n => n + 1)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                        <Hiking size={16} aria-hidden /> Plan a hike
+        <>
+            <MobileNavBar
+                variant="root"
+                title="Moves"
+                trailing={
+                    <MobileNavButton label="Import activities" tone="ink" onClick={() => setImporting(true)}>
+                        <UploadSimple size={18} aria-hidden />
+                    </MobileNavButton>
+                }
+            />
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Run, Bike, Hike, and More!</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => setStravaOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                        <ArrowsClockwise size={16} aria-hidden /> Strava
                     </button>
-                ) : null}
-                <button type="button" onClick={() => setImporting(true)} className={cn(PILL, 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90')}>
-                    <UploadSimple size={16} aria-hidden /> Import
-                </button>
+                    {plannedRoutesAvailable() ? (
+                        <button type="button" onClick={() => setPlanHike(n => n + 1)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                            <Hiking size={16} aria-hidden /> Plan a hike
+                        </button>
+                    ) : null}
+                    <button type="button" onClick={() => setImporting(true)} className={cn(PILL, 'hidden bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90 md:inline-flex')}>
+                        <UploadSimple size={16} aria-hidden /> Import
+                    </button>
+                </div>
             </div>
-        </div>
+        </>
     );
 
     const sheet = (
@@ -157,7 +169,7 @@ export const ActivitiesNew: React.FC = () => {
 
     if (activities === null || all.length === 0) {
         return (
-            <div className="h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+            <div className="h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
                 <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
                     {header}
                     <div className={CARD}>
@@ -180,23 +192,23 @@ export const ActivitiesNew: React.FC = () => {
 
     const list = showAll ? shown : shown.slice(0, LIST_CAP);
     return (
-        <div className="h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div className="h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
                 {header}
 
                 {/* Filters: sport groups present in the data, then years */}
                 <div className="-mt-2 flex flex-col gap-2">
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Sport">
-                        <RpChip selected={group === undefined} onClick={() => setGroup(undefined)}>All sports</RpChip>
+                    <div className="rp-mob-scroll-fade -mx-3 flex flex-nowrap gap-2 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none]" role="group" aria-label="Sport">
+                        <RpChip selected={group === undefined} onClick={() => setGroup(undefined)} className="shrink-0">All sports</RpChip>
                         {GROUPS.filter(g => groupsPresent.has(g.key)).map(g => (
-                            <RpChip key={g.key} selected={group === g.key} onClick={() => setGroup(group === g.key ? undefined : g.key)} className={group === g.key ? g.selected : undefined}>
+                            <RpChip key={g.key} selected={group === g.key} onClick={() => setGroup(group === g.key ? undefined : g.key)} className={cn('shrink-0', group === g.key ? g.selected : undefined)}>
                                 <g.icon size={16} aria-hidden /> {g.label}
                             </RpChip>
                         ))}
                     </div>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label="Year">
-                        <RpChip selected={year === undefined} onClick={() => setYear(undefined)}>All years</RpChip>
-                        {years.map(y => <RpChip key={y} selected={year === y} onClick={() => setYear(year === y ? undefined : y)}>{y}</RpChip>)}
+                    <div className="rp-mob-scroll-fade -mx-3 flex flex-nowrap gap-2 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none]" role="group" aria-label="Year">
+                        <RpChip selected={year === undefined} onClick={() => setYear(undefined)} className="shrink-0">All years</RpChip>
+                        {years.map(y => <RpChip key={y} selected={year === y} onClick={() => setYear(year === y ? undefined : y)} className="shrink-0">{y}</RpChip>)}
                     </div>
                 </div>
 
@@ -273,7 +285,7 @@ export const ActivitiesNew: React.FC = () => {
                                 onChange={e => setQuery(e.target.value)}
                                 onKeyDown={e => { if (e.key === 'Escape' && query) { e.preventDefault(); setQuery(''); } }}
                                 placeholder="Search by name or sport"
-                                className="min-h-11 w-full rounded-full bg-rp-inset pr-10 pl-10 text-sm text-rp-ink outline-none placeholder:text-rp-muted focus-visible:ring-2 focus-visible:ring-rp-muted [&::-webkit-search-cancel-button]:hidden"
+                                className="min-h-11 w-full rounded-full bg-rp-inset pr-10 pl-10 text-base text-rp-ink outline-none placeholder:text-rp-muted focus-visible:ring-2 focus-visible:ring-rp-muted md:text-sm [&::-webkit-search-cancel-button]:hidden"
                             />
                             {query ? (
                                 <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-0 flex size-11 items-center justify-center rounded-full text-rp-muted hover:text-rp-ink">

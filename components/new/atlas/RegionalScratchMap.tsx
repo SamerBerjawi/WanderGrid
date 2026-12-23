@@ -6,7 +6,7 @@ import {
     type AdminSubdivision,
     type RegionStatusEntry,
 } from '../../../utils/atlasRegions';
-import { RpChip, RpEmpty } from '../ui';
+import { RpChip, RpEmpty, useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
 
 type FilterMode = 'all' | 'visited' | 'unvisited';
@@ -34,6 +34,8 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
     const [filter, setFilter] = useState<FilterMode>('all');
     const [includeOverseas, setIncludeOverseas] = useState(true);
     const [layout, setLayout] = useState<'cartogram' | 'list'>('cartogram');
+    const mobile = useIsMobile();
+    const tileMin = mobile ? '44px' : '36px';
 
     const summary = useMemo(
         () => computeRegionalCoverage(countryCode, countryRecord, trackedCities, { includeOverseas }),
@@ -168,7 +170,7 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
                                         key={cand.code}
                                         type="button"
                                         onClick={() => onAssignAmbiguous?.(place, cand)}
-                                        className="min-h-8 rounded-full border border-rp-line bg-rp-surface px-2.5 py-1 text-xs font-medium text-rp-ink hover:border-at-emerald hover:text-at-emerald"
+                                        className="min-h-11 rounded-full border border-rp-line bg-rp-surface px-3 py-1 text-xs font-medium text-rp-ink hover:border-at-emerald hover:text-at-emerald md:min-h-8 md:px-2.5"
                                     >
                                         {cand.name}
                                     </button>
@@ -198,8 +200,8 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
                     <div
                         className="inline-grid gap-1.5 min-w-full rounded-rp-inset border border-rp-line bg-rp-canvas p-3"
                         style={{
-                            gridTemplateColumns: `repeat(${gridMetrics.maxCol}, minmax(36px, 1fr))`,
-                            gridTemplateRows: `repeat(${gridMetrics.maxRow}, minmax(36px, auto))`,
+                            gridTemplateColumns: `repeat(${gridMetrics.maxCol}, minmax(${tileMin}, 1fr))`,
+                            gridTemplateRows: `repeat(${gridMetrics.maxRow}, minmax(${tileMin}, auto))`,
                         }}
                         role="grid"
                         aria-label={`${countryCode} regional scratch cartogram`}

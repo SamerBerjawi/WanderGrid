@@ -296,7 +296,7 @@ export const AviationPassportReport: React.FC<{
                         <button
                             type="button"
                             onClick={() => setPassportOpen(true)}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-av-passport transition-transform hover:scale-[1.02]"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-av-passport transition-transform hover:scale-[1.02] md:min-h-10"
                         >
                             <Globe size={14} aria-hidden /> Open Passport
                         </button>
@@ -335,7 +335,7 @@ export const AviationPassportReport: React.FC<{
                                 if (onOpenDelayReport) onOpenDelayReport();
                                 else setDelayOpen(true);
                             }}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-av-delay-amber px-4 text-xs font-bold text-av-signage-ink"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-av-delay-amber px-4 text-xs font-bold text-av-signage-ink md:min-h-10"
                         >
                             <Clock size={14} aria-hidden /> Delay Report
                         </button>
@@ -371,7 +371,7 @@ export const AviationPassportReport: React.FC<{
                                 if (onOpenAircraftReport) onOpenAircraftReport();
                                 else setAircraftOpen(true);
                             }}
-                            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-semibold text-rp-on-ink"
+                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-semibold text-rp-on-ink md:min-h-10"
                         >
                             <Airplane size={14} aria-hidden /> Aircraft Report
                         </button>
@@ -396,7 +396,7 @@ export const AviationPassportReport: React.FC<{
                             <button
                                 type="button"
                                 onClick={() => setPassportOpen(false)}
-                                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rp-inset px-3 text-xs font-semibold text-rp-ink hover:bg-rp-line"
+                                className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-inset px-3 text-xs font-semibold text-rp-ink hover:bg-rp-line md:min-h-10"
                             >
                                 <ArrowLeft size={14} aria-hidden /> Back
                             </button>
@@ -465,7 +465,7 @@ export const AviationPassportReport: React.FC<{
                                 type="button"
                                 onClick={() => setPassportOpen(false)}
                                 aria-label="Close Aviation Passport"
-                                className="inline-flex size-9 items-center justify-center rounded-full bg-rp-inset text-rp-ink hover:bg-rp-line"
+                                className="inline-flex size-11 items-center justify-center rounded-full bg-rp-inset text-rp-ink hover:bg-rp-line md:size-9"
                             >
                                 <X size={16} />
                             </button>

@@ -14,6 +14,8 @@ import { errorMessage, toast } from '../../services/toast';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, RpIconButton, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
+import { MobileFilterSheet, MobileFilterTrigger } from '../../components/new/mobile/MobileFilterSheet';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
 import { useUndoToast } from '../../components/new/UndoToast';
 import { Avatar } from '../../components/new/member/Avatar';
@@ -107,6 +109,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const [weekStart, setWeekStart] = useState<WeekStart>(readWeekStart);
     const [memberIds, setMemberIds] = useState<string[]>([]);
     const [leaveOnly, setLeaveOnly] = useState(false);
+    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [day, setDay] = useState<string | null>(null);
@@ -143,6 +146,14 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
         try { localStorage.setItem(LAYERS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
         return next;
     });
+    const disabledLayerCount = (['leave', 'trip', 'holiday', 'event'] as CalendarLayer[]).filter(l => !layers[l]).length;
+    const activeFilterCount = (memberIds.length > 0 ? 1 : 0) + (leaveOnly ? 1 : 0) + disabledLayerCount;
+    const resetMobileFilters = () => {
+        setMemberIds([]);
+        setLeaveOnly(false);
+        setLayers({ ...ALL_LAYERS });
+        try { localStorage.setItem(LAYERS_KEY, JSON.stringify(ALL_LAYERS)); } catch { /* storage unavailable */ }
+    };
     const changeWeekStart = (next: WeekStart) => {
         setWeekStart(next);
         try { localStorage.setItem(WEEK_START_KEY, String(next)); } catch { /* storage unavailable */ }
@@ -487,10 +498,19 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const daysToNext = next ? daysBetween(today, next.startDate) : null;
 
     return (
-        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 lg:gap-6">
+                <MobileNavBar
+                    variant="root"
+                    title="Calendar"
+                    trailing={
+                        <MobileNavButton label="Add leave" tone="ink" onClick={() => startLeave()}>
+                            <Plus size={20} aria-hidden />
+                        </MobileNavButton>
+                    }
+                />
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Calendar</h1>
+                    <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Calendar</h1>
                     <RpPageToolbar
                         tools={tools}
                         // Every tool is an action: no plate marks one as selected.
@@ -525,20 +545,88 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                 ) : null}
 
                 {summary ? (
-                    <div className="grid grid-cols-3 items-start gap-2 sm:gap-3 lg:gap-4">
-                        <CalendarTile tone="ink" icon={CalendarCheck} value={summary.used} unit={summary.used === 1 ? 'day taken' : 'days taken'} sub={`${summary.planned} planned · leave year ${balanceYear}`} />
-                        <CalendarTile tone="green" icon={SunHorizon} value={hasFiniteBalance ? summary.left : '—'} unit="days left" sub={!hasFiniteBalance ? 'No tracked allowance' : summary.total > 0 ? `of ${summary.total} · leave year ${balanceYear}` : `Leave year ${balanceYear}`} />
-                        {next && daysToNext !== null ? (
-                            daysToNext <= 0
-                                ? <CalendarTile tone="mustard" icon={Clock} value="Now" unit="on leave" sub={nextName} />
-                                : <CalendarTile tone="mustard" icon={Clock} value={daysToNext} unit={daysToNext === 1 ? 'day to leave' : 'days to leave'} sub={`${nextName} · ${formatDate(next.startDate, 'short')}`} />
-                        ) : (
-                            <CalendarTile tone="mustard" icon={Clock} value="None" unit="coming" sub="No leave planned" />
-                        )}
-                    </div>
+                    <>
+                        <div className="grid grid-cols-3 divide-x divide-rp-line/60 rounded-rp-tile bg-rp-surface py-3 text-center rp-shadow-rest md:hidden">
+                            <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                                <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{summary.used}</span>
+                                <span className="text-2xs font-medium text-rp-muted">Days taken</span>
+                            </div>
+                            <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                                <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{hasFiniteBalance ? summary.left : '—'}</span>
+                                <span className="text-2xs font-medium text-rp-muted">Days left</span>
+                            </div>
+                            <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                                <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">
+                                    {next && daysToNext !== null ? (daysToNext <= 0 ? 'Now' : `${daysToNext}d`) : 'None'}
+                                </span>
+                                <span className="text-2xs font-medium text-rp-muted">Next leave</span>
+                            </div>
+                        </div>
+                        <div className="hidden grid-cols-3 items-start gap-2 sm:gap-3 md:grid lg:gap-4">
+                            <CalendarTile tone="ink" icon={CalendarCheck} value={summary.used} unit={summary.used === 1 ? 'day taken' : 'days taken'} sub={`${summary.planned} planned · leave year ${balanceYear}`} />
+                            <CalendarTile tone="green" icon={SunHorizon} value={hasFiniteBalance ? summary.left : '—'} unit="days left" sub={!hasFiniteBalance ? 'No tracked allowance' : summary.total > 0 ? `of ${summary.total} · leave year ${balanceYear}` : `Leave year ${balanceYear}`} />
+                            {next && daysToNext !== null ? (
+                                daysToNext <= 0
+                                    ? <CalendarTile tone="mustard" icon={Clock} value="Now" unit="on leave" sub={nextName} />
+                                    : <CalendarTile tone="mustard" icon={Clock} value={daysToNext} unit={daysToNext === 1 ? 'day to leave' : 'days to leave'} sub={`${nextName} · ${formatDate(next.startDate, 'short')}`} />
+                            ) : (
+                                <CalendarTile tone="mustard" icon={Clock} value="None" unit="coming" sub="No leave planned" />
+                            )}
+                        </div>
+                    </>
                 ) : null}
 
-                {users.length > 1 ? (
+                {mobile ? (
+                    <>
+                        <div className="flex items-center gap-2" role="group" aria-label="Calendar filters">
+                            <MobileFilterTrigger activeCount={activeFilterCount} onClick={() => setMobileFiltersOpen(true)} />
+                            <RpChip selected={leaveOnly} onClick={() => setLeaveOnly(v => !v)} className="shrink-0">
+                                <SunHorizon size={16} aria-hidden /> Leave only
+                            </RpChip>
+                        </div>
+                        <MobileFilterSheet
+                            open={mobileFiltersOpen}
+                            onClose={() => setMobileFiltersOpen(false)}
+                            title="Calendar filters"
+                            activeCount={activeFilterCount}
+                            onReset={resetMobileFilters}
+                        >
+                            {users.length > 1 ? (
+                                <div className="flex flex-col gap-2">
+                                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Members</span>
+                                    <div className="flex flex-wrap gap-2">
+                                        <RpChip selected={memberIds.length === 0} onClick={() => setMemberIds([])}>
+                                            <Users size={16} aria-hidden /> Everyone
+                                        </RpChip>
+                                        {users.map(u => (
+                                            <RpChip key={u.id} selected={memberIds.includes(u.id)} onClick={() => toggleMember(u.id)} className="!pl-2">
+                                                <Avatar user={u} size={28} className={memberIds.includes(u.id) ? 'bg-rp-on-ink !text-rp-ink' : ''} />
+                                                {u.name.split(' ')[0]}
+                                            </RpChip>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : null}
+                            <div className="flex flex-col gap-2">
+                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Mode</span>
+                                <div className="flex flex-wrap gap-2">
+                                    <RpChip selected={leaveOnly} onClick={() => setLeaveOnly(v => !v)}>
+                                        <SunHorizon size={16} aria-hidden /> Leave only
+                                    </RpChip>
+                                </div>
+                            </div>
+                            <div className="flex flex-col gap-2">
+                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Layers</span>
+                                <div className="flex flex-wrap gap-2">
+                                    <RpChip selected={layers.leave} onClick={() => toggleLayer('leave')}><SunHorizon size={16} aria-hidden /> Leave</RpChip>
+                                    <RpChip selected={layers.trip} onClick={() => toggleLayer('trip')}><Suitcase size={16} aria-hidden /> Trips</RpChip>
+                                    <RpChip selected={layers.holiday} onClick={() => toggleLayer('holiday')}><Flag size={16} aria-hidden /> Holidays</RpChip>
+                                    <RpChip selected={layers.event} onClick={() => toggleLayer('event')}><Star size={16} aria-hidden /> Events</RpChip>
+                                </div>
+                            </div>
+                        </MobileFilterSheet>
+                    </>
+                ) : users.length > 1 ? (
                     <div className="-m-3 flex items-center gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Members">
                         <RpChip selected={memberIds.length === 0} onClick={() => setMemberIds([])}><Users size={16} aria-hidden /> Everyone</RpChip>
                         {users.map(u => (
@@ -561,7 +649,7 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                 <div className={cn('grid items-start gap-4 lg:gap-6', tab !== 'year' && 'lg:grid-cols-[minmax(0,1fr)_21rem]')}>
                     <section aria-label="Calendar" className={cn(card, 'min-w-0 p-3 sm:p-5')}>
                         <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
-                            <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:p-0">
+                            <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:p-0 md:[mask-image:none]">
                                 <SwipeTabs
                                     items={tabItems}
                                     value={tab}

@@ -159,7 +159,7 @@ export const buildTrackedCities = (
             const coords = isValidCoords(l.coordinates?.lat, l.coordinates?.lng) ? l.coordinates : undefined;
             const dateNorm = normalizePartialDate(d);
             add(keyOf(city, code, coords), {
-                id: `trip_loc_${l.id || keyOf(city, code, coords)}`,
+                id: `trip_loc_${t.id}_${l.id || keyOf(city, code, coords)}`,
                 type: 'city',
                 code,
                 name: formatPlaceName(city),
@@ -182,7 +182,7 @@ export const buildTrackedCities = (
             const coords = isValidCoords(wp.coordinates?.lat, wp.coordinates?.lng) ? wp.coordinates : undefined;
             const dateNorm = normalizePartialDate(wd);
             add(keyOf(city, code, coords), {
-                id: `transport_wp_${wp.id || keyOf(city, code, coords)}`,
+                id: `transport_wp_${t.id}_${wp.id || keyOf(city, code, coords)}`,
                 type: 'city',
                 code,
                 name: formatPlaceName(city),

@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
+import { Drawer } from 'vaul';
 import { CaretDown, Check, DotsThreeOutline, type Icon } from '../../ui/hugeicons';
-import { RpIconButton } from '../ui';
+import { RpIconButton, useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
+import { useSheetFlag } from '../../../hooks/useOverlayA11y';
 
 export interface TripMenuItem {
     id: string;
@@ -30,10 +32,23 @@ export const TripMenu: React.FC<{
     /** A labelled pill instead of the "···" button (e.g. the sort menu). */
     pill?: { label: string; icon: Icon };
 }> = ({ label, items, triggerClassName, pill }) => {
+    const mobile = useIsMobile();
     const [open, setOpen] = useState(false);
     const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    useSheetFlag(open && mobile);
+
+    const groups = useMemo(() => {
+        const out: TripMenuItem[][] = [];
+        for (const item of items) {
+            const prev = out[out.length - 1];
+            const splitDanger = item.tone === 'danger' && prev && prev[prev.length - 1]?.tone !== 'danger';
+            if (!prev || item.separated || splitDanger) out.push([item]);
+            else prev.push(item);
+        }
+        return out;
+    }, [items]);
 
     const close = useCallback((returnFocus = true) => {
         setOpen(false);
@@ -41,17 +56,17 @@ export const TripMenu: React.FC<{
     }, []);
 
     useLayoutEffect(() => {
-        if (!open || !triggerRef.current) return;
+        if (!open || mobile || !triggerRef.current) return;
         const r = triggerRef.current.getBoundingClientRect();
         const height = menuRef.current?.offsetHeight ?? items.length * 44 + 16;
         const left = Math.min(Math.max(8, r.right - WIDTH), window.innerWidth - WIDTH - 8);
         let top = r.bottom + 6;
         if (top + height > window.innerHeight - 8) top = Math.max(8, r.top - height - 6);
         setPos({ left, top });
-    }, [open, items.length]);
+    }, [open, mobile, items.length]);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || mobile) return;
         menuRef.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus();
         const onDown = (e: PointerEvent) => {
             const t = e.target as Node;
@@ -109,7 +124,7 @@ export const TripMenu: React.FC<{
             el?.removeEventListener('touchstart', onTouchStart);
             el?.removeEventListener('touchmove', onTouchMove);
         };
-    }, [open, close]);
+    }, [open, mobile, close]);
 
     return (
         <>
@@ -138,7 +153,52 @@ export const TripMenu: React.FC<{
                     <DotsThreeOutline size={20} />
                 </RpIconButton>
             )}
-            {createPortal(
+            {mobile ? (
+                <Drawer.Root open={open} onOpenChange={o => { if (!o) close(false); }} modal>
+                    <Drawer.Portal>
+                        <Drawer.Overlay className="rp-root fixed inset-0 z-modal-backdrop bg-rp-canvas/50 backdrop-blur-xl" />
+                        <Drawer.Content
+                            className="rp-root fixed inset-x-0 bottom-0 z-modal flex max-h-[85dvh] flex-col rounded-t-rp-card bg-rp-surface font-rp text-rp-ink rp-shadow-float outline-none"
+                            aria-describedby={undefined}
+                        >
+                            <div className="mx-auto mt-2.5 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-rp-line" aria-hidden />
+                            <Drawer.Title className="shrink-0 px-5 pt-1 pb-2 text-center text-xs font-medium text-rp-muted">{label}</Drawer.Title>
+                            <div className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 pb-3" data-vaul-no-drag>
+                                {groups.map((group, gi) => (
+                                    <div key={gi} className="shrink-0 divide-y divide-rp-line/60 overflow-hidden rounded-rp-tile bg-rp-inset/70">
+                                        {group.map(item => (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                role={item.selected !== undefined ? 'menuitemradio' : 'menuitem'}
+                                                aria-checked={item.selected}
+                                                onClick={() => { close(false); item.onSelect(); }}
+                                                className={cn(
+                                                    'flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium outline-none transition-colors active:bg-rp-line/40 focus-visible:bg-rp-inset',
+                                                    item.tone === 'danger' ? 'text-rp-rust' : 'text-rp-ink'
+                                                )}
+                                            >
+                                                <item.icon size={20} className={cn('shrink-0', item.tone === 'danger' ? 'text-rp-rust' : 'text-rp-muted')} aria-hidden />
+                                                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                                                {item.selected ? <Check size={18} className="shrink-0 text-rp-green" aria-hidden /> : null}
+                                            </button>
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="shrink-0 px-4 pt-1 pb-[calc(12px+env(safe-area-inset-bottom,0px))]" data-vaul-no-drag>
+                                <button
+                                    type="button"
+                                    onClick={() => close(false)}
+                                    className="flex min-h-[50px] w-full items-center justify-center rounded-rp-tile bg-rp-inset text-[16px] font-semibold text-rp-ink outline-none transition-transform duration-100 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
+                        </Drawer.Content>
+                    </Drawer.Portal>
+                </Drawer.Root>
+            ) : createPortal(
                 <AnimatePresence>
                     {open ? (
                         <motion.div

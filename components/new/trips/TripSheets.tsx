@@ -12,14 +12,14 @@ import { formatCurrency, formatDate } from '../../../utils/formatters';
 import HoldButton from '../../kokonutui/hold-button';
 import ParticleButton from '../../kokonutui/particle-button';
 import {
-    Airplane, ArrowLeft, ArrowRight, ArrowUpRight, Bed, CalendarBlank, CalendarCheck, Check, CheckCircle, Clock, Globe, Lock, MapPin,
+    Airplane, ArrowLeft, ArrowRight, ArrowUpRight, Bed, CalendarBlank, CalendarCheck, CaretDown, Check, CheckCircle, Clock, Globe, Lock, MapPin,
     Palette, Plus, Suitcase, Tag, X, type Icon,
 } from '../../ui/hugeicons';
 import { RP_FIELD, RpField } from '../fields';
 import { IconPicker } from '../IconPicker';
 import { PlaceField } from '../PlaceField';
 import { RpHugeicon } from '../RpHugeicon';
-import { RpChip, RpIconButton, RpLogo, RpSection, RpSheet, RpToggle } from '../ui';
+import { RpChip, RpIconButton, RpLogo, RpSection, RpSheet, RpToggle, useIsMobile } from '../ui';
 import { FlightLookupLead } from '../journeys/FlightFinder';
 import { TripMenu } from './TripMenu';
 import { stayIcon } from './stayIcon';
@@ -235,63 +235,71 @@ const Basics: React.FC<{
     /** The trip as saved, when editing: its dated plan can move with new dates. */
     original?: Trip;
 }> = ({ draft, set, users, trips, savedCompanions = [], entitlements, showErrors, autoFocus, brandfetchApiKey, original }) => {
+    const mobile = useIsMobile();
     const [pickingIcon, setPickingIcon] = useState(false);
+    const [moreOptions, setMoreOptions] = useState(!mobile || Boolean(original));
     const nameError = showErrors && !draft.name.trim() ? 'Give the trip a name.' : undefined;
     const startError = showErrors && !draft.startDate ? 'Pick a start date.' : undefined;
     const endError = draft.startDate && draft.endDate && draft.endDate < draft.startDate ? 'The trip ends before it starts.' : undefined;
     const classification = draft.classification || 'Personal';
-    return (
-        <div className="flex flex-col gap-5">
-            <RpSection title="Status" icon={Clock}>
-                <div role="group" aria-label="Status" className="flex flex-wrap gap-2 py-2">
-                    {STATUS_CHOICES.map(c => (
-                        <RpChip key={c.status} selected={draft.status === c.status} onClick={() => set('status', c.status)} className={cn(draft.status === c.status && c.on)}>
-                            <c.icon size={16} aria-hidden /> {c.label}
-                        </RpChip>
-                    ))}
-                </div>
-            </RpSection>
 
-            <RpSection title="Classification" icon={Tag}>
-                <div role="group" aria-label="Trip classification" className="flex flex-wrap gap-2 py-2">
-                    {TRIP_CLASSIFICATIONS.map(c => (
-                        <RpChip key={c} selected={classification === c} onClick={() => set('classification', c)}>
-                            {c}
-                        </RpChip>
-                    ))}
-                </div>
-                <RpToggle
-                    label="Exclude trip costs from personal analytics"
-                    hint="Useful for employer-paid business trips; individual items can override this."
-                    checked={Boolean(draft.excludeCostsFromAnalytics)}
-                    onChange={v => set('excludeCostsFromAnalytics', v || undefined)}
-                />
-            </RpSection>
-
-            <RpSection title="Trip" icon={MapPin}>
-                <RpField label="Name" error={nameError}>
-                    {id => <input id={id} value={draft.name} onChange={e => set('name', e.target.value)} className={RP_FIELD} autoComplete="off" placeholder="Summer in Lisbon" autoFocus={autoFocus} />}
-                </RpField>
-                <RpField label="Destination">
-                    {id => (
-                        <PlaceField
-                            id={id}
-                            value={draft.destination}
-                            located={Boolean(draft.coordinates)}
-                            placeholder="Lisbon, Portugal"
-                            onChange={text => { set('destination', text); if (draft.coordinates) set('coordinates', undefined); }}
-                            onPick={(text, coordinates) => { set('destination', text); set('coordinates', coordinates); }}
-                        />
-                    )}
-                </RpField>
-            </RpSection>
-
-            <RpSection title="Dates" icon={CalendarBlank}>
-                <RpField label="Start and end" error={startError || endError}>
-                    {id => <RpDateRangePicker label="Trip dates" id={id} value={{ start: draft.startDate, end: draft.endDate }} onChange={r => { set('startDate', r.start); set('endDate', r.end); }} />}
-                </RpField>
-                {original ? <ShiftPlanChoice original={original} draft={draft} /> : null}
-            </RpSection>
+    const statusSection = (
+        <RpSection title="Status" icon={Clock}>
+            <div role="group" aria-label="Status" className="flex flex-wrap gap-2 py-2">
+                {STATUS_CHOICES.map(c => (
+                    <RpChip key={c.status} selected={draft.status === c.status} onClick={() => set('status', c.status)} className={cn(draft.status === c.status && c.on)}>
+                        <c.icon size={16} aria-hidden /> {c.label}
+                    </RpChip>
+                ))}
+            </div>
+        </RpSection>
+    );
+    const tripSection = (
+        <RpSection title="Trip" icon={MapPin}>
+            <RpField label="Name" error={nameError}>
+                {id => <input id={id} value={draft.name} onChange={e => set('name', e.target.value)} className={RP_FIELD} autoComplete="off" placeholder="Summer in Lisbon" autoFocus={autoFocus} />}
+            </RpField>
+            <RpField label="Destination">
+                {id => (
+                    <PlaceField
+                        id={id}
+                        value={draft.destination}
+                        located={Boolean(draft.coordinates)}
+                        placeholder="Lisbon, Portugal"
+                        onChange={text => { set('destination', text); if (draft.coordinates) set('coordinates', undefined); }}
+                        onPick={(text, coordinates) => { set('destination', text); set('coordinates', coordinates); }}
+                    />
+                )}
+            </RpField>
+        </RpSection>
+    );
+    const datesSection = (
+        <RpSection title="Dates" icon={CalendarBlank}>
+            <RpField label="Start and end" error={startError || endError}>
+                {id => <RpDateRangePicker label="Trip dates" id={id} value={{ start: draft.startDate, end: draft.endDate }} onChange={r => { set('startDate', r.start); set('endDate', r.end); }} />}
+            </RpField>
+            {original ? <ShiftPlanChoice original={original} draft={draft} /> : null}
+        </RpSection>
+    );
+    const classificationSection = (
+        <RpSection title="Classification" icon={Tag}>
+            <div role="group" aria-label="Trip classification" className="flex flex-wrap gap-2 py-2">
+                {TRIP_CLASSIFICATIONS.map(c => (
+                    <RpChip key={c} selected={classification === c} onClick={() => set('classification', c)}>
+                        {c}
+                    </RpChip>
+                ))}
+            </div>
+            <RpToggle
+                label="Exclude trip costs from personal analytics"
+                hint="Useful for employer-paid business trips; individual items can override this."
+                checked={Boolean(draft.excludeCostsFromAnalytics)}
+                onChange={v => set('excludeCostsFromAnalytics', v || undefined)}
+            />
+        </RpSection>
+    );
+    const extraSections = (
+        <>
             <LoggedFlights draft={draft} set={set} brandfetchApiKey={brandfetchApiKey} />
 
             <RpSection title="Icon" icon={Palette}>
@@ -333,6 +341,41 @@ const Basics: React.FC<{
             <RpSection title="Notes">
                 <textarea aria-label="Notes" value={draft.notes} onChange={e => set('notes', e.target.value)} rows={3} className={cn(RP_FIELD, 'my-2 resize-none py-2.5')} />
             </RpSection>
+        </>
+    );
+
+    if (mobile) {
+        return (
+            <div className="flex flex-col gap-5">
+                {tripSection}
+                {datesSection}
+                {statusSection}
+                <button
+                    type="button"
+                    aria-expanded={moreOptions}
+                    onClick={() => setMoreOptions(o => !o)}
+                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-rp-inset bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted"
+                >
+                    <span>More options</span>
+                    <CaretDown size={16} className={cn('text-rp-muted transition-transform duration-150', moreOptions && 'rotate-180')} aria-hidden />
+                </button>
+                {moreOptions ? (
+                    <div className="flex flex-col gap-5">
+                        {classificationSection}
+                        {extraSections}
+                    </div>
+                ) : null}
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-5">
+            {statusSection}
+            {classificationSection}
+            {tripSection}
+            {datesSection}
+            {extraSections}
         </div>
     );
 };
@@ -771,7 +814,7 @@ const ActivitiesStep: React.FC<{
 /* The sheet */
 /* ------------------------------------------------------------------ */
 
-const CREATE_STEPS = ['Trip basics', 'Transport', 'Stays'] as const;
+const CREATE_STEPS = ['Basics', 'Transport', 'Stays'] as const;
 const EDIT_STEPS = ['Basics', 'Transport', 'Stays', 'Activities'] as const;
 
 const Stepper: React.FC<{ labels: readonly string[]; step: number; reached: number; onGo: (i: number) => void; numbered: boolean }> = ({ labels, step, reached, onGo, numbered }) => (

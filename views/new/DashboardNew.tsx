@@ -10,6 +10,7 @@ import { HiddenWidgets } from '../../components/new/dashboard/HiddenWidgets';
 import { YearReview } from '../../components/new/dashboard/YearReview';
 import { reviewYears } from '../../utils/yearReview';
 import { RpEmpty, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import { openPage } from '../../utils/appNavigation';
 import {
     LeaveWidget, MapWidget, MetricWidget, NextWidget, PassportWidget, RecentWidget, UpcomingWidget, WhereNextWidget, YearsWidget, nextTone,
@@ -259,13 +260,34 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
     const orbits = t.km / ORBIT_KM;
 
     return (
-        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <MobileNavBar
+                    variant="root"
+                    title="Dashboard"
+                    leading={editing ? (
+                        <MobileNavButton variant="text" label="Reset widgets" onClick={resetLayout}>
+                            Reset
+                        </MobileNavButton>
+                    ) : undefined}
+                    trailing={
+                        <>
+                            {reviewEnabled && !editing ? (
+                                <MobileNavButton label="Year in review" onClick={() => setReviewOpen(true)}>
+                                    <Sparkle size={20} aria-hidden />
+                                </MobileNavButton>
+                            ) : null}
+                            <MobileNavButton variant="text" label={editing ? 'Done' : 'Edit widgets'} onClick={() => setEditing(e => !e)}>
+                                {editing ? 'Done' : 'Edit'}
+                            </MobileNavButton>
+                        </>
+                    }
+                />
+                <div className="hidden flex-wrap items-center justify-between gap-x-3 md:flex">
                     <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Dashboard</h1>
                     <RpPageToolbar tools={tools} ariaLabel="Dashboard tools" className="-my-2" />
                 </div>
-                <ScopeSwitch scope={data.scope} onChange={data.setScope} className="-mt-3 flex items-center gap-1" />
+                <ScopeSwitch scope={data.scope} onChange={data.setScope} className="-mt-2 flex items-center gap-1 md:-mt-3" />
 
                 {data.error ? (
                     <div className="rounded-rp-card bg-rp-surface rp-shadow-rest">

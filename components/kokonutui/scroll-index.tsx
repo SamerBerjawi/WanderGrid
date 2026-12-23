@@ -163,7 +163,18 @@ export default function ScrollIndex({
         }
       );
       height = rail.clientHeight || RAIL;
-      setSections(list.map(({ text, level, pos }) => ({ text, level, pos })));
+      const next = list.map(({ text, level, pos }) => ({ text, level, pos }));
+      setSections((prev) =>
+        prev.length === next.length &&
+        prev.every(
+          (s, i) =>
+            s.text === next[i].text &&
+            s.level === next[i].level &&
+            Math.abs(s.pos - next[i].pos) < 0.0005
+        )
+          ? prev
+          : next
+      );
     };
 
     const fraction = () =>

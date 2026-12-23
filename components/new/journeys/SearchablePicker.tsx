@@ -1,7 +1,10 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Drawer } from 'vaul';
 import { Check, MagnifyingGlass, X, type Icon } from '../../ui/hugeicons';
+import { RpIconButton, useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
+import { useSheetFlag } from '../../../hooks/useOverlayA11y';
 
 /**
  * Accessible, searchable option picker (FLT-16) using rp-* design tokens and 44px touch targets.
@@ -40,6 +43,7 @@ export const SearchablePicker: React.FC<{
     onSelect,
     triggerClassName,
 }) => {
+    const mobile = useIsMobile();
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -47,9 +51,11 @@ export const SearchablePicker: React.FC<{
     const panelRef = useRef<HTMLDivElement>(null);
     const [pos, setPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 280 });
     const listId = useId();
+    useSheetFlag(open && mobile);
 
     useEffect(() => {
         if (!open) { setQuery(''); return; }
+        if (mobile) return;
         const rect = triggerRef.current?.getBoundingClientRect();
         if (rect) {
             const width = Math.min(320, Math.max(240, window.innerWidth - 24));
@@ -59,10 +65,10 @@ export const SearchablePicker: React.FC<{
         }
         const raf = window.requestAnimationFrame(() => inputRef.current?.focus());
         return () => window.cancelAnimationFrame(raf);
-    }, [open]);
+    }, [open, mobile]);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open || mobile) return;
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 e.stopPropagation();
@@ -82,7 +88,7 @@ export const SearchablePicker: React.FC<{
             window.removeEventListener('keydown', onKey);
             document.removeEventListener('mousedown', onDown);
         };
-    }, [open]);
+    }, [open, mobile]);
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -121,7 +127,92 @@ export const SearchablePicker: React.FC<{
                 <IconC size={16} className="text-rp-muted" aria-hidden />
                 <span className="max-w-[11rem] truncate">{pillLabel}</span>
             </button>
-            {open && typeof document !== 'undefined' ? createPortal(
+            {mobile ? (
+                <Drawer.Root open={open} onOpenChange={setOpen} modal>
+                    <Drawer.Portal>
+                        <Drawer.Overlay className="rp-root fixed inset-0 z-modal-backdrop bg-rp-canvas/50 backdrop-blur-xl" />
+                        <Drawer.Content
+                            className="rp-root fixed inset-x-0 bottom-0 z-modal flex max-h-[85dvh] flex-col rounded-t-rp-card bg-rp-surface font-rp text-rp-ink rp-shadow-float outline-none"
+                            aria-describedby={undefined}
+                        >
+                            <div className="mx-auto mt-2.5 mb-1 h-1.5 w-10 shrink-0 rounded-full bg-rp-line" aria-hidden />
+                            <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-1 pb-2">
+                                <Drawer.Title className="text-lg font-medium text-rp-ink">{label}</Drawer.Title>
+                                <div data-vaul-no-drag>
+                                    <RpIconButton label="Close" tone="ghost" data-vaul-no-drag onClick={() => setOpen(false)}><X size={20} /></RpIconButton>
+                                </div>
+                            </div>
+                            <div className="shrink-0 px-4 pb-2" data-vaul-no-drag>
+                                <div className="relative flex items-center">
+                                    <MagnifyingGlass size={16} className="pointer-events-none absolute left-3.5 text-rp-muted" aria-hidden />
+                                    <input
+                                        type="search"
+                                        value={query}
+                                        onChange={e => setQuery(e.target.value)}
+                                        placeholder={searchPlaceholder}
+                                        aria-label={`Search ${label.toLowerCase()}`}
+                                        className="min-h-11 w-full rounded-rp-inset bg-rp-inset py-2 pr-10 pl-10 text-base text-rp-ink outline-none placeholder:text-rp-muted focus-visible:ring-2 focus-visible:ring-rp-muted [&::-webkit-search-cancel-button]:hidden"
+                                    />
+                                    {query ? (
+                                        <button
+                                            type="button"
+                                            aria-label="Clear search"
+                                            onClick={() => setQuery('')}
+                                            className="absolute right-0 inline-flex size-11 items-center justify-center rounded-full text-rp-muted hover:text-rp-ink"
+                                        >
+                                            <X size={16} />
+                                        </button>
+                                    ) : null}
+                                </div>
+                            </div>
+                            <ul id={listId} role="listbox" aria-label={label} data-vaul-no-drag className="custom-scrollbar flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-4 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]">
+                                {allOptionLabel ? (
+                                    <li role="option" aria-selected={value === allOptionId}>
+                                        <button
+                                            type="button"
+                                            onClick={() => choose(allOptionId)}
+                                            className={cn(
+                                                'flex min-h-[50px] w-full items-center justify-between gap-2 rounded-rp-inset px-3 text-left text-[15px] outline-none active:bg-rp-line/40',
+                                                value === allOptionId && 'bg-rp-inset font-semibold'
+                                            )}
+                                        >
+                                            <span className="truncate">{allOptionLabel}</span>
+                                            {value === allOptionId ? <Check size={17} className="shrink-0 text-rp-green" aria-hidden /> : null}
+                                        </button>
+                                    </li>
+                                ) : null}
+                                {filtered.length === 0 ? (
+                                    <li className="px-3 py-6 text-center text-sm text-rp-muted">No matching options</li>
+                                ) : filtered.map(opt => {
+                                    const selected = opt.id === value;
+                                    const OptIcon = opt.icon;
+                                    return (
+                                        <li key={opt.id} role="option" aria-selected={selected}>
+                                            <button
+                                                type="button"
+                                                onClick={() => choose(opt.id)}
+                                                className={cn(
+                                                    'flex min-h-[50px] w-full items-center justify-between gap-2 rounded-rp-inset px-3 py-1.5 text-left text-[15px] outline-none active:bg-rp-line/40',
+                                                    selected && 'bg-rp-inset font-semibold'
+                                                )}
+                                            >
+                                                <span className="flex min-w-0 items-center gap-2.5">
+                                                    {OptIcon ? <OptIcon size={16} className="shrink-0 text-rp-muted" aria-hidden /> : null}
+                                                    <span className="min-w-0 truncate">{opt.label}</span>
+                                                </span>
+                                                <span className="flex shrink-0 items-center gap-2">
+                                                    {opt.count !== undefined ? <span className="rp-tabular text-xs text-rp-muted">{opt.count}</span> : null}
+                                                    {selected ? <Check size={17} className="text-rp-green" aria-hidden /> : null}
+                                                </span>
+                                            </button>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        </Drawer.Content>
+                    </Drawer.Portal>
+                </Drawer.Root>
+            ) : open && typeof document !== 'undefined' ? createPortal(
                 <div
                     ref={panelRef}
                     style={{ top: pos.top, left: pos.left, width: pos.width }}

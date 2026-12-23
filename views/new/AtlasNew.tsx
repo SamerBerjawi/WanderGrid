@@ -15,7 +15,8 @@ import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
 import { CityQuickAddSheet } from '../../components/new/atlas/AtlasSheets';
 import { FindNamesSheet } from '../../components/new/atlas/NamePlaceSheets';
-import { RpChip, RpEmpty } from '../../components/new/ui';
+import { RpChip, RpEmpty, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { AtlasMap, type AtlasMapMode, type CountryMapMetric } from '../../components/new/atlas/AtlasMap';
 import { CityTile, CountryTile, FlagArt, RegionHeading, RpChipLabel, RpKpi } from '../../components/new/atlas/AtlasParts';
 import { AddCountrySheet, CitySheet, ScanSheet, type CountryTarget } from '../../components/new/atlas/AtlasSheets';
@@ -121,6 +122,7 @@ const matches = (q: string, ...parts: (string | undefined)[]) => {
 
 export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
     const data = useAtlasData();
+    const mobile = useIsMobile();
     const initial = useMemo(() => readInitialWorkspace(), []);
     const [tab, setTab] = useState<Tab>(initial.tab);
     const [countryFilter, setCountryFilter] = useState<CountryStatusFilter>(initial.countryFilter);
@@ -406,12 +408,13 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                 scroller="self"
                 selector="[data-atlas-index]"
                 className="h-full rounded-none border-0 bg-transparent"
-                contentClassName={cn('px-3 pt-2 pb-32 sm:px-6 md:pb-16', (tab === 'countries' || tab === 'cities') && 'lg:pr-20')}
+                contentClassName={cn('px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16', (tab === 'countries' || tab === 'cities') && 'lg:pr-20')}
                 railClassName={tab === 'countries' || tab === 'cities' ? 'hidden lg:flex' : 'hidden'}
             >
-                <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
+                <div className="mx-auto flex w-full max-w-[1180px] min-w-0 flex-col gap-6">
+                    <MobileNavBar variant="root" title="Travel Atlas" />
                     <div className="flex flex-wrap items-center justify-between gap-x-3">
-                        <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Travel Atlas</h1>
+                        <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Travel Atlas</h1>
                         <RpPageToolbar
                             tools={tools}
                             value={view}
@@ -428,9 +431,9 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                             className="-my-2"
                         />
                     </div>
-                    <div className="flex flex-wrap items-center justify-between gap-3 -mt-3">
-                        <ScopeSwitch scope={data.scope} onChange={data.setScope} className="flex items-center gap-1" />
-                        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Counting standard">
+                    <div className="rp-mob-scroll-fade -mx-3 -mt-3 flex items-center gap-2 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:justify-between md:overflow-visible md:px-0 md:[mask-image:none]">
+                        <ScopeSwitch scope={data.scope} onChange={data.setScope} className="flex shrink-0 items-center gap-1" />
+                        <div className="flex shrink-0 items-center gap-1.5 md:flex-wrap" role="group" aria-label="Counting standard">
                             {Object.values(COUNTING_STANDARDS)
                                 .filter(s => s.id !== 'custom_collection')
                                 .map(std => (
@@ -438,6 +441,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                         key={std.id}
                                         selected={data.standardId === std.id}
                                         onClick={() => data.setStandardId(std.id as AtlasCountingStandardId)}
+                                        className="shrink-0"
                                     >
                                         {std.shortLabel}
                                     </RpChip>
@@ -446,7 +450,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                     </div>
 
                     {/* Subview Navigation */}
-                    <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
+                    <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
                         <SwipeTabs
                             items={tabItems}
                             value={tab}
@@ -454,6 +458,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                             panels={false}
                             label="Atlas workspaces"
                             className="w-auto"
+                            compact={mobile}
                             listClassName="bg-rp-surface rp-shadow-soft"
                             activeColor={TAB_PILL[tab].bg}
                             activeTextColor={TAB_PILL[tab].text}
@@ -488,16 +493,16 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                     {tab === 'explorer' ? (
                         <>
                             {/* Map-first layout on mobile & desktop */}
-                            <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
-                                <section aria-labelledby="atlas-world" className="lg:col-span-8 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest sm:p-5">
+                            <div className="grid min-w-0 gap-4 lg:grid-cols-12 lg:gap-6">
+                                <section aria-labelledby="atlas-world" className="min-w-0 overflow-x-clip rounded-rp-card bg-rp-surface p-4 rp-shadow-rest sm:p-5 lg:col-span-8">
                                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                                         <div className="min-w-0">
                                             <h2 id="atlas-world" className="text-base font-medium text-rp-ink">World Explorer</h2>
                                             <p className="text-xs text-rp-muted">Tap a country for its profile, regions, and visit log.</p>
                                         </div>
-                                        <div className="flex flex-wrap items-center gap-1.5">
+                                        <div className="rp-mob-scroll-fade -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none]">
                                             {(['status', 'frequency', 'time', 'year'] as AtlasMapMode[]).map(m => (
-                                                <RpChip key={m} selected={mapMode === m} onClick={() => setMapMode(m)}>
+                                                <RpChip key={m} selected={mapMode === m} onClick={() => setMapMode(m)} className="shrink-0">
                                                     {m === 'status' ? 'Status' : m === 'frequency' ? 'Visits' : m === 'time' ? 'Days' : 'Year'}
                                                 </RpChip>
                                             ))}
@@ -506,12 +511,12 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                                     type="button"
                                                     aria-pressed={showCities}
                                                     onClick={toggleCities}
-                                                    className={cn(PILL, showCities ? 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' : 'bg-rp-inset text-rp-ink hover:bg-rp-line')}
+                                                    className={cn(PILL, 'shrink-0', showCities ? 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' : 'bg-rp-inset text-rp-ink hover:bg-rp-line')}
                                                 >
                                                     <Buildings size={15} aria-hidden /> Cities
                                                 </button>
                                             ) : null}
-                                            <button type="button" onClick={() => openPage('/map')} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
+                                            <button type="button" onClick={() => openPage('/map')} className={cn(PILL, 'shrink-0 bg-rp-inset text-rp-ink hover:bg-rp-line')}>
                                                 <span className="hidden sm:inline">Open in map</span><span className="sm:hidden">Map</span> <ArrowUpRight size={15} aria-hidden />
                                             </button>
                                         </div>
@@ -529,7 +534,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                         onCityClick={id => { const c = data.cities.find(x => x.id === id); if (c) setCity(c); }}
                                     />
                                 </section>
-                                <div className="lg:col-span-4 grid grid-cols-2 gap-3 lg:grid-cols-2 lg:gap-3">
+                                <div className="grid min-w-0 grid-cols-2 gap-3 lg:col-span-4 lg:grid-cols-2 lg:gap-3">
                                     <StatTile>
                                         <RpKpi
                                             stacked
@@ -560,7 +565,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                                     key={row.key}
                                                     type="button"
                                                     onClick={() => { setContinentFilter(row.key); setCountryFilter('visited'); changeTab('countries'); }}
-                                                    className="w-full text-left group"
+                                                    className="flex min-h-11 w-full flex-col justify-center text-left group md:min-h-0"
                                                 >
                                                     <div className="flex items-center justify-between text-xs mb-1">
                                                         <span className="font-medium text-rp-ink group-hover:underline">{row.key}</span>
@@ -609,7 +614,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                                 key={ev.evidence.fingerprint}
                                                 type="button"
                                                 onClick={() => ev.countryCode && ev.countryCode !== 'XX' && openCountry(ev.countryCode, ev.placeName || ev.countryCode)}
-                                                className="flex items-center justify-between gap-2 rounded-rp-inset border border-at-upcoming/25 bg-at-upcoming/10 px-3 py-2 text-left text-xs hover:border-at-upcoming"
+                                                className="flex min-h-11 items-center justify-between gap-2 rounded-rp-inset border border-at-upcoming/25 bg-at-upcoming/10 px-3 py-2.5 text-left text-xs hover:border-at-upcoming"
                                             >
                                                 <div className="min-w-0">
                                                     <p className="font-medium text-rp-ink truncate">{ev.evidence.label}</p>
@@ -644,7 +649,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                         aria-label="Filter by continent"
                                         value={continentFilter}
                                         onChange={e => setContinentFilter(e.target.value)}
-                                        className="h-9 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink"
+                                        className="min-h-11 rounded-full border border-rp-line bg-rp-surface px-3 text-base font-medium text-rp-ink md:h-9 md:min-h-0 md:text-xs"
                                     >
                                         <option value="ALL">All continents</option>
                                         {continentOptions.map(c => <option key={c} value={c}>{c}</option>)}
@@ -652,7 +657,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                     <button
                                         type="button"
                                         onClick={savePreset}
-                                        className="inline-flex min-h-9 items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3.5 text-sm font-medium text-rp-ink hover:bg-rp-inset md:min-h-9 md:gap-1 md:px-3 md:text-xs"
                                     >
                                         <BookmarkSimple size={13} /> Save filter
                                     </button>
@@ -663,11 +668,11 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                 <div className="flex flex-wrap items-center gap-1.5">
                                     <span className="text-xs text-rp-muted mr-1">Saved filters:</span>
                                     {presets.map(p => (
-                                        <span key={p.id} className="inline-flex items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-2.5 py-1 text-xs">
+                                        <span key={p.id} className="inline-flex items-center gap-1 rounded-full border border-rp-line bg-rp-surface pl-3 pr-0.5 text-xs md:px-2.5 md:py-1">
                                             <button
                                                 type="button"
                                                 onClick={() => { setCountryFilter(p.status); setContinentFilter(p.continent); setQuery(p.query); }}
-                                                className="font-medium text-rp-ink hover:underline"
+                                                className="inline-flex min-h-11 items-center font-medium text-rp-ink hover:underline md:min-h-0"
                                             >
                                                 {p.label}
                                             </button>
@@ -675,7 +680,7 @@ export const AtlasNew: React.FC<AtlasNewProps> = ({ onTripClick }) => {
                                                 type="button"
                                                 aria-label={`Remove preset ${p.label}`}
                                                 onClick={() => deletePreset(p.id)}
-                                                className="text-rp-muted hover:text-rp-terra"
+                                                className="inline-flex size-11 items-center justify-center rounded-full text-rp-muted hover:text-rp-terra md:size-auto"
                                             >
                                                 ×
                                             </button>

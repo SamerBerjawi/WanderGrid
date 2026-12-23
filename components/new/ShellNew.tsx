@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
 import { MorphicNavbar } from '../kokonutui/split-nav';
 import SwitchButton from '../kokonutui/switch-button';
 import {
-    Airplane, CalendarBlank, DotsThreeOutline, Gear, Globe, House, MapTrifold, SignOut, Suitcase, UserCircle, type Icon,
+    Airplane, CalendarBlank, CaretRight, Compass, DotsThreeOutline, Gear, Globe, House, MapTrifold, Moon, SignOut, Suitcase, Sun, Train, UserCircle, type Icon,
     RunningShoes,
 } from '../ui/hugeicons';
 import type { User } from '../../types';
-import { RpSheet } from './ui';
+import { RpSheet, RpToggle } from './ui';
 import { cn } from '../../utils/cn';
 import { PATHS, resolveRoute } from '../../utils/routes';
 import { mobileTabs } from '../../utils/modules';
@@ -135,20 +135,23 @@ const AccountButton: React.FC<{ user: User | null; onNavigate: (p: string) => vo
 };
 
 export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, user, isDark, onThemeChange, onLogout, localMode, fullBleed, hideBrandOnMobile, hiddenPaths = [], children }) => {
+    const reduce = useReducedMotion();
     const [sheet, setSheet] = useState<'more' | null>(null);
     const nav = SHELL_NAV.filter(i => !hiddenPaths.includes(i.path));
     const MOBILE_TABS = mobileTabs(nav.map(i => i.path));
+    const moreActive = !MOBILE_TABS.includes(currentPath);
     const navItems = Object.fromEntries(nav.map(i => [i.path, { name: i.label, shortName: i.shortLabel, icon: i.icon }]));
     const go = (path: string) => { setSheet(null); onNavigate(path); };
     useAppShortcuts(nav.map(i => i.path), go);
     useAppBadge(!localMode);
 
     return (
+        <MotionConfig reducedMotion="user">
         <div className="rp-root rp-canvas-glow fixed inset-0 flex h-full w-full flex-col overflow-hidden bg-rp-canvas font-rp text-rp-ink antialiased">
-            {/* Header: floats over full-bleed pages */}
+            {/* Header: hidden on phones (<768px) where native navigation takes over; floats over full-bleed pages on tablet/desktop */}
             <header
                 className={cn(
-                    'pointer-events-none z-sticky flex items-center justify-between gap-3 pt-[calc(12px+env(safe-area-inset-top,0px))] pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] sm:pl-[calc(16px+env(safe-area-inset-left,0px))] sm:pr-[calc(16px+env(safe-area-inset-right,0px))]',
+                    'pointer-events-none z-sticky hidden items-center justify-between gap-3 pt-[calc(12px+env(safe-area-inset-top,0px))] pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] sm:pl-[calc(16px+env(safe-area-inset-left,0px))] sm:pr-[calc(16px+env(safe-area-inset-right,0px))] md:flex',
                     fullBleed ? 'absolute inset-x-0 top-0' : 'relative pb-3'
                 )}
             >
@@ -186,62 +189,165 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                 </div>
             </header>
 
-            <main className="relative min-h-0 flex-1"><CarrierLogoProvider>{children}</CarrierLogoProvider></main>
+            <main className={cn('relative min-h-0 flex-1', !fullBleed && 'pt-[env(safe-area-inset-top,0px)] md:pt-0')}><CarrierLogoProvider>{children}</CarrierLogoProvider></main>
 
-            {/* Mobile bottom tab bar (decision 7) */}
-            <nav aria-label="Main" className="pointer-events-none absolute inset-x-0 bottom-0 z-sticky pl-[calc(12px+env(safe-area-inset-left,0px))] pr-[calc(12px+env(safe-area-inset-right,0px))] pb-[calc(10px+env(safe-area-inset-bottom,0px))] md:hidden">
-                <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-full bg-rp-surface p-1.5 rp-shadow-soft">
-                    {MOBILE_TABS.map(path => <TabButton key={path} path={path} active={currentPath === path} onClick={() => go(path)} />)}
+            {/* Mobile bottom tab bar: edge-to-edge frosted native iOS tab bar */}
+            <nav
+                aria-label="Main"
+                style={{ WebkitBackdropFilter: 'blur(24px) saturate(180%)' }}
+                className="absolute inset-x-0 bottom-0 z-sticky border-t border-rp-line/70 bg-rp-surface/85 backdrop-blur-2xl pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+            >
+                <div className="mx-auto flex h-[54px] max-w-lg items-stretch justify-around px-1">
+                    {MOBILE_TABS.map(path => <TabButton key={path} path={path} active={currentPath === path} reduce={Boolean(reduce)} onClick={() => go(path)} />)}
                     <button
                         type="button"
                         aria-label="More"
+                        aria-expanded={sheet === 'more'}
                         onClick={() => setSheet('more')}
-                        className="flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full px-2 text-rp-muted outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        className="flex min-h-[49px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 outline-none transition-transform duration-100 active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-rp-muted"
                     >
-                        <DotsThreeOutline size={20} />
-                        <span className="text-xs">More</span>
+                        <span className={cn('relative flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150', moreActive ? 'text-rp-ink' : 'text-rp-muted')}>
+                            {moreActive ? (
+                                <motion.span
+                                    layoutId="rp-mob-tab-pill"
+                                    aria-hidden
+                                    transition={reduce ? { duration: 0.01 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                                    className="absolute inset-0 rounded-full bg-rp-ink/10 dark:bg-rp-ink/15"
+                                />
+                            ) : null}
+                            <span className="relative z-raised"><DotsThreeOutline size={20} /></span>
+                        </span>
+                        <span className={cn('text-[11px] leading-none tracking-[-0.01em]', moreActive ? 'font-semibold text-rp-ink' : 'font-medium text-rp-muted')}>More</span>
                     </button>
                 </div>
             </nav>
 
             <RpSheet modal open={sheet === 'more'} onClose={() => setSheet(null)} title="More">
-                <div className="flex flex-col gap-1">
-                    {nav.filter(i => !MOBILE_TABS.includes(i.path)).map(i => (
-                        <button key={i.path} type="button" onClick={() => go(i.path)} className="flex min-h-12 items-center gap-3 rounded-rp-inset px-3 text-base text-rp-ink hover:bg-rp-inset">
-                            <i.icon size={20} /> {i.label}
-                        </button>
-                    ))}
-                    {user?.id ? (
-                        <button type="button" onClick={() => go(PATHS.member(user.id))} className="flex min-h-12 items-center gap-3 rounded-rp-inset px-3 text-base text-rp-ink hover:bg-rp-inset">
-                            <UserCircle size={20} /> My profile
+                <div className="flex flex-col gap-4 pb-2">
+                    {user ? (
+                        <button
+                            type="button"
+                            onClick={() => { if (user.id) go(PATHS.member(user.id)); }}
+                            aria-label="My profile"
+                            className="flex min-h-[64px] w-full items-center gap-3.5 rounded-rp-tile bg-rp-inset/80 px-4 py-3 text-left outline-none transition-transform duration-100 hover:bg-rp-inset active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        >
+                            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-rp-mustard text-sm font-semibold text-rp-on-mustard">
+                                {initials(user.name)}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-2">
+                                    <span className="truncate text-base font-semibold text-rp-ink">{user.name}</span>
+                                    {localMode ? (
+                                        <span className="inline-flex shrink-0 items-center rounded-full bg-rp-mustard px-2 py-0.5 text-2xs font-medium text-rp-on-mustard" role="status">
+                                            Local mode
+                                        </span>
+                                    ) : null}
+                                </span>
+                                <span className="block truncate text-xs text-rp-muted">{user.email}</span>
+                            </span>
+                            <CaretRight size={16} className="shrink-0 text-rp-muted" aria-hidden />
                         </button>
                     ) : null}
-                    <button type="button" onClick={() => go('/settings')} className="flex min-h-12 items-center gap-3 rounded-rp-inset px-3 text-base text-rp-ink hover:bg-rp-inset">
-                        <Gear size={20} /> Settings
-                    </button>
-                    <button type="button" onClick={() => { setSheet(null); onLogout(); }} className="flex min-h-12 items-center gap-3 rounded-rp-inset px-3 text-base text-rp-ink hover:bg-rp-inset">
-                        <SignOut size={20} /> Sign out
-                    </button>
+
+                    {(() => {
+                        const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+                        const extraExplore: Array<{ path: string; label: string; icon: Icon; active: boolean }> = [
+                            ...nav.filter(i => !MOBILE_TABS.includes(i.path)).map(i => ({
+                                path: i.path,
+                                label: i.label,
+                                icon: i.icon,
+                                active: currentPath === i.path,
+                            })),
+                            ...(!MOBILE_TABS.includes(PATHS.roadtrips) ? [{
+                                path: PATHS.roadtrips,
+                                label: 'Road trips',
+                                icon: Train,
+                                active: pathname === PATHS.roadtrips,
+                            }] : []),
+                            ...(!hiddenPaths.includes(PATHS.studio) ? [{
+                                path: PATHS.studio,
+                                label: 'Trip Studio',
+                                icon: Compass,
+                                active: pathname.startsWith(PATHS.studio),
+                            }] : []),
+                        ];
+                        return extraExplore.length > 0 ? (
+                            <div className="divide-y divide-rp-line/60 overflow-hidden rounded-rp-tile bg-rp-inset/70">
+                                {extraExplore.map(i => (
+                                    <button
+                                        key={i.path}
+                                        type="button"
+                                        onClick={() => go(i.path)}
+                                        className="flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium text-rp-ink outline-none transition-colors hover:bg-rp-inset active:bg-rp-line/40 focus-visible:bg-rp-inset"
+                                    >
+                                        <i.icon size={20} className="shrink-0 text-rp-muted" aria-hidden />
+                                        <span className="flex-1 truncate">{i.label}</span>
+                                        {i.active ? <span className="size-2 shrink-0 rounded-full bg-rp-green" aria-hidden /> : null}
+                                        <CaretRight size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                                    </button>
+                                ))}
+                            </div>
+                        ) : null;
+                    })()}
+
+                    <div className="divide-y divide-rp-line/60 overflow-hidden rounded-rp-tile bg-rp-inset/70">
+                        <div className="px-4 py-1">
+                            <RpToggle
+                                label="Dark mode"
+                                icon={isDark ? Moon : Sun}
+                                checked={isDark}
+                                onChange={next => onThemeChange(next ? 'dark' : 'light')}
+                            />
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => go('/settings')}
+                            className="flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium text-rp-ink outline-none transition-colors hover:bg-rp-inset active:bg-rp-line/40 focus-visible:bg-rp-inset"
+                        >
+                            <Gear size={20} className="shrink-0 text-rp-muted" aria-hidden />
+                            <span className="flex-1 truncate">Settings</span>
+                            <CaretRight size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                        </button>
+                    </div>
+
+                    <div className="overflow-hidden rounded-rp-tile bg-rp-inset/70">
+                        <button
+                            type="button"
+                            onClick={() => { setSheet(null); onLogout(); }}
+                            className="flex min-h-[52px] w-full items-center gap-3.5 px-4 text-left text-[15px] font-medium text-rp-rust outline-none transition-colors hover:bg-rp-inset active:bg-rp-line/40 focus-visible:bg-rp-inset"
+                        >
+                            <SignOut size={20} className="shrink-0" aria-hidden />
+                            <span className="flex-1 truncate">Sign out</span>
+                        </button>
+                    </div>
                 </div>
             </RpSheet>
         </div>
+        </MotionConfig>
     );
 };
 
-const TabButton: React.FC<{ path: string; active: boolean; onClick: () => void }> = ({ path, active, onClick }) => {
+const TabButton: React.FC<{ path: string; active: boolean; reduce: boolean; onClick: () => void }> = ({ path, active, reduce, onClick }) => {
     const item = SHELL_NAV.find(i => i.path === path)!;
     return (
         <button
             type="button"
             onClick={onClick}
             aria-current={active ? 'page' : undefined}
-            className={cn(
-                'flex min-h-11 min-w-11 flex-col items-center justify-center gap-0.5 rounded-full px-2 outline-none focus-visible:ring-2 focus-visible:ring-rp-muted',
-                active ? 'text-rp-ink' : 'text-rp-muted'
-            )}
+            className="flex min-h-[49px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 outline-none transition-transform duration-100 active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-rp-muted"
         >
-            <item.icon size={20} />
-            <span className="text-xs">{item.label}</span>
+            <span className={cn('relative flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150', active ? 'text-rp-ink' : 'text-rp-muted')}>
+                {active ? (
+                    <motion.span
+                        layoutId="rp-mob-tab-pill"
+                        aria-hidden
+                        transition={reduce ? { duration: 0.01 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                        className="absolute inset-0 rounded-full bg-rp-ink/10 dark:bg-rp-ink/15"
+                    />
+                ) : null}
+                <span className="relative z-raised"><item.icon size={20} /></span>
+            </span>
+            <span className={cn('text-[11px] leading-none tracking-[-0.01em]', active ? 'font-semibold text-rp-ink' : 'font-medium text-rp-muted')}>{item.label}</span>
         </button>
     );
 };

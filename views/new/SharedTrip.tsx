@@ -54,7 +54,7 @@ const Row: React.FC<{ item: DayItem }> = ({ item }) => {
 
 const Shell: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <div className="rp-root rp-canvas-glow fixed inset-0 overflow-y-auto bg-rp-canvas font-rp text-rp-ink antialiased">
-        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:py-10">{children}</div>
+        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col gap-4 px-4 pt-[calc(16px+env(safe-area-inset-top,0px))] pb-[calc(24px+env(safe-area-inset-bottom,0px))] sm:py-10">{children}</div>
     </div>
 );
 

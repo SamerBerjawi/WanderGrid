@@ -490,7 +490,10 @@ export function ChoroplethChart({
   className = "",
   children,
 }: ChoroplethChartProps) {
-  const margin = { ...DEFAULT_MARGIN, ...marginProp };
+  const margin = useMemo(
+    () => ({ ...DEFAULT_MARGIN, ...marginProp }),
+    [marginProp?.top, marginProp?.right, marginProp?.bottom, marginProp?.left]
+  );
 
   return (
     <div className={cn("relative w-full", className)} style={{ aspectRatio }}>

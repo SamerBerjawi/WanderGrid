@@ -328,6 +328,20 @@ export default function SmoothTab({
     }
   }, [selected, settle]);
 
+  // Keep the selected tab visible inside horizontally scrollable tab strips.
+  useEffect(() => {
+    const tablist = tablistRef.current;
+    const tab = tabRefs.current[selected];
+    const scroller = tablist?.parentElement;
+    if (!(tablist && tab && scroller)) return;
+    if (scroller.scrollWidth <= scroller.clientWidth + 2) return;
+    tab.scrollIntoView({
+      behavior: reducedMotion.current ? "auto" : "smooth",
+      block: "nearest",
+      inline: "nearest",
+    });
+  }, [selected]);
+
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     const keys: Record<string, number> = {
       ArrowRight: (i + 1) % count,

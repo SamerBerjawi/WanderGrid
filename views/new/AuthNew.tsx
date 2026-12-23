@@ -164,7 +164,7 @@ export const AuthNew: React.FC<AuthNewProps> = ({ onLogin, isDark, onThemeChange
     return (
         <MotionConfig reducedMotion="user">
             <div className="rp-root rp-canvas-glow fixed inset-0 overflow-y-auto bg-rp-canvas font-rp text-rp-ink antialiased">
-                <div className="mx-auto flex min-h-full w-full max-w-[1680px] flex-col px-1 pb-[calc(16px+env(safe-area-inset-bottom,0px))] sm:px-4">
+                <div className="mx-auto flex min-h-full w-full max-w-[1680px] flex-col px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] sm:px-4">
                     <header className="flex items-center justify-between gap-3 px-2 pt-[calc(12px+env(safe-area-inset-top,0px))] sm:px-0">
                         <div className="flex min-h-11 items-center gap-2.5 rounded-full bg-rp-surface py-1.5 pr-4 pl-1.5 rp-shadow-soft">
                             <img src="/icon.svg" alt="" aria-hidden="true" className="size-8 rounded-[10px]" />
@@ -227,7 +227,7 @@ export const AuthNew: React.FC<AuthNewProps> = ({ onLogin, isDark, onThemeChange
                                     </RpField>
                                 ) : null}
                                 <RpField label="Email">
-                                    {id => <AuthInput id={id} icon={Envelope} name="email" type="email" autoComplete="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" />}
+                                    {id => <AuthInput id={id} icon={Envelope} name="email" type="email" inputMode="email" autoCapitalize="none" autoCorrect="off" autoComplete="email" required value={form.email} onChange={set('email')} placeholder="you@example.com" />}
                                 </RpField>
                                 {mode === 'reset' ? (
                                     <RpField label="Reset code">
@@ -242,6 +242,7 @@ export const AuthNew: React.FC<AuthNewProps> = ({ onLogin, isDark, onThemeChange
                                             name="password"
                                             type={showPassword ? 'text' : 'password'}
                                             autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+                                            enterKeyHint={mode === 'signin' ? 'go' : undefined}
                                             required
                                             minLength={confirms ? PASSWORD_MIN : undefined}
                                             value={form.password}

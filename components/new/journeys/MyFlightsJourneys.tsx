@@ -228,7 +228,7 @@ const JourneyCard: React.FC<{
                         <button
                             type="button"
                             onClick={() => onOpenTrip(first.trip.id)}
-                            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-rp-surface px-2.5 text-2xs font-medium text-rp-ink hover:bg-rp-line"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full bg-rp-surface px-3 text-2xs font-medium text-rp-ink hover:bg-rp-line md:min-h-8 md:px-2.5"
                         >
                             <LinkSimple size={11} aria-hidden />
                             <span>Trip</span>
@@ -266,7 +266,7 @@ const JourneyCard: React.FC<{
                                             setOpenSepIdx(cur => (cur === idx ? null : idx));
                                         }}
                                         aria-expanded={openSepIdx === idx}
-                                        className="flex min-h-9 w-full items-center justify-between gap-2 rounded-xl bg-rp-inset/80 px-3 py-1.5 text-left text-xs transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                        className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-rp-inset/80 px-3 py-1.5 text-left text-xs transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted md:min-h-9"
                                     >
                                         <span className="flex min-w-0 items-center gap-2 font-medium text-rp-ink">
                                             <SeparatorIcon sep={sep} />

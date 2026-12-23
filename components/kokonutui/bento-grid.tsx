@@ -20,7 +20,7 @@
  * @github: https://github.com/kokonut-labs/kokonutui
  */
 
-import { ArrowDown, ArrowUp, ArrowUpRight, DotsSixVertical, EyeSlash } from "@/components/ui/hugeicons";
+import { ArrowDown, ArrowUp, ArrowUpRight, CaretRight, DotsSixVertical, EyeSlash } from "@/components/ui/hugeicons";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type CSSProperties,
@@ -622,34 +622,40 @@ function WidgetCell({
                 aria-label={item.openLabel ?? `Open ${item.title}`}
                 className={cn(
                   "flex size-11 shrink-0 items-center justify-center rounded-full outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted",
-                  filled ? TONE_HOVER[tone] : "text-rp-muted ring-1 ring-inset ring-rp-ink/15 hover:bg-rp-inset hover:text-rp-ink"
+                  filled
+                    ? TONE_HOVER[tone]
+                    : narrow
+                      ? "text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                      : "text-rp-muted ring-1 ring-inset ring-rp-ink/15 hover:bg-rp-inset hover:text-rp-ink"
                 )}
                 data-no-press
                 onClick={item.onOpen}
                 type="button"
               >
-                <ArrowUpRight aria-hidden size={18} />
+                {narrow ? <CaretRight aria-hidden size={18} /> : <ArrowUpRight aria-hidden size={18} />}
               </button>
             ) : null}
-            <button
-              aria-describedby={instructionsId}
-              aria-label={`Move ${item.title} (${SIZE_LABEL[size]})`}
-              aria-pressed={lifted}
-              className={cn(
-                "flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-full outline-none",
-                "transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted",
-                filled ? TONE_HOVER[tone] : "text-rp-muted hover:bg-rp-inset hover:text-rp-ink",
-                lifted && "cursor-grabbing bg-rp-inset text-rp-ink"
-              )}
-              data-no-press
-              onBlur={onGripBlur}
-              onKeyDown={onGripKeyDown}
-              onPointerDown={onGripPointerDown}
-              ref={gripRef}
-              type="button"
-            >
-              <DotsSixVertical aria-hidden size={18} />
-            </button>
+            {!(narrow && !editing) ? (
+              <button
+                aria-describedby={instructionsId}
+                aria-label={`Move ${item.title} (${SIZE_LABEL[size]})`}
+                aria-pressed={lifted}
+                className={cn(
+                  "flex size-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-full outline-none",
+                  "transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted",
+                  filled ? TONE_HOVER[tone] : "text-rp-muted hover:bg-rp-inset hover:text-rp-ink",
+                  lifted && "cursor-grabbing bg-rp-inset text-rp-ink"
+                )}
+                data-no-press
+                onBlur={onGripBlur}
+                onKeyDown={onGripKeyDown}
+                onPointerDown={onGripPointerDown}
+                ref={gripRef}
+                type="button"
+              >
+                <DotsSixVertical aria-hidden size={18} />
+              </button>
+            ) : null}
           </div>
         </div>
 

@@ -8,7 +8,7 @@ import { useLeavePlannerContext } from '../../../hooks/useLeavePlanner';
 import { bucketOf, destinationLabel, intentNote, isTravelling, timingOf, tripDays, tripNeeds, type TripBucket } from '../../../utils/tripsModel';
 import { tripClassification, tripTravellers } from '../../../utils/tripPeople';
 import {
-    Airplane, Archive, ArrowCounterClockwise, ArrowUpRight, Bed, CalendarBlank, CalendarCheck, CheckCircle, Clock, Copy, DownloadSimple, PencilSimple, Suitcase, Trash, XCircle, type Icon,
+    Airplane, Archive, ArrowCounterClockwise, ArrowUpRight, Bed, CalendarBlank, CalendarCheck, CaretRight, CheckCircle, Clock, Copy, DownloadSimple, PencilSimple, Suitcase, Trash, XCircle, type Icon,
 } from '../../ui/hugeicons';
 import { RpHugeicon } from '../RpHugeicon';
 import { calendarService } from '../../../services/calendarExport';
@@ -214,7 +214,7 @@ export const TripCardBody: React.FC<CardProps> = ({ trip, users, today, actions,
                         onClick={() => actions.onPlanLeave?.(trip)}
                         aria-label={`${leave.text}. Plan leave for ${trip.name}`}
                         className={cn(
-                            'relative inline-flex min-h-6 items-center gap-1 rounded-full px-2 text-2xs font-semibold outline-none before:absolute before:-inset-2.5 before:content-[""] focus-visible:ring-2 focus-visible:ring-current',
+                            'relative hidden min-h-6 items-center gap-1 rounded-full px-2 text-2xs font-semibold outline-none before:absolute before:-inset-2.5 before:content-[""] focus-visible:ring-2 focus-visible:ring-current md:inline-flex',
                             leave.tone === 'short' ? 'bg-rp-rust text-rp-paper' : skin.chip,
                             leave.tone === 'needed' && 'underline decoration-dotted underline-offset-2'
                         )}
@@ -240,6 +240,24 @@ export const TripCardBody: React.FC<CardProps> = ({ trip, users, today, actions,
                     </span>
                 ) : null}
             </div>
+            {leave ? (
+                <button
+                    type="button"
+                    onClick={() => actions.onPlanLeave?.(trip)}
+                    aria-label={`${leave.text}. Plan leave for ${trip.name}`}
+                    className={cn(
+                        'flex min-h-11 w-full items-center justify-between gap-2 rounded-rp-inset px-3 text-xs font-semibold outline-none transition-opacity active:opacity-80 focus-visible:ring-2 focus-visible:ring-current md:hidden',
+                        leave.tone === 'short' ? 'bg-rp-rust text-rp-paper' : skin.chip,
+                        leave.tone === 'needed' && 'underline decoration-dotted underline-offset-2'
+                    )}
+                >
+                    <span className="inline-flex min-w-0 items-center gap-2">
+                        <CalendarCheck size={15} className="shrink-0" aria-hidden />
+                        <span className="truncate">{leave.text}</span>
+                    </span>
+                    <CaretRight size={15} className="shrink-0 opacity-75" aria-hidden />
+                </button>
+            ) : null}
         </motion.article>
     );
 };

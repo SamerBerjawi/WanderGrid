@@ -8,6 +8,7 @@ import { errorMessage, toast } from '../../services/toast';
 import { RpPageToolbar } from '../../components/new/PageToolbar';
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import {
     ArrowLeft, BookmarkSimple, CalendarBlank, Check, Compass, Copy, Database, List, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
 } from '../../components/ui/hugeicons';
@@ -256,10 +257,15 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
     const noPacks = packs !== null && readyPacks.length === 0;
 
     return (
-        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-5">
+                <MobileNavBar
+                    variant="root"
+                    title="Trip Studio"
+                    subtitle="Sourced places and seasons to plan from. Nothing is booked or invented."
+                />
                 <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <div className="min-w-0">
+                    <div className="hidden min-w-0 md:block">
                         <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Trip Studio</h1>
                         <p className="mt-1 text-sm text-rp-muted">Sourced places and seasons to plan from. Nothing is booked or invented.</p>
                     </div>
@@ -287,7 +293,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                 ) : (
                     <>
                         {readyPacks.length > 1 ? (
-                            <div role="group" aria-label="Country" className={cn('-mb-2 flex gap-2 overflow-x-auto px-1 pb-1', planning && draft && 'hidden')}>
+                            <div role="group" aria-label="Country" className={cn('rp-mob-scroll-fade -mb-2 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:[mask-image:none]', planning && draft && 'hidden')}>
                                 {readyPacks.map(p => (
                                     <RpChip key={p.id} selected={p.id === activePackId} onClick={() => choosePack(p.id)} className={CHIP}>{p.manifest?.title || p.id}</RpChip>
                                 ))}
@@ -301,7 +307,7 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                                     <label className="ml-auto flex items-center gap-2">
                                         <span className="sr-only">Year</span>
                                         <select value={brief.year ?? nextYearFor(brief.month)} onChange={e => onBrief({ ...brief, year: Number(e.target.value) })}
-                                            className="min-h-11 rounded-full bg-rp-surface px-3 text-sm text-rp-ink rp-shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-rp-muted">
+                                            className="min-h-11 rounded-full bg-rp-surface px-3 text-base text-rp-ink rp-shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-rp-muted md:text-sm">
                                             {[0, 1, 2].map(k => { const y = new Date().getFullYear() + k; return <option key={y} value={y}>{y}</option>; })}
                                         </select>
                                     </label>
@@ -430,7 +436,7 @@ const DestinationGrid: React.FC<{
             <p className="px-1 text-2xs text-rp-muted">Green: in your draft. Dashed: a day trip from that base. Bigger dots have more places.</p>
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <h2 className="text-sm font-medium text-rp-muted">{shown.length} destinations{brief.month ? ` · ${briefLabel(brief)}` : ''}</h2>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="rp-mob-scroll-fade flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap md:overflow-visible md:[mask-image:none]">
                     {hasNature ? <RpChip selected={natureOnly} onClick={() => setNatureOnly(v => !v)} className={CHIP}>Hiking &amp; Nature</RpChip> : null}
                     {visits.size ? <RpChip selected={newOnly} onClick={() => setNewOnly(v => !v)} className={CHIP}>Only places I have not been</RpChip> : null}
                 </div>

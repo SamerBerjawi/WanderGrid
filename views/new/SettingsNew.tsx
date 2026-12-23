@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useSettingsData } from '../../hooks/useSettingsData';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import { RpEmpty, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { WorkspacePane } from '../../components/new/settings/WorkspacePane';
 import { MembersPane } from '../../components/new/settings/MembersPane';
 import { IntegrationsPane } from '../../components/new/settings/IntegrationsPane';
@@ -12,7 +14,7 @@ import { LeavePane } from '../../components/new/settings/LeavePane';
 import { FeaturesPane } from '../../components/new/settings/FeaturesPane';
 import { ApiPane } from '../../components/new/settings/ApiPane';
 import { card, StatTile } from '../../components/new/settings/SettingsParts';
-import { Airplane, Backpack, Database, Gear, Key, Plugs, SquaresFour, SunHorizon, Users, type Icon } from '../../components/ui/hugeicons';
+import { Airplane, Backpack, CaretRight, Database, Gear, Key, Plugs, SquaresFour, SunHorizon, Users, type Icon } from '../../components/ui/hugeicons';
 import { countKeys } from '../../utils/settingsModel';
 import { cn } from '../../utils/cn';
 
@@ -59,7 +61,10 @@ interface SettingsNewProps {
 export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onThemeChange, onOpenMember, onNavigate }) => {
     const data = useSettingsData();
     const mobile = useIsMobile();
+    const reduce = useReducedMotion();
+    const scrollRef = useRef<HTMLDivElement>(null);
     const [tab, setTab] = useState<SectionId>(readTab);
+    const [mobileSection, setMobileSection] = useState<SectionId | null>(null);
 
     const sections = useMemo(() => SECTIONS.filter(s => !s.admin || data.isAdmin), [data.isAdmin]);
     const active: SectionId = sections.some(s => s.id === tab) ? tab : 'workspace';
@@ -106,10 +111,125 @@ export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onTheme
     }));
     const activePill = SECTIONS.find(s => s.id === active)!.pill;
 
+    const renderPane = (id: SectionId) => (
+        <>
+            {id === 'workspace' ? <WorkspacePane data={data} theme={theme} isDark={isDark} onThemeChange={onThemeChange} /> : null}
+            {id === 'members' ? <MembersPane data={data} onOpenMember={onOpenMember} /> : null}
+            {id === 'leave' ? <LeavePane data={data} /> : null}
+            {id === 'features' ? <FeaturesPane data={data} /> : null}
+            {id === 'api' ? <ApiPane /> : null}
+            {id === 'integrations' && data.isAdmin ? <IntegrationsPane data={data} /> : null}
+            {id === 'gear' && data.isAdmin ? <GearPane data={data} /> : null}
+            {id === 'carriers' && data.isAdmin ? <CarriersPane data={data} /> : null}
+            {id === 'data' && data.isAdmin ? <DataPane data={data} onNavigate={onNavigate} /> : null}
+        </>
+    );
+
+    if (mobile) {
+        const generalSections = sections.filter(s => !s.admin);
+        const adminSections = sections.filter(s => s.admin);
+        const detailOf = (id: SectionId): string | undefined => {
+            if (id === 'members') return String(users.length);
+            if (id === 'integrations') return `${keysSet}/${keyTotal}`;
+            if (id === 'gear') return String(gearCount);
+            if (id === 'carriers') return String(carrierCount);
+            return undefined;
+        };
+        const renderGroup = (label: string, list: typeof sections) => (
+            <section aria-label={label}>
+                <p className="rp-mob-section-label">{label}</p>
+                <div className="rp-mob-group rp-shadow-rest">
+                    {list.map(s => {
+                        const detail = detailOf(s.id);
+                        return (
+                            <button
+                                key={s.id}
+                                type="button"
+                                onClick={() => {
+                                    choose(s.id);
+                                    setMobileSection(s.id);
+                                    scrollRef.current?.scrollTo({ top: 0 });
+                                }}
+                                className="flex min-h-[52px] w-full items-center gap-3 px-4 py-2.5 text-left transition-colors active:bg-rp-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rp-muted"
+                            >
+                                <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', s.pill.bg, s.pill.text)}>
+                                    <s.icon size={17} aria-hidden />
+                                </span>
+                                <span className="min-w-0 flex-1 truncate text-sm font-medium text-rp-ink">{s.title}</span>
+                                {detail ? <span className="rp-tabular shrink-0 text-xs text-rp-muted">{detail}</span> : null}
+                                <CaretRight size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                            </button>
+                        );
+                    })}
+                </div>
+            </section>
+        );
+
+        return (
+            <div ref={scrollRef} className="custom-scrollbar h-full overflow-x-clip overflow-y-auto px-3 pt-0 pb-32">
+                <AnimatePresence mode="wait" initial={false}>
+                    {mobileSection !== null ? (() => {
+                        const currentSec = sections.find(s => s.id === mobileSection) ?? sections[0];
+                        return (
+                            <motion.div
+                                key={currentSec.id}
+                                initial={reduce ? { opacity: 0 } : { opacity: 0, x: 20 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={reduce ? { opacity: 0 } : { opacity: 0, x: 16 }}
+                                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
+                                className="mx-auto flex w-full max-w-[1180px] flex-col gap-4"
+                            >
+                                <MobileNavBar
+                                    variant="pushed"
+                                    title={currentSec.title}
+                                    backLabel="Settings"
+                                    onBack={() => {
+                                        setMobileSection(null);
+                                        scrollRef.current?.scrollTo({ top: 0 });
+                                    }}
+                                    scrollRef={scrollRef}
+                                />
+                                <div className="min-w-0">{renderPane(currentSec.id)}</div>
+                            </motion.div>
+                        );
+                    })() : (
+                        <motion.div
+                            key="root"
+                            initial={reduce ? { opacity: 0 } : { opacity: 0, x: -16 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={reduce ? { opacity: 0 } : { opacity: 0, x: -12 }}
+                            transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+                            className="mx-auto flex w-full max-w-[1180px] flex-col gap-5"
+                        >
+                            <MobileNavBar variant="root" title="Settings" scrollRef={scrollRef} />
+                            <div className="grid grid-cols-3 divide-x divide-rp-line/60 rounded-rp-tile bg-rp-surface py-3 text-center rp-shadow-rest">
+                                <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                                    <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{users.length}</span>
+                                    <span className="text-2xs font-medium text-rp-muted">Members</span>
+                                </div>
+                                <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                                    <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{keysSet}</span>
+                                    <span className="text-2xs font-medium text-rp-muted">Keys</span>
+                                </div>
+                                <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                                    <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{gearCount}</span>
+                                    <span className="text-2xs font-medium text-rp-muted">Gear</span>
+                                </div>
+                            </div>
+                            {renderGroup('General', generalSections)}
+                            {data.isAdmin && adminSections.length > 0 ? renderGroup('Admin', adminSections) : null}
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
+        );
+    }
+
     return (
-        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 lg:gap-6">
-                <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-[2.34rem]">Settings</h1>
+                <MobileNavBar variant="root" title="Settings" />
+                <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-[2.34rem] md:block">Settings</h1>
 
                 <div className="grid grid-cols-3 items-start gap-2 sm:gap-3 lg:gap-4">
                     <StatTile tone="ink" icon={Users} value={users.length} unit={users.length === 1 ? 'member' : 'members'} sub={`${admins} ${admins === 1 ? 'admin' : 'admins'}`} />
@@ -156,15 +276,7 @@ export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onTheme
                     </nav>
 
                     <div className="mt-4 min-w-0 lg:mt-0">
-                        {active === 'workspace' ? <WorkspacePane data={data} theme={theme} isDark={isDark} onThemeChange={onThemeChange} /> : null}
-                        {active === 'members' ? <MembersPane data={data} onOpenMember={onOpenMember} /> : null}
-                        {active === 'leave' ? <LeavePane data={data} /> : null}
-                        {active === 'features' ? <FeaturesPane data={data} /> : null}
-                        {active === 'api' ? <ApiPane /> : null}
-                        {active === 'integrations' && data.isAdmin ? <IntegrationsPane data={data} /> : null}
-                        {active === 'gear' && data.isAdmin ? <GearPane data={data} /> : null}
-                        {active === 'carriers' && data.isAdmin ? <CarriersPane data={data} /> : null}
-                        {active === 'data' && data.isAdmin ? <DataPane data={data} onNavigate={onNavigate} /> : null}
+                        {renderPane(active)}
                     </div>
                 </div>
             </div>

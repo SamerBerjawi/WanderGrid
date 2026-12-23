@@ -4,8 +4,9 @@ import type { Trip, User } from '../../../types';
 import { formatCurrency, formatDateRange } from '../../../utils/formatters';
 import { bucketOf, destinationLabel, intentNote, isTravelling, timingOf, tripCost, tripDays, tripNeeds, type TripBucket } from '../../../utils/tripsModel';
 import { tripClassification, tripTravellers } from '../../../utils/tripPeople';
-import { Airplane, ArrowUpRight, Bed } from '../../ui/hugeicons';
+import { Airplane, ArrowUpRight, Bed, PencilSimple, Trash } from '../../ui/hugeicons';
 import { RpIconButton } from '../ui';
+import { SwipeRow } from '../mobile/SwipeRow';
 import { CappedTrips } from './CappedTrips';
 import { BUCKET_HEAD, BUCKET_LABEL, tripMenuItems, type TripActions } from './TripCard';
 import { TripMenu } from './TripMenu';
@@ -47,7 +48,14 @@ const Row: React.FC<{ trip: Trip; users: User[]; today: string; actions: TripAct
     const avatar = cn('flex size-6 items-center justify-center rounded-full text-2xs font-semibold ring-2', now ? 'bg-rp-on-ink text-rp-ink ring-rp-ink' : 'bg-rp-inset text-rp-ink ring-rp-surface');
 
     return (
-        <li className={cn('grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 rounded-rp-tile py-1 pr-1 pl-4 rp-shadow-rest', COLS, now ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-surface text-rp-ink')}>
+        <li className="overflow-hidden rounded-rp-tile rp-shadow-rest">
+            <SwipeRow
+                actions={[
+                    { id: 'edit', label: 'Edit', icon: PencilSimple, tone: 'neutral', onSelect: () => actions.onEdit(trip) },
+                    { id: 'delete', label: 'Delete', icon: Trash, tone: 'danger', onSelect: () => actions.onDelete(trip) },
+                ]}
+            >
+            <div className={cn('grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 py-1 pr-1 pl-4', COLS, now ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-surface text-rp-ink')}>
             <span className={cn('flex size-8 items-center justify-center rounded-full', now ? 'bg-rp-mustard text-rp-on-mustard' : BUCKET_HEAD[bucket].circle)} aria-hidden><RowIcon bucket={bucket} /></span>
 
             <button
@@ -92,6 +100,8 @@ const Row: React.FC<{ trip: Trip; users: User[]; today: string; actions: TripAct
                 </RpIconButton>
                 <TripMenu label={`Actions for ${trip.name}`} items={tripMenuItems(trip, bucket, actions)} triggerClassName={cn(now && 'text-rp-on-ink hover:bg-rp-on-ink/15')} />
             </span>
+            </div>
+            </SwipeRow>
         </li>
     );
 };

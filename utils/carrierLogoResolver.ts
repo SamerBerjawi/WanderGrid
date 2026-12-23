@@ -83,6 +83,9 @@ export const findCarrier = (subject: CarrierSubject, carriers: Carrier[] = []): 
     return undefined;
 };
 
+/** Words that indicate a synthetic/generic transport label rather than a real brand domain. */
+const GENERIC_SERVICE = /^(road trip|ferry\/cruise|express railway|local bus|private car|rental car|self[- ]?drive|personal)\b|\bservice$/i;
+
 /**
  * The logo for a flight's carrier. A Carriers entry wins and is drawn the way Settings draws it. With no
  * entry, a logo saved on the record is used, then Brandfetch by name when the workspace has a key (it answers
@@ -98,7 +101,7 @@ export const resolveCarrierLogo = (
     const sources: string[] = [];
     if (saved?.trim()) sources.push(saved.trim());
     const name = subject.provider?.trim();
-    if (name && brandfetchApiKey) {
+    if (name && brandfetchApiKey && !GENERIC_SERVICE.test(name)) {
         const guessed = carrierLogoSources(name, brandfetchApiKey, []);
         if (guessed[0]?.startsWith('https://cdn.brandfetch.io/')) sources.push(guessed[0]);
     }

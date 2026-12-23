@@ -201,6 +201,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
         return (
             <RpSheet
                 open
+                modal={false}
                 onClose={onClose}
                 topOffset={topOffset}
                 title={title}
@@ -349,7 +350,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
             requestAnimationFrame(() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
         };
         return (
-            <RpSheet open onClose={onClose} topOffset={topOffset} title={p.label} subtitle={<span>{p.isCluster ? `Airport group (${p.members?.length ?? 1})` : p.kind === 'airport' ? 'Airport' : 'Place'} · <NumberFlow value={p.count} /> {p.count === 1 ? 'visit' : 'visits'}</span>}>
+            <RpSheet open modal={false} onClose={onClose} topOffset={topOffset} title={p.label} subtitle={<span>{p.isCluster ? `Airport group (${p.members?.length ?? 1})` : p.kind === 'airport' ? 'Airport' : 'Place'} · <NumberFlow value={p.count} /> {p.count === 1 ? 'visit' : 'visits'}</span>}>
                 <div className="flex flex-col gap-4">
                     <SheetActionsBar
                         canGoBack={canGoBack}
@@ -472,6 +473,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
         return (
             <RpSheet
                 open
+                modal={false}
                 onClose={onClose}
                 topOffset={topOffset}
                 title={flag ? `${flag} ${pin.name}` : pin.name}
@@ -563,6 +565,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
         return (
             <RpSheet
                 open
+                modal={false}
                 onClose={onClose}
                 topOffset={topOffset}
                 title={a.name?.trim() || a.sport}
@@ -639,7 +642,7 @@ export const MapDetailSheet: React.FC<MapDetailSheetProps> = ({
         ) : null;
 
     return (
-        <RpSheet open onClose={onClose} topOffset={topOffset} title={`${getFlagEmoji(code)} ${name}`} subtitle={current.length ? COUNTRY_STATUSES.filter(s => current.includes(s.value)).map(s => s.label).join(' · ') : 'Not visited'}>
+        <RpSheet open modal={false} onClose={onClose} topOffset={topOffset} title={`${getFlagEmoji(code)} ${name}`} subtitle={current.length ? COUNTRY_STATUSES.filter(s => current.includes(s.value)).map(s => s.label).join(' · ') : 'Not visited'}>
             <div className="flex flex-col gap-5">
                 <SheetActionsBar canGoBack={canGoBack} onBack={onBack} />
                 <div className="grid grid-cols-3 gap-3 px-1">

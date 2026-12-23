@@ -115,7 +115,7 @@ export const NextWidget: React.FC<{ data: DashboardData; size: WidgetSize; onTri
                     {size !== 's' ? <p className={cn('mt-1 truncate text-xs', dim)}>{formatDateRange(trip.startDate, trip.endDate)}</p> : null}
                 </div>
                 {size !== 's' ? (
-                    <button type="button" onClick={() => onTripClick(trip.id)} className={cn(PILL, c.chip, c.hover, 'focus-visible:ring-offset-0')}>
+                    <button type="button" onClick={() => onTripClick(trip.id)} className={cn(PILL, c.chip, c.hover, 'hidden focus-visible:ring-offset-0 md:inline-flex')}>
                         Open trip <ArrowUpRight size={16} aria-hidden />
                     </button>
                 ) : null}
@@ -252,8 +252,9 @@ export const UpcomingWidget: React.FC<{ data: DashboardData; size: WidgetSize; o
 
 /** Tiles in one row, as many as fit (about 165px each); the rest are behind Show all. */
 const UpcomingTiles: React.FC<{ trips: Trip[]; today: string; onTripClick: (id: string) => void }> = ({ trips, today, onTripClick }) => {
+    const mobile = useIsMobile();
     const [ref, width] = useWidth<HTMLDivElement>();
-    const cols = Math.max(2, Math.min(6, Math.floor((width + 12) / 177)));
+    const cols = mobile && trips.length === 1 ? 1 : Math.max(2, Math.min(6, Math.floor((width + 12) / 177)));
     const shown = trips.slice(0, cols);
     return (
         <div ref={ref} className="flex h-full flex-col gap-2">
@@ -275,7 +276,7 @@ const TripRow: React.FC<{ trip: Trip; today: string; onClick: () => void }> = ({
     const skin = skinOf(trip, today);
     const past = bucketOf(trip, today) === 'past';
     return (
-        <li>
+        <li className="min-w-0">
             <button type="button" onClick={onClick} className="flex min-h-14 w-full items-center gap-3 rounded-rp-inset bg-rp-inset/60 px-3 py-2 text-left outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted">
                 <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', past ? 'bg-rp-inset text-rp-ink' : skin.box)}>
                     <RpHugeicon name={trip.hugeicon} data={trip.hugeiconData} size={18} fallback={<Suitcase size={18} aria-hidden />} />
@@ -299,7 +300,7 @@ export const RecentWidget: React.FC<{ data: DashboardData; size: WidgetSize; onT
     const shown = all.slice(0, size === 's' ? 3 : 6);
     return (
         <div className="relative h-full">
-            <ul className={cn('grid gap-2', size === 'l' && 'sm:grid-cols-2')}>
+            <ul className={cn('grid gap-2 overflow-hidden', size === 'l' && 'sm:grid-cols-2')}>
                 {shown.map(t => <TripRow key={t.id} trip={t} today={data.today} onClick={() => onTripClick(t.id)} />)}
             </ul>
             <div className={FADE} />
@@ -722,7 +723,7 @@ export const MapWidget: React.FC<{ data: DashboardData }> = ({ data }) => {
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-rp-muted">
                 <span className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-full bg-rp-green" /><span className="text-rp-ink rp-tabular">{data.countries.length}</span> {data.countries.length === 1 ? 'country' : 'countries'}</span>
                 <span className="flex items-center gap-1.5"><span aria-hidden className="h-0.5 w-4 rounded-full bg-rp-rust" /><span className="text-rp-ink rp-tabular">{routes.length}</span> {routes.length === 1 ? 'route' : 'routes'}</span>
-                <button type="button" onClick={() => openPage(mapLink())} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-xs font-medium text-rp-ink outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted">Open map <ArrowUpRight size={14} aria-hidden /></button>
+                <button type="button" onClick={() => openPage(mapLink())} className="hidden min-h-11 items-center gap-1 rounded-full px-3 text-xs font-medium text-rp-ink outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted md:inline-flex">Open map <ArrowUpRight size={14} aria-hidden /></button>
             </div>
         </div>
     );

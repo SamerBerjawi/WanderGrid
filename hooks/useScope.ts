@@ -15,14 +15,24 @@ export const readScopeUser = (): ScopeUser | null => {
     } catch { return null; }
 };
 
+const sameUser = (a: ScopeUser | null, b: ScopeUser | null) =>
+    a === b || (Boolean(a && b) && a!.id === b!.id && a!.email === b!.email && a!.role === b!.role);
+
 /**
  * "Mine" or "Everyone" (D-02): one choice for the Dashboard, Flights and Atlas, remembered on this device.
  * Pages that are open at the same time stay in step through a window event.
  */
 export const useScope = () => {
     const [scope, setScopeState] = useState<Scope>(readScope);
+    const [user, setUser] = useState<ScopeUser | null>(readScopeUser);
     useEffect(() => {
-        const sync = () => setScopeState(readScope());
+        const sync = () => {
+            setScopeState(readScope());
+            setUser(prev => {
+                const next = readScopeUser();
+                return sameUser(prev, next) ? prev : next;
+            });
+        };
         window.addEventListener(CHANGED, sync);
         window.addEventListener('storage', sync);
         return () => { window.removeEventListener(CHANGED, sync); window.removeEventListener('storage', sync); };
@@ -32,5 +42,5 @@ export const useScope = () => {
         setScopeState(next);
         window.dispatchEvent(new Event(CHANGED));
     }, []);
-    return { scope, setScope, user: readScopeUser() };
+    return { scope, setScope, user };
 };

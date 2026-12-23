@@ -13,6 +13,7 @@ import { errorMessage, toast } from '../../services/toast';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import { StackPanel, type StackPage } from '../../components/kokonutui/stack-panel';
 import { RpChip, RpEmpty, useIsMobile } from '../../components/new/ui';
+import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import { RpHugeicon } from '../../components/new/RpHugeicon';
 import { Avatar } from '../../components/new/member/Avatar';
 import { FlagBadge } from '../../components/new/atlas/AtlasParts';
@@ -280,16 +281,28 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
     const visibleTrips: MemberTrip[] = showAllTrips ? data.memberTrips : data.memberTrips.slice(0, TRIPS_SHOWN);
 
     return (
-        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-2 pb-32 sm:px-6 md:pb-16">
+        <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4 lg:gap-6">
-                <div>
+                <MobileNavBar
+                    variant="pushed"
+                    title={member.name}
+                    backLabel="Back"
+                    onBack={onBack}
+                    revealTitleOnScroll
+                    trailing={data.canEdit ? (
+                        <MobileNavButton label={`Edit ${member.name}`} onClick={() => setTopic('profile')}>
+                            <PencilSimple size={20} aria-hidden />
+                        </MobileNavButton>
+                    ) : null}
+                />
+                <div className="hidden md:block">
                     <button type="button" onClick={onBack} className="inline-flex min-h-11 items-center gap-2 rounded-full pr-3 text-sm font-medium text-rp-muted outline-none hover:text-rp-ink focus-visible:ring-2 focus-visible:ring-rp-muted">
                         <ArrowLeft size={16} aria-hidden /> Back
                     </button>
                 </div>
 
-                <header className={cn(card, 'flex flex-wrap items-center gap-x-4 gap-y-3 p-4 sm:p-5')}>
-                    <Avatar user={member} size={72} className="sm:!size-20" />
+                <header className={cn(card, 'flex flex-wrap items-center gap-x-4 gap-y-3 p-3.5 sm:p-5')}>
+                    <Avatar user={member} size={mobile ? 56 : 72} className="sm:!size-20" />
                     <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             <h1 className="min-w-0 truncate text-[1.75rem] leading-[1.1] font-medium tracking-tight sm:text-[2.25rem]">{member.name}</h1>
@@ -302,19 +315,34 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
                         </p>
                     </div>
                     {data.canEdit ? (
-                        <button type="button" aria-label={`Edit ${member.name}`} onClick={() => setTopic('profile')} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-rp-inset text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">
+                        <button type="button" aria-label={`Edit ${member.name}`} onClick={() => setTopic('profile')} className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-rp-inset text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted md:inline-flex">
                             <PencilSimple size={18} aria-hidden />
                         </button>
                     ) : null}
                 </header>
 
-                <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:gap-4">
+                <div className="grid grid-cols-3 divide-x divide-rp-line/60 rounded-rp-tile bg-rp-surface py-3 text-center rp-shadow-rest md:hidden">
+                    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                        <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{data.stats.trips}</span>
+                        <span className="text-2xs font-medium text-rp-muted">{data.stats.trips === 1 ? 'Trip' : 'Trips'}</span>
+                    </div>
+                    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                        <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{data.stats.daysAway}</span>
+                        <span className="text-2xs font-medium text-rp-muted">Days away</span>
+                    </div>
+                    <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
+                        <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{leave.left}</span>
+                        <span className="text-2xs font-medium text-rp-muted">Days left</span>
+                    </div>
+                </div>
+
+                <div className="hidden grid-cols-3 gap-2 sm:gap-3 md:grid lg:gap-4">
                     <StatTile tone="ink" icon={Suitcase} value={data.stats.trips} unit={data.stats.trips === 1 ? 'trip' : 'trips'} sub={`${data.stats.coming} coming · ${data.stats.flights} ${data.stats.flights === 1 ? 'flight' : 'flights'}`} />
                     <StatTile tone="green" icon={CalendarBlank} value={data.stats.daysAway} unit="days away" sub={`${data.stats.countries.length} ${data.stats.countries.length === 1 ? 'country' : 'countries'} · ${data.stats.cities.length} ${data.stats.cities.length === 1 ? 'city' : 'cities'}`} />
                     <StatTile tone="mustard" icon={SunHorizon} value={leave.left} unit="days left" sub={leave.allowance > 0 ? `of ${leave.allowance} in ${leave.year}` : `in ${leave.year}`} />
                 </div>
 
-                <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
+                <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
                     <SwipeTabs
                         items={tabs}
                         value={activeTab}
@@ -322,6 +350,7 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
                         panels={false}
                         label="Member sections"
                         className="w-full sm:w-auto"
+                        compact={mobile}
                         listClassName="bg-rp-surface rp-shadow-soft"
                         activeColor={TAB_PILL[activeTab].bg}
                         activeTextColor={TAB_PILL[activeTab].text}

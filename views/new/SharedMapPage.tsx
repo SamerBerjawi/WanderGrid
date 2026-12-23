@@ -93,7 +93,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
             />
 
             <header className="pointer-events-none absolute inset-x-0 top-[calc(16px+env(safe-area-inset-top,0px))] z-float flex justify-center px-4">
-                <div className="pointer-events-auto flex flex-wrap items-center gap-4 rounded-rp-card bg-rp-surface/95 px-5 py-3 rp-shadow-raised backdrop-blur-md">
+                <div className="pointer-events-auto flex max-w-[calc(100vw-24px)] flex-wrap items-center gap-4 rounded-rp-card bg-rp-surface/95 px-3.5 py-2.5 rp-shadow-raised backdrop-blur-md sm:px-5 sm:py-3">
                     <div>
                         <p className="text-2xs font-semibold uppercase tracking-wide text-rp-muted">
                             Shared travel snapshot{snapshot.redactPrecise ? ' · Redacted coordinates' : ''}
@@ -115,7 +115,7 @@ export const SharedMapPage: React.FC<{ token: string }> = ({ token }) => {
             </header>
 
             <footer className="pointer-events-none absolute inset-x-4 bottom-[calc(48px+env(safe-area-inset-bottom,0px))] z-float sm:right-auto">
-                <div className="rounded-full bg-rp-surface/95 px-4 py-2 text-2xs text-rp-muted rp-shadow-soft">
+                <div className="max-w-[calc(100vw-32px)] truncate rounded-full bg-rp-surface/95 px-4 py-2 text-2xs text-rp-muted rp-shadow-soft">
                     Shared on {formatDate(payload.createdAt, 'short-with-year')}
                     {payload.expiresAt ? ` · Expires ${formatDate(payload.expiresAt, 'short-with-year')}` : ''}
                 </div>

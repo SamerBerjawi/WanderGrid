@@ -290,7 +290,97 @@
 }
 @media (max-width: 767px) {
   .rp-root .maplibregl-ctrl-bottom-right {
-    margin-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+    margin-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
     margin-right: calc(10px + env(safe-area-inset-right, 0px));
+  }
+}
+
+/* ── Stage 4: Mobile design tokens, grouped-list helpers & 16px/44px native form floor ── */
+.rp-root {
+  --mob-gutter: 16px;
+  --mob-nav-h: 44px;
+  --mob-tab-h: 54px;
+  --mob-card-radius: 20px;
+  --mob-row-min-h: 48px;
+}
+
+.rp-mob-group {
+  overflow: hidden;
+  border-radius: 18px;
+  background-color: rgb(var(--rp-surface));
+}
+.rp-mob-group > * + * {
+  border-top: 1px solid rgb(var(--rp-line) / 0.65);
+}
+.rp-mob-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--mob-row-min-h);
+  padding: 10px 16px;
+}
+.rp-mob-section-label {
+  padding: 0 16px 6px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: rgb(var(--rp-muted));
+}
+.rp-mob-scroll-fade {
+  -webkit-mask-image: linear-gradient(to right, black 0%, black calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, black 0%, black calc(100% - 20px), transparent 100%);
+}
+
+@media (max-width: 767px) {
+  /* Prevent iOS Safari auto-zoom across every mobile text input, search field, select & textarea */
+  .rp-root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="hidden"]),
+  .rp-root select,
+  .rp-root textarea {
+    font-size: max(1rem, 16px);
+  }
+
+  /* Guarantee 44px touch targets and centered labels on all native <select> elements */
+  .rp-root select {
+    min-height: 44px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    line-height: 1.35;
+  }
+
+  /* Native touch ergonomics: no flash highlight, no 300ms double-tap delay */
+  .rp-root button,
+  .rp-root a,
+  .rp-root [role="button"],
+  .rp-root [role="tab"],
+  .rp-root [role="menuitem"],
+  .rp-root [role="menuitemradio"],
+  .rp-root select,
+  .rp-root summary {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* Smooth momentum scrolling without parent scroll chaining */
+  .rp-root .overflow-y-auto {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Tactile mobile press feedback */
+  .rp-root .rp-mob-pressable {
+    transition: transform 110ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 110ms ease-out;
+  }
+  .rp-root .rp-mob-pressable:active {
+    transform: scale(0.985);
+    opacity: 0.88;
+  }
+}
+
+@media (max-width: 767px) and (pointer: coarse) {
+  .rp-root .custom-scrollbar {
+    scrollbar-width: none;
+  }
+  .rp-root .custom-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }

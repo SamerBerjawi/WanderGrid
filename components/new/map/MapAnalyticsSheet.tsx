@@ -181,6 +181,7 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
     return (
         <RpSheet
             open={open}
+            modal={false}
             onClose={onClose}
             topOffset={topOffset}
             title="Travel Analytics"

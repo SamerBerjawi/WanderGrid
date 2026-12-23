@@ -158,7 +158,7 @@ export const FlightsLogbook: React.FC<{
                                 onChange={e => setQuery(e.target.value)}
                                 placeholder={tab === 'aircraft' ? 'Search aircraft model, manufacturer or tail…' : tab === 'airlines' ? 'Search airline, IATA code or alliance…' : 'Search airport code, city or country…'}
                                 aria-label="Search aviation logbook"
-                                className="min-h-11 w-full rounded-full bg-rp-surface pr-4 pl-10 text-sm text-rp-ink rp-shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                className="min-h-11 w-full rounded-full bg-rp-surface pr-4 pl-10 text-base text-rp-ink rp-shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-rp-muted md:text-sm"
                             />
                         </div>
                     ) : null}
