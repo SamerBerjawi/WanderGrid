@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
-import SwipeTabs from '../../kokonutui/swipe-tabs';
 import UndoButton from '../../kokonutui/undo-button';
+import { SegmentedControl } from '../controls';
 import {
     DEFAULT_MAP_APPEARANCE, ALL_AIRPORT_CATEGORIES,
     type AirportCategory, type MapAppearanceSettings,
@@ -19,7 +19,7 @@ import {
 } from '../../../utils/mapResilience';
 import type { MapAnnotation } from '../../../utils/mapAnnotations';
 
-/** Segmented choice built on KokonutUI Swipe Tabs (tabs only). */
+/** Segmented choice built on the shared neutral SegmentedControl. */
 export function RpSegmented<T extends string>({ value, options, onChange, label }: {
     value: T;
     options: { value: T; label: string }[];
@@ -28,16 +28,13 @@ export function RpSegmented<T extends string>({ value, options, onChange, label 
 }) {
     const mobile = useIsMobile();
     return (
-        <SwipeTabs
+        <SegmentedControl<T>
             compact={!mobile}
             stretch={mobile}
-            items={options.map(o => ({ id: o.value, title: o.label }))}
-            value={value}
-            onChange={id => onChange(id as T)}
-            panels={false}
             label={label}
-            className={mobile ? 'w-full' : 'w-auto'}
-            listClassName="bg-rp-surface"
+            value={value}
+            onChange={onChange}
+            options={options}
         />
     );
 }
@@ -181,14 +178,14 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                 <RpToggle
                     icon={Airport}
                     label="Airports only"
-                    hint="Focus solely on aerodromes (hides routes, cities and overlays)"
+                    hint="Show airports only (hides routes and cities)"
                     checked={airportsOnly}
                     onChange={v => onChange({ airportsOnly: v })}
                 />
                 <RpToggle
                     icon={Path}
                     label="Use recorded tracks"
-                    hint="Prefer actual GPS or radar tracks; turn off to compare calculated or great-circle paths"
+                    hint="Use GPS or radar tracks when available"
                     checked={a.preferRecordedTracks !== false}
                     disabled={airportsOnly}
                     onChange={v => onChange({ preferRecordedTracks: v })}
@@ -196,7 +193,7 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                 <RpToggle
                     icon={Hiking}
                     label="Activities overlay"
-                    hint="Show authorized Hike, Bike, Run routes from Moves (clustered globally)"
+                    hint="Show Hike, Bike & Run routes from Moves"
                     checked={Boolean(a.showActivitiesOverlay)}
                     disabled={airportsOnly}
                     onChange={v => onChange({ showActivitiesOverlay: v })}
@@ -400,7 +397,7 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                         <button
                             type="submit"
                             disabled={!newPresetName.trim()}
-                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-medium text-rp-on-ink disabled:opacity-40"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-4 text-xs font-medium text-rp-ink hover:bg-rp-inset disabled:opacity-40"
                         >
                             <Plus size={14} aria-hidden />
                             Save
@@ -431,7 +428,7 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                                             className="min-h-11 min-w-0 flex-1 rounded-full border border-rp-line bg-rp-canvas px-3 text-sm text-rp-ink outline-none"
                                             autoFocus
                                         />
-                                        <button type="submit" className="min-h-11 rounded-full bg-rp-ink px-3.5 text-xs font-medium text-rp-on-ink">Save</button>
+                                        <button type="submit" className="min-h-11 rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset">Save</button>
                                         <button type="button" onClick={() => setEditingPresetId(null)} className="min-h-11 rounded-full px-3 text-xs text-rp-muted">Cancel</button>
                                     </form>
                                 ) : (
@@ -486,19 +483,19 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                                 type="button"
                                 onClick={() => onApplyPreset?.(p)}
                                 className={cn(
-                                    'flex min-h-11 w-full items-center justify-between gap-3 rounded-rp-inset px-3.5 py-2.5 text-left transition-colors',
-                                    activePresetId === p.id ? 'bg-rp-ink text-rp-on-ink' : 'bg-rp-surface text-rp-ink hover:bg-rp-inset'
+                                    'flex min-h-11 w-full items-center justify-between gap-3 rounded-rp-inset border px-3.5 py-2.5 text-left transition-colors',
+                                    activePresetId === p.id ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-transparent bg-rp-surface text-rp-ink hover:bg-rp-inset'
                                 )}
                             >
                                 <span className="min-w-0 flex-1">
                                     <span className="block truncate text-sm font-medium">{p.name}</span>
                                     {p.description ? (
-                                        <span className={cn('block truncate text-xs', activePresetId === p.id ? 'text-rp-on-ink/75' : 'text-rp-muted')}>
+                                        <span className="block truncate text-xs text-rp-muted">
                                             {p.description}
                                         </span>
                                     ) : null}
                                 </span>
-                                {activePresetId === p.id ? <Check size={16} className="shrink-0" aria-hidden /> : null}
+                                {activePresetId === p.id ? <Check size={16} className="shrink-0 text-rp-ink" aria-hidden /> : null}
                             </button>
                         </li>
                     ))}
@@ -527,7 +524,7 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                         <button
                             type="submit"
                             disabled={!newBookmarkName.trim()}
-                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-medium text-rp-on-ink disabled:opacity-40"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-4 text-xs font-medium text-rp-ink hover:bg-rp-inset disabled:opacity-40"
                         >
                             <Plus size={14} aria-hidden />
                             Save
@@ -692,17 +689,21 @@ export const MapSettingsSheet: React.FC<MapSettingsSheetProps> = ({
                 />
             }
         >
-            <SwipeTabs
-                label="Map settings sections"
-                listClassName="bg-rp-inset"
-                value={section}
-                onChange={setSection}
-                items={[
-                    { id: 'layers', title: 'Layers', icon: Stack, content: layersTab },
-                    { id: 'appearance', title: 'Appearance', icon: Palette, content: appearanceTab },
-                    { id: 'presets', title: 'Presets', icon: BookmarkSimple, content: presetsTab },
-                ].map(t => ({ ...t, hideTitle: mobile && t.id !== section }))}
-            />
+            <div className="flex flex-col gap-3">
+                <SegmentedControl<'layers' | 'appearance' | 'presets'>
+                    stretch
+                    compact
+                    label="Map settings sections"
+                    value={section as 'layers' | 'appearance' | 'presets'}
+                    onChange={setSection}
+                    options={[
+                        { value: 'layers', label: 'Layers', icon: Stack },
+                        { value: 'appearance', label: 'Appearance', icon: Palette },
+                        { value: 'presets', label: 'Presets', icon: BookmarkSimple },
+                    ]}
+                />
+                {section === 'layers' ? layersTab : section === 'appearance' ? appearanceTab : presetsTab}
+            </div>
         </RpSheet>
     );
 };

@@ -12,7 +12,7 @@ import { cn } from '../../../utils/cn';
  * the page's scroll, and a trip across oceans fits as well as one across a country.
  */
 
-export const TripHeroMap: React.FC<{ trip: Trip; className?: string; /** What the map says when there is nothing to draw (the public page is read only, so it does not ask to plan). */ emptyMessage?: string }> = ({ trip, className, emptyMessage = 'Plan the route and pick places for your transport and stays: they appear here.' }) => {
+export const TripHeroMap: React.FC<{ trip: Trip; className?: string; compactEmptyOnMobile?: boolean; /** What the map says when there is nothing to draw (the public page is read only, so it does not ask to plan). */ emptyMessage?: string }> = ({ trip, className, compactEmptyOnMobile = false, emptyMessage = 'Plan the route and pick places for your transport and stays: they appear here.' }) => {
     // The scratch mode lists every leg of the trip as a route.
     const model = useMemo(() => buildMapModel([trip], { mode: 'scratch', groupAirports: false, scratchRoutes: ['flight', 'land', 'sea'] }), [trip]);
     const routes = useMemo(
@@ -29,7 +29,7 @@ export const TripHeroMap: React.FC<{ trip: Trip; className?: string; /** What th
     const empty = routes.length === 0 && pins.length === 0;
 
     return (
-        <div className={cn('relative overflow-hidden bg-rp-surface', className)}>
+        <div className={cn('relative overflow-hidden bg-rp-surface', empty && compactEmptyOnMobile && 'hidden md:block', className)}>
             <RoutesMap routes={routes} pins={pins} className="absolute inset-0" label={`Map of ${trip.name}`} />
             {empty ? (
                 <p className="pointer-events-none absolute inset-x-3 bottom-3 rounded-rp-tile bg-rp-surface/95 px-4 py-3 text-sm text-rp-muted rp-shadow-float">

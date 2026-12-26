@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
     ArrowUpRight, Calendar, Carousel, Check, Compass, CurrencyDollar,
     Globe, List, MapPin, PencilSimple, Plus, Sparkle, SquaresFour, Suitcase, Users,
@@ -17,9 +17,9 @@ import { WishlistPanel } from './WishlistPanel';
 import { FlagBadge } from './AtlasParts';
 import { cn } from '../../../utils/cn';
 
-type DeckViewMode = 'deck' | 'grid' | 'list';
+export type DeckViewMode = 'deck' | 'grid' | 'list';
 
-const KIND_LABELS: Record<AtlasPlaceKind, string> = {
+export const KIND_LABELS: Record<AtlasPlaceKind, string> = {
     country: 'Country',
     region: 'Region',
     city: 'City',
@@ -27,7 +27,7 @@ const KIND_LABELS: Record<AtlasPlaceKind, string> = {
     group: 'Cross-border Group',
 };
 
-const LIFECYCLE_LABELS: Record<AtlasWishlistLifecycle, string> = {
+export const LIFECYCLE_LABELS: Record<AtlasWishlistLifecycle, string> = {
     saved: 'Saved',
     roadmap: 'On Roadmap',
     planned: 'Trip Linked',
@@ -48,6 +48,16 @@ export interface BucketListViewProps {
     onAddCountryWishlist: () => void;
     onTripClick?: (tripId: string) => void;
     onNavigate?: (path: string) => void;
+    viewMode?: DeckViewMode;
+    onViewModeChange?: (m: DeckViewMode) => void;
+    kindFilter?: 'all' | AtlasPlaceKind;
+    onKindFilterChange?: (k: 'all' | AtlasPlaceKind) => void;
+    lifecycleFilter?: 'all' | AtlasWishlistLifecycle;
+    onLifecycleFilterChange?: (l: 'all' | AtlasWishlistLifecycle) => void;
+    /** When true, viewMode/kind/lifecycle and create actions are driven by the parent toolbar. */
+    hideControls?: boolean;
+    /** Increment to open the non-country goal editor from the parent header/menu. */
+    createSignal?: number;
 }
 
 export const BucketListView: React.FC<BucketListViewProps> = ({
@@ -57,12 +67,31 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
     onAddCountryWishlist,
     onTripClick,
     onNavigate,
+    viewMode: viewModeProp,
+    onViewModeChange,
+    kindFilter: kindFilterProp,
+    onKindFilterChange,
+    lifecycleFilter: lifecycleFilterProp,
+    onLifecycleFilterChange,
+    hideControls = false,
+    createSignal = 0,
 }) => {
-    const [viewMode, setViewMode] = useState<DeckViewMode>('grid');
-    const [kindFilter, setKindFilter] = useState<'all' | AtlasPlaceKind>('all');
-    const [lifecycleFilter, setLifecycleFilter] = useState<'all' | AtlasWishlistLifecycle>('all');
+    const [innerViewMode, setInnerViewMode] = useState<DeckViewMode>('grid');
+    const [innerKindFilter, setInnerKindFilter] = useState<'all' | AtlasPlaceKind>('all');
+    const [innerLifecycleFilter, setInnerLifecycleFilter] = useState<'all' | AtlasWishlistLifecycle>('all');
+    const viewMode = viewModeProp ?? innerViewMode;
+    const setViewMode = (m: DeckViewMode) => { setInnerViewMode(m); onViewModeChange?.(m); };
+    const kindFilter = kindFilterProp ?? innerKindFilter;
+    const setKindFilter = (k: 'all' | AtlasPlaceKind) => { setInnerKindFilter(k); onKindFilterChange?.(k); };
+    const lifecycleFilter = lifecycleFilterProp ?? innerLifecycleFilter;
+    const setLifecycleFilter = (l: 'all' | AtlasWishlistLifecycle) => { setInnerLifecycleFilter(l); onLifecycleFilterChange?.(l); };
     const [editingItem, setEditingItem] = useState<VisitedItem | null>(null);
     const [creatingNew, setCreatingNew] = useState(false);
+
+    useEffect(() => {
+        if (createSignal > 0) openEditor(null);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [createSignal]);
 
     // Editor form state for WishlistMeta / non-country Bucket entries
     const [draftKind, setDraftKind] = useState<AtlasPlaceKind>('city');
@@ -188,59 +217,63 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
 
     return (
         <div className="space-y-4">
-            {/* Toolbar: View modes & Quick Adds */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                    {([
-                        ['grid', 'Grid', SquaresFour],
-                        ['list', 'List', List],
-                        ['deck', 'Throw Deck', Carousel],
-                    ] as const).map(([m, label, IconC]) => (
-                        <RpChip key={m} selected={viewMode === m} onClick={() => setViewMode(m)}>
-                            <IconC size={13} className="inline mr-1" />{label}
-                        </RpChip>
-                    ))}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={onAddCountryWishlist}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset"
-                    >
-                        <Globe size={14} /> Add country
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => openEditor(null)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-semibold text-rp-on-ink hover:bg-rp-ink/90"
-                    >
-                        <Plus size={14} /> Add city / region / group
-                    </button>
-                </div>
-            </div>
+            {!hideControls ? (
+                <>
+                    {/* Toolbar: View modes & Quick Adds */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {([
+                                ['grid', 'Grid', SquaresFour],
+                                ['list', 'List', List],
+                                ['deck', 'Card deck', Carousel],
+                            ] as const).map(([m, label, IconC]) => (
+                                <RpChip key={m} selected={viewMode === m} onClick={() => setViewMode(m)}>
+                                    <IconC size={13} className="inline mr-1" />{label}
+                                </RpChip>
+                            ))}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={onAddCountryWishlist}
+                                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                            >
+                                <Globe size={14} /> Add country
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => openEditor(null)}
+                                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-semibold text-rp-on-ink hover:bg-rp-ink/90"
+                            >
+                                <Plus size={14} /> Add city / region / group
+                            </button>
+                        </div>
+                    </div>
 
-            {/* Kind & Lifecycle Filters */}
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-surface/60 px-3 py-2.5">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by place type">
-                    <RpChip selected={kindFilter === 'all'} onClick={() => setKindFilter('all')}>All kinds</RpChip>
-                    {(['country', 'region', 'city', 'poi', 'group'] as AtlasPlaceKind[]).map(k => (
-                        <RpChip key={k} selected={kindFilter === k} onClick={() => setKindFilter(k)}>
-                            {KIND_LABELS[k]}
-                        </RpChip>
-                    ))}
-                </div>
-                <select
-                    aria-label="Filter by lifecycle stage"
-                    value={lifecycleFilter}
-                    onChange={e => setLifecycleFilter(e.target.value as 'all' | AtlasWishlistLifecycle)}
-                    className="h-9 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink"
-                >
-                    <option value="all">All lifecycle stages</option>
-                    {(Object.keys(LIFECYCLE_LABELS) as AtlasWishlistLifecycle[]).map(s => (
-                        <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
-                    ))}
-                </select>
-            </div>
+                    {/* Kind & Lifecycle Filters */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-surface/60 px-3 py-2.5">
+                        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by place type">
+                            <RpChip selected={kindFilter === 'all'} onClick={() => setKindFilter('all')}>All kinds</RpChip>
+                            {(['country', 'region', 'city', 'poi', 'group'] as AtlasPlaceKind[]).map(k => (
+                                <RpChip key={k} selected={kindFilter === k} onClick={() => setKindFilter(k)}>
+                                    {KIND_LABELS[k]}
+                                </RpChip>
+                            ))}
+                        </div>
+                        <select
+                            aria-label="Filter by lifecycle stage"
+                            value={lifecycleFilter}
+                            onChange={e => setLifecycleFilter(e.target.value as 'all' | AtlasWishlistLifecycle)}
+                            className="h-9 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink"
+                        >
+                            <option value="all">All lifecycle stages</option>
+                            {(Object.keys(LIFECYCLE_LABELS) as AtlasWishlistLifecycle[]).map(s => (
+                                <option key={s} value={s}>{LIFECYCLE_LABELS[s]}</option>
+                            ))}
+                        </select>
+                    </div>
+                </>
+            ) : null}
 
             {items.length === 0 ? (
                 <div className="rounded-rp-card bg-rp-surface rp-shadow-rest">
@@ -291,10 +324,12 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
                                             ) : null}
                                         </div>
                                         <p className="text-xs text-rp-muted truncate">
-                                            {LIFECYCLE_LABELS[meta?.lifecycle || 'saved']}
-                                            {meta?.targetYear ? ` · Target ${meta.targetYear}` : ''}
-                                            {meta?.targetWindow ? ` (${meta.targetWindow})` : ''}
-                                            {meta?.linkedTripIds?.length ? ` · ${meta.linkedTripIds.length} linked trip(s)` : ''}
+                                            {[
+                                                meta?.lifecycle && meta.lifecycle !== 'saved' ? LIFECYCLE_LABELS[meta.lifecycle] : null,
+                                                meta?.targetYear ? `Target ${meta.targetYear}` : null,
+                                                meta?.targetWindow ? `(${meta.targetWindow})` : null,
+                                                meta?.linkedTripIds?.length ? `${meta.linkedTripIds.length} linked trip(s)` : null,
+                                            ].filter(Boolean).join(' · ') || 'No target date'}
                                         </p>
                                     </div>
                                 </div>
@@ -345,9 +380,11 @@ export const BucketListView: React.FC<BucketListViewProps> = ({
                                     </div>
 
                                     <div className="flex flex-wrap gap-1.5 text-xs">
-                                        <span className="rounded-full bg-rp-inset px-2.5 py-0.5 font-medium text-rp-ink">
-                                            {LIFECYCLE_LABELS[meta?.lifecycle || 'saved']}
-                                        </span>
+                                        {meta?.lifecycle && meta.lifecycle !== 'saved' ? (
+                                            <span className="rounded-full bg-rp-inset px-2.5 py-0.5 font-medium text-rp-ink">
+                                                {LIFECYCLE_LABELS[meta.lifecycle]}
+                                            </span>
+                                        ) : null}
                                         {isAlsoVisited ? (
                                             <span className="rounded-full bg-at-emerald/15 px-2.5 py-0.5 font-medium text-at-emerald">
                                                 Visited + Return

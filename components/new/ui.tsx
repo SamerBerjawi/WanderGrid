@@ -197,6 +197,8 @@ export interface RpSheetProps {
     subtitle?: ReactNode;
     children: ReactNode;
     footer?: ReactNode;
+    /** Optional secondary control rendered immediately left of the close button. */
+    headerAction?: ReactNode;
     /** Desktop panel width in px. */
     width?: number;
     /** Distance from the top on desktop, to clear a header. */
@@ -214,7 +216,7 @@ export interface RpSheetProps {
  * sticky footer actions, dimmed backdrop (when modal), and safe-area insets. Escape closes both;
  * focus moves into the panel and returns to the trigger.
  */
-export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle, children, footer, width = 400, topOffset = 12, modal = true }) => {
+export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle, headerAction, children, footer, width = 400, topOffset = 12, modal = true }) => {
     const mobile = useIsMobile();
     const reduce = useReducedMotion();
     const panelRef = useRef<HTMLDivElement>(null);
@@ -268,7 +270,8 @@ export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle
                                 <Drawer.Title className="text-lg font-medium text-rp-ink">{title}</Drawer.Title>
                                 {subtitle ? <div className="text-sm text-rp-muted">{subtitle}</div> : null}
                             </div>
-                            <div data-vaul-no-drag className="shrink-0">
+                            <div data-vaul-no-drag className="flex shrink-0 items-center gap-1">
+                                {headerAction}
                                 <Drawer.Close asChild>
                                     <RpIconButton label="Close" tone="ghost" data-vaul-no-drag onClick={onClose}><X size={20} /></RpIconButton>
                                 </Drawer.Close>
@@ -310,7 +313,10 @@ export const RpSheet: React.FC<RpSheetProps> = ({ open, onClose, title, subtitle
                             <h2 id={titleId} className="text-lg font-medium text-rp-ink">{title}</h2>
                             {subtitle ? <div className="text-sm text-rp-muted">{subtitle}</div> : null}
                         </div>
-                        <RpIconButton label="Close" tone="ghost" onClick={onClose} className="-mr-2 -mt-1"><X size={20} /></RpIconButton>
+                        <div className="flex shrink-0 items-center gap-1 -mr-2 -mt-1">
+                            {headerAction}
+                            <RpIconButton label="Close" tone="ghost" onClick={onClose}><X size={20} /></RpIconButton>
+                        </div>
                     </div>
                     <div className="custom-scrollbar flex-1 overflow-y-auto px-6 pb-6">
                         {children}

@@ -4,8 +4,7 @@ import type { Trip, User } from '../../../types';
 import { formatCurrency, formatDateRange } from '../../../utils/formatters';
 import { bucketOf, destinationLabel, intentNote, isTravelling, timingOf, tripCost, tripDays, tripNeeds, type TripBucket } from '../../../utils/tripsModel';
 import { tripClassification, tripTravellers } from '../../../utils/tripPeople';
-import { Airplane, ArrowUpRight, Bed, PencilSimple, Trash } from '../../ui/hugeicons';
-import { RpIconButton } from '../ui';
+import { Airplane, Bed, PencilSimple, Trash } from '../../ui/hugeicons';
 import { SwipeRow } from '../mobile/SwipeRow';
 import { CappedTrips } from './CappedTrips';
 import { BUCKET_HEAD, BUCKET_LABEL, tripMenuItems, type TripActions } from './TripCard';
@@ -95,9 +94,6 @@ const Row: React.FC<{ trip: Trip; users: User[]; today: string; actions: TripAct
             </span>
 
             <span className="col-start-3 row-start-1 flex lg:col-auto lg:row-auto">
-                <RpIconButton label={`Open ${trip.name}`} tone="ghost" onClick={() => actions.onOpenTrip(trip)} className={cn(now && 'text-rp-on-ink hover:bg-rp-on-ink/15')}>
-                    <ArrowUpRight size={20} />
-                </RpIconButton>
                 <TripMenu label={`Actions for ${trip.name}`} items={tripMenuItems(trip, bucket, actions)} triggerClassName={cn(now && 'text-rp-on-ink hover:bg-rp-on-ink/15')} />
             </span>
             </div>
@@ -117,7 +113,7 @@ const Head: React.FC = () => (
         <span className="pl-2">Booked</span>
         <span className="text-right">Cost</span>
         <span>Who</span>
-        <span className="w-[5.5rem]" />
+        <span className="w-11" />
     </div>
 );
 

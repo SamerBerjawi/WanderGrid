@@ -20,6 +20,45 @@ export interface ZonedParseResult {
 
 const VALID_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const VALID_TIME_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+const ISO_WITH_TZ_RE = /^\d{4}-\d{2}-\d{2}[T ]\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+const ISO_LOCAL_RE = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2}(?::\d{2})?)$/;
+
+interface ExtractedDateClock {
+    date?: string;
+    time?: string;
+    utcMs?: number;
+}
+
+/**
+ * Extracts a calendar date, wall clock, or explicit UTC instant from plain `HH:mm`,
+ * local ISO datetimes (`YYYY-MM-DDTHH:mm`), or zoned ISO strings (`...Z`, `...+02:00`).
+ */
+export function extractDateAndClock(raw?: string | null): ExtractedDateClock | null {
+    const text = (raw || '').trim();
+    if (!text) return null;
+    if (ISO_WITH_TZ_RE.test(text)) {
+        const parsed = Date.parse(text.replace(' ', 'T'));
+        if (Number.isFinite(parsed)) return { utcMs: parsed };
+    }
+    const localM = text.match(ISO_LOCAL_RE);
+    if (localM) return { date: localM[1], time: localM[2] };
+    if (VALID_TIME_RE.test(text)) return { time: text };
+    return null;
+}
+
+function findCustomActualField(flight: Partial<Transport>, gate: 'departure' | 'arrival'): string | undefined {
+    const fields = flight.customFields;
+    if (!Array.isArray(fields) || fields.length === 0) return undefined;
+    const isArr = gate === 'arrival';
+    const match = fields.find(f => {
+        const k = (f?.key || '').trim().toLowerCase();
+        return isArr
+            ? k === 'actual_arrival' || k.includes('actual arrival')
+            : k === 'actual_departure' || k.includes('actual departure');
+    });
+    const val = match?.value?.trim();
+    return val || undefined;
+}
 
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 const dayOffsetCache = new Map<string, { same: true; offsetMs: number } | { same: false }>();
@@ -279,11 +318,16 @@ export function resolveRolloverDate(
     explicitActualDate?: string
 ): string | undefined {
     if (explicitActualDate && VALID_DATE_RE.test(explicitActualDate.trim())) return explicitActualDate.trim();
+    const parsedActual = extractDateAndClock(actualTime);
+    if (parsedActual?.date) return parsedActual.date;
     if (!scheduledDate || !VALID_DATE_RE.test(scheduledDate.trim())) return undefined;
-    if (!scheduledTime || !actualTime) return scheduledDate.trim();
+    const parsedSched = extractDateAndClock(scheduledTime);
+    const sTime = parsedSched?.time;
+    const aTime = parsedActual?.time;
+    if (!sTime || !aTime) return scheduledDate.trim();
 
-    const sm = scheduledTime.trim().match(VALID_TIME_RE);
-    const am = actualTime.trim().match(VALID_TIME_RE);
+    const sm = sTime.match(VALID_TIME_RE);
+    const am = aTime.match(VALID_TIME_RE);
     if (!sm || !am) return scheduledDate.trim();
 
     const sMin = Number(sm[1]) * 60 + Number(sm[2]);
@@ -297,29 +341,34 @@ export function resolveRolloverDate(
     return scheduledDate.trim();
 }
 
-export function getFlightActualDepartureUtcMs(flight: Partial<Transport>): number | null {
-    if (flight.actualDepartureUtc) {
-        const parsed = Date.parse(flight.actualDepartureUtc);
+function resolveActualTimestampUtcMs(flight: Partial<Transport>, gate: 'departure' | 'arrival'): number | null {
+    const isArr = gate === 'arrival';
+    const explicitUtc = isArr ? flight.actualArrivalUtc : flight.actualDepartureUtc;
+    if (explicitUtc) {
+        const parsed = Date.parse(explicitUtc);
         if (Number.isFinite(parsed)) return parsed;
     }
-    if (!flight.actualDepartureTime || !flight.departureDate) return null;
-    const date = resolveRolloverDate(flight.departureDate, flight.departureTime, flight.actualDepartureTime, flight.actualDepartureDate);
-    if (!date) return null;
-    const tz = resolveZoneForPlace(flight.origin || '', flight.departureTimezone);
-    return parseLocalDateTimeInZone(date, flight.actualDepartureTime, tz).utcMs;
+    const rawActual = (isArr ? flight.actualArrivalTime : flight.actualDepartureTime) || findCustomActualField(flight, gate);
+    const parsedActual = extractDateAndClock(rawActual);
+    if (!parsedActual) return null;
+    if (parsedActual.utcMs !== undefined) return parsedActual.utcMs;
+
+    const baseDate = isArr ? (flight.arrivalDate || flight.departureDate) : flight.departureDate;
+    const explicitDate = isArr ? flight.actualArrivalDate : flight.actualDepartureDate;
+    const schedTime = isArr ? flight.arrivalTime : flight.departureTime;
+    const date = parsedActual.date
+        || resolveRolloverDate(baseDate, schedTime, parsedActual.time, explicitDate);
+    if (!date || !parsedActual.time) return null;
+    const tz = resolveZoneForPlace((isArr ? flight.destination : flight.origin) || '', isArr ? flight.arrivalTimezone : flight.departureTimezone);
+    return parseLocalDateTimeInZone(date, parsedActual.time, tz).utcMs;
+}
+
+export function getFlightActualDepartureUtcMs(flight: Partial<Transport>): number | null {
+    return resolveActualTimestampUtcMs(flight, 'departure');
 }
 
 export function getFlightActualArrivalUtcMs(flight: Partial<Transport>): number | null {
-    if (flight.actualArrivalUtc) {
-        const parsed = Date.parse(flight.actualArrivalUtc);
-        if (Number.isFinite(parsed)) return parsed;
-    }
-    const baseDate = flight.arrivalDate || flight.departureDate;
-    if (!flight.actualArrivalTime || !baseDate) return null;
-    const date = resolveRolloverDate(baseDate, flight.arrivalTime, flight.actualArrivalTime, flight.actualArrivalDate);
-    if (!date) return null;
-    const tz = resolveZoneForPlace(flight.destination || '', flight.arrivalTimezone);
-    return parseLocalDateTimeInZone(date, flight.actualArrivalTime, tz).utcMs;
+    return resolveActualTimestampUtcMs(flight, 'arrival');
 }
 
 export function getFlightEstimatedDepartureUtcMs(flight: Partial<Transport>): number | null {
@@ -327,11 +376,14 @@ export function getFlightEstimatedDepartureUtcMs(flight: Partial<Transport>): nu
         const parsed = Date.parse(flight.estimatedDepartureUtc);
         if (Number.isFinite(parsed)) return parsed;
     }
-    if (!flight.estimatedDepartureTime || !flight.departureDate) return null;
-    const date = resolveRolloverDate(flight.departureDate, flight.departureTime, flight.estimatedDepartureTime, flight.estimatedDepartureDate);
+    const parsedEst = extractDateAndClock(flight.estimatedDepartureTime);
+    if (!parsedEst) return null;
+    if (parsedEst.utcMs !== undefined) return parsedEst.utcMs;
+    if (!flight.departureDate || !parsedEst.time) return null;
+    const date = parsedEst.date || resolveRolloverDate(flight.departureDate, flight.departureTime, parsedEst.time, flight.estimatedDepartureDate);
     if (!date) return null;
     const tz = resolveZoneForPlace(flight.origin || '', flight.departureTimezone);
-    return parseLocalDateTimeInZone(date, flight.estimatedDepartureTime, tz).utcMs;
+    return parseLocalDateTimeInZone(date, parsedEst.time, tz).utcMs;
 }
 
 export function getFlightEstimatedArrivalUtcMs(flight: Partial<Transport>): number | null {
@@ -339,12 +391,15 @@ export function getFlightEstimatedArrivalUtcMs(flight: Partial<Transport>): numb
         const parsed = Date.parse(flight.estimatedArrivalUtc);
         if (Number.isFinite(parsed)) return parsed;
     }
+    const parsedEst = extractDateAndClock(flight.estimatedArrivalTime);
+    if (!parsedEst) return null;
+    if (parsedEst.utcMs !== undefined) return parsedEst.utcMs;
     const baseDate = flight.arrivalDate || flight.departureDate;
-    if (!flight.estimatedArrivalTime || !baseDate) return null;
-    const date = resolveRolloverDate(baseDate, flight.arrivalTime, flight.estimatedArrivalTime, flight.estimatedArrivalDate);
+    if (!baseDate || !parsedEst.time) return null;
+    const date = parsedEst.date || resolveRolloverDate(baseDate, flight.arrivalTime, parsedEst.time, flight.estimatedArrivalDate);
     if (!date) return null;
     const tz = resolveZoneForPlace(flight.destination || '', flight.arrivalTimezone);
-    return parseLocalDateTimeInZone(date, flight.estimatedArrivalTime, tz).utcMs;
+    return parseLocalDateTimeInZone(date, parsedEst.time, tz).utcMs;
 }
 
 /** Actual gate performance requires a recorded clock on both sides of the comparison. */
@@ -352,10 +407,11 @@ export function getActualGateDelayMinutes(flight: Transport, gate: 'departure' |
     const arrival = gate === 'arrival';
     const utc = arrival ? flight.scheduledArrivalUtc : flight.scheduledDepartureUtc;
     const clock = arrival ? flight.arrivalTime : flight.departureTime;
-    if (!Number.isFinite(Date.parse(utc || '')) && !VALID_TIME_RE.test(clock?.trim() || '')) return null;
+    const parsedClock = extractDateAndClock(clock);
+    if (!Number.isFinite(Date.parse(utc || '')) && !parsedClock) return null;
     const scheduled = arrival ? getFlightArrivalUtcMs(flight) : getFlightDepartureUtcMs(flight);
     const actual = arrival ? getFlightActualArrivalUtcMs(flight) : getFlightActualDepartureUtcMs(flight);
-    return scheduled === null || actual === null ? null : (actual - scheduled) / 60_000;
+    return scheduled === null || actual === null ? null : Math.round((actual - scheduled) / 60_000);
 }
 
 /**

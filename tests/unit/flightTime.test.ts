@@ -3,12 +3,14 @@ import {
     actualBlockMinutes,
     compareDepartureMs,
     computeFlightDelayMinutes,
+    getActualGateDelayMinutes,
     getFlightDepartureUtcMs,
     parseLocalDateTimeInZone,
     resolveRolloverDate,
     scheduledBlockMinutes,
     stripEphemeralFlightFields,
 } from '../../utils/flightTime';
+import { buildDelayReport } from '../../utils/delayReportModel';
 import { getFlightArrivalUtcDate, getFlightDepartureUtcDate } from '../../utils/flightData';
 import { FX_FLIGHTS } from '../fixtures/flightsFixtures';
 
@@ -105,5 +107,77 @@ describe('missing dates without 2026-05-24 fabrication (FLT-05)', () => {
         expect(stripped.flightInstanceId).toBeUndefined();
         expect(stripped.track).toBeUndefined();
         expect(stripped.provider).toBe('Middle East Airlines');
+    });
+});
+
+describe('delay report actual timestamp formats', () => {
+    it('parses ISO local datetimes, ISO UTC datetimes, and customFields actual_arrival', () => {
+        const trip = {
+            id: 't-delay',
+            name: 'Delay Test',
+            location: 'Prague',
+            status: 'Past' as const,
+            startDate: '2026-01-13',
+            endDate: '2026-01-15',
+            participants: [],
+            locations: [],
+            accommodations: [],
+            activities: [],
+            transports: [],
+        };
+
+        const isoLocal = {
+            ...FX_FLIGHTS.direct,
+            id: 'f-iso-local',
+            origin: 'BRU',
+            destination: 'PRG',
+            departureDate: '2026-01-13',
+            departureTime: '16:30',
+            arrivalDate: '2026-01-13',
+            arrivalTime: '17:55',
+            arrivalTimezone: 'Europe/Prague',
+            actualArrivalTime: '2026-01-13T18:25', // +30m local
+        };
+        const isoUtc = {
+            ...FX_FLIGHTS.direct,
+            id: 'f-iso-utc',
+            origin: 'BRU',
+            destination: 'PRG',
+            departureDate: '2026-01-14',
+            departureTime: '16:30',
+            arrivalDate: '2026-01-14',
+            arrivalTime: '17:55',
+            arrivalTimezone: 'Europe/Prague', // CET = UTC+1
+            actualArrivalTime: '2026-01-14T17:25:00Z', // 18:25 local = +30m
+        };
+        const customField = {
+            ...FX_FLIGHTS.direct,
+            id: 'f-custom',
+            origin: 'BRU',
+            destination: 'PRG',
+            departureDate: '2026-01-15',
+            departureTime: '16:30',
+            arrivalDate: '2026-01-15',
+            arrivalTime: '17:55',
+            arrivalTimezone: 'Europe/Prague',
+            actualArrivalTime: undefined,
+            customFields: [{ key: 'actual_arrival', value: '2026-01-15 18:40' }], // +45m
+        };
+
+        expect(getActualGateDelayMinutes(isoLocal, 'arrival')).toBe(30);
+        expect(getActualGateDelayMinutes(isoUtc, 'arrival')).toBe(30);
+        expect(getActualGateDelayMinutes(customField, 'arrival')).toBe(45);
+
+        const report = buildDelayReport(
+            [
+                { flight: isoLocal, trip },
+                { flight: isoUtc, trip },
+                { flight: customField, trip },
+            ],
+            { now: Date.parse('2026-02-01T00:00:00Z') },
+        );
+        expect(report.summary.verifiedArrivalCount).toBe(3);
+        expect(report.summary.anyLateCount).toBe(3);
+        expect(report.summary.grossArrivalDelayMin).toBe(105);
     });
 });

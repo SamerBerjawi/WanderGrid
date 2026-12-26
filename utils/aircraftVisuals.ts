@@ -26,6 +26,26 @@ export interface AircraftAssetManifestEntry {
     exportable: true;
 }
 
+export type AircraftRenderKey =
+    | 'a220'
+    | 'a319'
+    | 'a320'
+    | 'a321'
+    | 'a330'
+    | 'a340'
+    | 'a350'
+    | 'a380'
+    | 'b737'
+    | 'b747'
+    | 'b757'
+    | 'b767'
+    | 'b777'
+    | 'b787'
+    | 'ejet'
+    | 'crj'
+    | 'atr'
+    | 'dash8';
+
 export interface ResolvedAircraftVisual extends AircraftAssetManifestEntry {
     viewBox: string;
     fuselagePath: string;
@@ -34,7 +54,36 @@ export interface ResolvedAircraftVisual extends AircraftAssetManifestEntry {
     enginesPath: string;
     windowsPath: string;
     isFallbackSilhouette: boolean;
+    renderKey: AircraftRenderKey | null;
+    renderUrl: string | null;
+    renderLabel: string;
 }
+
+export const BUNDLED_AIRCRAFT_RENDERS = new Set<AircraftRenderKey>([
+    'a220', 'a319', 'a320', 'a321', 'a330', 'a340',
+    'b737', 'b747', 'b757', 'b767', 'b777', 'b787',
+]);
+
+const AIRCRAFT_RENDER_RULES: Array<{ key: AircraftRenderKey; label: string; pattern: RegExp }> = [
+    { key: 'a380', label: 'Airbus A380', pattern: /(A380|A388|\b388\b|\b380\b)/ },
+    { key: 'b747', label: 'Boeing 747', pattern: /(747|\b744\b|\b748\b|\b742\b|\b743\b|\b74S\b)/ },
+    { key: 'a350', label: 'Airbus A350', pattern: /(A350|A359|A35K|\b359\b|\b35K\b|\b351\b|\b350\b)/ },
+    { key: 'a340', label: 'Airbus A340', pattern: /(A340|A342|A343|A345|A346|\b342\b|\b343\b|\b345\b|\b346\b|\b340\b)/ },
+    { key: 'a330', label: 'Airbus A330', pattern: /(A330|A332|A333|A338|A339|\b332\b|\b333\b|\b338\b|\b339\b|\b330\b)/ },
+    { key: 'b787', label: 'Boeing 787 Dreamliner', pattern: /(B787|787|788|789|78X|\b781\b)/ },
+    { key: 'b777', label: 'Boeing 777', pattern: /(B777|777|772|773|77W|77L|77X)/ },
+    { key: 'b767', label: 'Boeing 767', pattern: /(B767|767|762|763|764)/ },
+    { key: 'b757', label: 'Boeing 757', pattern: /(B757|757|752|753)/ },
+    { key: 'b737', label: 'Boeing 737', pattern: /(B737|737|738|739|73G|73H|73J|73W|73S|7M7|7M8|7M9|7MJ|\bMAX\s*[789]?\b)/ },
+    { key: 'a220', label: 'Airbus A220', pattern: /(A220|BCS1|BCS3|CS100|CS300|\b221\b|\b223\b|\b220\b)/ },
+    { key: 'a321', label: 'Airbus A321', pattern: /(A321|321|32Q|32B|A21N|XLR)/ },
+    { key: 'a319', label: 'Airbus A319', pattern: /(A318|A319|318|319|31N|A19N)/ },
+    { key: 'a320', label: 'Airbus A320', pattern: /(A320|320|32N|32A|A20N)/ },
+    { key: 'dash8', label: 'De Havilland Dash 8 / Q400', pattern: /(DASH\s*8|Q400|Q300|Q200|DHC-?8|\bDH8\b|\bDH4\b|\bDH3\b)/ },
+    { key: 'atr', label: 'ATR 42 / 72', pattern: /(\bATR\b|ATR[\s-]?(42|72)|\bAT7\b|\bAT4\b|\bAT72\b|\bAT42\b)/ },
+    { key: 'crj', label: 'Bombardier CRJ', pattern: /(\bCRJ|\bCR2\b|\bCR7\b|\bCR9\b|\bCRK\b|\bCR1\b)/ },
+    { key: 'ejet', label: 'Embraer E-Jet', pattern: /(EMBRAER|\bE1[79][05]\b|\bE17[05]\b|\bE19[05]\b|\bE70\b|\bE75\b|\bE90\b|\bE95\b|\bE29\b|\bE2\b|\bERJ\b)/ },
+];
 
 export const AIRCRAFT_ASSET_MANIFEST: AircraftAssetManifestEntry[] = [
     { key: 'wg-svg-a380', family: 'a380', label: 'Double-Deck Quadjet (A380)', source: 'authored-vector', license: 'Original WanderGrid SVG', attribution: 'WanderGrid Original Vector Art', offlineSafe: true, exportable: true },
@@ -46,7 +95,7 @@ export const AIRCRAFT_ASSET_MANIFEST: AircraftAssetManifestEntry[] = [
     { key: 'wg-svg-generic', family: 'generic', label: 'Commercial Aircraft Silhouette', source: 'authored-vector', license: 'Original WanderGrid SVG', attribution: 'WanderGrid Original Vector Art', offlineSafe: true, exportable: true },
 ];
 
-const FAMILY_GEOMETRY: Record<AircraftSilhouetteFamily, Omit<ResolvedAircraftVisual, keyof AircraftAssetManifestEntry | 'isFallbackSilhouette'>> = {
+const FAMILY_GEOMETRY: Record<AircraftSilhouetteFamily, Omit<ResolvedAircraftVisual, keyof AircraftAssetManifestEntry | 'isFallbackSilhouette' | 'renderKey' | 'renderUrl' | 'renderLabel'>> = {
     a380: {
         viewBox: '0 0 260 76',
         tailPath: 'M 26 42 L 10 10 L 28 10 L 46 34 Z',
@@ -130,11 +179,15 @@ export function resolveAircraftVisual(modelRaw?: string | null): ResolvedAircraf
         isFallbackSilhouette = false;
     }
 
+    const renderHit = AIRCRAFT_RENDER_RULES.find(r => r.pattern.test(u)) || null;
     const entry = AIRCRAFT_ASSET_MANIFEST.find(m => m.family === family) || AIRCRAFT_ASSET_MANIFEST[AIRCRAFT_ASSET_MANIFEST.length - 1];
     return {
         ...entry,
         ...FAMILY_GEOMETRY[family],
         isFallbackSilhouette,
+        renderKey: renderHit ? renderHit.key : null,
+        renderUrl: renderHit && BUNDLED_AIRCRAFT_RENDERS.has(renderHit.key) ? `/assets/aircraft/${renderHit.key}.jpg` : null,
+        renderLabel: renderHit ? renderHit.label : entry.label,
     };
 }
 

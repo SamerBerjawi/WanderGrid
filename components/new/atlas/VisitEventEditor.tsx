@@ -9,6 +9,7 @@ import type {
 } from '../../../types';
 import { computeNonOverlappingDuration, computeResidenceDuration, formatPartialVisitDate } from '../../../utils/atlasVisitEngine';
 import { RpDatePicker } from '../DateFields';
+import { SelectMenu } from '../controls';
 import { RpChip } from '../ui';
 import { cn } from '../../../utils/cn';
 
@@ -140,21 +141,21 @@ export const VisitEventEditor: React.FC<VisitEventEditorProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
-                            Recorded Visit Episodes ({episodeEvents.length})
+                            Recorded visits ({episodeEvents.length})
                         </p>
                         <p className="text-xs text-rp-muted">
                             {stayDaysSummary.knownDays > 0
-                                ? `${stayDaysSummary.knownDays} non-overlapping days tracked`
-                                : 'Exact dates or day-precision intervals unlock duration totals'}
+                                ? `${stayDaysSummary.knownDays} days tracked`
+                                : 'Add dates to count days spent'}
                             {stayDaysSummary.unknownDurationCount > 0
-                                ? ` · ${stayDaysSummary.unknownDurationCount} partial/undated`
+                                ? ` · ${stayDaysSummary.unknownDurationCount} undated`
                                 : ''}
                         </p>
                     </div>
                     <button
                         type="button"
                         onClick={() => setShowNewVisit(v => !v)}
-                        className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rp-ink px-3.5 py-1.5 text-xs font-semibold text-rp-on-ink hover:bg-rp-ink/90"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset md:min-h-9"
                     >
                         <Plus size={14} />
                         Add visit
@@ -165,29 +166,30 @@ export const VisitEventEditor: React.FC<VisitEventEditorProps> = ({
                     <div className="rounded-rp-inset border border-rp-line bg-rp-inset p-3.5 space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
-                                <label className="block text-xs font-medium text-rp-muted mb-1">Visit type</label>
-                                <select
+                                <p className="block text-xs font-medium text-rp-muted mb-1">Visit type</p>
+                                <SelectMenu<AtlasVisitKind>
+                                    size="sm"
+                                    label="Visit type"
                                     value={kind}
-                                    onChange={e => setKind(e.target.value as AtlasVisitKind)}
-                                    className="h-10 w-full rounded-rp-inset border border-rp-line bg-rp-surface px-2.5 text-sm text-rp-ink outline-none focus:border-rp-ink"
-                                >
-                                    {KIND_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                </select>
+                                    onChange={setKind}
+                                    className="w-full justify-between"
+                                    options={KIND_OPTIONS}
+                                />
                             </div>
                             <div>
-                                <label className="block text-xs font-medium text-rp-muted mb-1">Date precision</label>
-                                <select
+                                <p className="block text-xs font-medium text-rp-muted mb-1">Date precision</p>
+                                <SelectMenu<AtlasDatePrecision>
+                                    size="sm"
+                                    label="Date precision"
                                     value={precision}
-                                    onChange={e => {
-                                        const nextP = e.target.value as AtlasDatePrecision;
+                                    onChange={nextP => {
                                         setPrecision(nextP);
                                         setStartDate('');
                                         setEndDate('');
                                     }}
-                                    className="h-10 w-full rounded-rp-inset border border-rp-line bg-rp-surface px-2.5 text-sm text-rp-ink outline-none focus:border-rp-ink"
-                                >
-                                    {PRECISION_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                                </select>
+                                    className="w-full justify-between"
+                                    options={PRECISION_OPTIONS}
+                                />
                             </div>
                         </div>
 
@@ -281,9 +283,9 @@ export const VisitEventEditor: React.FC<VisitEventEditorProps> = ({
                             <button
                                 type="button"
                                 onClick={addVisit}
-                                className="min-h-10 rounded-full bg-at-emerald px-4 text-xs font-semibold text-white hover:opacity-90"
+                                className="min-h-10 rounded-full border border-rp-line bg-rp-surface px-4 text-xs font-semibold text-rp-ink hover:bg-rp-inset"
                             >
-                                Save episode
+                                Save visit
                             </button>
                         </div>
                     </div>
@@ -291,7 +293,7 @@ export const VisitEventEditor: React.FC<VisitEventEditorProps> = ({
 
                 {episodeEvents.length === 0 ? (
                     <p className="rounded-rp-inset border border-dashed border-rp-line px-3 py-3 text-xs text-rp-muted">
-                        No individual visit episodes yet. Add visits here to track return trips separately from first-visit dates.
+                        No visits logged yet. Add a visit to track return trips separately.
                     </p>
                 ) : (
                     <ul className="space-y-2">
@@ -363,21 +365,21 @@ export const VisitEventEditor: React.FC<VisitEventEditorProps> = ({
                         <div>
                             <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted flex items-center gap-1.5">
                                 <House size={13} />
-                                Residence Intervals ({residences.length})
+                                Residences ({residences.length})
                             </p>
                             <p className="text-xs text-rp-muted">
                                 {residenceSummary.days > 0
-                                    ? `${residenceSummary.days} days recorded${residenceSummary.activeAsOfDate ? ' (incl. ongoing)' : ''}`
-                                    : 'Preserve multiple & historical residences independently'}
+                                    ? `${residenceSummary.days} days recorded${residenceSummary.activeAsOfDate ? ' (incl. current)' : ''}`
+                                    : 'Track past and current places you lived'}
                             </p>
                         </div>
                         <button
                             type="button"
                             onClick={() => setShowNewRes(v => !v)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink hover:bg-rp-inset md:min-h-9"
                         >
                             <Plus size={13} />
-                            Add spell
+                            Add residence
                         </button>
                     </div>
 
@@ -433,7 +435,7 @@ export const VisitEventEditor: React.FC<VisitEventEditorProps> = ({
                             />
                             <div className="flex justify-end gap-2">
                                 <button type="button" onClick={() => setShowNewRes(false)} className="px-3 py-1.5 text-xs text-rp-muted">Cancel</button>
-                                <button type="button" onClick={addResidence} className="rounded-full bg-rp-ink px-3.5 py-1.5 text-xs font-semibold text-rp-on-ink">Save residence</button>
+                                <button type="button" onClick={addResidence} className="rounded-full border border-rp-line bg-rp-surface px-3.5 py-1.5 text-xs font-semibold text-rp-ink hover:bg-rp-inset">Save residence</button>
                             </div>
                         </div>
                     ) : null}

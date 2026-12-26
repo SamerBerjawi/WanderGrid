@@ -9,6 +9,7 @@ import { convertTripLeave } from '../utils/leaveEntry';
 import { convertLegacyUser, policiesFromTypes } from '../utils/leaveSettings';
 import { tripKind } from '../utils/tripKind';
 import { isProposed } from '../utils/tripPlan';
+import { toast } from './toast';
 // Geocoding (~100 KB with its place-search tables) is only needed when trips are saved; load it on first
 // use so it isn't part of the app's startup bundle (PERF-001).
 const getCoordinates = async (query: string, bias?: { lat: number; lon: number }) => (await import('./geocoding')).getCoordinates(query, bias);
@@ -1020,6 +1021,7 @@ class DataService {
                       safeStorage.removeItem('wandergrid_session_token');
                   }
               } else {
+                  const isDemoUser = (currentUserEmail === 'admin@wandergrid.app');
                   const mergedMap = new Map(existingMap);
                   for (const item of data.users) {
                       const existingUser: any = existingMap.get(item.id);
@@ -1029,10 +1031,19 @@ class DataService {
                       }
                       mergedMap.set(item.id, merged);
                   }
-                  if (activeUserRecord && !mergedMap.has(activeUserRecord.id)) {
+                  if (activeUserRecord && !mergedMap.has(activeUserRecord.id) && !isDemoUser) {
                       mergedMap.set(activeUserRecord.id, activeUserRecord);
                   }
-                  setCachedStorage(keyName, Array.from(mergedMap.values()), true);
+                  const nextUsers = Array.from(mergedMap.values());
+                  setCachedStorage(keyName, nextUsers, true);
+
+                  if (isDemoUser && data.users.length > 0) {
+                      const primaryUser = data.users.find((u: any) => (u.role || '').toLowerCase() === 'admin') || data.users[0];
+                      if (primaryUser) {
+                          safeStorage.setItem('wandergrid_session_user', JSON.stringify(primaryUser));
+                          safeStorage.removeItem('wandergrid_session_token');
+                      }
+                  }
               }
           }
 
@@ -1117,19 +1128,6 @@ class DataService {
               }
           }
 
-          // 4b. Activities (Hike, Bike, Run)
-          if (selected.activities !== false && Array.isArray(data.activities)) {
-              const keyName = key('activities');
-              if (mode === 'replace') {
-                  setCachedStorage(keyName, data.activities, true);
-              } else {
-                  const existing = getCachedStorage<any[]>(keyName, []);
-                  const map = new Map(existing.map((a: any) => [a.id, a]));
-                  data.activities.forEach((a: any) => map.set(a.id, a));
-                  setCachedStorage(keyName, Array.from(map.values()), true);
-              }
-          }
-
           // 5. Calendar (events, entitlements, configs)
           if (selected.calendar !== false) {
               ['events', 'entitlements', 'configs', 'leave'].forEach(col => {
@@ -1163,6 +1161,29 @@ class DataService {
               delete mergedSettings.googleGeminiApiKey;
               delete mergedSettings.cartoApiKey;
               setCachedStorage(key('settings'), mergedSettings, true);
+          }
+
+          // 7. Activities (Hike, Bike, Run) — persisted last so large activity logs never crowd out core data in localStorage
+          if (selected.activities !== false && Array.isArray(data.activities)) {
+              const keyName = key('activities');
+              let nextActivities: any[];
+              if (mode === 'replace') {
+                  nextActivities = data.activities;
+              } else {
+                  const existing = getCachedStorage<any[]>(keyName, []);
+                  const map = new Map(existing.map((a: any) => [a.id, a]));
+                  data.activities.forEach((a: any) => map.set(a.id, a));
+                  nextActivities = Array.from(map.values());
+              }
+              setCachedStorage(keyName, nextActivities, true);
+              if (nextActivities.length > 0) {
+                  const raw = safeStorage.getItem(keyName);
+                  let persistedCount = -1;
+                  try { persistedCount = raw ? (JSON.parse(raw) as any[]).length : -1; } catch {}
+                  if (persistedCount !== nextActivities.length) {
+                      toast.info('Core data restored, but activities exceeded browser storage quota and were not saved locally.', { duration: 8000 });
+                  }
+              }
           }
 
           // A backup made before leave had its own records carries leave on trips: move it into place.

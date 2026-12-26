@@ -4,7 +4,8 @@ import { leaveYearLabel, leaveYearRange, type LeaveSummary, type TypeBalance } f
 import { formatDateRange } from '../../../utils/formatters';
 import { ENTITLEMENT_ACCENT } from '../../../utils/dashboardModel';
 import { SpendingRing, type SpendingCategory } from '../../kokonutui/spending-ring';
-import { RpChip, RpEmpty } from '../ui';
+import { RpEmpty } from '../ui';
+import { SegmentedControl, SelectMenu } from '../controls';
 import { leaveColor } from '../member/MemberRing';
 import { ArrowUpRight, InfinityMark, Warning } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
@@ -50,9 +51,25 @@ export const LeaveBalances: React.FC<{
             </div>
 
             {years.length > 1 ? (
-                <div className="-m-3 flex gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Leave year">
-                    {years.map(y => <RpChip key={y} selected={y === year} onClick={() => onYear(y)} className="rp-tabular">{y}</RpChip>)}
-                </div>
+                years.length <= 3 ? (
+                    <SegmentedControl<string>
+                        compact
+                        stretch
+                        label="Leave year"
+                        value={String(year)}
+                        onChange={v => onYear(Number(v))}
+                        options={years.map(y => ({ value: String(y), label: String(y) }))}
+                    />
+                ) : (
+                    <SelectMenu<string>
+                        size="sm"
+                        label="Leave year"
+                        value={String(year)}
+                        onChange={v => onYear(Number(v))}
+                        className="w-full justify-between"
+                        options={years.map(y => ({ value: String(y), label: String(y) }))}
+                    />
+                )
             ) : null}
 
             {empty ? (

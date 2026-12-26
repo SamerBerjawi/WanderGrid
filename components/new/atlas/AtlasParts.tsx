@@ -49,7 +49,7 @@ export const RpKpi: React.FC<{ icon: Icon; value: number; label: string; chip?: 
                 <NumberFlow
                     value={value}
                     format={format}
-                    className={cn('rp-tabular font-semibold leading-tight text-rp-ink', stacked ? 'text-xl lg:text-[1.75rem]' : 'text-xl')}
+                    className={cn('rp-tabular font-semibold leading-normal text-rp-ink', stacked ? 'text-xl lg:text-[1.75rem]' : 'text-xl')}
                 />
                 {chip}
             </span>
@@ -104,8 +104,8 @@ export const RegionHeading: React.FC<{ region: string; count: number }> = ({ reg
     </h3>
 );
 
-/** A country in a list: flag, name, tone and the visit date. */
-export const CountryTile: React.FC<{ item: VisitedItem; onClick: () => void }> = ({ item, onClick }) => {
+/** A country in a list: flag, name, optional tone chip, and the visit date. */
+export const CountryTile: React.FC<{ item: VisitedItem; hideTone?: boolean; onClick: () => void }> = ({ item, hideTone = false, onClick }) => {
     const tone = toneOf(item);
     return (
         <button
@@ -120,7 +120,7 @@ export const CountryTile: React.FC<{ item: VisitedItem; onClick: () => void }> =
                     {item.visitDate ? formatDate(item.visitDate, 'month-year') : item.isManual === false ? 'From your trips' : 'No date'}
                 </span>
             </span>
-            <ToneChip tone={tone} />
+            {hideTone ? null : <ToneChip tone={tone} />}
         </button>
     );
 };

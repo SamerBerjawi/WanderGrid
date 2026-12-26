@@ -10,8 +10,9 @@ import {
 import type { CarrierAttribution } from '../../../utils/flightReportScope';
 import { formatDate } from '../../../utils/formatters';
 import type { JourneyRecord } from '../../../utils/journeysModel';
-import { ArrowLeft, CheckCircle, Clock, Export, X } from '../../ui/hugeicons';
-import { EditorialSectionHeader, StickyYearBar } from './AviationPrimitives';
+import { ArrowLeft, ArrowsClockwise, CheckCircle, Clock, Export, X } from '../../ui/hugeicons';
+import { InfoPopover, OverflowMenu, PrimaryButton, SegmentedControl, SelectMenu } from '../controls';
+import { StickyYearBar } from './AviationPrimitives';
 import { TailFinSvg } from './AircraftReport';
 import { cn } from '../../../utils/cn';
 
@@ -138,40 +139,41 @@ export const DelayReport: React.FC<{
 
                 <div className="flex flex-wrap items-center gap-2">
                     {users.length > 1 ? (
-                        <select
-                            aria-label="Filter delay report by traveler"
+                        <SelectMenu<string>
+                            size="sm"
+                            label="Filter delay report by traveler"
                             value={travelerId}
-                            onChange={e => onTravelerChange(e.target.value)}
-                            className="min-h-9 rounded-full bg-rp-inset px-3 text-xs font-medium text-rp-ink outline-none"
-                        >
-                            <option value="all">All travelers</option>
-                            {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                        </select>
+                            onChange={onTravelerChange}
+                            options={[
+                                { value: 'all', label: 'All travelers' },
+                                ...users.map(u => ({ value: u.id, label: u.name })),
+                            ]}
+                        />
                     ) : null}
 
-                    <button
-                        type="button"
-                        onClick={() => setAttribution(a => (a === 'operating' ? 'marketing' : 'operating'))}
-                        className="inline-flex min-h-9 items-center rounded-full bg-rp-inset px-3 text-2xs font-semibold text-rp-ink"
-                    >
-                        Carrier: {attribution === 'operating' ? 'Operating' : 'Marketing'}
-                    </button>
+                    <OverflowMenu
+                        label="More delay options"
+                        items={[
+                            {
+                                id: 'attribution',
+                                label: `Carrier: ${attribution === 'operating' ? 'Operating' : 'Marketing'} (switch)`,
+                                icon: ArrowsClockwise,
+                                onSelect: () => setAttribution(a => (a === 'operating' ? 'marketing' : 'operating')),
+                            },
+                        ]}
+                    />
 
                     {onOpenShare ? (
-                        <button
-                            type="button"
-                            onClick={() => onOpenShare(report)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-rp-ink px-3.5 text-xs font-semibold text-rp-on-ink"
-                        >
-                            <Export size={14} aria-hidden /> Share Card
-                        </button>
+                        <PrimaryButton icon={Export} onClick={() => onOpenShare(report)}>
+                            Share
+                        </PrimaryButton>
                     ) : null}
 
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Close Delay Report"
-                        className="inline-flex size-9 items-center justify-center rounded-full bg-rp-inset text-rp-ink hover:bg-rp-line"
+                        className="inline-flex size-11 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink hover:bg-rp-inset md:size-10"
                     >
                         <X size={16} />
                     </button>
@@ -198,8 +200,7 @@ export const DelayReport: React.FC<{
                                 Time Lost in Delays
                             </h1>
                             <p className="mt-1 text-xs text-white/80">
-                                Verified arrival sample: {report.summary.verifiedArrivalCount}/{report.summary.completedTotal} completed flights
-                                {report.summary.unverifiedArrivalCount > 0 ? ` (${report.summary.unverifiedArrivalCount} missing actuals omitted)` : ''}
+                                {report.summary.verifiedArrivalCount} of {report.summary.completedTotal} completed flights have actual arrival times
                             </p>
                         </div>
 
@@ -264,15 +265,18 @@ export const DelayReport: React.FC<{
                     <>
                         {/* Gross vs Net & Punctuality Distribution (`FUI-049`, `FUI-050`) */}
                         <section aria-label="Punctuality performance and buckets" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                            <EditorialSectionHeader
-                                title="Net vs Gross Arrival Performance"
-                                subtitle={`Actual gate arrival vs scheduled gate arrival. Gross sums positive delays (>0m); Net credits early arrivals (<0m). ${report.summary.cancelledCount} cancelled and ${report.summary.divertedCount} diverted tracked separately.`}
-                            />
+                            <div className="flex items-center gap-1">
+                                <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Arrival performance</h2>
+                                <InfoPopover label="About delay calculations" title="How delays are calculated">
+                                    <p>Compares actual gate arrival time with scheduled arrival time. Estimated times are never mixed into actuals.</p>
+                                    <p>Total delay sums late minutes only; net balance credits early arrivals. {report.summary.cancelledCount} cancelled and {report.summary.divertedCount} diverted flights are tracked separately.</p>
+                                </InfoPopover>
+                            </div>
                             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">Gross Delay Lost</span><p className="rp-tabular text-xl font-bold text-av-late">+{report.summary.grossArrivalDelayMin}m</p></div>
-                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">Net Signed Delta</span><p className="rp-tabular text-xl font-bold text-rp-ink">{report.summary.netArrivalDeltaMin >= 0 ? `+${report.summary.netArrivalDeltaMin}` : report.summary.netArrivalDeltaMin}m</p></div>
-                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">Mean Delayed Flight</span><p className="rp-tabular text-xl font-bold text-rp-ink">{report.summary.meanPositiveDelayMin !== null ? `+${report.summary.meanPositiveDelayMin}m` : '—'}</p></div>
-                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">On-Time (&lt;15m)</span><p className="rp-tabular text-xl font-bold text-av-early">{report.summary.onTimeWithin15Pct ?? '—'}%</p></div>
+                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">Total delay time</span><p className="rp-tabular text-xl font-bold text-av-late">+{report.summary.grossArrivalDelayMin}m</p></div>
+                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">Net time balance</span><p className="rp-tabular text-xl font-bold text-rp-ink">{report.summary.netArrivalDeltaMin >= 0 ? `+${report.summary.netArrivalDeltaMin}` : report.summary.netArrivalDeltaMin}m</p></div>
+                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">Average delay</span><p className="rp-tabular text-xl font-bold text-rp-ink">{report.summary.meanPositiveDelayMin !== null ? `+${report.summary.meanPositiveDelayMin}m` : '—'}</p></div>
+                                <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5"><span className="text-2xs text-rp-muted">On-time (&lt;15m)</span><p className="rp-tabular text-xl font-bold text-av-early">{report.summary.onTimeWithin15Pct ?? '—'}%</p></div>
                             </div>
 
                             <div className="flex flex-col gap-2 rounded-rp-card border border-rp-line bg-rp-surface p-4" data-testid="delay-buckets-panel">
@@ -302,28 +306,27 @@ export const DelayReport: React.FC<{
                                 <div className="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
+                                        aria-pressed={minSample >= 2}
                                         onClick={() => setMinSample(s => (s === 1 ? 2 : 1))}
-                                        className="min-h-9 rounded-full bg-rp-inset px-3 text-xs font-semibold text-rp-ink"
+                                        className={cn(
+                                            'inline-flex min-h-9 items-center rounded-full border px-3 text-xs font-medium transition-colors',
+                                            minSample >= 2
+                                                ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink'
+                                                : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                        )}
                                     >
-                                        {minSample >= 2 ? 'Filter: >=2 verified flights' : 'Showing all samples (>=1)'}
+                                        2+ flights only
                                     </button>
-                                    <div role="tablist" aria-label="Airport delay basis" className="inline-flex rounded-full bg-rp-inset p-1">
-                                        {(['arrival', 'departure'] as const).map(basis => (
-                                            <button
-                                                key={basis}
-                                                role="tab"
-                                                type="button"
-                                                aria-selected={airportBasis === basis}
-                                                onClick={() => setAirportBasis(basis)}
-                                                className={cn(
-                                                    'rounded-full px-3 py-1 text-xs font-semibold capitalize',
-                                                    airportBasis === basis ? 'bg-rp-surface text-rp-ink rp-shadow-soft' : 'text-rp-muted'
-                                                )}
-                                            >
-                                                {basis} delays
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <SegmentedControl<'arrival' | 'departure'>
+                                        compact
+                                        label="Airport delay basis"
+                                        value={airportBasis}
+                                        onChange={setAirportBasis}
+                                        options={[
+                                            { value: 'arrival', label: 'Arrival' },
+                                            { value: 'departure', label: 'Departure' },
+                                        ]}
+                                    />
                                 </div>
                             </div>
 

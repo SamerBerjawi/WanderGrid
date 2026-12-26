@@ -4,18 +4,26 @@ import { useTripsData, type TripDraft } from '../../hooks/useTripsData';
 import { canMoveTo, sortTrips, tripMatches, tripYears, type TripBucket, type TripSort } from '../../utils/tripsModel';
 import { TRIP_CLASSIFICATIONS, tripClassification } from '../../utils/tripPeople';
 import { errorMessage, toast } from '../../services/toast';
-import SwipeTabs from '../../components/kokonutui/swipe-tabs';
-import type { DockTool } from '../../components/kokonutui/tool-dock';
-import { RpChip, RpEmpty, useIsMobile } from '../../components/new/ui';
-import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
+import { RpEmpty, useIsMobile } from '../../components/new/ui';
+import {
+    ActiveFilterChips,
+    FilterControl,
+    FilterOptionGroup,
+    FilterSection,
+    OverflowMenu,
+    PrimaryButton,
+    SegmentedControl,
+    SelectMenu,
+    type ActiveFilterChip,
+    type OverflowMenuItem,
+} from '../../components/new/controls';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
-import { RpPageToolbar } from '../../components/new/PageToolbar';
 import { useUndoToast } from '../../components/new/UndoToast';
 import { TripBoard } from '../../components/new/trips/TripBoard';
 import { CAP } from '../../components/new/trips/CappedTrips';
 import { TripList } from '../../components/new/trips/TripList';
-import { TripMenu } from '../../components/new/trips/TripMenu';
-import { BUCKET_HEAD, BUCKET_LABEL, type TripActions } from '../../components/new/trips/TripCard';
+import { BUCKET_LABEL, type TripActions } from '../../components/new/trips/TripCard';
 import { TripDetailsModal, type TripOrigin } from '../../components/new/trips/TripDetailsModal';
 import { DeleteTripSheet, TripSheet, type TripSheetTarget } from '../../components/new/trips/TripSheets';
 import { OfflinePacksSheet } from '../../components/new/trips/OfflinePacksSheet';
@@ -32,7 +40,7 @@ const TripImportSheet = lazy(() => import('../../components/new/trips/TripImport
 const ShiftDatesSheet = lazy(() => import('../../components/new/trip/ShiftDatesSheet'));
 import { afterDateChange, type ShiftPreset } from '../../utils/tripShift';
 import { dataService } from '../../services/mockDb';
-import { Archive, ArrowDown, ArrowUpRight, CalendarBlank, Compass, DownloadSimple, Envelope, Kanban, List, MagnifyingGlass, MapPin, MapTrifold, Plus, Receipt, Stack, Suitcase, Tag, UploadSimple, XCircle } from '../../components/ui/hugeicons';
+import { ArrowDown, ArrowUpRight, CalendarBlank, Compass, DownloadSimple, Envelope, Kanban, List, MagnifyingGlass, MapPin, MapTrifold, Plus, Receipt, Stack, Suitcase, Tag, UploadSimple, X } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 
 /**
@@ -85,16 +93,7 @@ const readStage = (): TripBucket => {
 };
 
 
-/** The selected stage tab takes the column's colour, like the Map and Atlas tabs. */
-const STAGE_PILL: Record<TripBucket, { bg: string; text: string }> = {
-    planned: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard' },
-    confirmed: { bg: 'bg-rp-green', text: 'text-rp-paper' },
-    past: { bg: 'bg-rp-ink', text: 'text-rp-on-ink' },
-};
-
 const PILL = 'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted focus-visible:ring-offset-2 focus-visible:ring-offset-rp-canvas active:scale-[0.97]';
-
-const Count: React.FC<{ n: number }> = ({ n }) => <span className="rp-tabular text-sm font-semibold">{n}</span>;
 
 export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpenStudio }) => {
     const data = useTripsData();
@@ -292,63 +291,169 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
         onPlanLeave: (trip: Trip) => setLeaveTripId(trip.id),
     };
 
-    const stageItems = (['planned', 'confirmed', 'past'] as TripBucket[]).map(b => ({
-        id: b,
-        title: BUCKET_LABEL[b],
-        icon: BUCKET_HEAD[b].icon,
-        iconClassName: stage === b ? undefined : BUCKET_HEAD[b].text,
-        badge: <Count n={columns[b].length} />,
-    }));
-
     const detailsTrip = detailsId ? data.trips.find(t => t.id === detailsId) ?? null : null;
-
-    const tools: DockTool[] = [
-        { id: 'board', label: 'Columns', icon: Kanban as any },
-        { id: 'rows', label: 'Rows', icon: Stack as any },
-        { id: 'list', label: 'List', icon: List as any },
-        { id: 'search', label: 'Search trips', icon: MagnifyingGlass as any, action: () => setSearchOpen(o => !o), dividerBefore: true },
-        { id: 'new', label: 'New trip', icon: Plus as any, action: () => setSheet({ kind: 'create', bucket: 'planned' }) },
-        ...(offline.packs.length > 0 ? [{ id: 'offline', label: 'Saved for offline', icon: DownloadSimple as any, action: () => setPacksOpen(true) }] : []),
-        { id: 'booking', label: 'Import a booking', icon: Envelope as any, action: () => setBookingOpen(true) },
-        { id: 'itinerary', label: 'Import itinerary', icon: UploadSimple as any, action: () => setPlanImport('open') },
-        ...(onOpenStudio ? [{ id: 'studio', label: 'Explore in Trip Studio', icon: Compass as any, action: onOpenStudio }] : []),
-    ];
 
     const dragEnabled = !mobile && view !== 'list' && scope === 'active';
     const years = data.years;
     const flat = scope === 'archived' ? archived : cancelled;
     const sortLabel = SORTS.find(o => o.id === sort)!.label;
+    const visibleCount = showArchived ? flat.length : shown;
+
+    const clearFilters = () => {
+        setQuery('');
+        setYear('all');
+        setClassification('all');
+        setScope('active');
+        changeSort('date');
+        setSearchOpen(false);
+    };
+
+    const tripActiveChips: ActiveFilterChip[] = [];
+    if (scope !== 'active') tripActiveChips.push({ id: 'scope', label: scope === 'archived' ? 'Archived' : 'Cancelled', onRemove: () => setScope('active') });
+    if (year !== 'all') tripActiveChips.push({ id: 'year', label: year, onRemove: () => setYear('all') });
+    if (classification !== 'all') tripActiveChips.push({ id: 'classification', label: classification, onRemove: () => setClassification('all') });
+    if (sort !== 'date') tripActiveChips.push({ id: 'sort', label: `Sort: ${sortLabel}`, onRemove: () => changeSort('date') });
+    if (query.trim()) tripActiveChips.push({ id: 'query', label: `"${query.trim()}"`, onRemove: () => { setQuery(''); setSearchOpen(false); } });
+
+    const tripsOverflowItems: OverflowMenuItem[] = [
+        ...(offline.packs.length > 0 ? [{ id: 'offline', label: 'Saved for offline', icon: DownloadSimple, onSelect: () => setPacksOpen(true) }] : []),
+        { id: 'booking', label: 'Import a booking', icon: Envelope, onSelect: () => setBookingOpen(true) },
+        { id: 'itinerary', label: 'Import itinerary', icon: UploadSimple, onSelect: () => setPlanImport('open') },
+        ...(onOpenStudio ? [{ id: 'studio', label: 'Explore in Trip Studio', icon: Compass, separated: true, onSelect: onOpenStudio }] : []),
+    ];
+
+    const filterControl = (
+        <FilterControl
+            activeCount={tripActiveChips.length}
+            title="Filter trips"
+            onReset={clearFilters}
+            resultCount={visibleCount}
+            resultNoun={{ one: 'trip', many: 'trips' }}
+        >
+            {data.archived.length > 0 || data.cancelled.length > 0 ? (
+                <FilterSection title="Scope">
+                    <FilterOptionGroup<Scope>
+                        label="Trip scope"
+                        value={scope}
+                        onChange={setScope}
+                        columns={2}
+                        options={[
+                            { value: 'active', label: 'Active', count: data.active.length },
+                            ...(data.archived.length > 0 ? [{ value: 'archived' as const, label: 'Archived', count: data.archived.length }] : []),
+                            ...(data.cancelled.length > 0 ? [{ value: 'cancelled' as const, label: 'Cancelled', count: data.cancelled.length }] : []),
+                        ]}
+                    />
+                </FilterSection>
+            ) : null}
+
+            {years.length > 1 ? (
+                <FilterSection title="Year">
+                    <SelectMenu<string>
+                        size="sm"
+                        label="Filter by year"
+                        value={year}
+                        onChange={setYear}
+                        className="w-full justify-between"
+                        options={[
+                            { value: 'all', label: 'All years' },
+                            ...years.map(y => ({ value: y, label: y })),
+                        ]}
+                    />
+                </FilterSection>
+            ) : null}
+
+            {classificationsUsed.length > 1 ? (
+                <FilterSection title="Type">
+                    <FilterOptionGroup<string>
+                        label="Trip type"
+                        value={classification}
+                        onChange={setClassification}
+                        columns={2}
+                        options={[
+                            { value: 'all', label: 'All types' },
+                            ...classificationsUsed.map(c => ({ value: c, label: c })),
+                        ]}
+                    />
+                </FilterSection>
+            ) : null}
+
+            <FilterSection title="Sort">
+                <SelectMenu<TripSort>
+                    size="sm"
+                    label="Sort trips"
+                    value={sort}
+                    onChange={changeSort}
+                    className="w-full justify-between"
+                    options={SORTS.map(o => ({ value: o.id, label: o.label, icon: o.icon }))}
+                />
+            </FilterSection>
+
+            {mobile ? (
+                <FilterSection title="Layout">
+                    <FilterOptionGroup<View>
+                        label="Trips layout"
+                        value={view}
+                        onChange={changeView}
+                        columns={2}
+                        options={[
+                            { value: 'board', label: 'Columns' },
+                            { value: 'rows', label: 'Rows' },
+                            { value: 'list', label: 'List' },
+                        ]}
+                    />
+                </FilterSection>
+            ) : null}
+        </FilterControl>
+    );
 
     return (
         <LeavePlannerContext.Provider value={planner}>
         <div className="custom-scrollbar h-full overflow-y-auto overflow-x-clip px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
-            <div className="mx-auto flex w-full max-w-[1180px] max-w-full flex-col gap-6">
+            <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-5">
                 <MobileNavBar
                     variant="root"
                     title="Trips"
                     trailing={
-                        <MobileNavButton label="New trip" tone="ink" onClick={() => setSheet({ kind: 'create', bucket: 'planned' })}>
-                            <Plus size={20} aria-hidden />
-                        </MobileNavButton>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                aria-label="Search trips"
+                                aria-pressed={searchOpen}
+                                onClick={() => setSearchOpen(o => !o)}
+                                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                <MagnifyingGlass size={18} aria-hidden />
+                            </button>
+                            <OverflowMenu label="More trip actions" items={tripsOverflowItems} />
+                            <PrimaryButton iconOnly icon={Plus} label="New trip" onClick={() => setSheet({ kind: 'create', bucket: 'planned' })} />
+                        </div>
                     }
                 />
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Trips</h1>
-                    <RpPageToolbar
-                        tools={tools}
-                        value={view}
-                        onValueChange={id => changeView(id as View)}
-                        ariaLabel="Trip tools"
-                        search={{
-                            open: searchOpen || Boolean(query),
-                            query,
-                            onQueryChange: setQuery,
-                            onClose: () => setSearchOpen(false),
-                            label: 'Search trips',
-                            placeholder: 'Search trips',
-                        }}
-                        className="-my-2"
-                    />
+                <div className="hidden items-center justify-between gap-3 md:flex">
+                    <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Trips</h1>
+                    <div className="flex items-center gap-2">
+                        <SegmentedControl<View>
+                            label="Trips layout"
+                            value={view}
+                            onChange={changeView}
+                            options={[
+                                { value: 'board', label: 'Columns', icon: Kanban },
+                                { value: 'rows', label: 'Rows', icon: Stack },
+                                { value: 'list', label: 'List', icon: List },
+                            ]}
+                        />
+                        <button
+                            type="button"
+                            aria-label="Search trips"
+                            aria-pressed={searchOpen}
+                            onClick={() => setSearchOpen(o => !o)}
+                            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        >
+                            <MagnifyingGlass size={18} aria-hidden />
+                        </button>
+                        <OverflowMenu label="More trip actions" items={tripsOverflowItems} />
+                        <PrimaryButton icon={Plus} onClick={() => setSheet({ kind: 'create', bucket: 'planned' })}>New trip</PrimaryButton>
+                    </div>
                 </div>
 
                 {data.error ? (
@@ -371,56 +476,55 @@ export const TripsNew: React.FC<TripsNewProps> = ({ memberId, onTripClick, onOpe
                 </div>
 
                 <section aria-label="Your trips" className="flex flex-col gap-4">
-                    {mobile && view === 'board' && scope === 'active' ? (
-                        <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
-                            <SwipeTabs
-                                items={stageItems}
-                                value={stage}
-                                onChange={id => changeStage(id as TripBucket)}
-                                panels={false}
-                                label="Trip status"
-                                className="w-full"
-                                stretch
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        {mobile && view === 'board' && scope === 'active' ? (
+                            <SegmentedControl<TripBucket>
                                 compact
-                                listClassName="bg-rp-surface rp-shadow-soft"
-                                activeColor={STAGE_PILL[stage].bg}
-                                activeTextColor={STAGE_PILL[stage].text}
+                                label="Trip status"
+                                value={stage}
+                                onChange={changeStage}
+                                options={(['planned', 'confirmed', 'past'] as TripBucket[]).map(b => ({
+                                    value: b,
+                                    label: BUCKET_LABEL[b],
+                                    count: columns[b].length,
+                                }))}
                             />
+                        ) : (
+                            <span className="rp-tabular px-1 text-xs font-medium text-rp-muted">
+                                {scope === 'archived'
+                                    ? `Archived (${archived.length})`
+                                    : scope === 'cancelled'
+                                        ? `Cancelled (${cancelled.length})`
+                                        : `${shown} ${shown === 1 ? 'trip' : 'trips'}`}
+                            </span>
+                        )}
+                        {filterControl}
+                    </div>
+
+                    {searchOpen || query ? (
+                        <div className="flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 rp-shadow-soft">
+                            <MagnifyingGlass size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                            <input
+                                type="search"
+                                value={query}
+                                onChange={e => setQuery(e.target.value)}
+                                placeholder="Search trips"
+                                aria-label="Search trips"
+                                autoFocus={searchOpen && !query}
+                                className="min-w-0 flex-1 bg-transparent text-base text-rp-ink outline-none placeholder:text-rp-muted md:text-sm"
+                            />
+                            <button
+                                type="button"
+                                aria-label="Close search"
+                                onClick={() => { setQuery(''); setSearchOpen(false); }}
+                                className="inline-flex size-8 items-center justify-center rounded-full text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                            >
+                                <X size={15} aria-hidden />
+                            </button>
                         </div>
                     ) : null}
 
-                    <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
-                        <div className="flex items-center gap-2" role="group" aria-label="Filters">
-                            {years.length > 1 ? (
-                                <>
-                                    <RpChip selected={year === 'all'} onClick={() => setYear('all')} className="shrink-0">All years</RpChip>
-                                    {years.map(y => <RpChip key={y} selected={year === y} onClick={() => setYear(year === y ? 'all' : y)} className="rp-tabular shrink-0">{y}</RpChip>)}
-                                </>
-                            ) : null}
-                            {classificationsUsed.length > 1 ? (
-                                <>
-                                    <RpChip selected={classification === 'all'} onClick={() => setClassification('all')} className="shrink-0">All types</RpChip>
-                                    {classificationsUsed.map(c => <RpChip key={c} selected={classification === c} onClick={() => setClassification(classification === c ? 'all' : c)} className="shrink-0">{c}</RpChip>)}
-                                </>
-                            ) : null}
-                            {data.archived.length > 0 ? (
-                                <RpChip selected={scope === 'archived'} onClick={() => setScope(sc => (sc === 'archived' ? 'active' : 'archived'))} className="shrink-0">
-                                    <Archive size={16} aria-hidden /> Archived <Count n={data.archived.length} />
-                                </RpChip>
-                            ) : null}
-                            {data.cancelled.length > 0 ? (
-                                <RpChip selected={scope === 'cancelled'} onClick={() => setScope(sc => (sc === 'cancelled' ? 'active' : 'cancelled'))} className="shrink-0">
-                                    <XCircle size={16} aria-hidden /> Cancelled <Count n={data.cancelled.length} />
-                                </RpChip>
-                            ) : null}
-                            <TripMenu
-                                label="Sort trips"
-                                pill={{ label: `Sort: ${sortLabel}`, icon: ArrowDown }}
-                                triggerClassName="ml-auto"
-                                items={SORTS.map(o => ({ id: o.id, label: o.label, icon: o.icon as any, selected: sort === o.id, onSelect: () => changeSort(o.id) }))}
-                            />
-                        </div>
-                    </div>
+                    <ActiveFilterChips chips={tripActiveChips} onClearAll={clearFilters} />
 
                     {data.loading ? (
                         <div className="grid gap-3 md:grid-cols-3" aria-busy="true">

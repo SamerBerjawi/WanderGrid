@@ -8,7 +8,8 @@ import type { Stamp } from '../../../utils/achievements';
 import { buildPassportStamps } from '../../../utils/achievements';
 import { computeAtlasAnalytics } from '../../../utils/atlasAnalytics';
 import { FlagBadge } from './AtlasParts';
-import { RpChip, RpSheet } from '../ui';
+import { InfoPopover, SegmentedControl } from '../controls';
+import { RpSheet } from '../ui';
 import { downloadBlob } from '../../../utils/downloadBlob';
 
 const escapeXml = (s: string) => s.replace(/[<>&'"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c] || c));
@@ -163,7 +164,7 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
                         </p>
                         <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">WanderGrid Travel Passport</h2>
                         <p className="text-sm opacity-80">
-                            Scope: {data.scope === 'mine' ? 'Your personal records' : 'Workspace combined'} · {period.label}
+                            {data.scope === 'mine' ? 'My travels' : 'Everyone'} · {periodMode === 'all' ? 'All time' : period.label}
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -186,9 +187,18 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
 
                 {/* Period Controls */}
                 <div className="relative flex flex-wrap items-center gap-2 pt-2 border-t border-white/10">
-                    <RpChip selected={periodMode === 'all'} onClick={() => setPeriodMode('all')}>All-time cumulative</RpChip>
-                    <RpChip selected={periodMode === 'year'} onClick={() => setPeriodMode('year')}>Single year</RpChip>
-                    <RpChip selected={periodMode === 'custom'} onClick={() => setPeriodMode('custom')}>Custom range</RpChip>
+                    <SegmentedControl<'all' | 'year' | 'custom'>
+                        tone="dark"
+                        compact
+                        label="Passport period"
+                        value={periodMode}
+                        onChange={setPeriodMode}
+                        options={[
+                            { value: 'all', label: 'All time' },
+                            { value: 'year', label: 'Year' },
+                            { value: 'custom', label: 'Custom' },
+                        ]}
+                    />
                     {periodMode === 'year' ? (
                         <select
                             aria-label="Passport year"
@@ -219,7 +229,7 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
                         <p className="text-xs text-at-gold rp-tabular">{analytics.coverage.percentage}% coverage</p>
                     </div>
                     <div className="rounded-rp-inset bg-white/10 px-4 py-3 border border-white/10">
-                        <p className="text-xs opacity-75">Recorded episodes</p>
+                        <p className="text-xs opacity-75">Recorded visits</p>
                         <p className="mt-1 text-2xl font-semibold rp-tabular">{analytics.totalEpisodesCount}</p>
                         <p className="text-xs opacity-70">{analytics.repeatDestinations.length} return places</p>
                     </div>
@@ -244,10 +254,14 @@ export const TravelPassportView: React.FC<TravelPassportViewProps> = ({
             <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 className="text-base font-semibold text-rp-ink">Geographical Entry Stamps</h3>
-                        <p className="text-xs text-rp-muted">
-                            Linked to earliest confirmed evidence; undated legacy visits remain explicitly unmarked rather than guessed.
-                        </p>
+                        <div className="flex items-center gap-1">
+                            <h3 className="text-base font-semibold text-rp-ink">Geographical Entry Stamps</h3>
+                            <InfoPopover label="About entry stamps" title="How entry stamps work">
+                                <p>Each stamp is linked to your earliest confirmed trip or visit date.</p>
+                                <p>Older entries without a recorded date remain unmarked rather than guessed.</p>
+                            </InfoPopover>
+                        </div>
+                        <p className="text-xs text-rp-muted">Earliest confirmed visit dates.</p>
                     </div>
                     <span className="text-xs font-medium text-rp-muted rp-tabular">
                         {geoStamps.length} {geoStamps.length === 1 ? 'stamp' : 'stamps'}

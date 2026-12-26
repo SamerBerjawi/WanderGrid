@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Transport, Trip } from '../../types';
 import { dataService } from '../../services/mockDb';
-import { ScopeSwitch } from '../../components/new/ScopeSwitch';
 import { useFlightLog } from '../../hooks/useFlightLog';
 import { useNow } from '../../hooks/useNow';
 import { stripEphemeralFlightFields } from '../../utils/flightTime';
@@ -20,10 +19,20 @@ import {
 import type { DockTool } from '../../components/kokonutui/tool-dock';
 import HoldButton from '../../components/kokonutui/hold-button';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
+import {
+    ActiveFilterChips,
+    FilterControl,
+    FilterOptionGroup,
+    FilterSection,
+    OverflowMenu,
+    PrimaryButton,
+    SegmentedControl,
+    SelectMenu,
+    type ActiveFilterChip,
+    type OverflowMenuItem,
+} from '../../components/new/controls';
 import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
-import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
-import { MobileFilterSheet, MobileFilterTrigger } from '../../components/new/mobile/MobileFilterSheet';
-import { RpPageToolbar } from '../../components/new/PageToolbar';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { openPage } from '../../utils/appNavigation';
 import { useUndoToast } from '../../components/new/UndoToast';
 import { TripMenu, type TripMenuItem } from '../../components/new/trips/TripMenu';
@@ -636,264 +645,217 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
 
     const showFilterToolbar = subview === 'log' || subview === 'stats';
     const timeOptions = (['all', 'upcoming', 'past'] as const).filter(t => !(subview === 'log' && myFlightsLayout !== 'table' && t !== 'all'));
-    const moreFilterCount = [
-        filter.originAirport !== 'all', filter.destinationAirport !== 'all', filter.aircraft !== 'all', filter.tag !== 'all',
-        filter.seatFilter !== 'all', filter.favoritesOnly, filter.delayedOnly, filter.recordedTrackOnly, filter.missingDataOnly,
-    ].filter(Boolean).length;
-    const currentYearCount = useMemo(() => {
-        const y = String(new Date(now).getFullYear());
-        return log.flights.filter(r => (r.flight.departureDate || '').startsWith(y)).length;
-    }, [log.flights, now]);
+
+    const flightActiveChips: ActiveFilterChip[] = [];
+    if (log.scope === 'mine') flightActiveChips.push({ id: 'scope', label: 'Mine', onRemove: () => log.setScope('everyone') });
+    if (filter.time !== 'all') flightActiveChips.push({ id: 'time', label: filter.time === 'upcoming' ? 'Upcoming' : 'Past', onRemove: () => patchFilter({ time: 'all' }) });
+    if (filter.year !== 'all') flightActiveChips.push({ id: 'year', label: filter.year, onRemove: () => patchFilter({ year: 'all' }) });
+    if (filter.tripScope === 'independent') flightActiveChips.push({ id: 'tripScope', label: 'No trip', onRemove: () => patchFilter({ tripScope: 'all' }) });
+    if (filter.travelClass !== 'all') flightActiveChips.push({ id: 'class', label: filter.travelClass, onRemove: () => patchFilter({ travelClass: 'all' }) });
+    if (filter.status !== 'all') flightActiveChips.push({ id: 'status', label: STATES.find(s => s.id === filter.status)?.label || filter.status, onRemove: () => patchFilter({ status: 'all' }) });
+    if (filter.airline !== 'all') flightActiveChips.push({ id: 'airline', label: airlineOptions.find(o => o.key === filter.airline)?.label || filter.airline, onRemove: () => patchFilter({ airline: 'all' }) });
+    if (filter.airport !== 'all') flightActiveChips.push({ id: 'airport', label: filter.airport, onRemove: () => patchFilter({ airport: 'all' }) });
+    if (filter.originAirport !== 'all') flightActiveChips.push({ id: 'origin', label: `From ${filter.originAirport}`, onRemove: () => patchFilter({ originAirport: 'all' }) });
+    if (filter.destinationAirport !== 'all') flightActiveChips.push({ id: 'dest', label: `To ${filter.destinationAirport}`, onRemove: () => patchFilter({ destinationAirport: 'all' }) });
+    if (filter.aircraft !== 'all') flightActiveChips.push({ id: 'aircraft', label: aircraftOptions.find(a => a.id === filter.aircraft)?.label || filter.aircraft, onRemove: () => patchFilter({ aircraft: 'all' }) });
+    if (filter.seatFilter !== 'all') flightActiveChips.push({ id: 'seat', label: SEAT_FILTERS.find(s => s.id === filter.seatFilter)?.label || filter.seatFilter, onRemove: () => patchFilter({ seatFilter: 'all' }) });
+    if (filter.tag !== 'all') flightActiveChips.push({ id: 'tag', label: `#${tagOptions.find(t => t.id === filter.tag)?.label || filter.tag}`, onRemove: () => patchFilter({ tag: 'all' }) });
+    if (filter.favoritesOnly) flightActiveChips.push({ id: 'fav', label: 'Favorites', onRemove: () => patchFilter({ favoritesOnly: false }) });
+    if (filter.delayedOnly) flightActiveChips.push({ id: 'delayed', label: 'Delayed 15m+', onRemove: () => patchFilter({ delayedOnly: false }) });
+    if (filter.recordedTrackOnly) flightActiveChips.push({ id: 'tracked', label: 'Tracked', onRemove: () => patchFilter({ recordedTrackOnly: false }) });
+    if (filter.missingDataOnly) flightActiveChips.push({ id: 'missing', label: 'Missing info', onRemove: () => patchFilter({ missingDataOnly: false }) });
+    if (filter.query.trim()) flightActiveChips.push({ id: 'query', label: `"${filter.query.trim()}"`, onRemove: () => { patchFilter({ query: '' }); setSearchOpen(false); } });
+
+    const flightsOverflowItems: OverflowMenuItem[] = [
+        ...(mobile ? [{ id: 'switch-roadtrips', label: 'Switch to Road trips', icon: ArrowsClockwise, onSelect: () => openPage('/roadtrips') }] : []),
+        { id: 'import', label: 'Import flights', icon: UploadSimple, onSelect: () => setImportOpen(true) },
+        { id: 'quality', label: 'Data quality & recovery', icon: Warning, onSelect: () => setDataQualityOpen(true) },
+        ...(subview === 'log' && log.flights.length > 0 ? [
+            { id: 'select', label: selecting ? 'Exit selection' : 'Select flights', icon: CheckSquare, onSelect: () => { setSelecting(s => !s); setSelected(new Set()); } },
+            { id: 'exp-csv', label: 'Export CSV', icon: DownloadSimple, separated: true, onSelect: () => void exportAs('csv') },
+            { id: 'exp-xlsx', label: 'Export Excel', icon: DownloadSimple, onSelect: () => void exportAs('xlsx') },
+            { id: 'exp-json', label: 'Export JSON', icon: DownloadSimple, onSelect: () => void exportAs('json') },
+            { id: 'exp-ics', label: 'Export Calendar (.ics)', icon: CalendarBlank, onSelect: () => void exportAs('ics') },
+            { id: 'exp-airtrail', label: 'Export AirTrail JSON', icon: DownloadSimple, onSelect: () => void exportAs('airtrail') },
+            { id: 'exp-share', label: 'Export Shareable JSON', icon: DownloadSimple, onSelect: () => void exportAs('share_json') },
+            { id: 'exp-geojson', label: 'Export tracks (.geojson)', icon: DownloadSimple, onSelect: () => void exportAs('geojson') },
+            { id: 'exp-gpx', label: 'Export tracks (.gpx)', icon: DownloadSimple, onSelect: () => void exportAs('gpx') },
+        ] : []),
+        { id: 'save-view', label: 'Save current filters…', icon: BookmarkSimple, separated: true, onSelect: () => { setSaveViewName(''); setSaveViewModalOpen(true); } },
+    ];
+
+    const subviewOptions = FLIGHTS_SUBVIEWS.map(sv => ({
+        value: sv.id,
+        label: mobile ? sv.shortLabel : sv.label,
+        icon: SUBVIEW_ICON[sv.id],
+        iconClassName: sv.id === 'live' && activeLiveCount > 0 ? 'text-rp-ochre' : undefined,
+        count: sv.id === 'log' && log.flights.length > 0
+            ? shown.length
+            : sv.id === 'live' && activeLiveCount > 0
+                ? activeLiveCount
+                : undefined,
+    }));
 
     return (
         <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
-            <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
+            <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-4">
+                {/* Row 1: Title (+ JourneySwitch on desktop) | Search, Overflow, Sole Primary CTA */}
                 <MobileNavBar
                     variant="root"
                     title="Flights"
                     trailing={
-                        <MobileNavButton label="Add flight" tone="ink" onClick={() => setEditor({ kind: 'create' })}>
-                            <Plus size={20} aria-hidden />
-                        </MobileNavButton>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                aria-label="Search flights"
+                                aria-pressed={searchOpen}
+                                onClick={() => { setSearchOpen(o => !o); if (subview !== 'log' && subview !== 'stats') changeSubview('log'); }}
+                                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                <MagnifyingGlass size={18} aria-hidden />
+                            </button>
+                            <OverflowMenu label="More flight actions" items={flightsOverflowItems} />
+                            <PrimaryButton iconOnly icon={Plus} label="Add flight" onClick={() => setEditor({ kind: 'create' })} />
+                        </div>
                     }
                 />
-                {mobile ? (
-                    <div className="flex flex-col gap-3">
-                        <div className="-mx-3 flex items-center justify-between gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
-                            <div className="shrink-0"><JourneySwitch current="flights" /></div>
-                            <ScopeSwitch scope={log.scope} onChange={log.setScope} className="flex shrink-0 items-center gap-1" />
-                        </div>
-                        <RpPageToolbar
-                            tools={tools}
-                            ariaLabel="Flight tools"
-                            search={{
-                                open: searchOpen || Boolean(filter.query),
-                                query: filter.query,
-                                onQueryChange: q => {
-                                    patchFilter({ query: q });
-                                    if (q && subview !== 'log' && subview !== 'stats') changeSubview('log');
-                                },
-                                onClose: () => setSearchOpen(false),
-                                label: 'Search flights',
-                                placeholder: 'Search airline, route, flight #, aircraft, PNR, tag…',
-                            }}
-                            className="-my-1"
-                        />
-                    </div>
-                ) : (
-                    <>
+                <div className="hidden md:flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-4">
+                        <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Flights</h1>
                         <JourneySwitch current="flights" />
-                        <div className="flex flex-wrap items-center justify-between gap-x-3">
-                            <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Flights</h1>
-                            <RpPageToolbar
-                                tools={tools}
-                                ariaLabel="Flight tools"
-                                search={{
-                                    open: searchOpen || Boolean(filter.query),
-                                    query: filter.query,
-                                    onQueryChange: q => {
-                                        patchFilter({ query: q });
-                                        if (q && subview !== 'log' && subview !== 'stats') changeSubview('log');
-                                    },
-                                    onClose: () => setSearchOpen(false),
-                                    label: 'Search flights',
-                                    placeholder: 'Search airline, route, flight #, aircraft, PNR, tag…',
-                                }}
-                                className="-my-2"
-                            />
-                        </div>
-                        <ScopeSwitch scope={log.scope} onChange={log.setScope} className="-mt-3 flex items-center gap-1" />
-                    </>
-                )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            aria-label="Search flights"
+                            aria-pressed={searchOpen}
+                            onClick={() => { setSearchOpen(o => !o); if (subview !== 'log' && subview !== 'stats') changeSubview('log'); }}
+                            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        >
+                            <MagnifyingGlass size={18} aria-hidden />
+                        </button>
+                        <OverflowMenu label="More flight actions" items={flightsOverflowItems} />
+                        <PrimaryButton icon={Plus} onClick={() => setEditor({ kind: 'create' })}>Add flight</PrimaryButton>
+                    </div>
+                </div>
 
+                {/* Row 2: One View SelectMenu (+ Layout SegmentedControl on log desktop) + One Filter Button */}
                 {log.loaded ? (
-                    mobile ? (
-                        <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none]">
-                            <SwipeTabs
-                                items={FLIGHTS_SUBVIEWS.map(sv => ({
-                                    id: sv.id,
-                                    title: sv.shortLabel,
-                                    icon: SUBVIEW_ICON[sv.id] as any,
-                                    badge: sv.id === 'log'
-                                        ? <span className="rp-tabular text-xs font-semibold">{shown.length}</span>
-                                        : sv.id === 'live' && activeLiveCount > 0
-                                            ? <span className="rp-tabular text-xs font-semibold text-rp-ochre">{activeLiveCount}</span>
-                                            : undefined,
-                                }))}
-                                value={subview}
-                                onChange={id => changeSubview(id as FlightsSubview)}
-                                panels={false}
-                                label="Flights workspace sections"
-                                className="w-max min-w-full"
-                                compact
-                                listClassName="bg-rp-surface rp-shadow-soft"
-                            />
-                        </div>
-                    ) : (
-                        <nav aria-label="Flights workspace sections" className="flex flex-wrap items-center gap-1.5 rounded-full bg-rp-surface p-1.5 rp-shadow-rest">
-                            {FLIGHTS_SUBVIEWS.map(sv => {
-                                const IconC = SUBVIEW_ICON[sv.id];
-                                const active = subview === sv.id;
-                                return (
-                                    <button
-                                        key={sv.id}
-                                        type="button"
-                                        aria-current={active ? 'page' : undefined}
-                                        onClick={() => changeSubview(sv.id)}
-                                        className={cn(
-                                            'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted',
-                                            active ? 'bg-rp-ink text-rp-on-ink' : 'text-rp-muted hover:bg-rp-inset hover:text-rp-ink'
-                                        )}
-                                    >
-                                        <IconC size={16} aria-hidden />
-                                        <span>{sv.label}</span>
-                                        {sv.id === 'log' && log.flights.length > 0 ? (
-                                            <span className={cn('rp-tabular rounded-full px-2 py-0.5 text-xs font-semibold', active ? 'bg-rp-on-ink/15 text-rp-on-ink' : 'bg-rp-inset text-rp-muted')}>
-                                                {filtering ? `${shown.length}/${log.flights.length}` : log.flights.length}
-                                            </span>
-                                        ) : null}
-                                        {sv.id === 'live' && activeLiveCount > 0 ? (
-                                            <span className={cn('rp-tabular rounded-full px-2 py-0.5 text-xs font-semibold', active ? 'bg-rp-mustard text-rp-on-mustard' : 'bg-rp-ochre/15 text-rp-ochre')}>
-                                                {activeLiveCount}
-                                            </span>
-                                        ) : null}
-                                    </button>
-                                );
-                            })}
-                            {currentYearCount > 0 && subview === 'stats' && filter.year !== String(new Date(now).getFullYear()) ? (
-                                <button
-                                    type="button"
-                                    onClick={() => patchFilter({ year: String(new Date(now).getFullYear()) })}
-                                    className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
-                                >
-                                    Focus {new Date(now).getFullYear()} ({currentYearCount})
-                                </button>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <SelectMenu<FlightsSubview>
+                            label="Flights view"
+                            value={subview}
+                            options={subviewOptions}
+                            onChange={changeSubview}
+                        />
+                        <div className="flex items-center gap-2">
+                            {!mobile && subview === 'log' && log.flights.length > 0 ? (
+                                <SegmentedControl<MyFlightsLayout>
+                                    label="Flight layout"
+                                    value={myFlightsLayout}
+                                    onChange={changeMyFlightsLayout}
+                                    options={[
+                                        { value: 'journeys', label: 'Journeys', icon: SquaresFour },
+                                        { value: 'compact', label: 'Compact', icon: List },
+                                        { value: 'table', label: 'Table', icon: Table },
+                                    ]}
+                                />
                             ) : null}
-                        </nav>
-                    )
-                ) : null}
-
-                {log.loadError ? (
-                    <EmptyCard>
-                        <RpEmpty title="Couldn't load your flights" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => log.refreshData()}>Try again</button>}>
-                            {log.loadError}
-                        </RpEmpty>
-                    </EmptyCard>
-                ) : null}
-
-                {subview !== 'live' ? (
-                    <FlightAlerts alerts={alerts.alerts} onDismiss={alerts.dismiss} notify={alerts.notify} canNotify={alerts.canNotify} onToggleNotify={() => void alerts.toggleNotify()} watching={alerts.watching} browserOnly={alerts.browserOnly} />
-                ) : null}
-
-                {log.loaded && subview === 'log' ? <LiveNow items={log.flights} onOpen={open} brandfetchApiKey={brandfetchApiKey} /> : null}
-
-                {/* Shared Filter Strip & Active Summary across Flight Log and Statistics (UX-04) */}
-                {log.loaded && log.flights.length > 0 && showFilterToolbar ? (
-                    <div className="flex flex-col gap-3">
-                        {mobile ? (
-                            <>
-                                <div className="rp-mob-scroll-fade -mx-3 flex items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none]" role="group" aria-label="Flight filters and actions">
-                                    <MobileFilterTrigger activeCount={activeFilterCount} onClick={() => setMobileFiltersOpen(true)} />
-                                    {subview === 'log' && myFlightsLayout === 'table' ? (
-                                        <TripMenu
-                                            label="Sort flights"
-                                            pill={{ label: sortLabel, icon: ArrowDown }}
-                                            items={SORTS.map(s => ({ id: `${s.key}-${s.asc}`, label: s.label, icon: CalendarBlank, selected: s.key === sortKey && s.asc === sortAsc, onSelect: () => changeSort(s.key, s.asc) }))}
-                                        />
-                                    ) : null}
-                                    <TripMenu
-                                        label="Saved filter views"
-                                        pill={{ label: 'Views', icon: BookmarkSimple }}
-                                        items={savedViewMenuItems}
-                                    />
-                                    {subview === 'log' ? (
-                                        <TripMenu
-                                            label="Export flights"
-                                            pill={{ label: 'Export', icon: DownloadSimple }}
-                                            items={[
-                                                { id: 'csv', label: 'CSV', icon: DownloadSimple, onSelect: () => void exportAs('csv') },
-                                                { id: 'xlsx', label: 'Excel', icon: DownloadSimple, onSelect: () => void exportAs('xlsx') },
-                                                { id: 'json', label: 'JSON', icon: DownloadSimple, onSelect: () => void exportAs('json') },
-                                                { id: 'ics', label: 'Calendar (.ics)', icon: CalendarBlank, onSelect: () => void exportAs('ics') },
-                                                { id: 'airtrail', label: 'AirTrail JSON', icon: DownloadSimple, onSelect: () => void exportAs('airtrail') },
-                                                { id: 'share_json', label: 'Shareable JSON (redacted)', icon: DownloadSimple, onSelect: () => void exportAs('share_json') },
-                                                { id: 'geojson', label: 'Flight tracks (.geojson)', icon: DownloadSimple, onSelect: () => void exportAs('geojson') },
-                                                { id: 'gpx', label: 'Flight tracks (.gpx)', icon: DownloadSimple, onSelect: () => void exportAs('gpx') },
-                                            ]}
-                                        />
-                                    ) : null}
-                                </div>
-
-                                <MobileFilterSheet
-                                    open={mobileFiltersOpen}
-                                    onClose={() => setMobileFiltersOpen(false)}
+                            {log.flights.length > 0 && showFilterToolbar ? (
+                                <FilterControl
+                                    activeCount={flightActiveChips.length}
                                     title="Filter flights"
-                                    activeCount={activeFilterCount}
                                     onReset={clearFilters}
                                     resultCount={shown.length}
                                     resultNoun={NOUN}
                                 >
+                                    <FilterSection title="Traveler">
+                                        <FilterOptionGroup
+                                            label="Traveler scope"
+                                            value={log.scope}
+                                            onChange={log.setScope}
+                                            options={[
+                                                { value: 'everyone', label: 'Everyone' },
+                                                { value: 'mine', label: 'Mine' },
+                                            ]}
+                                        />
+                                    </FilterSection>
+
                                     {timeOptions.length > 1 ? (
-                                        <div className="flex flex-col gap-2">
-                                            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Time</span>
-                                            <div className="flex flex-wrap gap-2">
-                                                {timeOptions.map(t => (
-                                                    <RpChip key={t} selected={filter.time === t} onClick={() => patchFilter({ time: t })}>
-                                                        {t === 'all' ? 'All' : t === 'upcoming' ? 'Upcoming' : 'Past'}
-                                                    </RpChip>
-                                                ))}
-                                            </div>
-                                        </div>
+                                        <FilterSection title="Time">
+                                            <FilterOptionGroup<typeof filter.time>
+                                                label="Time"
+                                                value={filter.time}
+                                                onChange={t => patchFilter({ time: t })}
+                                                columns={2}
+                                                options={timeOptions.map(t => ({
+                                                    value: t,
+                                                    label: t === 'all' ? 'All' : t === 'upcoming' ? 'Upcoming' : 'Past',
+                                                }))}
+                                            />
+                                        </FilterSection>
                                     ) : null}
 
-                                    <div className="flex flex-col gap-2">
-                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Scope</span>
-                                        <div className="flex flex-wrap gap-2">
+                                    <FilterSection title="Year & scope">
+                                        <div className="flex flex-col gap-2">
                                             {years.length > 1 ? (
-                                                <TripMenu
+                                                <SelectMenu<string>
+                                                    size="sm"
                                                     label="Filter by year"
-                                                    pill={{ label: filter.year === 'all' ? 'All years' : filter.year, icon: CalendarBlank }}
-                                                    items={[
-                                                        { id: 'all', label: 'All years', icon: X, selected: filter.year === 'all', onSelect: () => patchFilter({ year: 'all' }) },
-                                                        ...years.map(y => ({ id: y, label: y, icon: CalendarBlank, selected: filter.year === y, onSelect: () => patchFilter({ year: y }) })),
+                                                    value={filter.year}
+                                                    onChange={y => patchFilter({ year: y })}
+                                                    className="w-full justify-between"
+                                                    options={[
+                                                        { value: 'all', label: 'All years' },
+                                                        ...years.map(y => ({ value: y, label: y })),
                                                     ]}
                                                 />
                                             ) : null}
                                             {independentCount > 0 ? (
-                                                <RpChip
-                                                    selected={filter.tripScope === 'independent'}
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={filter.tripScope === 'independent'}
                                                     onClick={() => patchFilter({ tripScope: filter.tripScope === 'independent' ? 'all' : 'independent' })}
+                                                    className={cn(
+                                                        'flex min-h-10 w-full items-center justify-between rounded-rp-inset border px-3 text-xs font-medium transition-colors',
+                                                        filter.tripScope === 'independent'
+                                                            ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink'
+                                                            : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                                    )}
                                                 >
-                                                    <Suitcase size={16} aria-hidden /> No trip <span className="rp-tabular text-sm font-semibold">{independentCount}</span>
-                                                </RpChip>
-                                            ) : null}
-                                            {subview === 'log' ? (
-                                                <RpChip selected={selecting} onClick={() => { setSelecting(s => !s); setSelected(new Set()); setMobileFiltersOpen(false); }}>
-                                                    <CheckSquare size={16} aria-hidden /> Select flights
-                                                </RpChip>
+                                                    <span>Flights with no trip</span>
+                                                    <span className="rp-tabular">{independentCount}</span>
+                                                </button>
                                             ) : null}
                                         </div>
-                                    </div>
+                                    </FilterSection>
 
-                                    <div className="flex flex-col gap-2">
-                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Flight details</span>
-                                        <div className="flex flex-wrap gap-2">
-                                            <TripMenu
-                                                label="Filter by class"
-                                                pill={{ label: filter.travelClass === 'all' ? 'Class' : filter.travelClass, icon: Funnel }}
-                                                items={[
-                                                    { id: 'all', label: 'Any class', icon: X, selected: filter.travelClass === 'all', onSelect: () => patchFilter({ travelClass: 'all' }) },
-                                                    ...CLASSES.map(c => ({ id: c, label: c, icon: Airplane, selected: filter.travelClass === c, onSelect: () => patchFilter({ travelClass: c }) })),
+                                    <FilterSection title="Flight details">
+                                        <div className="grid grid-cols-2 gap-2">
+                                            <SelectMenu<string>
+                                                size="sm"
+                                                label="Cabin class"
+                                                value={filter.travelClass}
+                                                onChange={v => patchFilter({ travelClass: v })}
+                                                className="w-full justify-between"
+                                                options={[
+                                                    { value: 'all', label: 'Any class' },
+                                                    ...CLASSES.map(c => ({ value: c, label: c })),
                                                 ]}
                                             />
-                                            <TripMenu
-                                                label="Filter by status"
-                                                pill={{ label: filter.status === 'all' ? 'Status' : STATES.find(s => s.id === filter.status)!.label, icon: Clock }}
-                                                items={[
-                                                    { id: 'all', label: 'Any status', icon: X, selected: filter.status === 'all', onSelect: () => patchFilter({ status: 'all' }) },
-                                                    ...STATES.map(s => ({ id: s.id, label: s.label, icon: s.id === 'cancelled' ? XCircle : Clock, selected: filter.status === s.id, onSelect: () => patchFilter({ status: s.id }) })),
+                                            <SelectMenu<string>
+                                                size="sm"
+                                                label="Status"
+                                                value={filter.status}
+                                                onChange={v => patchFilter({ status: v as JourneyState | 'all' })}
+                                                className="w-full justify-between"
+                                                options={[
+                                                    { value: 'all', label: 'Any status' },
+                                                    ...STATES.map(s => ({ value: s.id, label: s.label })),
                                                 ]}
                                             />
+                                        </div>
+                                        <div className="flex flex-wrap gap-2 pt-1">
                                             <SearchablePicker
                                                 label="Filter by airline"
                                                 pillLabel={filter.airline === 'all' ? 'Airline' : airlineOptions.find(o => o.key === filter.airline)?.label || filter.airline}
@@ -914,12 +876,6 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                                 searchPlaceholder="Search IATA or city…"
                                                 onSelect={v => patchFilter({ airport: v })}
                                             />
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col gap-2">
-                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Route & equipment</span>
-                                        <div className="flex flex-wrap gap-2">
                                             <SearchablePicker
                                                 label="Filter by origin airport"
                                                 pillLabel={filter.originAirport === 'all' ? 'From' : `From ${filter.originAirport}`}
@@ -952,11 +908,6 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                                     onSelect={v => patchFilter({ aircraft: v })}
                                                 />
                                             ) : null}
-                                            <TripMenu
-                                                label="Filter by seat"
-                                                pill={{ label: filter.seatFilter === 'all' ? 'Seat' : SEAT_FILTERS.find(s => s.id === filter.seatFilter)?.label || 'Seat', icon: Seat }}
-                                                items={SEAT_FILTERS.map(s => ({ id: s.id, label: s.label, icon: Seat, selected: filter.seatFilter === s.id, onSelect: () => patchFilter({ seatFilter: s.id }) }))}
-                                            />
                                             {tagOptions.length > 0 ? (
                                                 <SearchablePicker
                                                     label="Filter by tag"
@@ -970,312 +921,173 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                                                 />
                                             ) : null}
                                         </div>
-                                    </div>
+                                        <SelectMenu<string>
+                                            size="sm"
+                                            label="Seat position"
+                                            value={filter.seatFilter}
+                                            onChange={v => patchFilter({ seatFilter: v as FlightFilterState['seatFilter'] })}
+                                            className="w-full justify-between"
+                                            options={SEAT_FILTERS.map(s => ({ value: s.id, label: s.label }))}
+                                        />
+                                    </FilterSection>
 
-                                    <div className="flex flex-col gap-2">
-                                        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Only show</span>
-                                        <div className="flex flex-wrap gap-2">
-                                            <RpChip selected={filter.favoritesOnly} onClick={() => patchFilter({ favoritesOnly: !filter.favoritesOnly })}>
-                                                <Star size={14} weight={filter.favoritesOnly ? 'fill' : 'regular'} aria-hidden /> Favorites
-                                            </RpChip>
-                                            <RpChip selected={filter.delayedOnly} onClick={() => patchFilter({ delayedOnly: !filter.delayedOnly })}>
-                                                <Clock size={14} aria-hidden /> Delayed 15m+
-                                            </RpChip>
-                                            <RpChip selected={filter.recordedTrackOnly} onClick={() => patchFilter({ recordedTrackOnly: !filter.recordedTrackOnly })}>
-                                                <Broadcast size={14} aria-hidden /> Tracked
-                                            </RpChip>
-                                            <RpChip selected={filter.missingDataOnly} onClick={() => patchFilter({ missingDataOnly: !filter.missingDataOnly })}>
-                                                <Warning size={14} aria-hidden /> Missing info
-                                            </RpChip>
-                                            {grouping === 'journey' && subview === 'log' ? (
-                                                <RpChip
-                                                    selected={filter.groupProjection === 'whole_journeys'}
-                                                    onClick={() => patchFilter({ groupProjection: filter.groupProjection === 'whole_journeys' ? 'matching_segments' : 'whole_journeys' })}
+                                    <FilterSection title="Only show">
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {([
+                                                [filter.favoritesOnly, 'Favorites', () => patchFilter({ favoritesOnly: !filter.favoritesOnly })],
+                                                [filter.delayedOnly, 'Delayed 15m+', () => patchFilter({ delayedOnly: !filter.delayedOnly })],
+                                                [filter.recordedTrackOnly, 'Tracked', () => patchFilter({ recordedTrackOnly: !filter.recordedTrackOnly })],
+                                                [filter.missingDataOnly, 'Missing info', () => patchFilter({ missingDataOnly: !filter.missingDataOnly })],
+                                            ] as const).map(([active, label, toggle]) => (
+                                                <button
+                                                    key={label}
+                                                    type="button"
+                                                    aria-pressed={active}
+                                                    onClick={toggle}
+                                                    className={cn(
+                                                        'inline-flex min-h-10 items-center rounded-full border px-3 text-xs font-medium transition-colors',
+                                                        active ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                                    )}
                                                 >
-                                                    <Stack size={14} aria-hidden /> {filter.groupProjection === 'whole_journeys' ? 'Whole journeys' : 'Matching legs'}
-                                                </RpChip>
+                                                    {label}
+                                                </button>
+                                            ))}
+                                            {grouping === 'journey' && subview === 'log' ? (
+                                                <button
+                                                    type="button"
+                                                    aria-pressed={filter.groupProjection === 'whole_journeys'}
+                                                    onClick={() => patchFilter({ groupProjection: filter.groupProjection === 'whole_journeys' ? 'matching_segments' : 'whole_journeys' })}
+                                                    className={cn(
+                                                        'inline-flex min-h-10 items-center rounded-full border px-3 text-xs font-medium transition-colors',
+                                                        filter.groupProjection === 'whole_journeys' ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                                    )}
+                                                >
+                                                    {filter.groupProjection === 'whole_journeys' ? 'Whole journeys' : 'Matching legs'}
+                                                </button>
                                             ) : null}
                                         </div>
-                                    </div>
+                                    </FilterSection>
 
                                     {subview === 'log' && myFlightsLayout === 'table' ? (
-                                        <div className="flex flex-col gap-2 border-t border-rp-line pt-3">
-                                            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Layout</span>
-                                            <div className="flex flex-wrap gap-2">
-                                                <TripMenu
-                                                    label="Density"
-                                                    pill={{ label: DENSITY_META[density].label, icon: DENSITY_META[density].icon }}
-                                                    items={(['detailed', 'compact', 'cards'] as FlightDensity[]).map(d => ({
-                                                        id: d,
-                                                        label: DENSITY_META[d].label,
-                                                        icon: DENSITY_META[d].icon,
-                                                        selected: density === d,
-                                                        onSelect: () => changeDensity(d),
-                                                    }))}
-                                                />
-                                                <TripMenu
+                                        <FilterSection title="Table options">
+                                            <div className="flex flex-col gap-2">
+                                                <FilterOptionGroup<JourneyGrouping>
                                                     label="Group flights"
-                                                    pill={{ label: grouping === 'none' ? 'Group' : grouping === 'year' ? 'By year' : 'Journeys', icon: Stack }}
-                                                    items={[
-                                                        { id: 'none', label: 'No grouping', icon: X, selected: grouping === 'none', onSelect: () => changeGrouping('none') },
-                                                        { id: 'year', label: 'By year', icon: CalendarBlank, selected: grouping === 'year', onSelect: () => changeGrouping('year') },
-                                                        { id: 'journey', label: 'Journeys', icon: Stack, selected: grouping === 'journey', onSelect: () => changeGrouping('journey') },
+                                                    value={grouping}
+                                                    onChange={changeGrouping}
+                                                    columns={2}
+                                                    options={[
+                                                        { value: 'journey', label: 'Journeys' },
+                                                        { value: 'year', label: 'By year' },
+                                                        { value: 'none', label: 'No grouping' },
                                                     ]}
                                                 />
+                                                <div className="grid grid-cols-2 gap-2">
+                                                    <SelectMenu<FlightDensity>
+                                                        size="sm"
+                                                        label="Row density"
+                                                        value={density}
+                                                        onChange={changeDensity}
+                                                        className="w-full justify-between"
+                                                        options={(['detailed', 'compact', 'cards'] as FlightDensity[]).map(d => ({ value: d, label: DENSITY_META[d].label }))}
+                                                    />
+                                                    <SelectMenu<string>
+                                                        size="sm"
+                                                        label="Sort flights"
+                                                        value={`${sortKey}:${sortAsc ? 'asc' : 'desc'}`}
+                                                        onChange={val => {
+                                                            const [k, dir] = val.split(':');
+                                                            changeSort(k as JourneySortKey, dir === 'asc');
+                                                        }}
+                                                        className="w-full justify-between"
+                                                        options={SORTS.map(s => ({ value: `${s.key}:${s.asc ? 'asc' : 'desc'}`, label: s.label }))}
+                                                    />
+                                                </div>
                                             </div>
+                                        </FilterSection>
+                                    ) : null}
+
+                                    <FilterSection title="Saved views">
+                                        <div className="flex flex-col gap-1.5">
+                                            {savedViewMenuItems.slice(0, 8).map(item => (
+                                                <button
+                                                    key={item.id}
+                                                    type="button"
+                                                    onClick={item.onSelect}
+                                                    className={cn(
+                                                        'flex min-h-10 w-full items-center gap-2 rounded-rp-inset border border-rp-line/70 bg-rp-surface px-3 text-left text-xs font-medium hover:bg-rp-inset',
+                                                        item.tone === 'danger' ? 'text-rp-rust' : 'text-rp-ink'
+                                                    )}
+                                                >
+                                                    <item.icon size={14} className="shrink-0 opacity-70" aria-hidden />
+                                                    <span className="truncate">{item.label}</span>
+                                                </button>
+                                            ))}
                                         </div>
-                                    ) : null}
-                                </MobileFilterSheet>
-                            </>
-                        ) : (
-                            <>
-                        {/* Row 1: when and which trips, plus actions. Row 2: what to filter by. Each row scrolls sideways on phones. */}
-                        <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:overflow-visible sm:p-0">
-                            <div className="flex items-center gap-2 sm:flex-wrap" role="group" aria-label="Time and year">
-                                {timeOptions.length > 1 ? (
-                                    <div role="group" aria-label="Time" className="inline-flex shrink-0 rounded-full bg-rp-surface p-1 rp-shadow-soft">
-                                        {timeOptions.map(t => (
-                                            <button
-                                                key={t}
-                                                type="button"
-                                                aria-pressed={filter.time === t}
-                                                onClick={() => patchFilter({ time: t })}
-                                                className={cn('inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-rp-muted', filter.time === t ? 'bg-rp-ink text-rp-on-ink' : 'text-rp-muted hover:text-rp-ink')}
-                                            >
-                                                {t === 'all' ? 'All' : t === 'upcoming' ? 'Upcoming' : 'Past'}
-                                            </button>
-                                        ))}
-                                    </div>
-                                ) : null}
-                                {years.length > 1 ? (
-                                    <TripMenu
-                                        label="Filter by year"
-                                        pill={{ label: filter.year === 'all' ? 'All years' : filter.year, icon: CalendarBlank }}
-                                        items={[
-                                            { id: 'all', label: 'All years', icon: X, selected: filter.year === 'all', onSelect: () => patchFilter({ year: 'all' }) },
-                                            ...years.map(y => ({ id: y, label: y, icon: CalendarBlank, selected: filter.year === y, onSelect: () => patchFilter({ year: y }) })),
-                                        ]}
-                                    />
-                                ) : null}
-                                {independentCount > 0 ? (
-                                    <RpChip
-                                        selected={filter.tripScope === 'independent'}
-                                        onClick={() => patchFilter({ tripScope: filter.tripScope === 'independent' ? 'all' : 'independent' })}
-                                        className="shrink-0"
-                                    >
-                                        <Suitcase size={16} aria-hidden /> No trip <span className="rp-tabular text-sm font-semibold">{independentCount}</span>
-                                    </RpChip>
-                                ) : null}
-                                <span className="ml-auto flex shrink-0 items-center gap-2">
-                                    <TripMenu
-                                        label="Saved filter views"
-                                        pill={{ label: 'Views', icon: BookmarkSimple }}
-                                        items={savedViewMenuItems}
-                                    />
-                                    {subview === 'log' ? (
-                                        <>
-                                            <TripMenu
-                                                label="Export flights"
-                                                pill={{ label: 'Export', icon: DownloadSimple }}
-                                                items={[
-                                                    { id: 'csv', label: 'CSV', icon: DownloadSimple, onSelect: () => void exportAs('csv') },
-                                                    { id: 'xlsx', label: 'Excel', icon: DownloadSimple, onSelect: () => void exportAs('xlsx') },
-                                                    { id: 'json', label: 'JSON', icon: DownloadSimple, onSelect: () => void exportAs('json') },
-                                                    { id: 'ics', label: 'Calendar (.ics)', icon: CalendarBlank, onSelect: () => void exportAs('ics') },
-                                                    { id: 'airtrail', label: 'AirTrail JSON', icon: DownloadSimple, onSelect: () => void exportAs('airtrail') },
-                                                    { id: 'share_json', label: 'Shareable JSON (redacted)', icon: DownloadSimple, onSelect: () => void exportAs('share_json') },
-                                                    { id: 'geojson', label: 'Flight tracks (.geojson)', icon: DownloadSimple, onSelect: () => void exportAs('geojson') },
-                                                    { id: 'gpx', label: 'Flight tracks (.gpx)', icon: DownloadSimple, onSelect: () => void exportAs('gpx') },
-                                                ]}
-                                            />
-                                            <RpChip selected={selecting} onClick={() => { setSelecting(s => !s); setSelected(new Set()); }}>
-                                                <CheckSquare size={16} aria-hidden /> Select
-                                            </RpChip>
-                                        </>
-                                    ) : null}
-                                </span>
-                            </div>
+                                    </FilterSection>
+                                </FilterControl>
+                            ) : null}
                         </div>
-                        <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:overflow-visible sm:p-0">
-                            <div className="flex items-center gap-2 sm:flex-wrap" role="group" aria-label="Filters">
-                                <TripMenu
-                                        label="Filter by class"
-                                        pill={{ label: filter.travelClass === 'all' ? 'Class' : filter.travelClass, icon: Funnel }}
-                                        items={[
-                                            { id: 'all', label: 'Any class', icon: X, selected: filter.travelClass === 'all', onSelect: () => patchFilter({ travelClass: 'all' }) },
-                                            ...CLASSES.map(c => ({ id: c, label: c, icon: Airplane, selected: filter.travelClass === c, onSelect: () => patchFilter({ travelClass: c }) })),
-                                        ]}
-                                    />
-                                <TripMenu
-                                        label="Filter by status"
-                                        pill={{ label: filter.status === 'all' ? 'Status' : STATES.find(s => s.id === filter.status)!.label, icon: Clock }}
-                                        items={[
-                                            { id: 'all', label: 'Any status', icon: X, selected: filter.status === 'all', onSelect: () => patchFilter({ status: 'all' }) },
-                                            ...STATES.map(s => ({ id: s.id, label: s.label, icon: s.id === 'cancelled' ? XCircle : Clock, selected: filter.status === s.id, onSelect: () => patchFilter({ status: s.id }) })),
-                                        ]}
-                                    />
-                                <SearchablePicker
-                                        label="Filter by airline"
-                                        pillLabel={filter.airline === 'all' ? 'Airline' : airlineOptions.find(o => o.key === filter.airline)?.label || filter.airline}
-                                        icon={Airplane}
-                                        value={filter.airline}
-                                        options={airlineOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Airplane }))}
-                                        allOptionLabel="Any airline"
-                                        searchPlaceholder="Search airlines…"
-                                        onSelect={v => patchFilter({ airline: v })}
-                                    />
-                                <SearchablePicker
-                                        label="Filter by airport"
-                                        pillLabel={filter.airport === 'all' ? 'Airport' : filter.airport}
-                                        icon={Globe}
-                                        value={filter.airport}
-                                        options={airportOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Globe }))}
-                                        allOptionLabel="Any airport"
-                                        searchPlaceholder="Search IATA or city…"
-                                        onSelect={v => patchFilter({ airport: v })}
-                                    />
-                                <RpChip selected={moreFiltersOpen || moreFilterCount > 0} onClick={() => setMoreFiltersOpen(o => !o)} className="shrink-0">
-                                    <SlidersHorizontal size={16} aria-hidden /> More filters
-                                    {moreFilterCount > 0 ? <span className="rp-tabular text-sm font-semibold">{moreFilterCount}</span> : null}
-                                </RpChip>
-                                {subview === 'log' && myFlightsLayout === 'table' ? (
-                                    <span className="ml-auto flex shrink-0 items-center gap-2">
-                                        <TripMenu
-                                                        label="Density"
-                                                        pill={{ label: DENSITY_META[density].label, icon: DENSITY_META[density].icon }}
-                                                        items={(['detailed', 'compact', 'cards'] as FlightDensity[]).map(d => ({
-                                                            id: d,
-                                                            label: DENSITY_META[d].label,
-                                                            icon: DENSITY_META[d].icon,
-                                                            selected: density === d,
-                                                            onSelect: () => changeDensity(d),
-                                                        }))}
-                                                    />
-                                        <TripMenu
-                                                        label="Group flights"
-                                                        pill={{ label: grouping === 'none' ? 'Group' : grouping === 'year' ? 'By year' : 'Journeys', icon: Stack }}
-                                                        items={[
-                                                            { id: 'none', label: 'No grouping', icon: X, selected: grouping === 'none', onSelect: () => changeGrouping('none') },
-                                                            { id: 'year', label: 'By year', icon: CalendarBlank, selected: grouping === 'year', onSelect: () => changeGrouping('year') },
-                                                            { id: 'journey', label: 'Journeys', icon: Stack, selected: grouping === 'journey', onSelect: () => changeGrouping('journey') },
-                                                        ]}
-                                                    />
-                                        <TripMenu
-                                                    label="Sort flights"
-                                                    pill={{ label: `Sort: ${sortLabel}`, icon: ArrowDown }}
-                                                    items={SORTS.map(s => ({ id: `${s.key}-${s.asc}`, label: s.label, icon: CalendarBlank, selected: s.key === sortKey && s.asc === sortAsc, onSelect: () => changeSort(s.key, s.asc) }))}
-                                                />
-                                    </span>
-                                ) : null}
-                            </div>
-                        </div>
+                    </div>
+                ) : null}
 
-                        {moreFiltersOpen ? (
-                            <div className="flex flex-col gap-3 rounded-rp-tile bg-rp-surface p-4 rp-shadow-rest">
-                                <div className="flex flex-wrap items-center gap-2">
-                                <span className="w-full text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted sm:w-24">Route</span>
-                                <SearchablePicker
-                                    label="Filter by origin airport"
-                                    pillLabel={filter.originAirport === 'all' ? 'From' : `From ${filter.originAirport}`}
-                                    icon={Airplane}
-                                    value={filter.originAirport}
-                                    options={airportOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Airplane }))}
-                                    allOptionLabel="Any origin"
-                                    searchPlaceholder="Search origin IATA…"
-                                    onSelect={v => patchFilter({ originAirport: v })}
-                                />
-                                <SearchablePicker
-                                    label="Filter by destination airport"
-                                    pillLabel={filter.destinationAirport === 'all' ? 'To' : `To ${filter.destinationAirport}`}
-                                    icon={Globe}
-                                    value={filter.destinationAirport}
-                                    options={airportOptions.map(o => ({ id: o.key, label: o.label, count: o.count, icon: Globe }))}
-                                    allOptionLabel="Any destination"
-                                    searchPlaceholder="Search destination IATA…"
-                                    onSelect={v => patchFilter({ destinationAirport: v })}
-                                />
-                                {aircraftOptions.length > 0 ? (
-                                    <SearchablePicker
-                                        label="Filter by aircraft"
-                                        pillLabel={filter.aircraft === 'all' ? 'Aircraft' : aircraftOptions.find(a => a.id === filter.aircraft)?.label || filter.aircraft}
-                                        icon={Airplane}
-                                        value={filter.aircraft}
-                                        options={aircraftOptions.map(a => ({ id: a.id, label: a.label, count: a.count, icon: Airplane }))}
-                                        allOptionLabel="Any aircraft"
-                                        searchPlaceholder="Search aircraft or tail…"
-                                        onSelect={v => patchFilter({ aircraft: v })}
-                                    />
-                                ) : null}
-                                <TripMenu
-                                    label="Filter by seat"
-                                    pill={{ label: filter.seatFilter === 'all' ? 'Seat' : SEAT_FILTERS.find(s => s.id === filter.seatFilter)?.label || 'Seat', icon: Seat }}
-                                    items={SEAT_FILTERS.map(s => ({ id: s.id, label: s.label, icon: Seat, selected: filter.seatFilter === s.id, onSelect: () => patchFilter({ seatFilter: s.id }) }))}
-                                />
-                                {tagOptions.length > 0 ? (
-                                    <SearchablePicker
-                                        label="Filter by tag"
-                                        pillLabel={filter.tag === 'all' ? 'Tag' : `#${tagOptions.find(t => t.id === filter.tag)?.label || filter.tag}`}
-                                        icon={Tag}
-                                        value={filter.tag}
-                                        options={tagOptions.map(t => ({ id: t.id, label: t.label, count: t.count, icon: Tag }))}
-                                        allOptionLabel="Any tag"
-                                        searchPlaceholder="Search tags…"
-                                        onSelect={v => patchFilter({ tag: v })}
-                                    />
-                                ) : null}
-                                </div>
-                                <div className="flex flex-wrap items-center gap-2 border-t border-rp-line pt-3">
-                                <span className="w-full text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted sm:w-24">Only show</span>
-                                <RpChip selected={filter.favoritesOnly} onClick={() => patchFilter({ favoritesOnly: !filter.favoritesOnly })}>
-                                    <Star size={14} weight={filter.favoritesOnly ? 'fill' : 'regular'} aria-hidden /> Favorites
-                                </RpChip>
-                                <RpChip selected={filter.delayedOnly} onClick={() => patchFilter({ delayedOnly: !filter.delayedOnly })}>
-                                    <Clock size={14} aria-hidden /> Delayed 15m+
-                                </RpChip>
-                                <RpChip selected={filter.recordedTrackOnly} onClick={() => patchFilter({ recordedTrackOnly: !filter.recordedTrackOnly })}>
-                                    <Broadcast size={14} aria-hidden /> Tracked
-                                </RpChip>
-                                <RpChip selected={filter.missingDataOnly} onClick={() => patchFilter({ missingDataOnly: !filter.missingDataOnly })}>
-                                    <Warning size={14} aria-hidden /> Missing info
-                                </RpChip>
-                                {grouping === 'journey' && subview === 'log' ? (
-                                    <RpChip
-                                        selected={filter.groupProjection === 'whole_journeys'}
-                                        onClick={() => patchFilter({ groupProjection: filter.groupProjection === 'whole_journeys' ? 'matching_segments' : 'whole_journeys' })}
-                                    >
-                                        <Stack size={14} aria-hidden /> {filter.groupProjection === 'whole_journeys' ? 'Whole journeys' : 'Matching legs'}
-                                    </RpChip>
-                                ) : null}
-                                </div>
-                            </div>
-                        ) : null}
-                            </>
-                        )}
+                {searchOpen || filter.query ? (
+                    <div className="flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 rp-shadow-soft">
+                        <MagnifyingGlass size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                        <input
+                            type="search"
+                            value={filter.query}
+                            onChange={e => {
+                                const q = e.target.value;
+                                patchFilter({ query: q });
+                                if (q && subview !== 'log' && subview !== 'stats') changeSubview('log');
+                            }}
+                            placeholder="Search airline, route, flight #, aircraft, PNR, tag…"
+                            aria-label="Search flights"
+                            autoFocus={searchOpen && !filter.query}
+                            className="min-w-0 flex-1 bg-transparent text-base text-rp-ink outline-none placeholder:text-rp-muted md:text-sm"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Close search"
+                            onClick={() => { patchFilter({ query: '' }); setSearchOpen(false); }}
+                            className="inline-flex size-8 items-center justify-center rounded-full text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                        >
+                            <X size={15} aria-hidden />
+                        </button>
+                    </div>
+                ) : null}
 
-                        {filtering ? (
-                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-rp-inset bg-rp-inset/60 px-3 py-2 text-xs text-rp-muted">
-                                <span className="rp-tabular">
-                                    Showing <strong className="text-rp-ink">{shown.length}</strong> of {log.flights.length} {log.flights.length === 1 ? 'flight' : 'flights'}
-                                    {activeFilterCount > 1 ? ` · ${activeFilterCount} filters active` : ''}
-                                </span>
-                                <div className="flex items-center gap-2">
-                                    <button
-                                        type="button"
-                                        onClick={() => { setSaveViewName(''); setSaveViewModalOpen(true); }}
-                                        className="inline-flex min-h-11 items-center px-2 font-medium text-rp-ink underline-offset-4 hover:underline md:min-h-0 md:px-0"
-                                    >
-                                        Save view
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={clearFilters}
-                                        className="inline-flex min-h-11 items-center gap-1 rounded-full bg-rp-surface px-3 font-medium text-rp-ink rp-shadow-rest hover:bg-rp-line md:min-h-8"
-                                    >
-                                        <X size={12} aria-hidden /> Clear filters
-                                    </button>
-                                </div>
-                            </div>
-                        ) : null}
+                {log.loaded && log.flights.length > 0 && showFilterToolbar ? (
+                    <ActiveFilterChips chips={flightActiveChips} onClearAll={clearFilters} />
+                ) : null}
+
+                {log.loadError ? (
+                    <EmptyCard>
+                        <RpEmpty title="Couldn't load your flights" action={<PrimaryButton onClick={() => log.refreshData()}>Try again</PrimaryButton>}>
+                            {log.loadError}
+                        </RpEmpty>
+                    </EmptyCard>
+                ) : null}
+
+                {subview !== 'live' ? (
+                    <FlightAlerts alerts={alerts.alerts} onDismiss={alerts.dismiss} notify={alerts.notify} canNotify={alerts.canNotify} onToggleNotify={() => void alerts.toggleNotify()} watching={alerts.watching} browserOnly={alerts.browserOnly} />
+                ) : null}
+
+                {log.loaded && subview === 'log' ? <LiveNow items={log.flights} onOpen={open} brandfetchApiKey={brandfetchApiKey} /> : null}
+
+                {log.loaded && log.flights.length > 0 && showFilterToolbar && filtering ? (
+                    <div className="flex items-center justify-between gap-2 px-1 text-xs text-rp-muted">
+                        <span className="rp-tabular">
+                            Showing <strong className="text-rp-ink">{shown.length}</strong> of {log.flights.length} {log.flights.length === 1 ? 'flight' : 'flights'}
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => { setSaveViewName(''); setSaveViewModalOpen(true); }}
+                            className="font-medium text-rp-ink underline underline-offset-2 hover:opacity-75"
+                        >
+                            Save view
+                        </button>
                     </div>
                 ) : null}
 
@@ -1315,7 +1127,7 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                 {log.loaded && subview === 'stats' ? (
                     log.flights.length === 0 ? (
                         <EmptyCard>
-                            <RpEmpty title="No flight statistics yet" action={<button type="button" onClick={() => setEditor({ kind: 'create' })} className={cn(PILL, 'bg-rp-ink text-rp-on-ink')}><Plus size={16} aria-hidden /> New flight</button>}>
+                            <RpEmpty title="No flight statistics yet" action={<PrimaryButton icon={Plus} onClick={() => setEditor({ kind: 'create' })}>New flight</PrimaryButton>}>
                                 Log flights to unlock distance, airline, airport, and emissions analytics.
                             </RpEmpty>
                         </EmptyCard>
@@ -1423,28 +1235,21 @@ export const FlightsNew: React.FC<FlightsNewProps> = ({ onTripClick }) => {
                             />
                         ) : (
                             <div className="flex flex-col gap-3">
-                                <div className="flex items-center justify-end">
-                                    <div role="group" aria-label="View layout" className="inline-flex rounded-full bg-rp-surface p-1 rp-shadow-soft">
-                                        {([
-                                            ['journeys', 'Journeys', SquaresFour],
-                                            ['compact', 'Compact', List],
-                                            ['table', 'Table', Table],
-                                        ] as const).map(([id, label, IconC]) => (
-                                            <button
-                                                key={id}
-                                                type="button"
-                                                onClick={() => changeMyFlightsLayout(id)}
-                                                className={cn(
-                                                    'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors',
-                                                    myFlightsLayout === id ? 'bg-rp-inset font-semibold text-rp-ink' : 'text-rp-muted hover:text-rp-ink',
-                                                )}
-                                            >
-                                                <IconC size={14} aria-hidden />
-                                                <span>{label}</span>
-                                            </button>
-                                        ))}
+                                {mobile ? (
+                                    <div className="flex items-center justify-end">
+                                        <SegmentedControl<MyFlightsLayout>
+                                            compact
+                                            label="View layout"
+                                            value={myFlightsLayout}
+                                            onChange={changeMyFlightsLayout}
+                                            options={[
+                                                { value: 'journeys', label: 'Journeys', icon: SquaresFour },
+                                                { value: 'compact', label: 'Compact', icon: List },
+                                                { value: 'table', label: 'Table', icon: Table },
+                                            ]}
+                                        />
                                     </div>
-                                </div>
+                                ) : null}
                                 <JourneyTable
                                     items={shown}
                                     sort={sortKey}

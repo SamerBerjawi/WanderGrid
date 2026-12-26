@@ -9,8 +9,8 @@ import { ledgerMembersFor, tripClassification, tripTravellers } from '../../util
 import { formatCurrency, formatDate, formatDateRange } from '../../utils/formatters';
 import { formatProperLocationName } from '../../services/geocoding';
 import { errorMessage, toast } from '../../services/toast';
-import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import { RpEmpty } from '../../components/new/ui';
+import { SelectMenu } from '../../components/new/controls';
 import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import NumberFlow from '@number-flow/react';
 import { PATHS } from '../../utils/routes';
@@ -78,17 +78,6 @@ interface TripNewProps {
 
 type TabId = 'itinerary' | 'canvas' | 'plan' | 'map' | 'bookings' | 'costs' | 'gear' | 'notes' | 'journal';
 const TAB_KEY = 'wandergrid_trip_new_tab';
-const TAB_PILL: Record<TabId, { bg: string; text: string; icon: string }> = {
-    itinerary: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard', icon: 'text-rp-ochre' },
-    canvas: { bg: 'bg-rp-green', text: 'text-rp-paper', icon: 'text-rp-green' },
-    plan: { bg: 'bg-rp-sea', text: 'text-rp-paper', icon: 'text-rp-sea' },
-    map: { bg: 'bg-rp-sea', text: 'text-rp-paper', icon: 'text-rp-sea' },
-    bookings: { bg: 'bg-rp-rust', text: 'text-rp-paper', icon: 'text-rp-rust' },
-    costs: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-ink' },
-    gear: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-ink' },
-    notes: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-muted' },
-    journal: { bg: 'bg-rp-green', text: 'text-rp-paper', icon: 'text-rp-green' },
-};
 const readTab = (): TabId => {
     try {
         const v = localStorage.getItem(TAB_KEY);
@@ -291,17 +280,22 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     };
     const savePacking = (items: PackingItem[]) => attempt(async () => { await data.patch(trip.id, { packingList: items }); });
 
+    const hasMapPoints =
+        (trip.transports || []).some(t => (t.waypoints || []).some(w => w.coordinates) || (Boolean(t.origin) && Boolean(t.destination))) ||
+        (trip.accommodations || []).some(a => Boolean(a.coordinates)) ||
+        (trip.locations || []).some(l => Boolean(l.coordinates));
+
     const tabItems = ([
-        { id: 'itinerary', title: 'Itinerary', icon: CalendarBlank },
-        { id: 'canvas', title: 'Canvas', icon: Kanban },
-        { id: 'plan', title: 'Map', icon: MapTrifold },
-        { id: 'map', title: 'Route', icon: Path },
-        { id: 'bookings', title: 'Bookings', icon: Ticket },
-        { id: 'costs', title: 'Costs', icon: Receipt },
-        { id: 'gear', title: 'Gear', icon: Backpack },
-        { id: 'notes', title: 'Notes', icon: FileText },
-        ...(journalAvailable() ? [{ id: 'journal', title: 'Journal', icon: BookOpen }] as const : []),
-    ] as const).map(t => ({ ...t, iconClassName: tab === t.id ? undefined : TAB_PILL[t.id].icon }));
+        { id: 'itinerary' as const, title: 'Itinerary', icon: CalendarBlank },
+        { id: 'canvas' as const, title: 'Canvas', icon: Kanban },
+        { id: 'plan' as const, title: 'Map', icon: MapTrifold },
+        { id: 'map' as const, title: 'Route', icon: Path },
+        { id: 'bookings' as const, title: 'Bookings', icon: Ticket },
+        { id: 'costs' as const, title: 'Costs', icon: Receipt },
+        { id: 'gear' as const, title: 'Gear', icon: Backpack },
+        { id: 'notes' as const, title: 'Notes', icon: FileText },
+        ...(journalAvailable() ? [{ id: 'journal' as const, title: 'Journal', icon: BookOpen }] as const : []),
+    ]);
 
     const circleBtn = cn('inline-flex size-11 items-center justify-center rounded-full border outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-current', skin.ring);
     const pill = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-current focus-visible:ring-offset-2 active:scale-[0.98]';
@@ -462,9 +456,9 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                             ) : null}
                         </div>
                     </div>
-                    <div className="p-3 pt-0 lg:p-3 lg:pl-0">
+                    <div className={cn('p-3 pt-0 lg:p-3 lg:pl-0', !hasMapPoints && 'hidden md:block')}>
                         <Suspense fallback={<div className="h-44 animate-pulse rounded-rp-tile bg-rp-on-ink/10 sm:h-72 lg:h-full lg:min-h-[15rem]" aria-busy="true" />}>
-                            <TripHeroMap trip={trip} className="h-44 rounded-rp-tile sm:h-72 lg:h-full lg:min-h-[15rem]" />
+                            <TripHeroMap trip={trip} compactEmptyOnMobile className="h-44 rounded-rp-tile sm:h-72 lg:h-full lg:min-h-[15rem]" />
                         </Suspense>
                     </div>
                 </header>
@@ -518,18 +512,38 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
                     />
                 </div>
 
-                <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
-                    <SwipeTabs
-                        items={tabItems}
+                <div className="md:hidden">
+                    <SelectMenu<TabId>
+                        label="Trip section"
                         value={tab}
-                        onChange={id => changeTab(id as TabId)}
-                        panels={false}
-                        label="Trip sections"
-                        className="w-full sm:w-auto"
-                        listClassName="bg-rp-surface rp-shadow-soft"
-                        activeColor={TAB_PILL[tab].bg}
-                        activeTextColor={TAB_PILL[tab].text}
+                        onChange={changeTab}
+                        className="w-full justify-between"
+                        options={tabItems.map(t => ({ value: t.id, label: t.title, icon: t.icon }))}
                     />
+                </div>
+                <div role="tablist" aria-label="Trip sections" className="hidden w-fit flex-wrap items-center gap-0.5 rounded-full border border-rp-line/60 bg-rp-inset p-1 md:flex">
+                    {tabItems.map(t => {
+                        const IconC = t.icon;
+                        const selected = tab === t.id;
+                        return (
+                            <button
+                                key={t.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                onClick={() => changeTab(t.id)}
+                                className={cn(
+                                    'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted',
+                                    selected
+                                        ? 'bg-rp-surface dark:bg-rp-line text-rp-ink rp-shadow-rest'
+                                        : 'text-rp-muted hover:text-rp-ink'
+                                )}
+                            >
+                                <IconC size={15} aria-hidden />
+                                <span>{t.title}</span>
+                            </button>
+                        );
+                    })}
                 </div>
 
                 <section aria-label={tabItems.find(t => t.id === tab)?.title}>

@@ -11,12 +11,18 @@ import {
 import { formatDate, formatDateRange } from '../../utils/formatters';
 import { readWeekStart, WEEK_START_KEY } from '../../utils/datePicker';
 import { errorMessage, toast } from '../../services/toast';
-import SwipeTabs from '../../components/kokonutui/swipe-tabs';
-import type { DockTool } from '../../components/kokonutui/tool-dock';
-import { RpChip, RpEmpty, RpIconButton, useIsMobile } from '../../components/new/ui';
-import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
-import { MobileFilterSheet, MobileFilterTrigger } from '../../components/new/mobile/MobileFilterSheet';
-import { RpPageToolbar } from '../../components/new/PageToolbar';
+import { RpEmpty, RpIconButton, useIsMobile } from '../../components/new/ui';
+import {
+    ActiveFilterChips,
+    FilterControl,
+    FilterSection,
+    OverflowMenu,
+    PrimaryButton,
+    SelectMenu,
+    type ActiveFilterChip,
+    type OverflowMenuItem,
+} from '../../components/new/controls';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { useUndoToast } from '../../components/new/UndoToast';
 import { Avatar } from '../../components/new/member/Avatar';
 import { MonthGrid } from '../../components/new/calendar/MonthGrid';
@@ -41,7 +47,7 @@ import { LeaveReminders } from '../../components/new/calendar/LeaveReminders';
 import { WeekGrid } from '../../components/new/calendar/WeekGrid';
 import { moveLeave } from '../../utils/leaveEntry';
 import { leaveReminders } from '../../utils/leaveInsights';
-import { CalendarBlank, CalendarCheck, CaretLeft, CaretRight, Clock, Columns, Flag, Gear, List, MagnifyingGlass, Plus, Sparkle, SquaresFour, Star, SunHorizon, Suitcase, Users } from '../../components/ui/hugeicons';
+import { CalendarBlank, CalendarCheck, CaretLeft, CaretRight, Clock, Columns, Flag, Gear, List, MagnifyingGlass, Plus, Sparkle, SquaresFour, Star, SunHorizon, Suitcase, Users, X } from '../../components/ui/hugeicons';
 import { cn } from '../../utils/cn';
 
 /**
@@ -109,7 +115,6 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const [weekStart, setWeekStart] = useState<WeekStart>(readWeekStart);
     const [memberIds, setMemberIds] = useState<string[]>([]);
     const [leaveOnly, setLeaveOnly] = useState(false);
-    const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [day, setDay] = useState<string | null>(null);
@@ -148,9 +153,11 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     });
     const disabledLayerCount = (['leave', 'trip', 'holiday', 'event'] as CalendarLayer[]).filter(l => !layers[l]).length;
     const activeFilterCount = (memberIds.length > 0 ? 1 : 0) + (leaveOnly ? 1 : 0) + disabledLayerCount;
-    const resetMobileFilters = () => {
+    const resetFilters = () => {
         setMemberIds([]);
         setLeaveOnly(false);
+        setQuery('');
+        setSearchOpen(false);
         setLayers({ ...ALL_LAYERS });
         try { localStorage.setItem(LAYERS_KEY, JSON.stringify(ALL_LAYERS)); } catch { /* storage unavailable */ }
     };
@@ -461,15 +468,29 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
 
     const toggleMember = (id: string) => setMemberIds(ids => (ids.includes(id) ? ids.filter(i => i !== id) : [...ids, id]));
 
-    const tools: DockTool[] = [
-        ...(!mobile || tab === 'schedule' ? [{ id: 'today', label: 'Today', icon: CalendarBlank as any, action: goToday }] : []),
-        { id: 'search', label: 'Search the calendar', icon: MagnifyingGlass as any, action: () => setSearchOpen(o => !o) },
-        { id: 'add', label: 'Add leave', icon: Plus as any, action: () => startLeave() },
-        ...(isAdmin ? [{ id: 'event', label: 'Add an event', icon: Star as any, action: () => setEventOpen({}) }] : []),
-        { id: 'holidays', label: 'Holidays', icon: Flag as any, action: () => setHolidaysOpen(true), dividerBefore: true },
-        { id: 'optimizer', label: 'Leave optimizer', icon: Sparkle as any, action: () => setOptimizerOpen(true) },
-        { id: 'options', label: 'Calendar options', icon: Gear as any, action: () => setOptionsOpen(true) },
+    const calendarOverflowItems: OverflowMenuItem[] = [
+        ...(isAdmin ? [{ id: 'event', label: 'Add an event', icon: Star, onSelect: () => setEventOpen({}) }] : []),
+        { id: 'holidays', label: 'Holidays', icon: Flag, onSelect: () => setHolidaysOpen(true), separated: isAdmin },
+        { id: 'optimizer', label: 'Leave optimizer', icon: Sparkle, onSelect: () => setOptimizerOpen(true) },
+        { id: 'options', label: 'Calendar options', icon: Gear, onSelect: () => setOptionsOpen(true) },
     ];
+
+    const calendarFilterChips: ActiveFilterChip[] = [];
+    if (memberIds.length > 0) {
+        const names = memberIds
+            .map(id => users.find(u => u.id === id)?.name.split(' ')[0])
+            .filter(Boolean)
+            .join(', ');
+        calendarFilterChips.push({ id: 'members', label: names || `${memberIds.length} members`, onRemove: () => setMemberIds([]) });
+    }
+    if (leaveOnly) calendarFilterChips.push({ id: 'leaveOnly', label: 'Leave only', onRemove: () => setLeaveOnly(false) });
+    (['leave', 'trip', 'holiday', 'event'] as CalendarLayer[]).forEach(layer => {
+        if (!layers[layer]) {
+            const label = layer === 'leave' ? 'Leave' : layer === 'trip' ? 'Trips' : layer === 'holiday' ? 'Holidays' : 'Events';
+            calendarFilterChips.push({ id: `hide-${layer}`, label: `Hide ${label}`, onRemove: () => toggleLayer(layer) });
+        }
+    });
+    if (query.trim()) calendarFilterChips.push({ id: 'query', label: `"${query.trim()}"`, onRemove: () => { setQuery(''); setSearchOpen(false); } });
 
     /* ------------------------------ states ------------------------------- */
 
@@ -491,8 +512,6 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
     const scheduleItems = items.filter(i => i.end >= today);
     const shownWeek = weekOf(focusISO, weekStart);
     const heading = tab === 'year' ? String(cursor.year) : tab === 'week' ? formatDateRange(shownWeek[0], shownWeek[6]) : `${MONTH_NAMES[cursor.month0]} ${cursor.year}`;
-    const tabItems = TABS.map(t => ({ id: t.id, title: t.title, icon: t.icon, hideTitle: mobile && t.id !== tab, iconClassName: tab === t.id ? undefined : t.iconClassName }));
-    const activeTab = TABS.find(t => t.id === tab)!;
 
     const openItem = (item: CalendarItem, iso: string) => openDay(iso);
     const daysToNext = next ? daysBetween(today, next.startDate) : null;
@@ -504,30 +523,60 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                     variant="root"
                     title="Calendar"
                     trailing={
-                        <MobileNavButton label="Add leave" tone="ink" onClick={() => startLeave()}>
-                            <Plus size={20} aria-hidden />
-                        </MobileNavButton>
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                aria-label="Search the calendar"
+                                aria-pressed={searchOpen}
+                                onClick={() => setSearchOpen(o => !o)}
+                                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                <MagnifyingGlass size={18} aria-hidden />
+                            </button>
+                            <OverflowMenu label="More calendar actions" items={calendarOverflowItems} />
+                            <PrimaryButton iconOnly icon={Plus} label="Add leave" onClick={() => startLeave()} />
+                        </div>
                     }
                 />
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Calendar</h1>
-                    <RpPageToolbar
-                        tools={tools}
-                        // Every tool is an action: no plate marks one as selected.
-                        value="none"
-                        ariaLabel="Calendar tools"
-                        search={{
-                            open: searchOpen || Boolean(query),
-                            query,
-                            onQueryChange: setQuery,
-                            onClose: () => setSearchOpen(false),
-                            label: 'Search the calendar',
-                            placeholder: 'Search trips and holidays',
-                        }}
-                        wrapActions={mobile}
-                        className="max-w-full sm:-my-2"
-                    />
+                <div className="hidden items-center justify-between gap-3 md:flex">
+                    <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Calendar</h1>
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            aria-label="Search the calendar"
+                            aria-pressed={searchOpen}
+                            onClick={() => setSearchOpen(o => !o)}
+                            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        >
+                            <MagnifyingGlass size={18} aria-hidden />
+                        </button>
+                        <OverflowMenu label="More calendar actions" items={calendarOverflowItems} />
+                        <PrimaryButton icon={Plus} onClick={() => startLeave()}>Add leave</PrimaryButton>
+                    </div>
                 </div>
+
+                {searchOpen || query ? (
+                    <div className="flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 rp-shadow-soft">
+                        <MagnifyingGlass size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            placeholder="Search trips and holidays"
+                            aria-label="Search the calendar"
+                            autoFocus={searchOpen && !query}
+                            className="min-w-0 flex-1 bg-transparent text-base text-rp-ink outline-none placeholder:text-rp-muted md:text-sm"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Close search"
+                            onClick={() => { setQuery(''); setSearchOpen(false); }}
+                            className="inline-flex size-8 items-center justify-center rounded-full text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                        >
+                            <X size={15} aria-hidden />
+                        </button>
+                    </div>
+                ) : null}
 
                 {data.error ? (
                     <div className={card}>
@@ -576,101 +625,132 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
                     </>
                 ) : null}
 
-                {mobile ? (
-                    <>
-                        <div className="flex items-center gap-2" role="group" aria-label="Calendar filters">
-                            <MobileFilterTrigger activeCount={activeFilterCount} onClick={() => setMobileFiltersOpen(true)} />
-                            <RpChip selected={leaveOnly} onClick={() => setLeaveOnly(v => !v)} className="shrink-0">
-                                <SunHorizon size={16} aria-hidden /> Leave only
-                            </RpChip>
-                        </div>
-                        <MobileFilterSheet
-                            open={mobileFiltersOpen}
-                            onClose={() => setMobileFiltersOpen(false)}
-                            title="Calendar filters"
-                            activeCount={activeFilterCount}
-                            onReset={resetMobileFilters}
-                        >
-                            {users.length > 1 ? (
-                                <div className="flex flex-col gap-2">
-                                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Members</span>
-                                    <div className="flex flex-wrap gap-2">
-                                        <RpChip selected={memberIds.length === 0} onClick={() => setMemberIds([])}>
-                                            <Users size={16} aria-hidden /> Everyone
-                                        </RpChip>
-                                        {users.map(u => (
-                                            <RpChip key={u.id} selected={memberIds.includes(u.id)} onClick={() => toggleMember(u.id)} className="!pl-2">
-                                                <Avatar user={u} size={28} className={memberIds.includes(u.id) ? 'bg-rp-on-ink !text-rp-ink' : ''} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="md:hidden min-w-0 flex-1">
+                        <SelectMenu<Tab>
+                            label="Calendar view"
+                            value={tab}
+                            onChange={changeTab}
+                            className="w-full justify-between"
+                            options={TABS.map(t => ({ value: t.id, label: t.title, icon: t.icon }))}
+                        />
+                    </div>
+                    <div role="tablist" aria-label="Calendar view" className="hidden w-fit items-center gap-0.5 rounded-full border border-rp-line/60 bg-rp-inset p-1 md:inline-flex">
+                        {TABS.map(t => {
+                            const IconC = t.icon;
+                            const selected = tab === t.id;
+                            return (
+                                <button
+                                    key={t.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={selected}
+                                    onClick={() => changeTab(t.id)}
+                                    className={cn(
+                                        'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted',
+                                        selected ? 'bg-rp-surface dark:bg-rp-line text-rp-ink rp-shadow-rest' : 'text-rp-muted hover:text-rp-ink'
+                                    )}
+                                >
+                                    <IconC size={15} aria-hidden />
+                                    <span>{t.title}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <FilterControl
+                        activeCount={activeFilterCount + (query.trim() ? 1 : 0)}
+                        title="Calendar filters"
+                        onReset={resetFilters}
+                    >
+                        {users.length > 1 ? (
+                            <FilterSection title="Members">
+                                <div className="flex flex-wrap gap-1.5">
+                                    <button
+                                        type="button"
+                                        aria-pressed={memberIds.length === 0}
+                                        onClick={() => setMemberIds([])}
+                                        className={cn(
+                                            'inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors',
+                                            memberIds.length === 0 ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                        )}
+                                    >
+                                        <Users size={14} aria-hidden /> Everyone
+                                    </button>
+                                    {users.map(u => {
+                                        const active = memberIds.includes(u.id);
+                                        return (
+                                            <button
+                                                key={u.id}
+                                                type="button"
+                                                aria-pressed={active}
+                                                onClick={() => toggleMember(u.id)}
+                                                className={cn(
+                                                    'inline-flex min-h-10 items-center gap-1.5 rounded-full border py-1 pr-3 pl-1.5 text-xs font-medium transition-colors',
+                                                    active ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                                )}
+                                            >
+                                                <Avatar user={u} size={24} />
                                                 {u.name.split(' ')[0]}
-                                            </RpChip>
-                                        ))}
-                                    </div>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
-                            ) : null}
-                            <div className="flex flex-col gap-2">
-                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Mode</span>
-                                <div className="flex flex-wrap gap-2">
-                                    <RpChip selected={leaveOnly} onClick={() => setLeaveOnly(v => !v)}>
-                                        <SunHorizon size={16} aria-hidden /> Leave only
-                                    </RpChip>
-                                </div>
+                            </FilterSection>
+                        ) : null}
+                        <FilterSection title="Mode">
+                            <button
+                                type="button"
+                                aria-pressed={leaveOnly}
+                                onClick={() => setLeaveOnly(v => !v)}
+                                className={cn(
+                                    'flex min-h-10 w-full items-center gap-2 rounded-rp-inset border px-3 text-left text-xs font-medium transition-colors',
+                                    leaveOnly ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                )}
+                            >
+                                <SunHorizon size={15} aria-hidden /> Leave only
+                            </button>
+                        </FilterSection>
+                        <FilterSection title="Layers">
+                            <div className="grid grid-cols-2 gap-1.5">
+                                {([
+                                    ['leave', 'Leave', SunHorizon],
+                                    ['trip', 'Trips', Suitcase],
+                                    ['holiday', 'Holidays', Flag],
+                                    ['event', 'Events', Star],
+                                ] as const).map(([layer, label, IconC]) => {
+                                    const active = layers[layer];
+                                    return (
+                                        <button
+                                            key={layer}
+                                            type="button"
+                                            aria-pressed={active}
+                                            onClick={() => toggleLayer(layer)}
+                                            className={cn(
+                                                'flex min-h-10 items-center gap-2 rounded-rp-inset border px-3 text-xs font-medium transition-colors',
+                                                active ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                                            )}
+                                        >
+                                            <IconC size={14} aria-hidden /> {label}
+                                        </button>
+                                    );
+                                })}
                             </div>
-                            <div className="flex flex-col gap-2">
-                                <span className="text-xs font-semibold uppercase tracking-[0.12em] text-rp-muted">Layers</span>
-                                <div className="flex flex-wrap gap-2">
-                                    <RpChip selected={layers.leave} onClick={() => toggleLayer('leave')}><SunHorizon size={16} aria-hidden /> Leave</RpChip>
-                                    <RpChip selected={layers.trip} onClick={() => toggleLayer('trip')}><Suitcase size={16} aria-hidden /> Trips</RpChip>
-                                    <RpChip selected={layers.holiday} onClick={() => toggleLayer('holiday')}><Flag size={16} aria-hidden /> Holidays</RpChip>
-                                    <RpChip selected={layers.event} onClick={() => toggleLayer('event')}><Star size={16} aria-hidden /> Events</RpChip>
-                                </div>
-                            </div>
-                        </MobileFilterSheet>
-                    </>
-                ) : users.length > 1 ? (
-                    <div className="-m-3 flex items-center gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Members">
-                        <RpChip selected={memberIds.length === 0} onClick={() => setMemberIds([])}><Users size={16} aria-hidden /> Everyone</RpChip>
-                        {users.map(u => (
-                            <RpChip key={u.id} selected={memberIds.includes(u.id)} onClick={() => toggleMember(u.id)} className="shrink-0 !pl-2">
-                                <Avatar user={u} size={28} className={memberIds.includes(u.id) ? 'bg-rp-on-ink !text-rp-ink' : ''} />
-                                {u.name.split(' ')[0]}
-                            </RpChip>
-                        ))}
-                        <span className="mx-1 h-6 w-px shrink-0 bg-rp-line" aria-hidden />
-                        <RpChip selected={leaveOnly} onClick={() => setLeaveOnly(v => !v)} className="shrink-0"><SunHorizon size={16} aria-hidden /> Leave only</RpChip>
-                        <LayerChips layers={layers} onToggle={toggleLayer} />
-                    </div>
-                ) : (
-                    <div className="-m-3 flex gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Filter">
-                        <RpChip selected={leaveOnly} onClick={() => setLeaveOnly(v => !v)}><SunHorizon size={16} aria-hidden /> Leave only</RpChip>
-                        <LayerChips layers={layers} onToggle={toggleLayer} />
-                    </div>
-                )}
+                        </FilterSection>
+                    </FilterControl>
+                </div>
+
+                <ActiveFilterChips chips={calendarFilterChips} onClearAll={resetFilters} />
 
                 <div className={cn('grid items-start gap-4 lg:gap-6', tab !== 'year' && 'lg:grid-cols-[minmax(0,1fr)_21rem]')}>
                     <section aria-label="Calendar" className={cn(card, 'min-w-0 p-3 sm:p-5')}>
-                        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between lg:flex-col lg:items-stretch xl:flex-row xl:items-center">
-                            <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] sm:m-0 sm:p-0 md:[mask-image:none]">
-                                <SwipeTabs
-                                    items={tabItems}
-                                    value={tab}
-                                    onChange={id => changeTab(id as Tab)}
-                                    panels={false}
-                                    label="Calendar view"
-                                    className="w-full sm:w-auto"
-                                    listClassName="bg-rp-inset"
-                                    activeColor={activeTab.pill.bg}
-                                    activeTextColor={activeTab.pill.text}
-                                />
+                        {tab !== 'schedule' ? (
+                            <div className="mb-3 flex items-center justify-between gap-1">
+                                <RpIconButton label={tab === 'year' ? 'Previous year' : tab === 'week' ? 'Previous week' : 'Previous month'} tone="ghost" onClick={() => step(-1)}><CaretLeft size={20} /></RpIconButton>
+                                <h2 aria-live="polite" className="rp-tabular min-w-0 flex-1 text-center text-base font-medium text-rp-ink sm:text-lg">{heading}</h2>
+                                <RpIconButton label={tab === 'year' ? 'Next year' : tab === 'week' ? 'Next week' : 'Next month'} tone="ghost" onClick={() => step(1)}><CaretRight size={20} /></RpIconButton>
+                                <button type="button" onClick={goToday} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Today</button>
                             </div>
-                            {tab !== 'schedule' ? (
-                                <div className="flex items-center justify-between gap-1 sm:justify-end lg:justify-between xl:justify-end">
-                                    <RpIconButton label={tab === 'year' ? 'Previous year' : tab === 'week' ? 'Previous week' : 'Previous month'} tone="ghost" onClick={() => step(-1)}><CaretLeft size={20} /></RpIconButton>
-                                    <h2 aria-live="polite" className="rp-tabular min-w-0 flex-1 text-center text-base font-medium text-rp-ink sm:min-w-[9.5rem] sm:flex-none sm:text-lg">{heading}</h2>
-                                    <RpIconButton label={tab === 'year' ? 'Next year' : tab === 'week' ? 'Next week' : 'Next month'} tone="ghost" onClick={() => step(1)}><CaretRight size={20} /></RpIconButton>
-                                    <button type="button" onClick={goToday} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>Today</button>
-                                </div>
-                            ) : null}
-                        </div>
+                        ) : null}
 
                         {/* A short fade in when the view or month changes; no exit, so a key press lands on the new month at once. */}
                         <motion.div
@@ -882,16 +962,6 @@ export const CalendarNew: React.FC<CalendarNewProps> = ({ onTripClick, onMemberC
 };
 
 /** What the colours mean, each with its icon (colour is never the only signal). */
-const LayerChips: React.FC<{ layers: Record<CalendarLayer, boolean>; onToggle: (l: CalendarLayer) => void }> = ({ layers, onToggle }) => (
-    <>
-        <span className="mx-1 h-6 w-px shrink-0 bg-rp-line" aria-hidden />
-        <RpChip selected={layers.leave} onClick={() => onToggle('leave')} className="shrink-0"><SunHorizon size={16} aria-hidden /> Leave</RpChip>
-        <RpChip selected={layers.trip} onClick={() => onToggle('trip')} className="shrink-0"><Suitcase size={16} aria-hidden /> Trips</RpChip>
-        <RpChip selected={layers.holiday} onClick={() => onToggle('holiday')} className="shrink-0"><Flag size={16} aria-hidden /> Holidays</RpChip>
-        <RpChip selected={layers.event} onClick={() => onToggle('event')} className="shrink-0"><Star size={16} aria-hidden /> Events</RpChip>
-    </>
-);
-
 const Legend: React.FC<{ colourBy: ColourBy; types: { id: string; name: string; color: LeaveColor }[] }> = ({ colourBy, types }) => (
     <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-rp-muted" aria-label="Legend">
         {colourBy === 'type' ? types.map(t => <li key={t.id} className="flex items-center gap-1.5"><span className={cn('size-3 rounded-full', TINT[t.color]?.swatch ?? 'bg-rp-muted')} aria-hidden /> {t.name}</li>) : null}

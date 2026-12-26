@@ -27,8 +27,8 @@ import {
     TrendUp,
     Users,
 } from '../../ui/hugeicons';
-import { RpChip, RpSection, RpSheet } from '../ui';
-import { RpSegmented } from './MapSettingsSheet';
+import { InfoPopover, SegmentedControl, SelectMenu } from '../controls';
+import { RpSection, RpSheet } from '../ui';
 
 export interface MapAnalyticsOverlayData {
     choropleth?: { values: Record<string, number>; max: number } | null;
@@ -185,40 +185,36 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
             onClose={onClose}
             topOffset={topOffset}
             title="Travel Analytics"
-            subtitle={activeMeta.title}
+            headerAction={
+                <InfoPopover label="About this view" title={activeMeta.title}>
+                    <p>{activeMeta.definition}</p>
+                    <p className="text-rp-ink/80">{activeMeta.scope}.</p>
+                    <p className="rp-tabular">
+                        Based on {activeMeta.completeness.known} of {activeMeta.completeness.total} records.
+                    </p>
+                    {activeMeta.completeness.note ? <p>{activeMeta.completeness.note}.</p> : null}
+                </InfoPopover>
+            }
         >
             <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap gap-1.5">
-                    {LAYERS.map(item => {
-                        const Icon = item.icon;
-                        return (
-                            <RpChip
-                                key={item.id}
-                                selected={layer === item.id}
-                                onClick={() => onLayerChange(item.id)}
-                                className="px-3 text-xs"
-                            >
-                                <Icon size={14} aria-hidden />
-                                {item.label}
-                            </RpChip>
-                        );
-                    })}
-                </div>
-
-                {/* Definition & completeness note */}
-                <div className="rounded-rp-inset bg-rp-inset/60 px-3.5 py-2.5 text-xs text-rp-muted space-y-1">
-                    <p className="text-rp-ink font-medium">{activeMeta.definition}</p>
-                    <p className="flex flex-wrap justify-between gap-2">
-                        <span>Scope: {activeMeta.scope}</span>
-                        <span className="rp-tabular">Coverage: {activeMeta.completeness.known}/{activeMeta.completeness.total}</span>
-                    </p>
-                    {activeMeta.completeness.note ? <p>{activeMeta.completeness.note}</p> : null}
-                </div>
+                <SelectMenu<AnalyticsLayerId>
+                    label="Analytics view"
+                    prefix="Map view"
+                    value={layer}
+                    onChange={onLayerChange}
+                    className="w-full justify-between"
+                    options={LAYERS.map(item => ({
+                        value: item.id,
+                        label: item.label,
+                        icon: item.icon,
+                    }))}
+                />
 
                 {layer === 'country_choropleth' ? (
                     <>
-                        <RpSegmented
-                            label="Choropleth metric"
+                        <SegmentedControl<ChoroplethMetric>
+                            stretch
+                            label="Country metric"
                             value={choroplethMetric}
                             onChange={onChoroplethMetricChange}
                             options={[
@@ -332,7 +328,7 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
                 ) : null}
 
                 {layer === 'time_spent' ? (
-                    <RpSection icon={Clock} title="Days by country (overlap merged)">
+                    <RpSection icon={Clock} title="Days by country">
                         {timeSpent.rows.length === 0 ? (
                             <p className="py-3 text-xs text-rp-muted">No dated trips available for time-spent analysis.</p>
                         ) : (
@@ -356,22 +352,21 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
 
                 {layer === 'distance_origin' ? (
                     <div className="flex flex-col gap-3">
-                        <label className="flex flex-col gap-1">
-                            <span className="px-1 text-xs font-medium text-rp-muted">Select origin hub or city</span>
-                            <select
-                                aria-label="Distance rings origin"
+                        <div className="flex flex-col gap-1.5">
+                            <span className="px-1 text-xs font-medium text-rp-muted">Distance from</span>
+                            <SelectMenu<string>
+                                label="Distance from"
                                 value={ringOriginId ?? ''}
-                                onChange={e => onRingOriginChange(e.target.value || null)}
-                                className="min-h-11 rounded-rp-inset border border-rp-line bg-rp-surface px-3 text-sm text-rp-ink"
-                            >
-                                <option value="">Choose an origin (no automatic home)</option>
-                                {allPlaces.map(p => (
-                                    <option key={p.id} value={p.id}>{p.label}</option>
-                                ))}
-                            </select>
-                        </label>
+                                onChange={val => onRingOriginChange(val || null)}
+                                className="w-full justify-between"
+                                options={[
+                                    { value: '', label: 'Choose an airport or city' },
+                                    ...allPlaces.slice(0, 60).map(p => ({ value: p.id, label: p.label })),
+                                ]}
+                            />
+                        </div>
                         {rings ? (
-                            <RpSection icon={Compass} title="Geodesic distance bands">
+                            <RpSection icon={Compass} title="Distance bands">
                                 <ul className="divide-y divide-rp-line text-xs">
                                     {rings.bands.map(b => (
                                         <li key={b.radiusKm} className="flex items-center justify-between py-2.5">
@@ -383,7 +378,7 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
                             </RpSection>
                         ) : (
                             <p className="rounded-rp-inset bg-rp-inset/50 px-3.5 py-3 text-xs text-rp-muted">
-                                Pick an airport or city above to draw geodesic distance bands around it.
+                                Pick an airport or city above to draw distance rings around it.
                             </p>
                         )}
                     </div>
@@ -392,30 +387,34 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
                 {layer === 'traveler_compare' ? (
                     <div className="flex flex-col gap-3">
                         <div className="grid grid-cols-2 gap-2">
-                            <label className="flex flex-col gap-1">
+                            <div className="flex flex-col gap-1">
                                 <span className="px-1 text-xs text-rp-muted">Traveler A</span>
-                                <select
-                                    aria-label="Traveler A"
+                                <SelectMenu<string>
+                                    size="sm"
+                                    label="Traveler A"
                                     value={compareA}
-                                    onChange={e => onCompareChange(e.target.value, compareB)}
-                                    className="min-h-11 rounded-rp-inset border border-rp-line bg-rp-surface px-2.5 text-sm text-rp-ink"
-                                >
-                                    <option value="">Select…</option>
-                                    {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                                </select>
-                            </label>
-                            <label className="flex flex-col gap-1">
+                                    onChange={val => onCompareChange(val, compareB)}
+                                    className="w-full justify-between"
+                                    options={[
+                                        { value: '', label: 'Select…' },
+                                        ...users.map(u => ({ value: u.id, label: u.name })),
+                                    ]}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-1">
                                 <span className="px-1 text-xs text-rp-muted">Traveler B</span>
-                                <select
-                                    aria-label="Traveler B"
+                                <SelectMenu<string>
+                                    size="sm"
+                                    label="Traveler B"
                                     value={compareB}
-                                    onChange={e => onCompareChange(compareA, e.target.value)}
-                                    className="min-h-11 rounded-rp-inset border border-rp-line bg-rp-surface px-2.5 text-sm text-rp-ink"
-                                >
-                                    <option value="">Select…</option>
-                                    {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                                </select>
-                            </label>
+                                    onChange={val => onCompareChange(compareA, val)}
+                                    className="w-full justify-between"
+                                    options={[
+                                        { value: '', label: 'Select…' },
+                                        ...users.map(u => ({ value: u.id, label: u.name })),
+                                    ]}
+                                />
+                            </div>
                         </div>
                         {comparison ? (
                             <div className="flex flex-col gap-3">
@@ -447,7 +446,7 @@ export const MapAnalyticsSheet: React.FC<MapAnalyticsSheetProps> = ({
                     <div className="flex flex-col gap-4">
                         <div className="grid grid-cols-2 gap-2">
                             <div className="rounded-rp-inset bg-rp-inset/60 p-3">
-                                <span className="block text-xs text-rp-muted">Est. CO2e (DEFRA)</span>
+                                <span className="block text-xs text-rp-muted">Est. CO₂</span>
                                 <span className="rp-tabular text-base font-semibold text-rp-ink">{patterns.co2Formatted}</span>
                             </div>
                             <div className="rounded-rp-inset bg-rp-inset/60 p-3">

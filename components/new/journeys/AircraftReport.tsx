@@ -1,6 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useOverlayA11y } from '../../../hooks/useOverlayA11y';
 import type { User } from '../../../types';
+import { fetchAircraftTailPhoto, type AircraftTailPhoto } from '../../../services/aircraftPhotos';
 import {
     buildAircraftReport,
     type AgedFlightRecord,
@@ -16,6 +17,7 @@ import type { AircraftBodyClass } from '../../../utils/flightLogbook';
 import { formatDate } from '../../../utils/formatters';
 import { formatMinutes, type JourneyRecord } from '../../../utils/journeysModel';
 import { Airplane, ArrowLeft, CheckCircle, Export, Seat, X } from '../../ui/hugeicons';
+import { InfoPopover, PrimaryButton, SegmentedControl, SelectMenu } from '../controls';
 import { EditorialSectionHeader, RankedBarList, StickyYearBar, type RankedBarRow } from './AviationPrimitives';
 import { cn } from '../../../utils/cn';
 
@@ -34,6 +36,122 @@ export const AircraftProfileSvg: React.FC<{ model?: string; className?: string }
             <path d={vis.enginesPath} fill="currentColor" stroke="currentColor" strokeWidth="1" fillOpacity="0.85" />
             <path d={vis.windowsPath} fill="currentColor" fillOpacity="0.25" />
         </svg>
+    );
+};
+
+export const AircraftVisual: React.FC<{
+    model?: string;
+    size?: 'hero' | 'thumb';
+    className?: string;
+}> = ({ model, size = 'hero', className }) => {
+    const vis = useMemo(() => resolveAircraftVisual(model), [model]);
+    const [failed, setFailed] = useState(false);
+
+    useEffect(() => {
+        setFailed(false);
+    }, [vis.renderUrl]);
+
+    const showRender = Boolean(vis.renderUrl && !failed);
+    if (size === 'thumb') {
+        return (
+            <span
+                className={cn(
+                    'flex h-7 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-rp-inset',
+                    className,
+                )}
+            >
+                {showRender ? (
+                    <img
+                        src={vis.renderUrl!}
+                        alt={vis.renderLabel}
+                        loading="lazy"
+                        onError={() => setFailed(true)}
+                        className="h-full w-full object-cover"
+                    />
+                ) : (
+                    <AircraftProfileSvg model={model} className="h-5 w-9" />
+                )}
+            </span>
+        );
+    }
+
+    return (
+        <div
+            className={cn(
+                'flex items-center justify-center overflow-hidden rounded-rp-tile border border-rp-line/60 bg-rp-inset/70',
+                showRender ? 'aspect-[16/9] max-h-36 w-full' : 'min-h-20 p-3',
+                className,
+            )}
+        >
+            {showRender ? (
+                <img
+                    src={vis.renderUrl!}
+                    alt={`${vis.renderLabel} studio render`}
+                    loading="lazy"
+                    onError={() => setFailed(true)}
+                    className="h-full w-full object-contain"
+                />
+            ) : (
+                <AircraftProfileSvg model={model} className="max-h-20" />
+            )}
+        </div>
+    );
+};
+
+const TailRegistrationCard: React.FC<{
+    registration: string;
+    model: string;
+    operators: string[];
+    completedCount: number;
+    registryFlag?: string;
+    onSelect: () => void;
+}> = ({ registration, model, operators, completedCount, registryFlag, onSelect }) => {
+    const [photo, setPhoto] = useState<AircraftTailPhoto | null>(null);
+    const [imgFailed, setImgFailed] = useState(false);
+
+    useEffect(() => {
+        let active = true;
+        setImgFailed(false);
+        void fetchAircraftTailPhoto(registration).then(hit => {
+            if (active) setPhoto(hit);
+        });
+        return () => { active = false; };
+    }, [registration]);
+
+    const showPhoto = Boolean(photo && !imgFailed);
+    return (
+        <button
+            type="button"
+            onClick={onSelect}
+            className="flex flex-col gap-2 overflow-hidden rounded-rp-card border border-rp-line bg-rp-surface p-2.5 text-left text-xs transition-colors hover:border-rp-navy"
+        >
+            {showPhoto ? (
+                <div className="relative aspect-[16/9] w-full overflow-hidden rounded-rp-inset bg-rp-inset">
+                    <img
+                        src={photo!.thumbnailUrl}
+                        alt={`${registration} (${model})`}
+                        loading="lazy"
+                        onError={() => setImgFailed(true)}
+                        className="h-full w-full object-cover"
+                    />
+                    <span className="absolute right-1.5 bottom-1.5 rounded-full bg-black/55 px-2 py-0.5 text-2xs font-medium text-white backdrop-blur-sm">
+                        Photo: {photo!.photographer}
+                    </span>
+                </div>
+            ) : null}
+            <div className="flex items-center justify-between gap-3 px-0.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                    {!showPhoto ? <TailFinSvg code={operators[0]?.slice(0, 2)} carrierName={operators[0]} /> : null}
+                    <div className="min-w-0">
+                        <p className="rp-tabular truncate font-bold text-rp-ink">
+                            {registryFlag ? `${registryFlag} ` : ''}{registration}
+                        </p>
+                        <p className="truncate text-2xs text-rp-muted">{model} · {operators.join(', ')}</p>
+                    </div>
+                </div>
+                <span className="rp-tabular shrink-0 font-bold text-rp-ink">{completedCount} flt</span>
+            </div>
+        </button>
     );
 };
 
@@ -142,6 +260,7 @@ export const AircraftReport: React.FC<{
     const modelRows: RankedBarRow[] = useMemo(() => filteredModels.map(m => ({
         id: m.key,
         label: m.model,
+        leading: <AircraftVisual model={m.model} size="thumb" />,
         value: metric === 'distance' ? m.km : metric === 'time' ? m.minutes : m.completedCount,
         formattedValue: metric === 'distance'
             ? formatDistanceUnit(m.km, unit)
@@ -188,32 +307,29 @@ export const AircraftReport: React.FC<{
 
                 <div className="flex flex-wrap items-center gap-2">
                     {users.length > 1 ? (
-                        <select
-                            aria-label="Filter aircraft report by traveler"
+                        <SelectMenu<string>
+                            size="sm"
+                            label="Filter aircraft report by traveler"
                             value={travelerId}
-                            onChange={e => onTravelerChange(e.target.value)}
-                            className="min-h-9 rounded-full bg-rp-inset px-3 text-xs font-medium text-rp-ink outline-none"
-                        >
-                            <option value="all">All travelers</option>
-                            {users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}
-                        </select>
+                            onChange={onTravelerChange}
+                            options={[
+                                { value: 'all', label: 'All travelers' },
+                                ...users.map(u => ({ value: u.id, label: u.name })),
+                            ]}
+                        />
                     ) : null}
 
                     {onOpenShare ? (
-                        <button
-                            type="button"
-                            onClick={() => onOpenShare(report)}
-                            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-rp-ink px-3.5 text-xs font-semibold text-rp-on-ink"
-                        >
-                            <Export size={14} aria-hidden /> Share Card
-                        </button>
+                        <PrimaryButton icon={Export} onClick={() => onOpenShare(report)}>
+                            Share
+                        </PrimaryButton>
                     ) : null}
 
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="Close Aircraft Report"
-                        className="inline-flex size-9 items-center justify-center rounded-full bg-rp-inset text-rp-ink hover:bg-rp-line"
+                        className="inline-flex size-11 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink hover:bg-rp-inset md:size-10"
                     >
                         <X size={16} />
                     </button>
@@ -258,7 +374,7 @@ export const AircraftReport: React.FC<{
                                     {topModel.completedCount} flights · {formatMinutes(topModel.minutes)} · {formatDistanceUnit(topModel.km, unit)}
                                 </p>
                             </div>
-                            <AircraftProfileSvg model={topModel.model} className="max-h-20" />
+                            <AircraftVisual model={topModel.model} size="hero" />
                         </div>
                     ) : (
                         <div className="rounded-rp-card border border-dashed border-rp-line p-6 text-center text-sm text-rp-muted" data-testid="aircraft-empty-state">
@@ -306,51 +422,47 @@ export const AircraftReport: React.FC<{
 
                         {/* Aircraft Type Rankings (`FUI-041`) */}
                         <section aria-label="Aircraft type rankings" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                            <EditorialSectionHeader
-                                title="Aircraft Type Rankings"
-                                subtitle="Filter by manufacturer or body class; click a row to filter your Flight Log"
-                                action={(
-                                    <div role="tablist" aria-label="Aircraft ranking metric" className="inline-flex rounded-full bg-rp-inset p-1">
-                                        {(['flights', 'time', 'distance'] as const).map(m => (
-                                            <button
-                                                key={m}
-                                                role="tab"
-                                                type="button"
-                                                aria-selected={metric === m}
-                                                onClick={() => setMetric(m)}
-                                                className={cn(
-                                                    'rounded-full px-3 py-1 text-xs font-semibold capitalize',
-                                                    metric === m ? 'bg-rp-surface text-rp-ink rp-shadow-soft' : 'text-rp-muted'
-                                                )}
-                                            >
-                                                {m}
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            />
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Aircraft type rankings</h2>
+                                    <p className="mt-0.5 text-xs text-rp-muted">Select a row to view matching flights</p>
+                                </div>
+                                <SegmentedControl<ModelSortMetric>
+                                    compact
+                                    label="Aircraft ranking metric"
+                                    value={metric}
+                                    onChange={setMetric}
+                                    options={[
+                                        { value: 'flights', label: 'Flights' },
+                                        { value: 'time', label: 'Time' },
+                                        { value: 'distance', label: 'Distance' },
+                                    ]}
+                                />
+                            </div>
 
                             <div className="flex flex-wrap gap-2">
-                                <select
-                                    aria-label="Filter by manufacturer"
+                                <SelectMenu<string>
+                                    size="sm"
+                                    label="Filter by manufacturer"
                                     value={mfgFilter}
-                                    onChange={e => setMfgFilter(e.target.value)}
-                                    className="min-h-9 rounded-full bg-rp-inset px-3 text-xs font-medium text-rp-ink outline-none"
-                                >
-                                    <option value="all">All manufacturers</option>
-                                    {report.manufacturers.map(m => <option key={m.label} value={m.label}>{m.label}</option>)}
-                                </select>
-                                <select
-                                    aria-label="Filter by body class"
+                                    onChange={setMfgFilter}
+                                    options={[
+                                        { value: 'all', label: 'All manufacturers' },
+                                        ...report.manufacturers.map(m => ({ value: m.label, label: m.label })),
+                                    ]}
+                                />
+                                <SelectMenu<AircraftBodyClass | 'all'>
+                                    size="sm"
+                                    label="Filter by body class"
                                     value={bodyFilter}
-                                    onChange={e => setBodyFilter(e.target.value as AircraftBodyClass | 'all')}
-                                    className="min-h-9 rounded-full bg-rp-inset px-3 text-xs font-medium text-rp-ink outline-none"
-                                >
-                                    <option value="all">All body classes</option>
-                                    <option value="wide-body">Wide-body</option>
-                                    <option value="narrow-body">Narrow-body</option>
-                                    <option value="regional">Regional / Prop</option>
-                                </select>
+                                    onChange={setBodyFilter}
+                                    options={[
+                                        { value: 'all', label: 'All body classes' },
+                                        { value: 'wide-body', label: 'Wide-body' },
+                                        { value: 'narrow-body', label: 'Narrow-body' },
+                                        { value: 'regional', label: 'Regional / Prop' },
+                                    ]}
+                                />
                             </div>
 
                             <RankedBarList
@@ -415,23 +527,15 @@ export const AircraftReport: React.FC<{
                                     <h3 className="text-sm font-bold text-rp-ink">Frequent Tail Registrations ({report.airframes.length})</h3>
                                     <div className="grid gap-2 sm:grid-cols-2">
                                         {report.airframes.slice(0, 8).map(af => (
-                                            <button
+                                            <TailRegistrationCard
                                                 key={af.registration}
-                                                type="button"
-                                                onClick={() => { onClose(); onFilterLog({ query: af.registration }); }}
-                                                className="flex items-center justify-between gap-3 rounded-rp-card border border-rp-line bg-rp-surface px-3 py-2.5 text-left text-xs hover:border-rp-navy"
-                                            >
-                                                <div className="flex min-w-0 items-center gap-2.5">
-                                                    <TailFinSvg code={af.operators[0]?.slice(0, 2)} carrierName={af.operators[0]} />
-                                                    <div className="min-w-0">
-                                                        <p className="rp-tabular truncate font-bold text-rp-ink">
-                                                            {af.registryCountry ? `${af.registryCountry.flag} ` : ''}{af.registration}
-                                                        </p>
-                                                        <p className="truncate text-2xs text-rp-muted">{af.model} · {af.operators.join(', ')}</p>
-                                                    </div>
-                                                </div>
-                                                <span className="rp-tabular shrink-0 font-bold text-rp-ink">{af.completedCount} flt</span>
-                                            </button>
+                                                registration={af.registration}
+                                                model={af.model}
+                                                operators={af.operators}
+                                                completedCount={af.completedCount}
+                                                registryFlag={af.registryCountry?.flag}
+                                                onSelect={() => { onClose(); onFilterLog({ query: af.registration }); }}
+                                            />
                                         ))}
                                     </div>
                                 </div>
@@ -440,13 +544,16 @@ export const AircraftReport: React.FC<{
 
                         {/* Historical Aircraft Age at Flight Date (`FUI-044`, `FUI-045`, `A22`) */}
                         <section aria-label="Aircraft Age at Historical Flight Date" className="flex flex-col gap-4 pb-8" data-testid="aircraft-age-section">
-                            <EditorialSectionHeader
-                                title="Aircraft Age When Flown"
-                                subtitle={`Calculated strictly at each historical flight date (not today). Known sample: ${report.ages.knownCount}/${report.completedTotal}${report.ages.unknownCount > 0 ? ` (${report.ages.unknownCount} missing verified reference date)` : ''}.`}
-                            />
+                            <div className="flex items-center gap-1">
+                                <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Aircraft age when flown</h2>
+                                <InfoPopover label="About aircraft age" title="How age is calculated">
+                                    <p>Calculated on the date of each flight rather than today, using verified delivery or manufacture dates only.</p>
+                                    <p>{report.ages.knownCount} of {report.completedTotal} flights include a verified date.</p>
+                                </InfoPopover>
+                            </div>
                             {report.ages.knownCount === 0 ? (
                                 <p className="rounded-rp-card border border-dashed border-rp-line p-4 text-xs text-rp-muted">
-                                    No flights in this scope carry a verified aircraft manufacture/delivery reference date (`aircraftReferenceDate`). WanderGrid never guesses airframe age from model launch years.
+                                    No flights in this scope include a verified delivery or manufacture date. WanderGrid never estimates airframe age from model launch years.
                                 </p>
                             ) : (
                                 <>
@@ -481,7 +588,7 @@ export const AircraftReport: React.FC<{
 
                 <footer className="flex items-center gap-2 rounded-rp-card border border-rp-line bg-rp-surface px-4 py-3 text-xs text-rp-muted">
                     <CheckCircle size={14} className="text-rp-green" aria-hidden />
-                    <span>All aircraft silhouettes are original offline WanderGrid vectors (`wg-svg-*`, zero scraped photos).</span>
+                    <span>Studio aircraft renders bundled offline; tail registration photos loaded via Planespotters.net when available.</span>
                 </footer>
             </div>
         </div>

@@ -15,6 +15,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import { downloadText } from '../../../utils/downloadBlob';
 import { Airplane, ChartBar, Clock, DownloadSimple, Star, Trophy, Users } from '../../ui/hugeicons';
 import { RpCarrierLogo } from '../CarrierLogos';
+import { InfoPopover, SelectMenu } from '../controls';
 import { RpChip } from '../ui';
 import { cn } from '../../../utils/cn';
 
@@ -92,33 +93,41 @@ export const FlightsAnalyticsPanel: React.FC<{
 
     return (
         <div className="flex flex-col gap-5">
-            {/* Horizon + Unique Household vs Passenger Segment summary (ANA-01) */}
+            {/* Horizon + Flight count summary */}
             <section aria-label="Analytics horizon" className="flex flex-wrap items-center justify-between gap-3 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest">
-                <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Time horizon">
-                    {([
-                        ['completed', 'Completed'],
-                        ['all', 'All logged'],
-                        ['upcoming', 'Upcoming'],
-                        ['planned', 'Planned'],
-                        ['disruptions', 'Disruptions'],
-                    ] as const).map(([id, label]) => (
-                        <RpChip key={id} selected={horizon === id} onClick={() => setHorizon(id)}>{label}</RpChip>
-                    ))}
-                </div>
+                <SelectMenu<typeof horizon>
+                    size="sm"
+                    prefix="Show"
+                    label="Time horizon"
+                    value={horizon}
+                    onChange={setHorizon}
+                    options={[
+                        { value: 'completed', label: 'Completed' },
+                        { value: 'all', label: 'All logged' },
+                        { value: 'upcoming', label: 'Upcoming' },
+                        { value: 'planned', label: 'Planned' },
+                        { value: 'disruptions', label: 'Disruptions' },
+                    ]}
+                />
                 <span className="rp-tabular text-xs text-rp-muted">
-                    {adv.segmentCount} segments · {adv.uniquePhysicalFlights} unique physical flights
+                    {adv.segmentCount} flights ({adv.uniquePhysicalFlights} unique)
                 </span>
             </section>
 
-            {/* Punctuality & Delay Distribution (ANA-03) */}
+            {/* Punctuality & Delay Distribution */}
             <section aria-label="Punctuality and delays" className="flex flex-col gap-3 rounded-rp-card bg-rp-surface p-4 rp-shadow-rest sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="flex items-center gap-2 text-sm font-semibold text-rp-ink">
-                        <Clock size={16} className="text-rp-ochre" aria-hidden /> Arrival Punctuality (actual gate vs schedule)
-                    </h2>
+                    <div className="flex items-center gap-1">
+                        <h2 className="flex items-center gap-2 text-sm font-semibold text-rp-ink">
+                            <Clock size={16} className="text-rp-ochre" aria-hidden /> Arrival punctuality
+                        </h2>
+                        <InfoPopover label="About punctuality data" title="How punctuality is calculated">
+                            <p>Compares actual gate arrival time against the scheduled arrival time.</p>
+                            <p>Flights missing actual arrival times are excluded rather than assumed on-time.</p>
+                        </InfoPopover>
+                    </div>
                     <span className="rp-tabular text-xs text-rp-muted">
-                        Verified sample: {punctuality.sampleSize}/{punctuality.totalEvaluatedEligible} ({punctuality.coveragePct}%)
-                        {punctuality.unverifiedCount > 0 ? ` · ${punctuality.unverifiedCount} missing actuals excluded` : ''}
+                        {punctuality.sampleSize} of {punctuality.totalEvaluatedEligible} flights with arrival data
                     </span>
                 </div>
 

@@ -18,6 +18,7 @@ import {
     Users,
     X,
 } from '../../ui/hugeicons';
+import { PrimaryButton, SelectMenu } from '../controls';
 import { RpChip, RpSection, RpSheet } from '../ui';
 import { RP_FIELD } from '../fields';
 import { RpDatePicker } from '../DateFields';
@@ -100,31 +101,19 @@ const SelectDropdown: React.FC<{
     value: string;
     options: { value: string; label: string }[];
     onChange: (value: string) => void;
-}> = ({ label, value, options, onChange }) => {
-    const id = useId();
-    return (
-        <div className="flex flex-col gap-1">
-            <label htmlFor={id} className="px-1 text-xs text-rp-muted">{label}</label>
-            <div className="relative">
-                <select
-                    id={id}
-                    value={value}
-                    onChange={e => onChange(e.target.value)}
-                    className={cn(RP_FIELD, 'appearance-none pr-9 cursor-pointer')}
-                >
-                    {options.map(o => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                </select>
-                <CaretDown
-                    size={16}
-                    aria-hidden
-                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-rp-muted"
-                />
-            </div>
-        </div>
-    );
-};
+}> = ({ label, value, options, onChange }) => (
+    <div className="flex flex-col gap-1">
+        <span className="px-1 text-xs text-rp-muted">{label}</span>
+        <SelectMenu<string>
+            size="sm"
+            label={label}
+            value={value}
+            options={options}
+            onChange={onChange}
+            className="w-full justify-between"
+        />
+    </div>
+);
 
 /** Searchable dropdown menu with checkboxes; selected items stay pinned at the top. */
 const MultiSelectDropdown: React.FC<{
@@ -328,14 +317,21 @@ export const MapFilterSheet: React.FC<MapFilterSheetProps> = props => {
             subtitle={activeFilterCount ? `${activeFilterCount} active` : undefined}
             topOffset={topOffset}
             footer={
-                <button
-                    type="button"
-                    onClick={onClear}
-                    disabled={!activeFilterCount}
-                    className="min-h-11 rounded-full px-4 text-sm font-medium text-rp-ink hover:bg-rp-inset disabled:opacity-40"
-                >
-                    Clear filters
-                </button>
+                <>
+                    <button
+                        type="button"
+                        onClick={onClear}
+                        disabled={!activeFilterCount}
+                        className="min-h-11 rounded-full px-4 text-sm font-medium text-rp-muted hover:bg-rp-inset hover:text-rp-ink disabled:opacity-40"
+                    >
+                        Clear filters
+                    </button>
+                    <PrimaryButton onClick={onClose}>
+                        {stats
+                            ? `Show ${stats.visibleLegs.toLocaleString('en-US')} ${stats.visibleLegs === 1 ? 'journey' : 'journeys'}`
+                            : 'Done'}
+                    </PrimaryButton>
+                </>
             }
         >
             <div className="flex flex-col gap-5">
@@ -354,40 +350,71 @@ export const MapFilterSheet: React.FC<MapFilterSheetProps> = props => {
                     </p>
                 ) : null}
 
-                {/* Quick chips */}
+                {/* Quick presets (subtle neutral toggle style, never competing dark CTAs) */}
                 <div className="flex flex-wrap gap-1.5">
-                    {(['Past', 'Upcoming', 'Planning'] as const).map(st => (
-                        <RpChip
-                            key={st}
-                            selected={props.statusFilter === st}
-                            onClick={() => props.setStatusFilter(props.statusFilter === st ? 'all' : st)}
-                        >
-                            {st}
-                        </RpChip>
-                    ))}
+                    {(['Past', 'Upcoming', 'Planning'] as const).map(st => {
+                        const active = props.statusFilter === st;
+                        return (
+                            <button
+                                key={st}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => props.setStatusFilter(active ? 'all' : st)}
+                                className={cn(
+                                    'inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-medium transition-colors md:min-h-9',
+                                    active
+                                        ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink'
+                                        : 'border-rp-line bg-rp-surface text-rp-muted hover:text-rp-ink'
+                                )}
+                            >
+                                {st}
+                            </button>
+                        );
+                    })}
                     {props.setModeFilter ? (
                         <>
-                            <RpChip
-                                selected={Boolean(flightsOnlyActive)}
+                            <button
+                                type="button"
+                                aria-pressed={Boolean(flightsOnlyActive)}
                                 onClick={() => props.setModeFilter?.(flightsOnlyActive ? [] : ['flight'])}
+                                className={cn(
+                                    'inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-medium transition-colors md:min-h-9',
+                                    flightsOnlyActive
+                                        ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink'
+                                        : 'border-rp-line bg-rp-surface text-rp-muted hover:text-rp-ink'
+                                )}
                             >
                                 Flights only
-                            </RpChip>
-                            <RpChip
-                                selected={Boolean(railRoadActive)}
+                            </button>
+                            <button
+                                type="button"
+                                aria-pressed={Boolean(railRoadActive)}
                                 onClick={() => props.setModeFilter?.(railRoadActive ? [] : ['rail', 'road'])}
+                                className={cn(
+                                    'inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-medium transition-colors md:min-h-9',
+                                    railRoadActive
+                                        ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink'
+                                        : 'border-rp-line bg-rp-surface text-rp-muted hover:text-rp-ink'
+                                )}
                             >
                                 Rail &amp; road
-                            </RpChip>
+                            </button>
                         </>
                     ) : null}
                     {props.years.includes(currentYear) ? (
-                        <RpChip
-                            selected={props.yearFilter === currentYear}
+                        <button
+                            type="button"
+                            aria-pressed={props.yearFilter === currentYear}
                             onClick={() => props.setYearFilter(props.yearFilter === currentYear ? 'all' : currentYear)}
+                            className={cn(
+                                'inline-flex min-h-11 items-center rounded-full border px-3.5 text-xs font-medium transition-colors md:min-h-9',
+                                props.yearFilter === currentYear
+                                    ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink'
+                                    : 'border-rp-line bg-rp-surface text-rp-muted hover:text-rp-ink'
+                            )}
                         >
                             {currentYear}
-                        </RpChip>
+                        </button>
                     ) : null}
                 </div>
 
@@ -463,7 +490,7 @@ export const MapFilterSheet: React.FC<MapFilterSheetProps> = props => {
                         onChange={props.setCountryFilter}
                     />
                     <p className="px-1 pb-1 text-xs text-rp-muted">
-                        Matches origin or destination countries (not overflown airspace).
+                        Matches origin or destination countries.
                     </p>
                 </RpSection>
 

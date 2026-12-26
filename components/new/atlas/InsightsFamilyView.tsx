@@ -5,6 +5,7 @@ import {
 import { canonicalCountryName } from '../../../services/countryRegistry';
 import type { AtlasData } from '../../../hooks/useAtlasData';
 import { computeAtlasAnalytics, computeFamilyComparison } from '../../../utils/atlasAnalytics';
+import { InfoPopover, SelectMenu } from '../controls';
 import { RpChip } from '../ui';
 
 export interface InsightsFamilyViewProps {
@@ -83,36 +84,44 @@ export const InsightsFamilyView: React.FC<InsightsFamilyViewProps> = ({
             {/* Scope & Annual Recap Controls */}
             <div className="rounded-rp-card bg-rp-surface p-5 rp-shadow-rest flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h2 className="text-lg font-semibold text-rp-ink flex items-center gap-2">
-                        <ChartBar size={18} className="text-rp-sea" />
-                        Exploration Insights &amp; Annual Recap
-                    </h2>
+                    <div className="flex items-center gap-1">
+                        <h2 className="text-lg font-semibold text-rp-ink flex items-center gap-2">
+                            <ChartBar size={18} className="text-rp-sea" />
+                            Exploration Insights &amp; Annual Recap
+                        </h2>
+                        <InfoPopover label="About insights methodology" title="How insights are calculated">
+                            <p>Country set: {analytics.coverage.standardLabel}.</p>
+                            <p>Sample: {analytics.sampleSizeDisclosure}.</p>
+                            <p>Overlapping stays are counted once so days away are never double-counted.</p>
+                        </InfoPopover>
+                    </div>
                     <p className="text-xs text-rp-muted">
-                        Methodology: {analytics.coverage.standardLabel} · Sample: {analytics.sampleSizeDisclosure}
+                        Based on {analytics.coverage.visitedCount} countries and {analytics.citiesCount} cities
                     </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                    <select
-                        aria-label="Annual recap period"
+                    <SelectMenu
+                        size="sm"
+                        label="Annual recap period"
                         value={recapYear}
-                        onChange={e => setRecapYear(e.target.value)}
-                        className="h-9 rounded-full border border-rp-line bg-rp-inset px-3 text-xs font-medium text-rp-ink"
-                    >
-                        <option value="ALL">All-time summary</option>
-                        {yearsAvailable.map(y => <option key={y} value={y}>Recap {y}</option>)}
-                    </select>
+                        onChange={setRecapYear}
+                        options={[
+                            { value: 'ALL', label: 'All time' },
+                            ...yearsAvailable.map(y => ({ value: y, label: `Recap ${y}` })),
+                        ]}
+                    />
                     <button
                         type="button"
                         onClick={() => setShowTable(v => !v)}
                         aria-pressed={showTable}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset md:min-h-9 md:px-3"
                     >
                         <TableIcon size={13} /> {showTable ? 'Charts view' : 'Accessible tables'}
                     </button>
                     <button
                         type="button"
                         onClick={onOpenQualityCenter}
-                        className="inline-flex min-h-9 items-center gap-1 rounded-full bg-rp-ink px-3.5 text-xs font-semibold text-rp-on-ink"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-3.5 text-xs font-medium text-rp-ink hover:bg-rp-inset md:min-h-9 md:px-3"
                     >
                         Data Quality Center
                     </button>
@@ -127,16 +136,16 @@ export const InsightsFamilyView: React.FC<InsightsFamilyViewProps> = ({
                     <p className="text-xs text-rp-muted rp-tabular">of {analytics.coverage.eligibleCount} ({analytics.coverage.percentage}%)</p>
                 </div>
                 <div className="rounded-rp-tile bg-rp-surface p-4 rp-shadow-rest">
-                    <p className="text-xs text-rp-muted">Non-overlapping days</p>
+                    <p className="text-xs text-rp-muted">Days away</p>
                     <p className="mt-1 text-2xl font-semibold text-rp-ink rp-tabular">
                         {analytics.daysAbroad > 0 ? `${analytics.daysAbroad}d` : 'Unknown'}
                     </p>
                     <p className="text-xs text-rp-muted">
-                        {analytics.unknownDurationCount > 0 ? `${analytics.unknownDurationCount} undated/open` : 'Stays de-overlapped'}
+                        {analytics.unknownDurationCount > 0 ? `${analytics.unknownDurationCount} undated/open` : 'Overlapping stays counted once'}
                     </p>
                 </div>
                 <div className="rounded-rp-tile bg-rp-surface p-4 rp-shadow-rest">
-                    <p className="text-xs text-rp-muted">Longest trip span</p>
+                    <p className="text-xs text-rp-muted">Longest trip</p>
                     <p className="mt-1 text-2xl font-semibold text-rp-ink rp-tabular">
                         {analytics.longestTripDays > 0 ? `${analytics.longestTripDays}d` : 'Unknown'}
                     </p>
@@ -148,7 +157,7 @@ export const InsightsFamilyView: React.FC<InsightsFamilyViewProps> = ({
                         {analytics.residenceDays > 0 ? `${analytics.residenceDays}d` : '0d'}
                     </p>
                     <p className="text-xs text-rp-muted">
-                        {analytics.residenceActiveAsOfDate ? 'Incl. open-ended to today' : 'Historical intervals'}
+                        {analytics.residenceActiveAsOfDate ? 'Incl. current residence' : 'Past residences'}
                     </p>
                 </div>
             </div>

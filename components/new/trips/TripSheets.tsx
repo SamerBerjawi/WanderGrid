@@ -20,6 +20,7 @@ import { IconPicker } from '../IconPicker';
 import { PlaceField } from '../PlaceField';
 import { RpHugeicon } from '../RpHugeicon';
 import { RpChip, RpIconButton, RpLogo, RpSection, RpSheet, RpToggle, useIsMobile } from '../ui';
+import { SegmentedControl } from '../controls';
 import { FlightLookupLead } from '../journeys/FlightFinder';
 import { TripMenu } from './TripMenu';
 import { stayIcon } from './stayIcon';
@@ -44,10 +45,10 @@ import { RpDatePicker, RpDateRangePicker } from '../DateFields';
 /** `step` opens an edit on a given step: 0 Basics, 1 Transport, 2 Stays, 3 Activities. */
 export type TripSheetTarget = { kind: 'create'; bucket: TripBucket; /** Fields to start with (a suggested break and place). */ prefill?: Partial<Pick<TripDraft, 'name' | 'destination' | 'startDate' | 'endDate'>> } | { kind: 'edit'; trip: Trip; step?: number };
 
-const STATUS_CHOICES: { status: Trip['status']; label: string; icon: Icon; on: string }[] = [
-    { status: 'Planning', label: 'Planned', icon: Clock, on: 'bg-rp-mustard text-rp-on-mustard hover:bg-rp-mustard' },
-    { status: 'Upcoming', label: 'Confirmed', icon: Suitcase, on: 'bg-rp-green text-rp-paper hover:bg-rp-green' },
-    { status: 'Past', label: 'Past', icon: CheckCircle, on: 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink' },
+const STATUS_CHOICES: { status: Trip['status']; label: string; icon: Icon }[] = [
+    { status: 'Planning', label: 'Planned', icon: Clock },
+    { status: 'Upcoming', label: 'Confirmed', icon: Suitcase },
+    { status: 'Past', label: 'Past', icon: CheckCircle },
 ];
 
 
@@ -245,12 +246,14 @@ const Basics: React.FC<{
 
     const statusSection = (
         <RpSection title="Status" icon={Clock}>
-            <div role="group" aria-label="Status" className="flex flex-wrap gap-2 py-2">
-                {STATUS_CHOICES.map(c => (
-                    <RpChip key={c.status} selected={draft.status === c.status} onClick={() => set('status', c.status)} className={cn(draft.status === c.status && c.on)}>
-                        <c.icon size={16} aria-hidden /> {c.label}
-                    </RpChip>
-                ))}
+            <div className="py-2">
+                <SegmentedControl<Trip['status']>
+                    stretch
+                    label="Status"
+                    value={draft.status}
+                    onChange={s => set('status', s)}
+                    options={STATUS_CHOICES.map(c => ({ value: c.status, label: c.label, icon: c.icon }))}
+                />
             </div>
         </RpSection>
     );
@@ -322,9 +325,17 @@ const Basics: React.FC<{
             {entitlements.length > 0 ? <LeaveSection draft={draft} set={set} entitlements={entitlements} /> : null}
 
             <RpSection title="Who can see it" icon={draft.privacy === 'Public' ? Globe : Lock}>
-                <div role="group" aria-label="Privacy" className="flex flex-wrap gap-2 py-2">
-                    <RpChip selected={draft.privacy !== 'Public'} onClick={() => set('privacy', 'Private')}><Lock size={16} aria-hidden /> Private</RpChip>
-                    <RpChip selected={draft.privacy === 'Public'} onClick={() => set('privacy', 'Public')}><Globe size={16} aria-hidden /> Public</RpChip>
+                <div className="py-2">
+                    <SegmentedControl<'Private' | 'Public'>
+                        stretch
+                        label="Privacy"
+                        value={draft.privacy === 'Public' ? 'Public' : 'Private'}
+                        onChange={v => set('privacy', v)}
+                        options={[
+                            { value: 'Private', label: 'Private', icon: Lock },
+                            { value: 'Public', label: 'Public', icon: Globe },
+                        ]}
+                    />
                 </div>
             </RpSection>
 
@@ -344,38 +355,26 @@ const Basics: React.FC<{
         </>
     );
 
-    if (mobile) {
-        return (
-            <div className="flex flex-col gap-5">
-                {tripSection}
-                {datesSection}
-                {statusSection}
-                <button
-                    type="button"
-                    aria-expanded={moreOptions}
-                    onClick={() => setMoreOptions(o => !o)}
-                    className="flex min-h-11 w-full items-center justify-between gap-2 rounded-rp-inset bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted"
-                >
-                    <span>More options</span>
-                    <CaretDown size={16} className={cn('text-rp-muted transition-transform duration-150', moreOptions && 'rotate-180')} aria-hidden />
-                </button>
-                {moreOptions ? (
-                    <div className="flex flex-col gap-5">
-                        {classificationSection}
-                        {extraSections}
-                    </div>
-                ) : null}
-            </div>
-        );
-    }
-
     return (
         <div className="flex flex-col gap-5">
-            {statusSection}
-            {classificationSection}
             {tripSection}
             {datesSection}
-            {extraSections}
+            {statusSection}
+            <button
+                type="button"
+                aria-expanded={moreOptions}
+                onClick={() => setMoreOptions(o => !o)}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-rp-inset bg-rp-inset px-4 text-sm font-medium text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted"
+            >
+                <span>More options</span>
+                <CaretDown size={16} className={cn('text-rp-muted transition-transform duration-150', moreOptions && 'rotate-180')} aria-hidden />
+            </button>
+            {moreOptions ? (
+                <div className="flex flex-col gap-5">
+                    {classificationSection}
+                    {extraSections}
+                </div>
+            ) : null}
         </div>
     );
 };

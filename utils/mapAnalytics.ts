@@ -146,10 +146,10 @@ export const computeVisitDensity = (
     return {
         meta: {
             id: 'visit_density',
-            title: 'Visit density',
-            definition: 'Confirmed city/place stops weighted by distinct recorded trips (excludes airport transits).',
-            scope: 'Active non-cancelled trips and city pins',
-            completeness: { known: pts.length, total: Math.max(pts.length, activeTrips), note: 'Points with verified coordinates' },
+            title: 'Most visited places',
+            definition: 'Cities and places ranked by how many trips included them (layovers excluded).',
+            scope: 'Active trips and saved city pins',
+            completeness: { known: pts.length, total: Math.max(pts.length, activeTrips), note: 'Places with map coordinates' },
         },
         points: pts.sort((a, b) => b.weight - a.weight || a.label.localeCompare(b.label)),
     };
@@ -213,14 +213,14 @@ export const computeCountryChoropleth = (
 
     rows.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
 
-    const label = metric === 'days' ? 'calendar days (overlap-deduplicated)' : metric === 'visits' ? 'confirmed place visits' : 'recorded trips';
+    const label = metric === 'days' ? 'days spent (overlapping trips counted once)' : metric === 'visits' ? 'place visits' : 'trips';
     return {
         meta: {
             id: 'country_choropleth',
-            title: 'Country choropleth',
-            definition: `Countries shaded by ${label}; unvisited countries stay uncolored (null, not 0).`,
-            scope: 'Non-cancelled trips excluding layover-only airports',
-            completeness: { known: rows.length, total: rows.length, note: metric === 'days' ? 'Excludes undated trips' : undefined },
+            title: 'Visited countries',
+            definition: `Shades countries by ${label}. Countries you haven't visited stay unshaded.`,
+            scope: 'Trips excluding cancelled trips and layover-only stops',
+            completeness: { known: rows.length, total: rows.length, note: metric === 'days' ? 'Trips without dates are excluded' : undefined },
         },
         metric,
         values,
@@ -268,9 +268,9 @@ export const computeHubAnalysis = (model: MapModel): { meta: AnalyticsMeta; rows
     return {
         meta: {
             id: 'hub_analysis',
-            title: 'Hub analysis',
-            definition: 'Airports and cities ranked by total inbound + outbound transport legs and connected corridors.',
-            scope: 'Current filtered map model',
+            title: 'Top hubs',
+            definition: 'Airports and cities ranked by total arrivals, departures, and connected routes.',
+            scope: 'Based on your current map filters',
             completeness: { known: rows.length, total: rows.length },
         },
         rows,
@@ -282,9 +282,9 @@ export const computeCorridorFrequency = (model: MapModel): { meta: AnalyticsMeta
     return {
         meta: {
             id: 'corridor_frequency',
-            title: 'Corridor frequency',
-            definition: 'Unique origin–destination corridors ranked by leg frequency and direction breakdown.',
-            scope: 'Current filtered map model',
+            title: 'Most travelled routes',
+            definition: 'Origin–destination routes ranked by how often you travelled them.',
+            scope: 'Based on your current map filters',
             completeness: { known: rows.length, total: rows.length },
         },
         rows,
@@ -329,8 +329,8 @@ export const computeTimeSpent = (trips: Trip[]): {
         meta: {
             id: 'time_spent',
             title: 'Time spent by country',
-            definition: 'Calendar days covered by dated non-cancelled trips per country with overlapping intervals merged.',
-            scope: 'Dated non-cancelled trips',
+            definition: 'Total days in each country, with overlapping trips counted once.',
+            scope: 'Dated trips (cancelled trips excluded)',
             completeness: {
                 known: activeTrips.length - undatedTripsCount,
                 total: activeTrips.length,
@@ -425,8 +425,8 @@ export const computeDistanceRings = (
         meta: {
             id: 'distance_origin',
             title: `Distance rings from ${originLabel}`,
-            definition: 'Great-circle geodesic distance bands (WGS84 sphere) from the selected point.',
-            scope: 'User-selected origin and visible destinations',
+            definition: 'Straight-line distance bands around your chosen airport or city.',
+            scope: 'Selected starting point and visible destinations',
             completeness: { known: places.length, total: places.length },
         },
         geojson: { type: 'FeatureCollection', features },
@@ -555,13 +555,13 @@ export const computeTravelPatterns = (
     return {
         meta: {
             id: 'travel_patterns',
-            title: 'Travel patterns & sustainability',
-            definition: 'Seasonality, annual totals, continents, records, trip-level booked costs, and ballpark DEFRA/EEA CO2e estimates.',
-            scope: 'Filtered trips and legs (CO2 excludes radiative forcing)',
+            title: 'Travel patterns',
+            definition: 'Seasons, continents, personal records, booked trip costs, and estimated CO₂ emissions.',
+            scope: 'Based on your current map filters (CO₂ is a ballpark estimate)',
             completeness: {
                 known: model.legs.length - co2UnknownLegs,
                 total: model.legs.length,
-                note: co2UnknownLegs > 0 ? `${co2UnknownLegs} legs lack distance for CO2` : undefined,
+                note: co2UnknownLegs > 0 ? `${co2UnknownLegs} legs lack distance for CO₂` : undefined,
             },
         },
         seasons: [

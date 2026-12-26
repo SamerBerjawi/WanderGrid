@@ -1026,6 +1026,60 @@ module.exports = function registerProxyRoutes(app, {
       res.json({ ok: true, answered: result !== null, result });
   });
 
+  // Aircraft tail-registration photo proxy via Planespotters.net public API.
+  // Enforces strict 3-second timeout (AGENTS.md §2) and 24h in-memory TTL cache (hits & misses).
+  const aircraftPhotoCache = new Map();
+  const AIRCRAFT_PHOTO_TTL_MS = 24 * 60 * 60 * 1000;
+  const AIRCRAFT_PHOTO_MAX_ENTRIES = 500;
+  const AIRCRAFT_REG_RE = /^[A-Z0-9-]{2,12}$/;
+
+  app.get('/api/proxy/aircraft-photo', async (req, res) => {
+      const rawReg = String(req.query.reg || '').trim().toUpperCase();
+      if (!AIRCRAFT_REG_RE.test(rawReg)) {
+          return res.status(400).json({ ok: false, error: 'Invalid aircraft registration' });
+      }
+
+      res.setHeader('Cache-Control', 'private, max-age=86400');
+      const cached = aircraftPhotoCache.get(rawReg);
+      if (cached && Date.now() - cached.ts < AIRCRAFT_PHOTO_TTL_MS) {
+          res.setHeader('X-Cache', 'HIT');
+          return res.json({ ok: true, photo: cached.photo });
+      }
+
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3000);
+      try {
+          const response = await fetch(`https://api.planespotters.net/pub/photos/reg/${encodeURIComponent(rawReg)}`, {
+              signal: controller.signal,
+              headers: { Accept: 'application/json', 'User-Agent': 'WanderGrid/1.2' },
+          });
+          let photo = null;
+          if (response.ok) {
+              const payload = await response.json();
+              const first = Array.isArray(payload?.photos) ? payload.photos[0] : null;
+              if (first?.thumbnail_large?.src || first?.thumbnail?.src) {
+                  photo = {
+                      thumbnailUrl: first.thumbnail?.src || first.thumbnail_large?.src,
+                      largeUrl: first.thumbnail_large?.src || first.thumbnail?.src,
+                      photographer: String(first.photographer || '').trim() || 'Planespotters.net',
+                      link: String(first.link || '').trim() || `https://www.planespotters.net/search?q=${encodeURIComponent(rawReg)}`,
+                  };
+              }
+          }
+          if (aircraftPhotoCache.size >= AIRCRAFT_PHOTO_MAX_ENTRIES) {
+              const oldestKey = aircraftPhotoCache.keys().next().value;
+              if (oldestKey) aircraftPhotoCache.delete(oldestKey);
+          }
+          aircraftPhotoCache.set(rawReg, { ts: Date.now(), photo });
+          res.setHeader('X-Cache', 'MISS');
+          return res.json({ ok: true, photo });
+      } catch {
+          return res.json({ ok: true, photo: null });
+      } finally {
+          clearTimeout(timeout);
+      }
+  });
+
   // --- Global Search & Lookup Endpoints (External DB / PostgreSQL) ---
 
   // The whole airport table in one compact response, for the browser's offline copy (services/airportIndex.ts).

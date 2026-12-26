@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import NumberFlow from '@number-flow/react';
 import { Toolbar, type DockTool } from '../../components/kokonutui/tool-dock';
+import { OverflowMenu, SelectMenu, type OverflowMenuItem } from '../../components/new/controls';
 import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import ActionSearchBar, { type CommandItem } from '../../components/kokonutui/command-palette';
 import {
@@ -56,7 +57,6 @@ import {
 } from '../../utils/mapPresets';
 import { activeSessionUserId } from '../../hooks/useExpeditionMapData';
 import { RpEmpty, useIsMobile } from '../../components/new/ui';
-import { TripMenu } from '../../components/new/trips/TripMenu';
 import { cn } from '../../utils/cn';
 import { mapLink, MAP_PATH, readMapLink, resolveMapLinkTarget } from '../../utils/mapLinks';
 import { formatProperLocationName } from '../../services/geocoding';
@@ -898,6 +898,30 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
         ];
     }, [mobile, appearance.projection, fullscreen, data.activeFilterCount, updateAppearance, replayOpen, steps.length, cameraTilted, presentation, timelineConfig.enabled, tlBounds.maxDate, tlBounds.minDate]);
 
+    const mapOverflowItems: OverflowMenuItem[] = useMemo(() => [
+        { id: 'measure', label: 'Measure distance', icon: Path, selected: tool === 'measure', onSelect: () => openTool(tool === 'measure' ? 'explore' : 'measure') },
+        {
+            id: 'timeline',
+            label: timelineConfig.enabled ? 'Close timeline' : 'Historical timeline',
+            icon: Calendar,
+            selected: timelineConfig.enabled,
+            onSelect: () => {
+                setReplayOpen(false);
+                setTimelineConfig(c => ({
+                    ...c,
+                    enabled: !c.enabled,
+                    cutoffDate: c.cutoffDate || tlBounds.maxDate,
+                    startDate: c.startDate || tlBounds.minDate,
+                }));
+            },
+        },
+        { id: 'discover', label: 'Discover nearby places', icon: Sparkle, separated: true, onSelect: () => { setTool('explore'); setSelectedRef(null); setRecapOpen(false); setExportOpen(false); setDiscoveryOpen(o => !o); } },
+        { id: 'recap', label: 'Travel story & recap', icon: BookOpen, onSelect: () => { setTool('explore'); setSelectedRef(null); setDiscoveryOpen(false); setExportOpen(false); setRecapOpen(o => !o); } },
+        { id: 'export', label: 'Export & share map', icon: Export, onSelect: () => { setTool('explore'); setSelectedRef(null); setDiscoveryOpen(false); setRecapOpen(false); setExportOpen(o => !o); } },
+        { id: 'fit', label: 'Fit all', icon: CornersOut, separated: true, onSelect: () => mapRef.current?.fitAll() },
+        { id: 'north', label: cameraTilted ? 'Reset north & tilt' : 'Reset north', icon: Compass, onSelect: () => mapRef.current?.resetNorth() },
+    ], [tool, timelineConfig.enabled, tlBounds.maxDate, tlBounds.minDate, cameraTilted]);
+
     /* -------------------------------------------------- search */
 
     const searchSeq = useRef(0);
@@ -1311,19 +1335,34 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                                 settings={replaySettings}
                                 onSettings={changeReplaySettings}
                             />
+                        ) : mobile ? (
+                            <div className="pointer-events-auto">
+                                <SelectMenu<Mode>
+                                    label="Map mode"
+                                    value={mode}
+                                    onChange={changeMode}
+                                    options={modeItems.map(m => ({
+                                        value: m.id as Mode,
+                                        label: m.title,
+                                        count: 'badge' in m ? m.badge : undefined,
+                                        icon: m.icon,
+                                        iconClassName: m.iconClassName,
+                                    }))}
+                                    className="bg-rp-surface/95 backdrop-blur-md rp-shadow-raised"
+                                />
+                            </div>
                         ) : (
-                        <div className={cn('pointer-events-auto max-w-full', mobile && 'rp-mob-scroll-fade overflow-x-auto rounded-full [scrollbar-width:none]')}>
+                        <div className="pointer-events-auto max-w-full">
                             <SwipeTabs
                                 items={modeItems}
                                 value={mode}
                                 onChange={id => changeMode(id as Mode)}
                                 panels={false}
                                 label="What to show"
-                                className={mobile ? 'w-max' : 'w-auto'}
-                                compact={mobile}
+                                className="w-auto"
                                 listClassName="bg-rp-surface rp-shadow-soft"
-                                activeColor={MODE_CONFIG[mode].pillBg}
-                                activeTextColor={MODE_CONFIG[mode].pillText}
+                                activeColor="bg-rp-inset dark:bg-rp-line"
+                                activeTextColor="text-rp-ink"
                             />
                         </div>
                         )}
@@ -1403,32 +1442,10 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                                 </button>
                             ) : null}
                             <div className="pointer-events-auto">
-                                <TripMenu
+                                <OverflowMenu
                                     label="More map tools"
-                                    triggerClassName="!size-11 !rounded-full bg-rp-surface/90 text-rp-ink rp-shadow-soft backdrop-blur-md"
-                                    items={[
-                                        { id: 'measure', label: 'Measure distance', icon: Path, selected: tool === 'measure', onSelect: () => openTool(tool === 'measure' ? 'explore' : 'measure') },
-                                        {
-                                            id: 'timeline',
-                                            label: timelineConfig.enabled ? 'Close timeline' : 'Historical timeline',
-                                            icon: Calendar,
-                                            selected: timelineConfig.enabled,
-                                            onSelect: () => {
-                                                setReplayOpen(false);
-                                                setTimelineConfig(c => ({
-                                                    ...c,
-                                                    enabled: !c.enabled,
-                                                    cutoffDate: c.cutoffDate || tlBounds.maxDate,
-                                                    startDate: c.startDate || tlBounds.minDate,
-                                                }));
-                                            },
-                                        },
-                                        { id: 'discover', label: 'Discover nearby places', icon: Sparkle, separated: true, onSelect: () => { setTool('explore'); setSelectedRef(null); setRecapOpen(false); setExportOpen(false); setDiscoveryOpen(o => !o); } },
-                                        { id: 'recap', label: 'Travel story & recap', icon: BookOpen, onSelect: () => { setTool('explore'); setSelectedRef(null); setDiscoveryOpen(false); setExportOpen(false); setRecapOpen(o => !o); } },
-                                        { id: 'export', label: 'Export & share map', icon: Export, onSelect: () => { setTool('explore'); setSelectedRef(null); setDiscoveryOpen(false); setRecapOpen(false); setExportOpen(o => !o); } },
-                                        { id: 'fit', label: 'Fit all', icon: CornersOut, separated: true, onSelect: () => mapRef.current?.fitAll() },
-                                        { id: 'north', label: cameraTilted ? 'Reset north & tilt' : 'Reset north', icon: Compass, onSelect: () => mapRef.current?.resetNorth() },
-                                    ]}
+                                    items={mapOverflowItems}
+                                    className="bg-rp-surface/90 backdrop-blur-md"
                                 />
                             </div>
                         </div>
@@ -1498,39 +1515,11 @@ export const MapNew: React.FC<MapNewProps> = ({ onTripClick, onOpenAtlas, onOpen
                         <button
                             type="button"
                             onClick={() => setAnalyticsOpen(true)}
-                            className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-surface/95 px-3.5 text-xs font-medium text-rp-ink rp-shadow-soft hover:bg-rp-inset"
+                            className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface/95 px-3.5 text-xs font-medium text-rp-ink rp-shadow-soft hover:bg-rp-inset"
                         >
                             <ChartBar size={14} aria-hidden />
                             <span>Analytics</span>
                         </button>
-                    ) : null}
-                    {!recapOpen && !exportOpen && !discoveryOpen && !selection ? (
-                        <>
-                            <button
-                                type="button"
-                                onClick={() => { setTool('explore'); setRecapOpen(false); setExportOpen(false); setDiscoveryOpen(true); }}
-                                className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-surface/95 px-3.5 text-xs font-medium text-rp-ink rp-shadow-soft hover:bg-rp-inset"
-                            >
-                                <Sparkle size={14} aria-hidden />
-                                <span>Discover</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => { setTool('explore'); setExportOpen(false); setDiscoveryOpen(false); setRecapOpen(true); }}
-                                className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-surface/95 px-3.5 text-xs font-medium text-rp-ink rp-shadow-soft hover:bg-rp-inset"
-                            >
-                                <BookOpen size={14} aria-hidden />
-                                <span>Recap</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => { setTool('explore'); setRecapOpen(false); setDiscoveryOpen(false); setExportOpen(true); }}
-                                className="pointer-events-auto inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-surface/95 px-3.5 text-xs font-medium text-rp-ink rp-shadow-soft hover:bg-rp-inset"
-                            >
-                                <Export size={14} aria-hidden />
-                                <span>Export</span>
-                            </button>
-                        </>
                     ) : null}
                     {appearance.rainRadar && radarStatus ? (
                         <span role="status" className="inline-flex items-center gap-1.5 rounded-full bg-rp-surface/95 px-3.5 py-2 text-xs text-rp-muted rp-shadow-soft">

@@ -12,7 +12,6 @@ import { APP_VERSION } from '../../../version';
 import { errorMessage, toast } from '../../../services/toast';
 import type { SettingsData } from '../../../hooks/useSettingsData';
 import { StackPanel, type StackPage } from '../../kokonutui/stack-panel';
-import SwitchButton from '../../kokonutui/switch-button';
 import { RpSection, RpSheet } from '../ui';
 import { BASEMAPS, BasemapCard } from '../map/MapSettingsSheet';
 import { Airport, Bell, Buildings, CalendarBlank, CheckCircle, Clock, Copy, CurrencyDollar, Database, Desktop, DeviceMobile, DownloadSimple, Gear, Info, MapsGlobal, Moon, Palette, Seat, ShieldCheck, Sun, Train, Trash, UserAdd, ArrowsClockwise } from '../../ui/hugeicons';
@@ -412,16 +411,7 @@ export const WorkspacePane: React.FC<{
 
     return (
         <section aria-label="Workspace">
-            <PaneHeader
-                icon={Gear}
-                title="Workspace"
-                actions={
-                    <div className="flex items-center gap-2">
-                        <span className="text-sm text-rp-muted">{isDark ? 'Dark' : 'Light'}</span>
-                        <SwitchButton theme={isDark ? 'dark' : 'light'} onThemeChange={t => onThemeChange(t)} showLabel={false} aria-label="Switch between light and dark" />
-                    </div>
-                }
-            />
+            <PaneHeader icon={Gear} title="Workspace" />
             <div className={`${card} p-2 sm:p-3`}>
                 <StackPanel pages={pages} root="workspace" bare />
             </div>

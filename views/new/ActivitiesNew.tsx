@@ -10,8 +10,20 @@ import {
     type SportGroup,
 } from '../../utils/activityStats';
 import { formatDate } from '../../utils/formatters';
-import { RpChip, RpEmpty, RpMoreButton } from '../../components/new/ui';
-import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
+import { RpEmpty, RpMoreButton } from '../../components/new/ui';
+import {
+    ActiveFilterChips,
+    FilterControl,
+    FilterOptionGroup,
+    FilterSection,
+    OverflowMenu,
+    PrimaryButton,
+    SegmentedControl,
+    SelectMenu,
+    type ActiveFilterChip,
+    type OverflowMenuItem,
+} from '../../components/new/controls';
+import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { RpKpi } from '../../components/new/atlas/AtlasParts';
 import {
     ArrowRight, ArrowsClockwise, Bicycle, Clock, Flame, Hexagon, Hiking, MagnifyingGlass, Mountains, Path, Running, Swimming, Trophy, UploadSimple, Workout, X, type Icon,
@@ -57,12 +69,12 @@ const LIST_CAP = 10;
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-const GROUPS: { key: SportGroup; label: string; icon: Icon; selected: string }[] = [
-    { key: 'run', label: 'Run', icon: Running, selected: 'bg-rp-mustard text-rp-on-mustard hover:bg-rp-mustard/90' },
-    { key: 'ride', label: 'Ride', icon: Bicycle, selected: 'bg-rp-rust text-rp-paper hover:bg-rp-rust/90' },
-    { key: 'hike', label: 'Hike & walk', icon: Hiking, selected: 'bg-rp-green text-rp-paper hover:bg-rp-green/90' },
-    { key: 'swim', label: 'Swim', icon: Swimming, selected: 'bg-rp-navy text-rp-paper hover:bg-rp-navy/90' },
-    { key: 'other', label: 'Other', icon: Workout, selected: 'bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90' },
+const GROUPS: { key: SportGroup; label: string; icon: Icon }[] = [
+    { key: 'run', label: 'Run', icon: Running },
+    { key: 'ride', label: 'Ride', icon: Bicycle },
+    { key: 'hike', label: 'Hike & walk', icon: Hiking },
+    { key: 'swim', label: 'Swim', icon: Swimming },
+    { key: 'other', label: 'Other', icon: Workout },
 ];
 const GROUP_TINT: Record<SportGroup, string> = {
     run: 'bg-rp-mustard/25 text-rp-ochre', ride: 'bg-rp-rust/15 text-rp-rust', hike: 'bg-rp-green/15 text-rp-green', swim: 'bg-rp-navy/15 text-rp-navy', other: 'bg-rp-inset text-rp-ink',
@@ -112,31 +124,37 @@ export const ActivitiesNew: React.FC = () => {
     const latest = shown[0];
     const openSummary = open ? all.find(a => a.id === open.id) ?? null : null;
 
+    const activitiesOverflowItems: OverflowMenuItem[] = [
+        { id: 'strava', label: 'Strava sync', icon: ArrowsClockwise, onSelect: () => setStravaOpen(true) },
+        ...(plannedRoutesAvailable() ? [{ id: 'plan-hike', label: 'Plan a hike', icon: Hiking, onSelect: () => setPlanHike(n => n + 1) }] : []),
+    ];
+
+    const activityChips: ActiveFilterChip[] = [];
+    if (group !== undefined) activityChips.push({ id: 'group', label: GROUPS.find(g => g.key === group)?.label || group, onRemove: () => setGroup(undefined) });
+    if (year !== undefined) activityChips.push({ id: 'year', label: String(year), onRemove: () => setYear(undefined) });
+
+    const clearActivityFilters = () => {
+        setGroup(undefined);
+        setYear(undefined);
+    };
+
     const header = (
         <>
             <MobileNavBar
                 variant="root"
                 title="Moves"
                 trailing={
-                    <MobileNavButton label="Import activities" tone="ink" onClick={() => setImporting(true)}>
-                        <UploadSimple size={18} aria-hidden />
-                    </MobileNavButton>
+                    <div className="flex items-center gap-1.5">
+                        <OverflowMenu label="More activity actions" items={activitiesOverflowItems} />
+                        {all.length > 0 ? <PrimaryButton iconOnly icon={UploadSimple} label="Import activities" onClick={() => setImporting(true)} /> : null}
+                    </div>
                 }
             />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem] md:block">Run, Bike, Hike, and More!</h1>
-                <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => setStravaOpen(true)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                        <ArrowsClockwise size={16} aria-hidden /> Strava
-                    </button>
-                    {plannedRoutesAvailable() ? (
-                        <button type="button" onClick={() => setPlanHike(n => n + 1)} className={cn(PILL, 'bg-rp-inset text-rp-ink hover:bg-rp-line')}>
-                            <Hiking size={16} aria-hidden /> Plan a hike
-                        </button>
-                    ) : null}
-                    <button type="button" onClick={() => setImporting(true)} className={cn(PILL, 'hidden bg-rp-ink text-rp-on-ink hover:bg-rp-ink/90 md:inline-flex')}>
-                        <UploadSimple size={16} aria-hidden /> Import
-                    </button>
+            <div className="hidden items-center justify-between gap-3 md:flex">
+                <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Moves</h1>
+                <div className="flex items-center gap-2">
+                    <OverflowMenu label="More activity actions" items={activitiesOverflowItems} />
+                    {all.length > 0 ? <PrimaryButton icon={UploadSimple} onClick={() => setImporting(true)}>Import</PrimaryButton> : null}
                 </div>
             </div>
         </>
@@ -196,20 +214,49 @@ export const ActivitiesNew: React.FC = () => {
             <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
                 {header}
 
-                {/* Filters: sport groups present in the data, then years */}
-                <div className="-mt-2 flex flex-col gap-2">
-                    <div className="rp-mob-scroll-fade -mx-3 flex flex-nowrap gap-2 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none]" role="group" aria-label="Sport">
-                        <RpChip selected={group === undefined} onClick={() => setGroup(undefined)} className="shrink-0">All sports</RpChip>
-                        {GROUPS.filter(g => groupsPresent.has(g.key)).map(g => (
-                            <RpChip key={g.key} selected={group === g.key} onClick={() => setGroup(group === g.key ? undefined : g.key)} className={cn('shrink-0', group === g.key ? g.selected : undefined)}>
-                                <g.icon size={16} aria-hidden /> {g.label}
-                            </RpChip>
-                        ))}
+                {/* Unified filter bar: Sport and Year */}
+                <div className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="rp-tabular px-1 text-xs font-medium text-rp-muted">
+                            {shown.length} {shown.length === 1 ? 'activity' : 'activities'}
+                        </span>
+                        <FilterControl
+                            activeCount={activityChips.length}
+                            title="Filter activities"
+                            onReset={clearActivityFilters}
+                            resultCount={shown.length}
+                            resultNoun={{ one: 'activity', many: 'activities' }}
+                        >
+                            <FilterSection title="Sport">
+                                <FilterOptionGroup<string>
+                                    label="Sport"
+                                    value={group ?? 'all'}
+                                    onChange={v => setGroup(v === 'all' ? undefined : (v as SportGroup))}
+                                    columns={2}
+                                    options={[
+                                        { value: 'all', label: 'All sports' },
+                                        ...GROUPS.filter(g => groupsPresent.has(g.key)).map(g => ({ value: g.key, label: g.label })),
+                                    ]}
+                                />
+                            </FilterSection>
+                            {years.length > 1 ? (
+                                <FilterSection title="Year">
+                                    <SelectMenu<string>
+                                        size="sm"
+                                        label="Year"
+                                        value={year === undefined ? 'all' : String(year)}
+                                        onChange={v => setYear(v === 'all' ? undefined : Number(v))}
+                                        className="w-full justify-between"
+                                        options={[
+                                            { value: 'all', label: 'All years' },
+                                            ...years.map(y => ({ value: String(y), label: String(y) })),
+                                        ]}
+                                    />
+                                </FilterSection>
+                            ) : null}
+                        </FilterControl>
                     </div>
-                    <div className="rp-mob-scroll-fade -mx-3 flex flex-nowrap gap-2 overflow-x-auto px-3 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:[mask-image:none]" role="group" aria-label="Year">
-                        <RpChip selected={year === undefined} onClick={() => setYear(undefined)} className="shrink-0">All years</RpChip>
-                        {years.map(y => <RpChip key={y} selected={year === y} onClick={() => setYear(year === y ? undefined : y)} className="shrink-0">{y}</RpChip>)}
-                    </div>
+                    <ActiveFilterChips chips={activityChips} onClearAll={clearActivityFilters} />
                 </div>
 
                 {/* The latest activity and the training trend */}
@@ -475,9 +522,13 @@ const TrainingCard: React.FC<{ acts: SportActivitySummary[] }> = ({ acts }) => {
     // Twice the longest period, so the card can compare each period with the one before.
     const series = useMemo(() => trainingSeries(acts, today, 730, metric), [acts, today, metric]);
     const chips = (
-        <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]" role="group" aria-label="Metric">
-            {(Object.keys(TRAINING) as TrainingMetric[]).map(m => <RpChip key={m} selected={metric === m} onClick={() => setMetric(m)}>{TRAINING[m].chip}</RpChip>)}
-        </div>
+        <SegmentedControl<TrainingMetric>
+            compact
+            label="Metric"
+            value={metric}
+            onChange={setMetric}
+            options={(Object.keys(TRAINING) as TrainingMetric[]).map(m => ({ value: m, label: TRAINING[m].chip }))}
+        />
     );
     return (
         <section aria-label="Training" className={cn(CARD, 'min-w-0')}>

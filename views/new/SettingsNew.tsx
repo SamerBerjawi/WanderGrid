@@ -1,7 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useSettingsData } from '../../hooks/useSettingsData';
-import SwipeTabs from '../../components/kokonutui/swipe-tabs';
+import { SelectMenu } from '../../components/new/controls';
 import { RpEmpty, useIsMobile } from '../../components/new/ui';
 import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import { WorkspacePane } from '../../components/new/settings/WorkspacePane';
@@ -13,7 +13,7 @@ import { DataPane } from '../../components/new/settings/DataPane';
 import { LeavePane } from '../../components/new/settings/LeavePane';
 import { FeaturesPane } from '../../components/new/settings/FeaturesPane';
 import { ApiPane } from '../../components/new/settings/ApiPane';
-import { card, StatTile } from '../../components/new/settings/SettingsParts';
+import { card } from '../../components/new/settings/SettingsParts';
 import { Airplane, Backpack, CaretRight, Database, Gear, Key, Plugs, SquaresFour, SunHorizon, Users, type Icon } from '../../components/ui/hugeicons';
 import { countKeys } from '../../utils/settingsModel';
 import { cn } from '../../utils/cn';
@@ -97,19 +97,9 @@ export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onTheme
     }
 
     const { settings, users } = data;
-    const { set: keysSet, fromHost, total: keyTotal } = countKeys(settings);
+    const { set: keysSet, total: keyTotal } = countKeys(settings);
     const gearCount = settings.masterPackingList?.length ?? 0;
     const carrierCount = settings.carriers?.length ?? 0;
-    const admins = users.filter(u => u.role === 'Admin').length;
-
-    const tabItems = sections.map(s => ({
-        id: s.id,
-        title: s.title,
-        icon: s.icon,
-        hideTitle: mobile && s.id !== active,
-        iconClassName: active === s.id ? undefined : s.pill.icon,
-    }));
-    const activePill = SECTIONS.find(s => s.id === active)!.pill;
 
     const renderPane = (id: SectionId) => (
         <>
@@ -202,20 +192,6 @@ export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onTheme
                             className="mx-auto flex w-full max-w-[1180px] flex-col gap-5"
                         >
                             <MobileNavBar variant="root" title="Settings" scrollRef={scrollRef} />
-                            <div className="grid grid-cols-3 divide-x divide-rp-line/60 rounded-rp-tile bg-rp-surface py-3 text-center rp-shadow-rest">
-                                <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
-                                    <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{users.length}</span>
-                                    <span className="text-2xs font-medium text-rp-muted">Members</span>
-                                </div>
-                                <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
-                                    <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{keysSet}</span>
-                                    <span className="text-2xs font-medium text-rp-muted">Keys</span>
-                                </div>
-                                <div className="flex min-w-0 flex-col items-center gap-0.5 px-2">
-                                    <span className="rp-tabular text-lg font-semibold leading-tight text-rp-ink">{gearCount}</span>
-                                    <span className="text-2xs font-medium text-rp-muted">Gear</span>
-                                </div>
-                            </div>
                             {renderGroup('General', generalSections)}
                             {data.isAdmin && adminSections.length > 0 ? renderGroup('Admin', adminSections) : null}
                         </motion.div>
@@ -231,27 +207,15 @@ export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onTheme
                 <MobileNavBar variant="root" title="Settings" />
                 <h1 className="hidden text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] sm:text-[2.34rem] md:block">Settings</h1>
 
-                <div className="grid grid-cols-3 items-start gap-2 sm:gap-3 lg:gap-4">
-                    <StatTile tone="ink" icon={Users} value={users.length} unit={users.length === 1 ? 'member' : 'members'} sub={`${admins} ${admins === 1 ? 'admin' : 'admins'}`} />
-                    <StatTile tone="green" icon={Plugs} value={keysSet} unit={keysSet === 1 ? 'key' : 'keys'} sub={fromHost > 0 ? `${fromHost} from the host` : `of ${keyTotal} services`} />
-                    <StatTile tone="mustard" icon={Backpack} value={gearCount} unit="gear" sub={`${carrierCount} ${carrierCount === 1 ? 'carrier' : 'carriers'}`} />
-                </div>
-
                 <div className="lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-6">
                     <div className="lg:hidden">
-                        <div className="-m-3 overflow-x-auto p-3 [scrollbar-width:none]">
-                            <SwipeTabs
-                                items={tabItems}
-                                value={active}
-                                onChange={id => choose(id as SectionId)}
-                                panels={false}
-                                label="Settings sections"
-                                className="w-full sm:w-auto"
-                                listClassName="bg-rp-surface rp-shadow-soft"
-                                activeColor={activePill.bg}
-                                activeTextColor={activePill.text}
-                            />
-                        </div>
+                        <SelectMenu<SectionId>
+                            label="Settings section"
+                            value={active}
+                            onChange={choose}
+                            className="w-full justify-between"
+                            options={sections.map(s => ({ value: s.id, label: s.title, icon: s.icon }))}
+                        />
                     </div>
 
                     <nav aria-label="Settings sections" className={cn(card, 'sticky top-2 hidden flex-col gap-1 p-2 lg:flex')}>
@@ -264,11 +228,11 @@ export const SettingsNew: React.FC<SettingsNewProps> = ({ theme, isDark, onTheme
                                     aria-current={on ? 'page' : undefined}
                                     onClick={() => choose(s.id)}
                                     className={cn(
-                                        'flex min-h-11 items-center gap-3 rounded-full px-4 text-left text-sm font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted',
-                                        on ? `${s.pill.bg} ${s.pill.text}` : 'text-rp-ink hover:bg-rp-inset'
+                                        'flex min-h-11 items-center gap-3 rounded-full px-4 text-left text-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted',
+                                        on ? 'bg-rp-inset font-semibold text-rp-ink' : 'font-medium text-rp-muted hover:bg-rp-inset/60 hover:text-rp-ink'
                                     )}
                                 >
-                                    <s.icon size={18} className={on ? undefined : s.pill.icon} aria-hidden />
+                                    <s.icon size={18} className={on ? 'text-rp-ink' : 'text-rp-muted'} aria-hidden />
                                     <span className="min-w-0 flex-1 truncate">{s.title}</span>
                                 </button>
                             );

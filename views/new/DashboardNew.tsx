@@ -3,8 +3,7 @@ import NumberFlow from '@number-flow/react';
 import { ScopeSwitch } from '../../components/new/ScopeSwitch';
 import { useDashboardData } from '../../hooks/useDashboardData';
 import { WidgetGrid, type WidgetGridItem, type WidgetLayoutItem } from '../../components/kokonutui/bento-grid';
-import type { DockTool } from '../../components/kokonutui/tool-dock';
-import { RpPageToolbar } from '../../components/new/PageToolbar';
+import { PrimaryButton } from '../../components/new/controls';
 import { SharedTravelSheet } from '../../components/new/dashboard/SharedTravelSheet';
 import { HiddenWidgets } from '../../components/new/dashboard/HiddenWidgets';
 import { YearReview } from '../../components/new/dashboard/YearReview';
@@ -241,20 +240,11 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
     ], [data, nextTrip, member, leave, year, openTrip, onMemberClick, mobile, openSharedDates]);
 
     const hiddenWidgets = hidden.flatMap(id => { const item = items.find(i => i.id === id); return item ? [{ id, title: item.title }] : []; });
-    // Where focus goes when the tray goes away: the Edit/Done button of the tool bar.
-    const editButton = useCallback(() => document.querySelector<HTMLElement>('[aria-label="Dashboard tools"] button[aria-label="Done"], [aria-label="Dashboard tools"] button[aria-label="Edit widgets"]'), []);
+    // Where focus goes when the tray goes away: the Edit/Done button in the header.
+    const editButton = useCallback(() => document.querySelector<HTMLElement>('[data-dashboard-edit-btn]'), []);
 
     // Year in review needs a year with travel in it.
     const reviewEnabled = reviewYears(data.trips, data.legs, data.today).length > 0;
-
-    // On phones the tab bar's "+" starts a trip.
-    const tools: DockTool[] = [
-        { id: 'edit', label: editing ? 'Done' : 'Edit widgets', icon: (editing ? Check : PencilSimple) as any, action: () => setEditing(e => !e) },
-        ...(mobile ? [] : [{ id: 'new', label: 'New trip', icon: Plus as any, action: () => openPage('/trips?new=1') }]),
-        ...(reviewEnabled ? [{ id: 'review', label: 'Year in review', icon: Sparkle as any, action: () => setReviewOpen(true) }] : []),
-        // Resetting the layout is part of editing it, so the button only shows in Edit mode.
-        ...(editing ? [{ id: 'reset', label: 'Reset widgets', icon: ListRestart as any, action: resetLayout }] : []),
-    ];
 
     const t = data.totals;
     const orbits = t.km / ORBIT_KM;
@@ -285,7 +275,44 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
                 />
                 <div className="hidden flex-wrap items-center justify-between gap-x-3 md:flex">
                     <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Dashboard</h1>
-                    <RpPageToolbar tools={tools} ariaLabel="Dashboard tools" className="-my-2" />
+                    <div className="flex items-center gap-2">
+                        {editing ? (
+                            <>
+                                <button
+                                    type="button"
+                                    onClick={resetLayout}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 text-sm font-medium text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                >
+                                    <ListRestart size={16} aria-hidden />
+                                    Reset
+                                </button>
+                                <PrimaryButton data-dashboard-edit-btn icon={Check} onClick={() => setEditing(false)}>Done</PrimaryButton>
+                            </>
+                        ) : (
+                            <>
+                                {reviewEnabled ? (
+                                    <button
+                                        type="button"
+                                        onClick={() => setReviewOpen(true)}
+                                        className="inline-flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 text-sm font-medium text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                    >
+                                        <Sparkle size={16} aria-hidden />
+                                        Year in review
+                                    </button>
+                                ) : null}
+                                <button
+                                    type="button"
+                                    data-dashboard-edit-btn
+                                    onClick={() => setEditing(true)}
+                                    className="inline-flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 text-sm font-medium text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                                >
+                                    <PencilSimple size={16} aria-hidden />
+                                    Edit
+                                </button>
+                                <PrimaryButton icon={Plus} onClick={() => openPage('/trips?new=1')}>New trip</PrimaryButton>
+                            </>
+                        )}
+                    </div>
                 </div>
                 <ScopeSwitch scope={data.scope} onChange={data.setScope} className="-mt-2 flex items-center gap-1 md:-mt-3" />
 

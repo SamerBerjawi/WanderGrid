@@ -10,9 +10,9 @@ import { useLeaveEntries } from '../../hooks/useLeaveEntries';
 import { destinationsOf, timingOf } from '../../utils/tripsModel';
 import { formatDate, formatDateRange } from '../../utils/formatters';
 import { errorMessage, toast } from '../../services/toast';
-import SwipeTabs from '../../components/kokonutui/swipe-tabs';
 import { StackPanel, type StackPage } from '../../components/kokonutui/stack-panel';
-import { RpChip, RpEmpty, useIsMobile } from '../../components/new/ui';
+import { RpEmpty, useIsMobile } from '../../components/new/ui';
+import { OverflowMenu, SegmentedControl, SelectMenu, type OverflowMenuItem } from '../../components/new/controls';
 import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
 import { RpHugeicon } from '../../components/new/RpHugeicon';
 import { Avatar } from '../../components/new/member/Avatar';
@@ -46,14 +46,6 @@ interface MemberNewProps {
 
 type TabId = 'overview' | 'leave' | 'trips' | 'places' | 'documents' | 'settings';
 const TAB_KEY = 'wandergrid_member_new_tab';
-const TAB_PILL: Record<TabId, { bg: string; text: string; icon: string }> = {
-    overview: { bg: 'bg-rp-navy', text: 'text-rp-paper dark:text-rp-on-ink', icon: 'text-rp-navy' },
-    leave: { bg: 'bg-rp-mustard', text: 'text-rp-on-mustard', icon: 'text-rp-ochre' },
-    trips: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-ink' },
-    places: { bg: 'bg-rp-green', text: 'text-rp-paper', icon: 'text-rp-green' },
-    documents: { bg: 'bg-rp-rust', text: 'text-rp-paper', icon: 'text-rp-rust' },
-    settings: { bg: 'bg-rp-ink', text: 'text-rp-on-ink', icon: 'text-rp-muted' },
-};
 const readTab = (): TabId => {
     try {
         const v = localStorage.getItem(TAB_KEY);
@@ -164,16 +156,19 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
     const firstName = member.name.split(' ')[0];
 
     const tabItems = ([
-        { id: 'overview', title: 'Overview', icon: UserCircle },
-        { id: 'leave', title: 'Leave', icon: SunHorizon },
-        { id: 'trips', title: 'Trips', icon: Suitcase, badge: data.memberTrips.length || undefined },
-        { id: 'places', title: 'Places', icon: Globe, badge: data.stats.countries.length + data.stats.cities.length || undefined },
-        { id: 'documents', title: 'Documents', icon: IdentificationCard },
-        ...(data.canEdit ? [{ id: 'settings', title: 'Settings', icon: UserIcon }] : []),
-    ] as const);
+        { id: 'overview' as const, title: 'Overview', icon: UserCircle },
+        { id: 'leave' as const, title: 'Leave', icon: SunHorizon },
+        { id: 'trips' as const, title: 'Trips', icon: Suitcase, badge: data.memberTrips.length || undefined },
+        { id: 'places' as const, title: 'Places', icon: Globe, badge: data.stats.countries.length + data.stats.cities.length || undefined },
+        { id: 'documents' as const, title: 'Documents', icon: IdentificationCard },
+        ...(data.canEdit && !data.isSelf ? [{ id: 'settings' as const, title: 'Settings', icon: UserIcon }] : []),
+    ]);
     const activeTab: TabId = tabItems.some(t => t.id === tab) ? tab : 'overview';
-    // On phones only the selected tab shows its name (§1.5); the rest keep their icon and count.
-    const tabs = tabItems.map(t => ({ ...t, hideTitle: mobile && t.id !== activeTab, iconClassName: activeTab === t.id ? undefined : TAB_PILL[t.id as TabId].icon }));
+
+    const selfAccountOverflow: OverflowMenuItem[] = data.isSelf ? [
+        { id: 'password', label: 'Change password', icon: Lock, onSelect: () => setTopic('account') },
+        ...(onOpenLeaveSettings ? [{ id: 'leave-settings', label: 'Leave allowances', icon: SunHorizon, onSelect: onOpenLeaveSettings }] : []),
+    ] : [];
 
     // ---- Leave -------------------------------------------------------------------------------
     const segments: RingSegment[] = [
@@ -290,9 +285,12 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
                     onBack={onBack}
                     revealTitleOnScroll
                     trailing={data.canEdit ? (
-                        <MobileNavButton label={`Edit ${member.name}`} onClick={() => setTopic('profile')}>
-                            <PencilSimple size={20} aria-hidden />
-                        </MobileNavButton>
+                        <div className="flex items-center gap-1">
+                            {selfAccountOverflow.length > 0 ? <OverflowMenu label="Account options" items={selfAccountOverflow} /> : null}
+                            <MobileNavButton label={`Edit ${member.name}`} onClick={() => setTopic('profile')}>
+                                <PencilSimple size={20} aria-hidden />
+                            </MobileNavButton>
+                        </div>
                     ) : null}
                 />
                 <div className="hidden md:block">
@@ -315,9 +313,12 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
                         </p>
                     </div>
                     {data.canEdit ? (
-                        <button type="button" aria-label={`Edit ${member.name}`} onClick={() => setTopic('profile')} className="hidden size-11 shrink-0 items-center justify-center rounded-full bg-rp-inset text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted md:inline-flex">
-                            <PencilSimple size={18} aria-hidden />
-                        </button>
+                        <div className="hidden shrink-0 items-center gap-2 md:flex">
+                            {selfAccountOverflow.length > 0 ? <OverflowMenu label="Account options" items={selfAccountOverflow} /> : null}
+                            <button type="button" aria-label={`Edit ${member.name}`} onClick={() => setTopic('profile')} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-rp-inset text-rp-ink outline-none transition-colors hover:bg-rp-line focus-visible:ring-2 focus-visible:ring-rp-muted">
+                                <PencilSimple size={18} aria-hidden />
+                            </button>
+                        </div>
                     ) : null}
                 </header>
 
@@ -342,19 +343,37 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
                     <StatTile tone="mustard" icon={SunHorizon} value={leave.left} unit="days left" sub={leave.allowance > 0 ? `of ${leave.allowance} in ${leave.year}` : `in ${leave.year}`} />
                 </div>
 
-                <div className="rp-mob-scroll-fade -m-3 overflow-x-auto p-3 [scrollbar-width:none] md:[mask-image:none]">
-                    <SwipeTabs
-                        items={tabs}
+                <div className="md:hidden">
+                    <SelectMenu<TabId>
+                        label="Member section"
                         value={activeTab}
-                        onChange={id => changeTab(id as TabId)}
-                        panels={false}
-                        label="Member sections"
-                        className="w-full sm:w-auto"
-                        compact={mobile}
-                        listClassName="bg-rp-surface rp-shadow-soft"
-                        activeColor={TAB_PILL[activeTab].bg}
-                        activeTextColor={TAB_PILL[activeTab].text}
+                        onChange={changeTab}
+                        className="w-full justify-between"
+                        options={tabItems.map(t => ({ value: t.id, label: t.title, icon: t.icon, count: 'badge' in t ? t.badge : undefined }))}
                     />
+                </div>
+                <div role="tablist" aria-label="Member sections" className="hidden w-fit flex-wrap items-center gap-0.5 rounded-full border border-rp-line/60 bg-rp-inset p-1 md:flex">
+                    {tabItems.map(t => {
+                        const IconC = t.icon;
+                        const selected = activeTab === t.id;
+                        return (
+                            <button
+                                key={t.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={selected}
+                                onClick={() => changeTab(t.id)}
+                                className={cn(
+                                    'inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap outline-none transition-all duration-150 focus-visible:ring-2 focus-visible:ring-rp-muted',
+                                    selected ? 'bg-rp-surface dark:bg-rp-line text-rp-ink rp-shadow-rest' : 'text-rp-muted hover:text-rp-ink'
+                                )}
+                            >
+                                <IconC size={15} aria-hidden />
+                                <span>{t.title}</span>
+                                {'badge' in t && t.badge !== undefined ? <span className="rp-tabular text-xs opacity-70">{t.badge}</span> : null}
+                            </button>
+                        );
+                    })}
                 </div>
 
                 <section aria-label={tabItems.find(t => t.id === activeTab)?.title}>
@@ -372,9 +391,26 @@ export const MemberNew: React.FC<MemberNewProps> = ({ memberId, onBack, onOpenTr
                     {activeTab === 'leave' ? (
                         <div className="flex flex-col gap-3">
                             {years.length > 1 ? (
-                                <div className="-m-3 flex gap-2 overflow-x-auto p-3 [scrollbar-width:none]" role="group" aria-label="Year">
-                                    {years.map(y => <RpChip key={y} selected={y === year} onClick={() => setYear(y)} className="rp-tabular">{y}</RpChip>)}
-                                </div>
+                                years.length <= 3 ? (
+                                    <div className="w-fit">
+                                        <SegmentedControl<string>
+                                            compact
+                                            label="Year"
+                                            value={String(year)}
+                                            onChange={v => setYear(Number(v))}
+                                            options={years.map(y => ({ value: String(y), label: String(y) }))}
+                                        />
+                                    </div>
+                                ) : (
+                                    <SelectMenu<string>
+                                        size="sm"
+                                        label="Year"
+                                        value={String(year)}
+                                        onChange={v => setYear(Number(v))}
+                                        className="w-fit"
+                                        options={years.map(y => ({ value: String(y), label: String(y) }))}
+                                    />
+                                )
                             ) : null}
                             <div className={cn(card, 'p-4 sm:p-5')}>
                                 {noLeave ? (

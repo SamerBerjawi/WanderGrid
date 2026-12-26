@@ -18,8 +18,8 @@ import { formatDateRange } from '../../../utils/formatters';
 import { computeNonOverlappingDuration, formatPartialVisitDate, summarizePlaceEpisodes } from '../../../utils/atlasVisitEngine';
 import { computeRegionalCoverage, toggleManualRegionEvent, type AdminSubdivision } from '../../../utils/atlasRegions';
 import type { AtlasData } from '../../../hooks/useAtlasData';
-import { RpChip, RpSheet, useIsMobile } from '../ui';
-import SwipeTabs, { type SwipeTabItem } from '../../kokonutui/swipe-tabs';
+import { RpSheet } from '../ui';
+import { OverflowMenu, SegmentedControl, StatusRow, type OverflowMenuItem, type StatusRowItem } from '../controls';
 import { RpDatePicker } from '../DateFields';
 import HoldButton from '../../kokonutui/hold-button';
 import ParticleButton from '../../kokonutui/particle-button';
@@ -30,15 +30,17 @@ import { VisitEventEditor } from './VisitEventEditor';
 import type { CountryTarget } from './AtlasSheets';
 import { cn } from '../../../utils/cn';
 
-type ProfileTab = 'overview' | 'history' | 'log' | 'links';
+type ProfileTab = 'overview' | 'regions' | 'visits';
 
-const MOBILE_STATUS_STYLE: Record<CountryResidenceStatus, { chip: string; icon: string }> = {
-    visited: { chip: 'border-rp-green/60 bg-rp-green/15 text-rp-ink', icon: 'text-rp-green' },
-    lived_past: { chip: 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink', icon: 'text-rp-ink' },
-    lived_current: { chip: 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink', icon: 'text-rp-ink' },
-    wishlist: { chip: 'border-at-gold/60 bg-at-gold-soft text-rp-ink', icon: 'text-at-gold' },
-    layover: { chip: 'border-rp-muted/60 bg-rp-line/70 text-rp-ink', icon: 'text-rp-muted' },
-};
+const STATUS_ROW_ITEMS: StatusRowItem<CountryResidenceStatus>[] = STATUS_OPTIONS.map(opt => ({
+    value: opt.value,
+    label: opt.label,
+    icon: opt.icon,
+    tone: opt.value === 'visited' ? 'green'
+        : opt.value === 'wishlist' ? 'gold'
+        : opt.value === 'layover' ? 'muted'
+        : 'ink',
+}));
 
 export interface CountryProfileSheetProps {
     target: CountryTarget | null;
@@ -57,7 +59,6 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
     onOpenCity,
     onNavigate,
 }) => {
-    const isMobile = useIsMobile();
     const item = target?.item;
     const [tab, setTab] = useState<ProfileTab>('overview');
     const [statuses, setStatuses] = useState<CountryResidenceStatus[]>(['visited']);
@@ -221,6 +222,41 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
     };
 
     const previewTone = toneOf({ residenceStatuses: statuses, residenceStatus: statuses[0] });
+    const hasRegions = Boolean(regionalSummary?.supported);
+    const manualVisitCount = visitEvents.filter(e => !e.id.startsWith('reg_')).length;
+    const quickLinksMenu: OverflowMenuItem[] = [
+        {
+            id: 'open-map',
+            label: 'Open in Map',
+            icon: MapTrifold,
+            onSelect: () => {
+                onClose();
+                if (onNavigate) onNavigate(`/map?country=${encodeURIComponent(code)}`);
+                else window.location.assign(`/map?country=${encodeURIComponent(code)}`);
+            },
+        },
+        {
+            id: 'open-studio',
+            label: 'Explore in Trip Studio',
+            icon: Globe,
+            onSelect: () => {
+                onClose();
+                if (onNavigate) onNavigate(`/studio?q=${encodeURIComponent(title)}`);
+                else window.location.assign(`/studio?q=${encodeURIComponent(title)}`);
+            },
+        },
+    ];
+
+    const sectionTabs = hasRegions
+        ? [
+            { value: 'overview' as ProfileTab, label: 'Overview' },
+            { value: 'regions' as ProfileTab, label: 'Regions', count: regionalSummary?.visitedCount },
+            { value: 'visits' as ProfileTab, label: 'Visits & trips', count: manualVisitCount + activity.trips.length + episodeSummary.upcomingCount },
+        ]
+        : [
+            { value: 'overview' as ProfileTab, label: 'Overview' },
+            { value: 'visits' as ProfileTab, label: 'Visits & trips', count: manualVisitCount + activity.trips.length + episodeSummary.upcomingCount },
+        ];
 
     return (
         <RpSheet
@@ -228,6 +264,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
             onClose={onClose}
             title={title || 'Country'}
             subtitle={sub ? `${sub} · ${code}` : code}
+            headerAction={target ? <OverflowMenu label="Country actions" items={quickLinksMenu} /> : undefined}
             width={560}
             footer={target ? (
                 <>
@@ -251,23 +288,18 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
             ) : undefined}
         >
             {target ? (
-                <div className="space-y-5">
-                    {/* Editorial Profile Cover Strip */}
-                    <div className="rounded-rp-tile border border-rp-line bg-at-passport-bg text-at-passport-ink p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-3 min-w-0">
+                <div className="space-y-4">
+                    {/* Compact Cover Row (no duplicated title/region) */}
+                    <div className="rounded-rp-tile border border-rp-line bg-at-passport-bg text-at-passport-ink px-4 py-3 space-y-2.5">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 min-w-0">
                                 <FlagBadge code={code} />
-                                <div className="min-w-0">
-                                    <div className="flex flex-wrap items-center gap-1.5">
-                                        <span className="text-xs font-semibold uppercase tracking-widest text-at-gold">
-                                            {code}
-                                        </span>
-                                        {sub ? (
-                                            <span className="text-xs opacity-75">· {sub}</span>
-                                        ) : null}
-                                    </div>
-                                    <p className="text-base font-semibold truncate">{title}</p>
-                                </div>
+                                <ToneChip tone={previewTone} />
+                                {statuses.includes('wishlist') && previewTone !== 'wishlist' ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-at-gold/20 px-2.5 py-1 text-xs font-medium text-at-gold">
+                                        <Sparkle size={11} /> Return
+                                    </span>
+                                ) : null}
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                                 <button
@@ -299,16 +331,8 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                             </div>
                         </div>
 
-                        {/* Status + Rating */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-white/10">
-                            <div className="flex items-center gap-1.5">
-                                <ToneChip tone={previewTone} />
-                                {statuses.includes('wishlist') && previewTone !== 'wishlist' ? (
-                                    <span className="inline-flex items-center gap-1 rounded-full bg-at-gold/20 px-2.5 py-1 text-xs font-medium text-at-gold">
-                                        <Sparkle size={11} /> Revisit wishlist
-                                    </span>
-                                ) : null}
-                            </div>
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                            <span className="text-xs opacity-70">Your rating</span>
                             <div className="flex items-center gap-0.5" role="group" aria-label="Country rating">
                                 {[1, 2, 3, 4, 5].map(n => (
                                     <button
@@ -328,139 +352,58 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                         </div>
                     </div>
 
-                    {/* Profile KPI Strip */}
+                    {/* Profile Summary Strip */}
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset px-3 py-2">
-                            <p className="text-xs text-rp-muted">First known</p>
+                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset/60 px-3 py-2">
+                            <p className="text-xs text-rp-muted">First visit</p>
                             <p className="text-sm font-semibold text-rp-ink rp-tabular truncate">
                                 {episodeSummary.firstKnown ? formatPartialVisitDate(episodeSummary.firstKnown, episodeSummary.firstKnown.length === 4 ? 'year' : episodeSummary.firstKnown.length === 7 ? 'month' : 'day') : 'Unknown'}
                             </p>
                         </div>
-                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset px-3 py-2">
-                            <p className="text-xs text-rp-muted">Last known</p>
+                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset/60 px-3 py-2">
+                            <p className="text-xs text-rp-muted">Last visit</p>
                             <p className="text-sm font-semibold text-rp-ink rp-tabular truncate">
                                 {episodeSummary.lastKnown ? formatPartialVisitDate(episodeSummary.lastKnown, episodeSummary.lastKnown.length === 4 ? 'year' : episodeSummary.lastKnown.length === 7 ? 'month' : 'day') : 'Unknown'}
                             </p>
                         </div>
-                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset px-3 py-2">
-                            <p className="text-xs text-rp-muted">Visits / Days</p>
+                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset/60 px-3 py-2">
+                            <p className="text-xs text-rp-muted">Visits</p>
                             <p className="text-sm font-semibold text-rp-ink rp-tabular">
-                                {episodeSummary.totalEpisodes} {episodeSummary.totalEpisodes === 1 ? 'visit' : 'visits'}
+                                {episodeSummary.totalEpisodes}
                                 {episodeSummary.daysInfo.knownDays > 0 ? ` · ${episodeSummary.daysInfo.knownDays}d` : ''}
                             </p>
                         </div>
-                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset px-3 py-2">
-                            <p className="text-xs text-rp-muted">Subdivisions</p>
+                        <div className="rounded-rp-inset border border-rp-line bg-rp-inset/60 px-3 py-2">
+                            <p className="text-xs text-rp-muted">{hasRegions ? 'Regions' : 'Cities'}</p>
                             <p className="text-sm font-semibold text-rp-ink rp-tabular">
-                                {regionalSummary?.supported ? `${regionalSummary.visitedCount}/${regionalSummary.total}` : `${countryCities.length} cities`}
+                                {regionalSummary?.supported ? `${regionalSummary.visitedCount}/${regionalSummary.total}` : `${countryCities.length}`}
                             </p>
                         </div>
                     </div>
 
-                    {/* Status Selector (`visited` can coexist with `wishlist`) */}
-                    {(() => {
-                        const manualVisitCount = visitEvents.filter(e => !e.id.startsWith('reg_')).length;
-                        if (isMobile) {
-                            const mobileProfileTabs: SwipeTabItem[] = [
-                                { id: 'overview', title: 'Overview' },
-                                { id: 'history', title: 'History', badge: manualVisitCount },
-                                { id: 'log', title: 'Log' },
-                                { id: 'links', title: 'Links' },
-                            ];
-                            return (
-                                <>
-                                    <div className="rounded-rp-inset border border-rp-line/70 bg-rp-inset/45 p-3 space-y-2.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">Classification</p>
-                                            <span className="text-xs text-rp-muted">Multi-select</span>
-                                        </div>
-                                        <div className="flex flex-wrap gap-2" role="group" aria-label="Classification">
-                                            {STATUS_OPTIONS.map(opt => {
-                                                const active = statuses.includes(opt.value);
-                                                const tone = MOBILE_STATUS_STYLE[opt.value];
-                                                return (
-                                                    <button
-                                                        key={opt.value}
-                                                        type="button"
-                                                        aria-pressed={active}
-                                                        onClick={() => toggleStatus(opt.value)}
-                                                        className={cn(
-                                                            'inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-xs font-medium transition-colors duration-150',
-                                                            'outline-none focus-visible:ring-2 focus-visible:ring-rp-muted focus-visible:ring-offset-1 focus-visible:ring-offset-rp-surface',
-                                                            active
-                                                                ? tone.chip
-                                                                : 'border-rp-line bg-rp-surface text-rp-muted hover:text-rp-ink',
-                                                        )}
-                                                    >
-                                                        <opt.icon size={15} className={active ? tone.icon : 'text-rp-muted'} aria-hidden />
-                                                        <span>{opt.label}</span>
-                                                        {active ? <Check size={13} weight="bold" className={tone.icon} aria-hidden /> : null}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </div>
+                    {/* Unified Compact Status Row (both mobile & desktop) */}
+                    <StatusRow
+                        label="Status"
+                        hint="Multi-select"
+                        items={STATUS_ROW_ITEMS}
+                        selected={statuses}
+                        onToggle={toggleStatus}
+                    />
 
-                                    <div className="overflow-x-auto pb-0.5 [scrollbar-width:none]">
-                                        <SwipeTabs
-                                            items={mobileProfileTabs}
-                                            value={tab}
-                                            onChange={id => setTab(id as ProfileTab)}
-                                            label="Country profile sections"
-                                            panels={false}
-                                            compact
-                                            stretch
-                                        />
-                                    </div>
-                                </>
-                            );
-                        }
-                        return (
-                            <>
-                                <div className="space-y-1.5">
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">Classification</p>
-                                    <div className="flex flex-wrap gap-1.5">
-                                        {STATUS_OPTIONS.map(opt => (
-                                            <RpChip
-                                                key={opt.value}
-                                                selected={statuses.includes(opt.value)}
-                                                onClick={() => toggleStatus(opt.value)}
-                                            >
-                                                {opt.label}
-                                            </RpChip>
-                                        ))}
-                                    </div>
-                                </div>
-
-                                {/* Segmented Profile Sections */}
-                                <div className="flex flex-wrap gap-1.5 border-b border-rp-line pb-3" role="tablist" aria-label="Country profile sections">
-                                    {([
-                                        ['overview', 'Overview & Regions'],
-                                        ['history', `Visit History (${manualVisitCount})`],
-                                        ['log', 'Log & Upcoming'],
-                                        ['links', 'Wishlist & Links'],
-                                    ] as Array<[ProfileTab, string]>).map(([id, label]) => (
-                                        <RpChip key={id} selected={tab === id} onClick={() => setTab(id)}>
-                                            {label}
-                                        </RpChip>
-                                    ))}
-                                </div>
-                            </>
-                        );
-                    })()}
+                    {/* Single-Level Section Switcher */}
+                    <SegmentedControl<ProfileTab>
+                        stretch
+                        compact
+                        label="Country sections"
+                        value={tab}
+                        onChange={setTab}
+                        options={sectionTabs}
+                    />
 
                     {tab === 'overview' ? (
-                        <div className="space-y-5">
-                            <RegionalScratchMap
-                                countryCode={code}
-                                countryRecord={draftItemProxy}
-                                trackedCities={countryCities}
-                                onToggleRegion={handleToggleRegion}
-                                onAssignAmbiguous={handleAssignAmbiguous}
-                            />
-
+                        <div className="space-y-4">
                             {/* Tracked Cities inside Country */}
-                            <div className="space-y-2 border-t border-rp-line pt-4">
+                            <div className="space-y-2">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
                                     Cities in {title} ({countryCities.length})
                                 </p>
@@ -487,7 +430,7 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                             <div className="space-y-3 border-t border-rp-line pt-4">
                                 <div>
                                     <label className="block text-xs font-medium text-rp-muted mb-1">
-                                        Primary first-known date (optional)
+                                        First visit date (optional)
                                     </label>
                                     <RpDatePicker
                                         label="First known date"
@@ -501,18 +444,20 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                     <label className="block text-xs font-medium text-rp-muted mb-1 flex items-center gap-1">
                                         <Tag size={12} /> Tags
                                     </label>
-                                    <div className="flex flex-wrap items-center gap-1.5 mb-2">
-                                        {tags.map(t => (
-                                            <button
-                                                key={t}
-                                                type="button"
-                                                onClick={() => setTags(cur => cur.filter(x => x !== t))}
-                                                className="inline-flex min-h-11 items-center rounded-full bg-rp-inset border border-rp-line px-3 text-xs text-rp-ink hover:border-rp-terra md:min-h-0 md:px-2.5 md:py-0.5"
-                                            >
-                                                {t} ×
-                                            </button>
-                                        ))}
-                                    </div>
+                                    {tags.length > 0 ? (
+                                        <div className="flex flex-wrap items-center gap-1.5 mb-2">
+                                            {tags.map(t => (
+                                                <button
+                                                    key={t}
+                                                    type="button"
+                                                    onClick={() => setTags(cur => cur.filter(x => x !== t))}
+                                                    className="inline-flex min-h-11 items-center rounded-full bg-rp-inset border border-rp-line px-3 text-xs text-rp-ink hover:border-rp-terra md:min-h-0 md:px-2.5 md:py-0.5"
+                                                >
+                                                    {t} ×
+                                                </button>
+                                            ))}
+                                        </div>
+                                    ) : null}
                                     <div className="flex gap-2">
                                         <input
                                             type="text"
@@ -543,10 +488,51 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                     />
                                 </div>
                             </div>
+
+                            {item?.wishlistMeta?.fulfilledAt ? (
+                                <p className="text-xs text-at-emerald">
+                                    Bucket list goal completed on {item.wishlistMeta.fulfilledAt}.
+                                </p>
+                            ) : null}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-rp-line pt-4">
+                                <button
+                                    type="button"
+                                    onClick={quickLinksMenu[0].onSelect}
+                                    className="flex min-h-11 items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-surface px-3.5 text-left text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                                >
+                                    <span className="flex items-center gap-2">
+                                        <MapTrifold size={15} className="text-at-emerald" />
+                                        Open in Map
+                                    </span>
+                                    <ArrowUpRight size={14} className="text-rp-muted" />
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={quickLinksMenu[1].onSelect}
+                                    className="flex min-h-11 items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-surface px-3.5 text-left text-xs font-medium text-rp-ink hover:bg-rp-inset"
+                                >
+                                    <span className="flex items-center gap-2">
+                                        <Globe size={15} className="text-at-gold" />
+                                        Explore in Trip Studio
+                                    </span>
+                                    <ArrowUpRight size={14} className="text-rp-muted" />
+                                </button>
+                            </div>
                         </div>
                     ) : null}
 
-                    {tab === 'history' ? (
+                    {tab === 'regions' && hasRegions ? (
+                        <RegionalScratchMap
+                            countryCode={code}
+                            countryRecord={draftItemProxy}
+                            trackedCities={countryCities}
+                            onToggleRegion={handleToggleRegion}
+                            onAssignAmbiguous={handleAssignAmbiguous}
+                        />
+                    ) : null}
+
+                    {tab === 'visits' ? (
                         <div className="space-y-5">
                             <VisitEventEditor
                                 placeKey={code}
@@ -557,60 +543,13 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                 onResidencesChange={setResidences}
                             />
 
-                            {/* Derived Evidence Attribution (`A20-016`, `AT-05`) */}
+                            {/* Past Trips, Flights & Road Trips */}
                             <div className="space-y-2 border-t border-rp-line pt-4">
                                 <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
-                                    Evidence from Trips, Stays &amp; Transport ({countryEvidence.length})
-                                </p>
-                                {countryEvidence.length === 0 ? (
-                                    <p className="text-xs text-rp-muted">
-                                        No derived evidence links matched for {title}.
-                                    </p>
-                                ) : (
-                                    <ul className="space-y-1.5">
-                                        {countryEvidence.map((ev, i) => (
-                                            <li
-                                                key={`${ev.evidence.fingerprint}_${i}`}
-                                                className="flex items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-inset px-3 py-2 text-xs"
-                                            >
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-1.5 font-medium text-rp-ink">
-                                                        <span className="rounded bg-rp-surface px-1.5 py-0.5 text-xs capitalize border border-rp-line">
-                                                            {ev.evidence.sourceKind.replace('_', ' ')}
-                                                        </span>
-                                                        <span className="truncate">{ev.evidence.label}</span>
-                                                    </div>
-                                                    <p className="mt-0.5 text-rp-muted truncate">
-                                                        {ev.classification.replace('_', ' ')} · {ev.evidence.reason}
-                                                        {ev.evidence.date ? ` · ${ev.evidence.date}` : ' · Date unknown'}
-                                                    </p>
-                                                </div>
-                                                {ev.evidence.tripId && onTripClick ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onTripClick(ev.evidence.tripId!)}
-                                                        className="shrink-0 inline-flex min-h-11 items-center gap-1 rounded-full bg-rp-surface border border-rp-line px-3 text-xs font-medium text-rp-ink hover:border-rp-ink md:min-h-0 md:px-2.5 md:py-1"
-                                                    >
-                                                        Open <ArrowUpRight size={12} />
-                                                    </button>
-                                                ) : null}
-                                            </li>
-                                        ))}
-                                    </ul>
-                                )}
-                            </div>
-                        </div>
-                    ) : null}
-
-                    {tab === 'log' ? (
-                        <div className="space-y-5">
-                            {/* Historical Activity */}
-                            <div className="space-y-2">
-                                <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
-                                    Past Trips, Flights &amp; Road Trips
+                                    Past trips, flights &amp; road trips
                                 </p>
                                 {activity.trips.length + activity.flights.length + activity.roadTrips.length === 0 ? (
-                                    <p className="text-xs text-rp-muted">No completed travel records match {title} yet.</p>
+                                    <p className="text-xs text-rp-muted">No completed trips or flights linked to {title} yet.</p>
                                 ) : (
                                     <ul className="space-y-1.5">
                                         {activity.trips.map(t => (
@@ -647,16 +586,16 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                 )}
                             </div>
 
-                            {/* Strictly Separated Upcoming Travel (`AT-01`, `AT-02`) */}
+                            {/* Strictly Separated Upcoming Travel */}
                             <div className="space-y-2 border-t border-rp-line pt-4">
                                 <div className="flex items-center justify-between gap-2">
                                     <p className="text-xs font-semibold uppercase tracking-wider text-at-upcoming flex items-center gap-1.5">
-                                        <Calendar size={13} /> Upcoming Scheduled Travel ({episodeSummary.upcomingCount})
+                                        <Calendar size={13} /> Upcoming travel ({episodeSummary.upcomingCount})
                                     </p>
-                                    <span className="text-xs text-rp-muted">Not counted as visited</span>
+                                    <span className="text-xs text-rp-muted">Not counted yet</span>
                                 </div>
                                 {episodeSummary.upcomingCount === 0 ? (
-                                    <p className="text-xs text-rp-muted">No upcoming trips or flights scheduled for {title}.</p>
+                                    <p className="text-xs text-rp-muted">No upcoming trips scheduled for {title}.</p>
                                 ) : (
                                     <ul className="space-y-1.5">
                                         {activity.upcomingTrips.map(t => (
@@ -675,68 +614,52 @@ export const CountryProfileSheet: React.FC<CountryProfileSheetProps> = ({
                                         ))}
                                         {activity.upcomingRoadTrips.map((rt: any) => (
                                             <li key={rt.id} className="flex items-center justify-between gap-2 rounded-rp-inset border border-at-upcoming/30 bg-at-upcoming/10 px-3 py-2 text-xs">
-                                                <span className="font-medium text-rp-ink truncate">Overland: {rt.name || rt.destination}</span>
+                                                <span className="font-medium text-rp-ink truncate">Road trip: {rt.name || rt.destination}</span>
                                                 <span className="text-at-upcoming font-semibold rp-tabular">{rt.date}</span>
                                             </li>
                                         ))}
                                     </ul>
                                 )}
                             </div>
-                        </div>
-                    ) : null}
 
-                    {tab === 'links' ? (
-                        <div className="space-y-4">
-                            <div className="rounded-rp-inset border border-rp-line bg-rp-inset p-3.5 space-y-1.5">
-                                <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
-                                    Wishlist &amp; Return Intent
-                                </p>
-                                <p className="text-sm text-rp-ink">
-                                    {statuses.includes('wishlist')
-                                        ? statuses.includes('visited')
-                                            ? `${title} is marked both Visited and on your Return Wishlist.`
-                                            : `${title} is saved to your Bucket List.`
-                                        : `Toggle "Wishlist" above to add or keep ${title} as an aspiration or return trip.`}
-                                </p>
-                                {item?.wishlistMeta?.fulfilledAt ? (
-                                    <p className="text-xs text-at-emerald">
-                                        Original wishlist goal fulfilled on {item.wishlistMeta.fulfilledAt} (lineage preserved).
+                            {/* Linked records from trips/flights */}
+                            {countryEvidence.length > 0 ? (
+                                <div className="space-y-2 border-t border-rp-line pt-4">
+                                    <p className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
+                                        Matched records ({countryEvidence.length})
                                     </p>
-                                ) : null}
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        onClose();
-                                        if (onNavigate) onNavigate(`/map?country=${encodeURIComponent(code)}`);
-                                        else window.location.assign(`/map?country=${encodeURIComponent(code)}`);
-                                    }}
-                                    className="flex min-h-12 items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-surface px-4 py-3 text-left text-sm font-medium text-rp-ink hover:border-rp-ink"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <MapTrifold size={16} className="text-at-emerald" />
-                                        Open in Map
-                                    </span>
-                                    <ArrowUpRight size={15} className="text-rp-muted" />
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        onClose();
-                                        if (onNavigate) onNavigate(`/studio?q=${encodeURIComponent(title)}`);
-                                        else window.location.assign(`/studio?q=${encodeURIComponent(title)}`);
-                                    }}
-                                    className="flex min-h-12 items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-surface px-4 py-3 text-left text-sm font-medium text-rp-ink hover:border-rp-ink"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <Globe size={16} className="text-at-gold" />
-                                        Explore in Trip Studio
-                                    </span>
-                                    <ArrowUpRight size={15} className="text-rp-muted" />
-                                </button>
-                            </div>
+                                    <ul className="space-y-1.5">
+                                        {countryEvidence.map((ev, i) => (
+                                            <li
+                                                key={`${ev.evidence.fingerprint}_${i}`}
+                                                className="flex items-center justify-between gap-2 rounded-rp-inset border border-rp-line bg-rp-inset/60 px-3 py-2 text-xs"
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-1.5 font-medium text-rp-ink">
+                                                        <span className="rounded bg-rp-surface px-1.5 py-0.5 text-xs capitalize border border-rp-line">
+                                                            {ev.evidence.sourceKind.replace('_', ' ')}
+                                                        </span>
+                                                        <span className="truncate">{ev.evidence.label}</span>
+                                                    </div>
+                                                    <p className="mt-0.5 text-rp-muted truncate">
+                                                        {ev.classification === 'confirmed_visit' ? 'Confirmed visit' : ev.classification === 'upcoming' ? 'Upcoming' : 'Transit stop'}
+                                                        {ev.evidence.date ? ` · ${ev.evidence.date}` : ' · Date unknown'}
+                                                    </p>
+                                                </div>
+                                                {ev.evidence.tripId && onTripClick ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => onTripClick(ev.evidence.tripId!)}
+                                                        className="shrink-0 inline-flex min-h-11 items-center gap-1 rounded-full bg-rp-surface border border-rp-line px-3 text-xs font-medium text-rp-ink hover:border-rp-ink md:min-h-0 md:px-2.5 md:py-1"
+                                                    >
+                                                        Open <ArrowUpRight size={12} />
+                                                    </button>
+                                                ) : null}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            ) : null}
                         </div>
                     ) : null}
                 </div>

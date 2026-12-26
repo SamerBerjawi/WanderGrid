@@ -19,6 +19,7 @@ import {
 } from '../../ui/hugeicons';
 import { RpCarrierLogo } from '../CarrierLogos';
 import { RpChip } from '../ui';
+import { InfoPopover, OverflowMenu, PrimaryButton, SegmentedControl, SelectMenu } from '../controls';
 import {
     EditorialSectionHeader,
     RankedBarList,
@@ -262,32 +263,41 @@ export const AviationPassportReport: React.FC<{
                 {/* 1. Primary Aviation Passport Cover Card */}
                 <article
                     data-testid="passport-teaser-card"
-                    className="av-passport-cover flex flex-col justify-between gap-4 rounded-rp-tile p-5 rp-shadow-raised"
+                    className="av-passport-cover flex flex-col justify-between gap-5 rounded-rp-tile p-5 rp-shadow-raised"
                 >
                     <div className="flex items-start justify-between gap-3">
-                        <div>
-                            <p className="text-2xs font-bold uppercase tracking-[0.16em] text-av-passport-gold">
+                        <div className="min-w-0">
+                            <p className="text-2xs font-semibold uppercase tracking-[0.14em] text-av-passport-gold">
                                 Aviation Passport · {selectedYear === 'all' ? 'All Time' : selectedYear}
                             </p>
-                            <h2 className="mt-1 text-2xl font-bold tracking-tight text-white">
+                            <h2 className="rp-tabular mt-1.5 text-2xl font-semibold leading-tight tracking-[-0.02em] text-white">
                                 {report.headline.flightsCount.toLocaleString()} Completed Flights
                             </h2>
-                            <p className="mt-0.5 text-xs text-white/75">
+                            <p className="mt-1 text-xs leading-relaxed text-white/75">
                                 {formatDistanceUnit(report.headline.distanceKm, unit)} · {formatMinutes(report.headline.totalMinutes)} in the sky
                             </p>
                         </div>
-                        <span className="rounded-full bg-white/10 px-2.5 py-1 text-2xs font-semibold text-white">
+                        <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-2xs font-medium text-white/95">
                             {report.headline.distinctCountries} {report.headline.distinctCountries === 1 ? 'country' : 'countries'}
                         </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-white/85">
-                        <span><strong className="rp-tabular text-base text-white">{report.headline.distinctAirports}</strong> airports</span>
-                        <span><strong className="rp-tabular text-base text-white">{report.headline.distinctAirlines}</strong> airlines</span>
-                        <span><strong className="rp-tabular text-base text-white">{report.headline.earthLaps}x</strong> Earth</span>
+                    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-xs text-white/80">
+                        <span className="inline-flex items-baseline gap-1.5">
+                            <strong className="rp-tabular text-lg font-semibold leading-none text-white">{report.headline.distinctAirports}</strong>
+                            <span>airports</span>
+                        </span>
+                        <span className="inline-flex items-baseline gap-1.5">
+                            <strong className="rp-tabular text-lg font-semibold leading-none text-white">{report.headline.distinctAirlines}</strong>
+                            <span>airlines</span>
+                        </span>
+                        <span className="inline-flex items-baseline gap-1.5">
+                            <strong className="rp-tabular text-lg font-semibold leading-none text-white">{report.headline.earthLaps}×</strong>
+                            <span>Earth</span>
+                        </span>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3">
+                    <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3.5">
                         <div className="flex -space-x-1 overflow-hidden">
                             {report.countries.slice(0, 6).map(c => (
                                 <span key={c.countryCode} title={c.name} className="inline-block text-base">{c.flag}</span>
@@ -296,7 +306,7 @@ export const AviationPassportReport: React.FC<{
                         <button
                             type="button"
                             onClick={() => setPassportOpen(true)}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-bold text-av-passport transition-transform hover:scale-[1.02] md:min-h-10"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-xs font-semibold text-av-passport transition-transform hover:scale-[1.02] md:min-h-10"
                         >
                             <Globe size={14} aria-hidden /> Open Passport
                         </button>
@@ -306,36 +316,38 @@ export const AviationPassportReport: React.FC<{
                 {/* 2. Delay Story Teaser Card */}
                 <article
                     data-testid="delay-teaser-card"
-                    className="av-delay-cover flex flex-col justify-between gap-4 rounded-rp-tile p-5 rp-shadow-raised"
+                    className="av-delay-cover flex flex-col justify-between gap-5 rounded-rp-tile p-5 rp-shadow-raised"
                 >
                     <div>
-                        <p className="text-2xs font-bold uppercase tracking-[0.16em] text-av-delay-amber">
+                        <p className="text-2xs font-semibold uppercase tracking-[0.14em] text-av-delay-amber">
                             Delay Report · {selectedYear === 'all' ? 'All Time' : selectedYear}
                         </p>
-                        <div className="mt-2 flex items-baseline gap-2">
+                        <div className="mt-2 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
                             {/* No verified arrivals means no delay figure, not a reassuring "0h 00m". */}
-                            <span className="av-flap-cell rp-tabular rounded-lg px-2.5 py-1 text-2xl font-bold text-white">
+                            <span className="av-flap-cell rp-tabular rounded-lg px-2.5 py-1 text-2xl font-semibold leading-tight tracking-[-0.02em] text-white">
                                 {report.punctuality.sampleSize > 0 ? `${grossDelayHours}h ${String(grossDelayMins).padStart(2, '0')}m` : '—'}
                             </span>
-                            <span className="text-xs text-white/80">{report.punctuality.sampleSize > 0 ? 'gross arrival delay' : 'no verified arrivals yet'}</span>
+                            <span className="text-xs font-medium text-white/80">
+                                {report.punctuality.sampleSize > 0 ? 'gross arrival delay' : 'no verified arrivals yet'}
+                            </span>
                         </div>
                     </div>
 
-                    <p className="text-xs text-white/80">
+                    <p className="text-sm leading-snug text-white/85">
                         {report.punctuality.sampleSize > 0
                             ? `${delayedCount} of ${report.punctuality.sampleSize} verified arrivals late (${delayRatePct}%)`
                             : `Delays count only flights with an actual arrival time (0 of ${report.punctuality.totalEvaluatedEligible}). Track a flight or add its actual times.`}
                     </p>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3">
-                        <span className="text-2xs text-white/70">Actual gate vs schedule</span>
+                    <div className="flex items-center justify-between gap-2 border-t border-white/15 pt-3.5">
+                        <span className="text-xs text-white/70">Actual vs scheduled arrival</span>
                         <button
                             type="button"
                             onClick={() => {
                                 if (onOpenDelayReport) onOpenDelayReport();
                                 else setDelayOpen(true);
                             }}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-av-delay-amber px-4 text-xs font-bold text-av-signage-ink md:min-h-10"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-av-delay-amber px-4 text-xs font-semibold text-av-signage-ink transition-transform hover:scale-[1.02] md:min-h-10"
                         >
                             <Clock size={14} aria-hidden /> Delay Report
                         </button>
@@ -345,25 +357,25 @@ export const AviationPassportReport: React.FC<{
                 {/* 3. Aircraft Report Teaser Card */}
                 <article
                     data-testid="aircraft-teaser-card"
-                    className="av-aircraft-cover flex flex-col justify-between gap-4 rounded-rp-tile border border-rp-line p-5 rp-shadow-rest"
+                    className="av-aircraft-cover flex flex-col justify-between gap-5 rounded-rp-tile border border-rp-line p-5 rp-shadow-rest"
                 >
                     <div>
-                        <p className="text-2xs font-bold uppercase tracking-[0.16em] text-rp-navy">
-                            Fleet & Aircraft · {selectedYear === 'all' ? 'All Time' : selectedYear}
+                        <p className="text-2xs font-semibold uppercase tracking-[0.14em] text-rp-navy">
+                            Fleet &amp; Aircraft · {selectedYear === 'all' ? 'All Time' : selectedYear}
                         </p>
-                        <h3 className="mt-1 truncate text-xl font-bold tracking-tight text-rp-ink">
+                        <h3 className="mt-1.5 truncate text-2xl font-semibold leading-tight tracking-[-0.02em] text-rp-ink">
                             {topModel ? topModel.model : 'No Aircraft Recorded'}
                         </h3>
-                        <p className="mt-0.5 text-xs text-rp-muted">
+                        <p className="mt-1.5 text-sm leading-snug text-rp-muted">
                             {topModel
                                 ? `${topModel.completedCount} flight${topModel.completedCount === 1 ? '' : 's'} · ${report.aircraftCatalog.models.length} distinct types · ${report.aircraftCatalog.airframes.length} tails`
                                 : 'Add aircraft types or registrations to explore fleet history.'}
                         </p>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 border-t border-rp-line pt-3">
-                        <span className="text-2xs text-rp-muted">
-                            Coverage: {report.aircraftCatalog.coverage.withAircraftType}/{report.aircraftCatalog.coverage.completedTotal}
+                    <div className="flex items-center justify-between gap-2 border-t border-rp-line pt-3.5">
+                        <span className="rp-tabular text-xs text-rp-muted">
+                            {report.aircraftCatalog.coverage.withAircraftType} of {report.aircraftCatalog.coverage.completedTotal} with aircraft info
                         </span>
                         <button
                             type="button"
@@ -371,7 +383,7 @@ export const AviationPassportReport: React.FC<{
                                 if (onOpenAircraftReport) onOpenAircraftReport();
                                 else setAircraftOpen(true);
                             }}
-                            className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-rp-ink px-4 text-xs font-semibold text-rp-on-ink md:min-h-10"
+                            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-rp-line bg-rp-surface px-4 text-xs font-semibold text-rp-ink hover:bg-rp-inset md:min-h-10"
                         >
                             <Airplane size={14} aria-hidden /> Aircraft Report
                         </button>
@@ -405,67 +417,65 @@ export const AviationPassportReport: React.FC<{
 
                         <div className="flex flex-wrap items-center gap-2">
                             {users.length > 1 ? (
-                                <select
-                                    aria-label="Filter report by traveler"
+                                <SelectMenu<string>
+                                    size="sm"
+                                    label="Filter report by traveler"
                                     value={travelerId}
-                                    onChange={e => setTravelerId(e.target.value)}
-                                    className="min-h-9 rounded-full bg-rp-inset px-3 text-xs font-medium text-rp-ink outline-none"
-                                >
-                                    <option value="all">All travelers</option>
-                                    {users.map(u => (
-                                        <option key={u.id} value={u.id}>{u.name}</option>
-                                    ))}
-                                </select>
+                                    onChange={setTravelerId}
+                                    options={[
+                                        { value: 'all', label: 'All travelers' },
+                                        ...users.map(u => ({ value: u.id, label: u.name })),
+                                    ]}
+                                />
                             ) : null}
 
-                            <div role="group" aria-label="Distance units" className="inline-flex rounded-full bg-rp-inset p-0.5">
-                                {(['km', 'mi'] as const).map(u => (
-                                    <button
-                                        key={u}
-                                        type="button"
-                                        onClick={() => setUnit(u)}
-                                        className={cn('rounded-full px-2.5 py-1 text-2xs font-bold uppercase', unit === u ? 'bg-rp-ink text-rp-on-ink' : 'text-rp-muted')}
-                                    >
-                                        {u}
-                                    </button>
-                                ))}
-                            </div>
+                            <SegmentedControl<'km' | 'mi'>
+                                compact
+                                label="Distance units"
+                                value={unit}
+                                onChange={setUnit}
+                                options={[
+                                    { value: 'km', label: 'KM' },
+                                    { value: 'mi', label: 'MI' },
+                                ]}
+                            />
 
-                            <button
-                                type="button"
-                                onClick={() => setAttribution(a => (a === 'operating' ? 'marketing' : 'operating'))}
-                                className="inline-flex min-h-9 items-center rounded-full bg-rp-inset px-3 text-2xs font-semibold text-rp-ink hover:bg-rp-line"
-                                title="Switch carrier attribution"
-                            >
-                                Carrier: {attribution === 'operating' ? 'Operating' : 'Marketing'}
-                            </button>
+                            <OverflowMenu
+                                label="More passport options"
+                                items={[
+                                    {
+                                        id: 'attribution',
+                                        label: `Carrier: ${attribution === 'operating' ? 'Operating' : 'Marketing'} (switch)`,
+                                        icon: ArrowsClockwise,
+                                        onSelect: () => setAttribution(a => (a === 'operating' ? 'marketing' : 'operating')),
+                                    },
+                                    {
+                                        id: 'export',
+                                        label: 'Export report JSON',
+                                        icon: DownloadSimple,
+                                        separated: true,
+                                        onSelect: () => downloadPassportJson(report, selectedYear),
+                                    },
+                                ]}
+                            />
 
-                            <button
-                                type="button"
+                            <PrimaryButton
+                                icon={Export}
                                 onClick={() => setShareReq({
                                     kind: 'passport',
                                     periodLabel: selectedYear,
                                     travelerLabel: selectedTravelerName !== 'All Travelers' ? selectedTravelerName : undefined,
                                     passport: report,
                                 })}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-rp-inset px-3 text-xs font-semibold text-rp-ink hover:bg-rp-line"
                             >
-                                <Export size={14} aria-hidden /> Share Card
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={() => downloadPassportJson(report, selectedYear)}
-                                className="inline-flex min-h-9 items-center gap-1 rounded-full bg-rp-ink px-3 text-xs font-semibold text-rp-on-ink"
-                            >
-                                <DownloadSimple size={14} aria-hidden /> Export
-                            </button>
+                                Share
+                            </PrimaryButton>
 
                             <button
                                 type="button"
                                 onClick={() => setPassportOpen(false)}
                                 aria-label="Close Aviation Passport"
-                                className="inline-flex size-11 items-center justify-center rounded-full bg-rp-inset text-rp-ink hover:bg-rp-line md:size-9"
+                                className="inline-flex size-11 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink hover:bg-rp-inset md:size-10"
                             >
                                 <X size={16} />
                             </button>
@@ -593,33 +603,31 @@ export const AviationPassportReport: React.FC<{
                             <>
                                 {/* Section 1: Flights & Distribution (`FUI-026`, `FUI-027`) */}
                                 <section aria-label="Flights & Seasonality" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                                    <EditorialSectionHeader
-                                        title="Flights & Classifications"
-                                        subtitle={`${report.headline.flightsCount} completed segments (${report.headline.uniquePhysicalFlights} unique physical flights). Departure-local calendar dates; Long-haul >= 4,000 km; domestic vs international by airport ISO country codes.`}
-                                        action={(
-                                            <div role="tablist" aria-label="Frequency granularity" className="inline-flex rounded-full bg-rp-inset p-1">
-                                                {([
-                                                    ['year', 'Year'],
-                                                    ['month', 'Month'],
-                                                    ['weekday', 'Weekday'],
-                                                ] as const).map(([id, label]) => (
-                                                    <button
-                                                        key={id}
-                                                        role="tab"
-                                                        type="button"
-                                                        aria-selected={freqTab === id}
-                                                        onClick={() => setFreqTab(id)}
-                                                        className={cn(
-                                                            'rounded-full px-3 py-1 text-xs font-semibold',
-                                                            freqTab === id ? 'bg-rp-surface text-rp-ink rp-shadow-soft' : 'text-rp-muted hover:text-rp-ink'
-                                                        )}
-                                                    >
-                                                        {label}
-                                                    </button>
-                                                ))}
+                                    <div className="flex flex-wrap items-start justify-between gap-3">
+                                        <div className="flex items-center gap-1.5">
+                                            <div>
+                                                <div className="flex items-center gap-1">
+                                                    <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Flights &amp; classifications</h2>
+                                                    <InfoPopover label="About flight counts" title="How flights are classified">
+                                                        <p>Counts completed flight segments using departure-local dates ({report.headline.uniquePhysicalFlights} unique flights).</p>
+                                                        <p>Long-haul is 4,000 km or more. Domestic vs international uses airport country codes.</p>
+                                                    </InfoPopover>
+                                                </div>
+                                                <p className="mt-0.5 text-xs text-rp-muted">{report.headline.flightsCount} flights ({report.headline.uniquePhysicalFlights} unique)</p>
                                             </div>
-                                        )}
-                                    />
+                                        </div>
+                                        <SegmentedControl<FrequencyTab>
+                                            compact
+                                            label="Frequency granularity"
+                                            value={freqTab}
+                                            onChange={setFreqTab}
+                                            options={[
+                                                { value: 'year', label: 'Year' },
+                                                { value: 'month', label: 'Month' },
+                                                { value: 'weekday', label: 'Weekday' },
+                                            ]}
+                                        />
+                                    </div>
 
                                     {report.yoy ? (
                                         <p className="text-xs font-medium text-rp-navy" data-testid="passport-yoy">
@@ -687,10 +695,13 @@ export const AviationPassportReport: React.FC<{
 
                                 {/* Section 2: Distance (`FUI-028`) */}
                                 <section aria-label="Distance Analytics" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                                    <EditorialSectionHeader
-                                        title="Distance & Reach"
-                                        subtitle={`Uses ${EARTH_CIRCUMFERENCE_KM.toLocaleString()} km Earth circumference & ${MOON_AVG_DISTANCE_KM.toLocaleString()} km Moon average distance. Recorded tracks: ${report.headline.recordedDistanceCount}; great-circle estimates: ${report.headline.greatCircleCount}; unknown: ${report.headline.unknownDistanceCount}.`}
-                                    />
+                                    <div className="flex items-center gap-1">
+                                        <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Distance &amp; reach</h2>
+                                        <InfoPopover label="About distance calculations" title="Distance sources">
+                                            <p>Uses recorded GPS tracks when available ({report.headline.recordedDistanceCount}), great-circle estimates otherwise ({report.headline.greatCircleCount}); {report.headline.unknownDistanceCount} unknown omitted.</p>
+                                            <p>Earth circumference: {EARTH_CIRCUMFERENCE_KM.toLocaleString()} km · Moon distance: {MOON_AVG_DISTANCE_KM.toLocaleString()} km.</p>
+                                        </InfoPopover>
+                                    </div>
                                     <div className="grid gap-3 sm:grid-cols-3">
                                         <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3.5">
                                             <span className="text-2xs text-rp-muted">Earth circumference</span>
@@ -717,10 +728,13 @@ export const AviationPassportReport: React.FC<{
 
                                 {/* Section 3: Time (`FUI-029`) */}
                                 <section aria-label="Flight Time" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                                    <EditorialSectionHeader
-                                        title="Flight Time & Block Accounting"
-                                        subtitle={`Based on ${report.headline.actualTimeCount} actual block durations + ${report.headline.scheduledFallbackCount} scheduled fallbacks (${report.headline.unknownTimeCount} unknown omitted). Months use 30.4375 days; years use 365.25 days.`}
-                                    />
+                                    <div className="flex items-center gap-1">
+                                        <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Time in the air</h2>
+                                        <InfoPopover label="About flight time calculations" title="Duration sources">
+                                            <p>Uses {report.headline.actualTimeCount} actual block durations and {report.headline.scheduledFallbackCount} scheduled fallbacks ({report.headline.unknownTimeCount} unknown omitted).</p>
+                                            <p>Months use 30.4375 days and years use 365.25 days.</p>
+                                        </InfoPopover>
+                                    </div>
                                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                         <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3"><span className="text-2xs text-rp-muted">Days</span><p className="rp-tabular text-lg font-bold text-rp-ink">{report.headline.timeEquivalents.days}</p></div>
                                         <div className="rounded-rp-card border border-rp-line bg-rp-surface p-3"><span className="text-2xs text-rp-muted">Weeks</span><p className="rp-tabular text-lg font-bold text-rp-ink">{report.headline.timeEquivalents.weeks}</p></div>
@@ -744,15 +758,18 @@ export const AviationPassportReport: React.FC<{
 
                                 {/* Section 4: Airports & Inline Profile (`FUI-030`, `FUI-034`, `A19`) */}
                                 <section aria-label="Airports & Visits" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                                    <EditorialSectionHeader
-                                        title="Airports & Visit Rankings"
-                                        subtitle="8-hour connection rule deduplicates arrival -> departure strictly under 480 minutes for the same traveler. Independent of Atlas country/destination visits."
-                                        action={(
-                                            <RpChip selected={dedup8h} onClick={() => setDedup8h(v => !v)} data-testid="airport-dedup-toggle">
-                                                <ArrowsClockwise size={13} aria-hidden /> {dedup8h ? '8h connection dedup ON' : 'Counting all movements'}
-                                            </RpChip>
-                                        )}
-                                    />
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-center gap-1">
+                                            <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Airports &amp; visits</h2>
+                                            <InfoPopover label="About airport visit counting" title="How connections are counted">
+                                                <p>When enabled, arrivals followed by a departure within 8 hours (480 minutes) for the same traveler count as one connection visit.</p>
+                                                <p>Airport counts stay independent from your Atlas visited countries.</p>
+                                            </InfoPopover>
+                                        </div>
+                                        <RpChip selected={dedup8h} onClick={() => setDedup8h(v => !v)} data-testid="airport-dedup-toggle">
+                                            <ArrowsClockwise size={13} aria-hidden /> {dedup8h ? 'Merge 8h layovers' : 'Count every takeoff & landing'}
+                                        </RpChip>
+                                    </div>
                                     <RankedBarList
                                         rows={airportRankRows}
                                         caption="Ranked airports by visits"
@@ -783,29 +800,23 @@ export const AviationPassportReport: React.FC<{
 
                                 {/* Section 5: Airlines & Inline Profile (`FUI-031`, `FUI-034`) */}
                                 <section aria-label="Airlines" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                                    <EditorialSectionHeader
-                                        title="Airline Rankings"
-                                        subtitle={`Attributed by ${attribution === 'operating' ? 'operating' : 'marketing'} carrier with historical effective-date alliances.`}
-                                        action={(
-                                            <div role="tablist" aria-label="Airline ranking metric" className="inline-flex rounded-full bg-rp-inset p-1">
-                                                {(['flights', 'distance', 'time'] as const).map(m => (
-                                                    <button
-                                                        key={m}
-                                                        role="tab"
-                                                        type="button"
-                                                        aria-selected={airlineMetric === m}
-                                                        onClick={() => setAirlineMetric(m)}
-                                                        className={cn(
-                                                            'rounded-full px-3 py-1 text-xs font-semibold capitalize',
-                                                            airlineMetric === m ? 'bg-rp-surface text-rp-ink rp-shadow-soft' : 'text-rp-muted'
-                                                        )}
-                                                    >
-                                                        {m}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    />
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div>
+                                            <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Airline rankings</h2>
+                                            <p className="mt-0.5 text-xs text-rp-muted">Grouped by {attribution === 'operating' ? 'operating' : 'marketing'} airline</p>
+                                        </div>
+                                        <SegmentedControl<AirlineMetricTab>
+                                            compact
+                                            label="Airline ranking metric"
+                                            value={airlineMetric}
+                                            onChange={setAirlineMetric}
+                                            options={[
+                                                { value: 'flights', label: 'Flights' },
+                                                { value: 'distance', label: 'Distance' },
+                                                { value: 'time', label: 'Time' },
+                                            ]}
+                                        />
+                                    </div>
                                     <RankedBarList
                                         rows={airlineRankRows}
                                         caption={`Ranked airlines by ${airlineMetric}`}
@@ -840,32 +851,24 @@ export const AviationPassportReport: React.FC<{
 
                                 {/* Section 6: Routes (`FUI-032`) */}
                                 <section aria-label="Routes" className="flex flex-col gap-4 border-b border-rp-line pb-8">
-                                    <EditorialSectionHeader
-                                        title="Top Air Routes"
-                                        subtitle="Directional separates A → B from B → A; Combined Corridors joins outbound and return without double counting."
-                                        action={(
-                                            <div role="tablist" aria-label="Route aggregation" className="inline-flex rounded-full bg-rp-inset p-1">
-                                                {([
-                                                    ['directional', 'Directional'],
-                                                    ['combined', 'Combined'],
-                                                ] as const).map(([id, label]) => (
-                                                    <button
-                                                        key={id}
-                                                        role="tab"
-                                                        type="button"
-                                                        aria-selected={corridorMode === id}
-                                                        onClick={() => setCorridorMode(id)}
-                                                        className={cn(
-                                                            'rounded-full px-3 py-1 text-xs font-semibold',
-                                                            corridorMode === id ? 'bg-rp-surface text-rp-ink rp-shadow-soft' : 'text-rp-muted'
-                                                        )}
-                                                    >
-                                                        {label}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        )}
-                                    />
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="flex items-center gap-1">
+                                            <h2 className="text-lg font-semibold tracking-tight text-rp-ink sm:text-xl">Top air routes</h2>
+                                            <InfoPopover label="About route grouping" title="Directional vs combined">
+                                                <p>Directional keeps A → B separate from B → A. Combined groups outbound and return legs into a single corridor.</p>
+                                            </InfoPopover>
+                                        </div>
+                                        <SegmentedControl<CorridorMode>
+                                            compact
+                                            label="Route aggregation"
+                                            value={corridorMode}
+                                            onChange={setCorridorMode}
+                                            options={[
+                                                { value: 'directional', label: 'Directional' },
+                                                { value: 'combined', label: 'Combined' },
+                                            ]}
+                                        />
+                                    </div>
                                     <RankedBarList
                                         rows={routeRankRows}
                                         caption="Ranked routes"

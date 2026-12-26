@@ -6,7 +6,12 @@ import {
     type AdminSubdivision,
     type RegionStatusEntry,
 } from '../../../utils/atlasRegions';
-import { RpChip, RpEmpty, useIsMobile } from '../ui';
+import {
+    InfoPopover,
+    SegmentedControl,
+    SelectMenu,
+} from '../controls';
+import { RpEmpty, useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
 
 type FilterMode = 'all' | 'visited' | 'unvisited';
@@ -86,39 +91,34 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
     return (
         <div className="space-y-4">
             {/* Header & Coverage Progress */}
-            <div className="rounded-rp-inset border border-rp-line bg-rp-inset p-3.5 space-y-2.5">
+            <div className="rounded-rp-inset border border-rp-line bg-rp-inset/60 p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                        <div className="flex items-center gap-1">
                             <span className="text-xs font-semibold uppercase tracking-wider text-rp-muted">
                                 {summary.label}
                             </span>
-                            <span className="rounded-full bg-rp-surface px-2 py-0.5 text-xs font-medium text-rp-muted border border-rp-line">
-                                v{summary.version}
-                            </span>
+                            <InfoPopover label="About region data" title={`${summary.label} data`}>
+                                <p>Source: {summary.source} (v{summary.version}).</p>
+                                <p>Regions turn emerald when matched from a city you visited, or forest when toggled manually.</p>
+                            </InfoPopover>
                         </div>
                         <p className="mt-0.5 text-sm font-semibold text-rp-ink rp-tabular">
                             {summary.visitedCount} of {summary.total} visited ({summary.percentage}%)
                         </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                        {summary.hasOverseas ? (
-                            <RpChip
-                                selected={includeOverseas}
-                                onClick={() => setIncludeOverseas(v => !v)}
-                            >
-                                {includeOverseas ? 'Incl. overseas' : 'Mainland only'}
-                            </RpChip>
-                        ) : null}
-                        {gridMetrics ? (
-                            <RpChip
-                                selected={layout === 'cartogram'}
-                                onClick={() => setLayout(l => (l === 'cartogram' ? 'list' : 'cartogram'))}
-                            >
-                                {layout === 'cartogram' ? 'List view' : 'Tile map'}
-                            </RpChip>
-                        ) : null}
-                    </div>
+                    {gridMetrics ? (
+                        <SegmentedControl<'cartogram' | 'list'>
+                            compact
+                            label="Region view"
+                            value={layout}
+                            onChange={setLayout}
+                            options={[
+                                { value: 'cartogram', label: 'Map' },
+                                { value: 'list', label: 'List' },
+                            ]}
+                        />
+                    ) : null}
                 </div>
 
                 {/* Continuous rounded progress bar */}
@@ -130,7 +130,6 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-rp-muted">
-                    <span>Source: {summary.source}</span>
                     <div className="flex items-center gap-3">
                         <span className="inline-flex items-center gap-1">
                             <span className="size-2 rounded-full bg-at-emerald" aria-hidden />
@@ -140,6 +139,29 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
                             <span className="size-2 rounded-full bg-at-forest" aria-hidden />
                             Manual
                         </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        {summary.hasOverseas ? (
+                            <button
+                                type="button"
+                                aria-pressed={includeOverseas}
+                                onClick={() => setIncludeOverseas(v => !v)}
+                                className="inline-flex min-h-11 items-center rounded-full border border-rp-line bg-rp-surface px-3 text-xs font-medium text-rp-ink hover:bg-rp-inset md:min-h-8 md:px-2.5"
+                            >
+                                {includeOverseas ? 'Incl. overseas' : 'Mainland only'}
+                            </button>
+                        ) : null}
+                        <SelectMenu<FilterMode>
+                            size="sm"
+                            label="Filter regions"
+                            value={filter}
+                            onChange={setFilter}
+                            options={[
+                                { value: 'all', label: 'All', count: summary.total },
+                                { value: 'visited', label: 'Visited', count: summary.visitedCount },
+                                { value: 'unvisited', label: 'Unvisited', count: summary.total - summary.visitedCount },
+                            ]}
+                        />
                     </div>
                 </div>
             </div>
@@ -181,20 +203,7 @@ export const RegionalScratchMap: React.FC<RegionalScratchMapProps> = ({
                 </div>
             ) : null}
 
-            {/* Filter Pills */}
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter subdivisions">
-                {(['all', 'visited', 'unvisited'] as FilterMode[]).map(mode => (
-                    <RpChip key={mode} selected={filter === mode} onClick={() => setFilter(mode)}>
-                        {mode === 'all'
-                            ? `All (${summary.total})`
-                            : mode === 'visited'
-                                ? `Visited (${summary.visitedCount})`
-                                : `Unvisited (${summary.total - summary.visitedCount})`}
-                    </RpChip>
-                ))}
-            </div>
-
-            {/* Interactive Tile Cartogram Scratch Map */}
+            {/* Tile Cartogram Scratch Map */}
             {layout === 'cartogram' && gridMetrics ? (
                 <div className="overflow-x-auto pb-1">
                     <div

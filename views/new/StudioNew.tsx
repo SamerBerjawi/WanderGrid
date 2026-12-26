@@ -5,9 +5,17 @@ import type {
 import { TRAIL_DIFFICULTIES } from '../../backend_files/tripStudio/packCore.mjs';
 import { studio, StudioApiError } from '../../services/tripStudio';
 import { errorMessage, toast } from '../../services/toast';
-import { RpPageToolbar } from '../../components/new/PageToolbar';
-import type { DockTool } from '../../components/kokonutui/tool-dock';
-import { RpChip, RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
+import { RpEmpty, RpSheet, useIsMobile } from '../../components/new/ui';
+import {
+    ActiveFilterChips,
+    FilterControl,
+    FilterSection,
+    OverflowMenu,
+    PrimaryButton,
+    SelectMenu,
+    type ActiveFilterChip,
+    type OverflowMenuItem,
+} from '../../components/new/controls';
 import { MobileNavBar } from '../../components/new/mobile/MobileNavBar';
 import {
     ArrowLeft, BookmarkSimple, CalendarBlank, Check, Compass, Copy, Database, List, MagnifyingGlass, MapPin, Moon, Path, Plus, Thermometer, Trash, X,
@@ -16,7 +24,7 @@ import {
 const StudioDiscover = lazy(() => import('../../components/new/places/StudioDiscover'));
 import { addCandidates } from '../../utils/collectionStudio';
 import {
-    CommonsImage, MonthPicker, PlaceTile, SeasonChip, TRAIL_DIFFICULTY_LABEL, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
+    CommonsImage, PlaceTile, SeasonChip, TRAIL_DIFFICULTY_LABEL, Tag, categoryLabel, climateLine, seasonWord, imageCreditText,
 } from '../../components/new/studio/StudioParts';
 import { DraftPanel, type SaveState } from '../../components/new/studio/DraftPanel';
 import { DestinationGuide } from '../../components/new/studio/DestinationGuide';
@@ -229,14 +237,21 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
         } catch (e) { toast.error(errorMessage(e, 'Could not delete the draft.')); }
     };
 
-    const tools: DockTool[] = [
-        { id: 'search', label: 'Search places', icon: MagnifyingGlass as any, action: () => setSearchOpen(o => !o) },
-        { id: 'drafts', label: 'Your drafts', icon: BookmarkSimple as any, action: () => setDraftsOpen(true) },
-        ...(activePackId ? [{ id: 'collections', label: 'Add from a collection', icon: List as any, action: () => setFromCollectionOpen(true) }] : []),
-        ...(mobile ? [{ id: 'tray', label: 'This draft', icon: Check as any, action: () => setTrayOpen(true) }] : []),
-        ...(draft?.destinations.length ? [{ id: 'plan', label: 'Plan the days', icon: Path as any, action: () => openPlanner(!planning) }] : []),
-        { id: 'packs', label: 'Destination packs', icon: Database as any, action: () => setPacksOpen(true), dividerBefore: true },
+    const studioOverflowItems: OverflowMenuItem[] = [
+        { id: 'drafts', label: 'Your drafts', icon: BookmarkSimple, onSelect: () => setDraftsOpen(true) },
+        ...(activePackId ? [{ id: 'collections', label: 'Add from a collection', icon: List, onSelect: () => setFromCollectionOpen(true) }] : []),
+        ...(mobile ? [{ id: 'tray', label: 'This draft', icon: Check, onSelect: () => setTrayOpen(true) }] : []),
+        { id: 'packs', label: 'Destination packs', icon: Database, separated: true, onSelect: () => setPacksOpen(true) },
     ];
+
+    const studioChips: ActiveFilterChip[] = [];
+    if (brief.month) {
+        studioChips.push({
+            id: 'month',
+            label: `${MONTH_NAMES[brief.month - 1]}${brief.year ? ` ${brief.year}` : ''}`,
+            onRemove: () => onBrief({}),
+        });
+    }
 
     const panel = (
         <DraftPanel
@@ -262,22 +277,71 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                 <MobileNavBar
                     variant="root"
                     title="Trip Studio"
-                    subtitle="Sourced places and seasons to plan from. Nothing is booked or invented."
+                    subtitle="Explore destinations, seasons, and places to build a trip draft."
+                    trailing={
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                aria-label="Search places"
+                                aria-pressed={searchOpen}
+                                onClick={() => setSearchOpen(o => !o)}
+                                className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                            >
+                                <MagnifyingGlass size={18} aria-hidden />
+                            </button>
+                            <OverflowMenu label="More studio actions" items={studioOverflowItems} />
+                            {draft?.destinations.length ? (
+                                <PrimaryButton iconOnly icon={Path} label={planning ? 'Explore' : 'Plan the days'} onClick={() => openPlanner(!planning)} />
+                            ) : null}
+                        </div>
+                    }
                 />
-                <div className="flex flex-wrap items-center justify-between gap-x-3">
-                    <div className="hidden min-w-0 md:block">
+                <div className="hidden items-center justify-between gap-3 md:flex">
+                    <div className="min-w-0">
                         <h1 className="text-[2rem] font-semibold leading-[1.04] tracking-[-0.025em] text-rp-ink sm:text-[2.34rem]">Trip Studio</h1>
-                        <p className="mt-1 text-sm text-rp-muted">Sourced places and seasons to plan from. Nothing is booked or invented.</p>
+                        <p className="mt-1 text-sm text-rp-muted">Explore destinations, seasons, and places to build a trip draft.</p>
                     </div>
-                    <RpPageToolbar
-                        tools={tools}
-                        // Every tool is an action: no plate marks one as selected.
-                        value="none"
-                        ariaLabel="Trip Studio tools"
-                        search={{ open: searchOpen || Boolean(query), query, onQueryChange: setQuery, onClose: () => setSearchOpen(false), label: 'Search places', placeholder: 'Search places' }}
-                        className="-my-2"
-                    />
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            aria-label="Search places"
+                            aria-pressed={searchOpen}
+                            onClick={() => setSearchOpen(o => !o)}
+                            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-rp-line bg-rp-surface text-rp-ink rp-shadow-soft outline-none transition-colors hover:bg-rp-inset focus-visible:ring-2 focus-visible:ring-rp-muted"
+                        >
+                            <MagnifyingGlass size={18} aria-hidden />
+                        </button>
+                        <OverflowMenu label="More studio actions" items={studioOverflowItems} />
+                        {draft?.destinations.length ? (
+                            <PrimaryButton icon={Path} onClick={() => openPlanner(!planning)}>
+                                {planning ? 'Explore' : 'Plan the days'}
+                            </PrimaryButton>
+                        ) : null}
+                    </div>
                 </div>
+
+                {searchOpen || query ? (
+                    <div className="flex min-h-11 items-center gap-2 rounded-full border border-rp-line bg-rp-surface px-4 rp-shadow-soft">
+                        <MagnifyingGlass size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={e => setQuery(e.target.value)}
+                            placeholder="Search places"
+                            aria-label="Search places"
+                            autoFocus={searchOpen && !query}
+                            className="min-w-0 flex-1 bg-transparent text-base text-rp-ink outline-none placeholder:text-rp-muted md:text-sm"
+                        />
+                        <button
+                            type="button"
+                            aria-label="Close search"
+                            onClick={() => { setQuery(''); setSearchOpen(false); }}
+                            className="inline-flex size-8 items-center justify-center rounded-full text-rp-muted hover:bg-rp-inset hover:text-rp-ink"
+                        >
+                            <X size={15} aria-hidden />
+                        </button>
+                    </div>
+                ) : null}
 
                 {loadError ? <div className={cn(CARD, 'p-4 text-sm text-rp-rust')}>{loadError}</div> : null}
 
@@ -292,29 +356,62 @@ export const StudioNew: React.FC<{ draftId?: string; onOpenTrip?: (tripId: strin
                     </div>
                 ) : (
                     <>
-                        {readyPacks.length > 1 ? (
-                            <div role="group" aria-label="Country" className={cn('rp-mob-scroll-fade -mb-2 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] md:[mask-image:none]', planning && draft && 'hidden')}>
-                                {readyPacks.map(p => (
-                                    <RpChip key={p.id} selected={p.id === activePackId} onClick={() => choosePack(p.id)} className={CHIP}>{p.manifest?.title || p.id}</RpChip>
-                                ))}
+                        {!(planning && draft) ? (
+                            <div className="flex flex-col gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    {readyPacks.length > 1 && activePackId ? (
+                                        <SelectMenu<string>
+                                            label="Country"
+                                            value={activePackId}
+                                            onChange={choosePack}
+                                            options={readyPacks.map(p => ({ value: p.id, label: p.manifest?.title || p.id }))}
+                                        />
+                                    ) : <span />}
+                                    <FilterControl
+                                        activeCount={studioChips.length}
+                                        label="Season"
+                                        title="When are you going?"
+                                        onReset={() => onBrief({})}
+                                    >
+                                        <FilterSection title="Month">
+                                            <SelectMenu<string>
+                                                size="sm"
+                                                label="Month"
+                                                value={brief.month ? String(brief.month) : 'any'}
+                                                onChange={v => {
+                                                    if (v === 'any') onBrief({});
+                                                    else {
+                                                        const m = Number(v);
+                                                        onBrief({ month: m, year: nextYearFor(m) });
+                                                    }
+                                                }}
+                                                className="w-full justify-between"
+                                                options={[
+                                                    { value: 'any', label: 'Any month' },
+                                                    ...MONTH_NAMES.map((name, idx) => ({ value: String(idx + 1), label: name })),
+                                                ]}
+                                            />
+                                        </FilterSection>
+                                        {brief.month ? (
+                                            <FilterSection title="Year">
+                                                <SelectMenu<string>
+                                                    size="sm"
+                                                    label="Year"
+                                                    value={String(brief.year ?? nextYearFor(brief.month))}
+                                                    onChange={v => onBrief({ ...brief, year: Number(v) })}
+                                                    className="w-full justify-between"
+                                                    options={[0, 1, 2].map(k => {
+                                                        const y = new Date().getFullYear() + k;
+                                                        return { value: String(y), label: String(y) };
+                                                    })}
+                                                />
+                                            </FilterSection>
+                                        ) : null}
+                                    </FilterControl>
+                                </div>
+                                <ActiveFilterChips chips={studioChips} />
                             </div>
                         ) : null}
-                        <div className={cn('flex flex-col gap-2', planning && draft && 'hidden')}>
-                            <div className="flex items-center gap-2 px-1 text-sm text-rp-muted">
-                                <CalendarBlank size={16} aria-hidden />
-                                <span>When are you going?</span>
-                                {brief.month ? (
-                                    <label className="ml-auto flex items-center gap-2">
-                                        <span className="sr-only">Year</span>
-                                        <select value={brief.year ?? nextYearFor(brief.month)} onChange={e => onBrief({ ...brief, year: Number(e.target.value) })}
-                                            className="min-h-11 rounded-full bg-rp-surface px-3 text-base text-rp-ink rp-shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-rp-muted md:text-sm">
-                                            {[0, 1, 2].map(k => { const y = new Date().getFullYear() + k; return <option key={y} value={y}>{y}</option>; })}
-                                        </select>
-                                    </label>
-                                ) : null}
-                            </div>
-                            <MonthPicker month={brief.month} onChange={m => onBrief(m ? { month: m, year: nextYearFor(m) } : {})} />
-                        </div>
 
                         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                             <div className="min-w-0">
@@ -437,8 +534,32 @@ const DestinationGrid: React.FC<{
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <h2 className="text-sm font-medium text-rp-muted">{shown.length} destinations{brief.month ? ` · ${briefLabel(brief)}` : ''}</h2>
                 <div className="rp-mob-scroll-fade flex max-w-full flex-nowrap items-center gap-1.5 overflow-x-auto [scrollbar-width:none] md:flex-wrap md:overflow-visible md:[mask-image:none]">
-                    {hasNature ? <RpChip selected={natureOnly} onClick={() => setNatureOnly(v => !v)} className={CHIP}>Hiking &amp; Nature</RpChip> : null}
-                    {visits.size ? <RpChip selected={newOnly} onClick={() => setNewOnly(v => !v)} className={CHIP}>Only places I have not been</RpChip> : null}
+                    {hasNature ? (
+                        <button
+                            type="button"
+                            aria-pressed={natureOnly}
+                            onClick={() => setNatureOnly(v => !v)}
+                            className={cn(
+                                'inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
+                                natureOnly ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                            )}
+                        >
+                            Hiking &amp; Nature
+                        </button>
+                    ) : null}
+                    {visits.size ? (
+                        <button
+                            type="button"
+                            aria-pressed={newOnly}
+                            onClick={() => setNewOnly(v => !v)}
+                            className={cn(
+                                'inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
+                                newOnly ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                            )}
+                        >
+                            Only places I have not been
+                        </button>
+                    ) : null}
                 </div>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -629,41 +750,88 @@ const DestinationView: React.FC<{
                     const isHikingNature = HIKING_NATURE_CATS.every(c => cats.includes(c));
                     const showDiffs = isHikingNature || cats.includes('hiking-adventure') || cats.includes('nature') || difficulty.length > 0 || places.some(p => p.trail?.difficulty);
                     const toggleHikingNature = () => setCats(list => (isHikingNature ? list.filter(x => !HIKING_NATURE_CATS.includes(x as CategoryId)) : [...new Set([...list, ...HIKING_NATURE_CATS])]));
+                    const clearPlaceFilters = () => { setCats([]); setSetting(undefined); setDifficulty([]); setGems(false); setInSeason(false); };
+                    const placeChips: ActiveFilterChip[] = [];
+                    if (isHikingNature) placeChips.push({ id: 'hiking-nature', label: 'Hiking & Nature', onRemove: toggleHikingNature });
+                    if (inSeason) placeChips.push({ id: 'in-season', label: 'In season', onRemove: () => setInSeason(false) });
+                    if (gems) placeChips.push({ id: 'gems', label: 'Hidden gems', onRemove: () => setGems(false) });
+                    if (setting) placeChips.push({ id: 'setting', label: setting === 'indoor' ? 'Indoors' : 'Outdoors', onRemove: () => setSetting(undefined) });
+                    cats.filter(c => !isHikingNature || !HIKING_NATURE_CATS.includes(c as CategoryId)).forEach(c => {
+                        placeChips.push({ id: `cat-${c}`, label: categoryLabel(c), onRemove: () => setCats(list => list.filter(x => x !== c)) });
+                    });
+                    difficulty.forEach(diff => {
+                        placeChips.push({ id: `diff-${diff}`, label: TRAIL_DIFFICULTY_LABEL[diff] || diff, onRemove: () => setDifficulty(list => list.filter(x => x !== diff)) });
+                    });
+                    const togglePill = (active: boolean) => cn(
+                        'inline-flex min-h-10 items-center rounded-full border px-3 text-xs font-medium whitespace-nowrap transition-colors',
+                        active ? 'border-rp-ink/45 bg-rp-ink/10 text-rp-ink' : 'border-rp-line/70 bg-rp-inset/45 text-rp-muted hover:text-rp-ink'
+                    );
                     return (
                         <>
-                            <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Filter places">
-                                <RpChip className={CHIP} selected={isHikingNature} onClick={toggleHikingNature}>Hiking &amp; Nature</RpChip>
-                                {month ? <RpChip className={CHIP} selected={inSeason} onClick={() => setInSeason(v => !v)}>In season</RpChip> : null}
-                                <RpChip className={CHIP} selected={gems} onClick={() => setGems(v => !v)}>Hidden gems</RpChip>
-                                <RpChip className={CHIP} selected={setting === 'indoor'} onClick={() => setSetting(s => (s === 'indoor' ? undefined : 'indoor'))}>Indoors</RpChip>
-                                <RpChip className={CHIP} selected={setting === 'outdoor'} onClick={() => setSetting(s => (s === 'outdoor' ? undefined : 'outdoor'))}>Outdoors</RpChip>
-                                {FILTER_CATS.map(c => (
-                                    <RpChip key={c} className={CHIP} selected={cats.includes(c)} onClick={() => setCats(list => (list.includes(c) ? list.filter(x => x !== c) : [...list, c]))}>{categoryLabel(c)}</RpChip>
-                                ))}
-                                {cats.length || setting || difficulty.length || gems || inSeason ? (
-                                    <button type="button" onClick={() => { setCats([]); setSetting(undefined); setDifficulty([]); setGems(false); setInSeason(false); }} className={cn(PILL, 'text-rp-muted hover:text-rp-ink')}><X size={14} aria-hidden />Clear</button>
-                                ) : null}
-                            </div>
-                            {showDiffs ? (
-                                <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Trail difficulty">
-                                    <span className="shrink-0 text-xs text-rp-muted">Trail difficulty:</span>
-                                    {TRAIL_DIFFICULTIES.map(diff => (
-                                        <RpChip key={diff} className={CHIP} selected={difficulty.includes(diff)} onClick={() => setDifficulty(list => (list.includes(diff) ? list.filter(x => x !== diff) : [...list, diff]))}>{TRAIL_DIFFICULTY_LABEL[diff] || diff}</RpChip>
-                                    ))}
+                            <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                                <h2 className="text-sm font-medium text-rp-muted">{total === null ? 'Loading places…' : `${total} ${total === 1 ? 'place' : 'places'}${month ? ` for ${briefLabel(brief)}` : ''}`}</h2>
+                                <div className="flex items-center gap-2">
+                                    {month ? (
+                                        <label className="flex min-h-11 items-center gap-2 text-xs text-rp-muted">
+                                            <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} className="size-4 accent-rp-ink" />
+                                            Include out-of-season
+                                        </label>
+                                    ) : null}
+                                    <FilterControl
+                                        activeCount={placeChips.length}
+                                        title="Filter places"
+                                        onReset={clearPlaceFilters}
+                                        resultCount={total ?? undefined}
+                                        resultNoun={{ one: 'place', many: 'places' }}
+                                    >
+                                        <FilterSection title="Highlights">
+                                            <div className="flex flex-wrap gap-1.5">
+                                                <button type="button" aria-pressed={isHikingNature} onClick={toggleHikingNature} className={togglePill(isHikingNature)}>Hiking &amp; Nature</button>
+                                                {month ? <button type="button" aria-pressed={inSeason} onClick={() => setInSeason(v => !v)} className={togglePill(inSeason)}>In season</button> : null}
+                                                <button type="button" aria-pressed={gems} onClick={() => setGems(v => !v)} className={togglePill(gems)}>Hidden gems</button>
+                                                <button type="button" aria-pressed={setting === 'indoor'} onClick={() => setSetting(s => (s === 'indoor' ? undefined : 'indoor'))} className={togglePill(setting === 'indoor')}>Indoors</button>
+                                                <button type="button" aria-pressed={setting === 'outdoor'} onClick={() => setSetting(s => (s === 'outdoor' ? undefined : 'outdoor'))} className={togglePill(setting === 'outdoor')}>Outdoors</button>
+                                            </div>
+                                        </FilterSection>
+                                        <FilterSection title="Categories">
+                                            <div className="flex flex-wrap gap-1.5">
+                                                {FILTER_CATS.map(c => (
+                                                    <button
+                                                        key={c}
+                                                        type="button"
+                                                        aria-pressed={cats.includes(c)}
+                                                        onClick={() => setCats(list => (list.includes(c) ? list.filter(x => x !== c) : [...list, c]))}
+                                                        className={togglePill(cats.includes(c))}
+                                                    >
+                                                        {categoryLabel(c)}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </FilterSection>
+                                        {showDiffs ? (
+                                            <FilterSection title="Trail difficulty">
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {TRAIL_DIFFICULTIES.map(diff => (
+                                                        <button
+                                                            key={diff}
+                                                            type="button"
+                                                            aria-pressed={difficulty.includes(diff)}
+                                                            onClick={() => setDifficulty(list => (list.includes(diff) ? list.filter(x => x !== diff) : [...list, diff]))}
+                                                            className={togglePill(difficulty.includes(diff))}
+                                                        >
+                                                            {TRAIL_DIFFICULTY_LABEL[diff] || diff}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </FilterSection>
+                                        ) : null}
+                                    </FilterControl>
                                 </div>
-                            ) : null}
+                            </div>
+                            <ActiveFilterChips chips={placeChips} onClearAll={clearPlaceFilters} />
                         </>
                     );
                 })()}
-                <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-                    <h2 className="text-sm font-medium text-rp-muted">{total === null ? 'Loading places…' : `${total} ${total === 1 ? 'place' : 'places'}${month ? ` for ${briefLabel(brief)}` : ''}`}</h2>
-                    {month ? (
-                        <label className="flex min-h-11 items-center gap-2 text-sm text-rp-muted">
-                            <input type="checkbox" checked={showAll} onChange={e => setShowAll(e.target.checked)} className="size-4 accent-rp-ink" />
-                            Show out-of-season events too
-                        </label>
-                    ) : null}
-                </div>
                 {places.some(p => p.lat != null) ? (
                     <Suspense fallback={<div className="h-[280px] rounded-rp-tile bg-rp-inset sm:h-[360px]" />}>
                         <StudioMap

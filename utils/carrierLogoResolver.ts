@@ -84,7 +84,7 @@ export const findCarrier = (subject: CarrierSubject, carriers: Carrier[] = []): 
 };
 
 /** Words that indicate a synthetic/generic transport label rather than a real brand domain. */
-const GENERIC_SERVICE = /^(road trip|ferry\/cruise|express railway|local bus|private car|rental car|self[- ]?drive|personal)\b|\bservice$/i;
+const GENERIC_SERVICE = /^(road trip|ferry\/cruise|express railway|local bus|private car|rental car|self[- ]?drive|personal|flexible driving)\b|\b(service|driving)$/i;
 
 /**
  * The logo for a flight's carrier. A Carriers entry wins and is drawn the way Settings draws it. With no
