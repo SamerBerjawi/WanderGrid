@@ -114,6 +114,8 @@ export function icsFold(line) {
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 const DAY = /^(\d{4})-(\d{2})-(\d{2})/;
 const TIME = /^(\d{1,2}):(\d{2})/;
+const ZONED_ISO = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+const LOCAL_ISO = /^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}):(\d{2})/;
 
 export const validDay = (iso) => {
     if (typeof iso !== 'string') return false;
@@ -125,6 +127,32 @@ export const validDay = (iso) => {
 const ymd = (iso) => iso.slice(0, 10).replace(/-/g, '');
 const parseDay = (iso) => { const m = DAY.exec(iso); return { y: +m[1], mo: +m[2], d: +m[3] }; };
 const parseTime = (t) => { const m = TIME.exec(typeof t === 'string' ? t.trim() : ''); return m && +m[1] < 24 && +m[2] < 60 ? { h: +m[1], mi: +m[2] } : null; };
+const parseClockOrIso = (raw) => {
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s) return null;
+    const zm = ZONED_ISO.exec(s);
+    if (zm && +zm[2] < 24 && +zm[3] < 60) {
+        const ms = Date.parse(s.replace(' ', 'T'));
+        if (Number.isFinite(ms)) return { date: zm[1], time: `${pad(+zm[2])}:${pad(+zm[3])}`, utcMs: ms };
+    }
+    const lm = LOCAL_ISO.exec(s);
+    if (lm && +lm[2] < 24 && +lm[3] < 60) {
+        return { date: lm[1], time: `${pad(+lm[2])}:${pad(+lm[3])}`, utcMs: null };
+    }
+    const tm = TIME.exec(s);
+    if (tm && +tm[1] < 24 && +tm[2] < 60) {
+        return { date: '', time: `${pad(+tm[1])}:${pad(+tm[2])}`, utcMs: null };
+    }
+    return null;
+};
+const parseUtcIso = (raw) => {
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s || !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(s)) return null;
+    const ms = Date.parse(s.replace(' ', 'T'));
+    return Number.isFinite(ms) ? ms : null;
+};
 const addDays = (iso, n) => {
     const { y, mo, d } = parseDay(iso);
     return new Date(Date.UTC(y, mo - 1, d + n)).toISOString().slice(0, 10);
@@ -133,6 +161,7 @@ const utcStamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace
 const localStamp = (ms) => utcStamp(ms).slice(0, -1); // wall-clock time carried in a "UTC" millisecond value
 
 const formatters = new Map();
+const shortTzFormatters = new Map();
 const zoneFormatter = (tz) => {
     let f = formatters.get(tz);
     if (f === undefined) {
@@ -143,24 +172,43 @@ const zoneFormatter = (tz) => {
     }
     return f;
 };
+const validTz = (tz) => typeof tz === 'string' && tz.trim().length > 0 && zoneFormatter(tz.trim()) !== null;
+const cleanTz = (tz) => (validTz(tz) ? tz.trim() : undefined);
+const shortTzLabel = (utcMs, tz) => {
+    const z = cleanTz(tz);
+    if (!z || !Number.isFinite(utcMs)) return '';
+    let f = shortTzFormatters.get(z);
+    if (f === undefined) {
+        try {
+            f = new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'short' });
+        } catch { f = null; }
+        shortTzFormatters.set(z, f);
+    }
+    if (!f) return '';
+    try {
+        return f.formatToParts(new Date(utcMs)).find((p) => p.type === 'timeZoneName')?.value || '';
+    } catch { return ''; }
+};
 const offsetMs = (ms, tz) => {
     const f = zoneFormatter(tz);
     if (!f) return null;
     const p = {};
     for (const part of f.formatToParts(new Date(ms))) p[part.type] = Number(part.value);
-    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+    const h = p.hour === 24 ? 0 : p.hour;
+    return Date.UTC(p.year, p.month - 1, p.day, h, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
 };
 
 /** A wall-clock date and time in a zone as a UTC instant in ms; null for an unknown zone. */
 export function zonedToUtcMs(dateIso, time, tz) {
-    if (!tz || !validDay(dateIso)) return null;
+    const z = cleanTz(tz);
+    if (!z || !validDay(dateIso)) return null;
     const t = parseTime(time) || { h: 0, mi: 0 };
     const { y, mo, d } = parseDay(dateIso);
     const wall = Date.UTC(y, mo - 1, d, t.h, t.mi);
-    const first = offsetMs(wall, tz);
+    const first = offsetMs(wall, z);
     if (first === null) return null;
     let utc = wall - first;
-    const second = offsetMs(utc, tz);
+    const second = offsetMs(utc, z);
     if (second !== null && second !== first) utc = wall - second;
     return utc;
 }
@@ -171,10 +219,196 @@ const wallMs = (dateIso, time) => {
     return Date.UTC(y, mo - 1, d, t.h, t.mi);
 };
 
+/* ------------------------------------------------------------------ place timezone resolution */
+
+const countryZoneCache = new Map();
+/** The sole IANA timezone of a single-zone country (e.g. `BE` -> `Europe/Brussels`, `GB-ENG` -> `Europe/London`); undefined for multi-zone or unknown countries. */
+export function singleCountryZone(countryCode) {
+    const cc = String(countryCode || '').trim().toUpperCase().split('-')[0];
+    if (!/^[A-Z]{2}$/.test(cc)) return undefined;
+    if (countryZoneCache.has(cc)) return countryZoneCache.get(cc);
+    let result;
+    try {
+        const loc = new Intl.Locale(`und-${cc}`);
+        const zones = loc.getTimeZones?.() || loc.timeZones || [];
+        if (zones.length === 1) result = cleanTz(zones[0]);
+    } catch { result = undefined; }
+    countryZoneCache.set(cc, result);
+    return result;
+}
+
+const normPlace = (s) => String(s || '').trim().toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+const PRIMARY_AIRPORT_KINDS = new Set(['large_airport', 'medium_airport']);
+
+let cachedCountryNameToCode = null;
+const countryNameToCode = () => {
+    if (cachedCountryNameToCode) return cachedCountryNameToCode;
+    const map = new Map([
+        ['us', 'US'], ['usa', 'US'], ['united states', 'US'], ['united states of america', 'US'],
+        ['uk', 'GB'], ['united kingdom', 'GB'], ['great britain', 'GB'],
+        ['england', 'GB'], ['scotland', 'GB'], ['wales', 'GB'], ['northern ireland', 'GB'],
+    ]);
+    try {
+        const display = new Intl.DisplayNames(['en'], { type: 'region' });
+        for (let i = 0; i < 26; i++) {
+            for (let j = 0; j < 26; j++) {
+                const code = String.fromCharCode(65 + i, 65 + j);
+                const name = display.of(code);
+                if (name && name !== code) {
+                    const n = normPlace(name);
+                    if (!map.has(n)) map.set(n, code);
+                }
+            }
+        }
+    } catch { /* Intl.DisplayNames unavailable */ }
+    cachedCountryNameToCode = map;
+    return map;
+};
+
+const countryCodeFromText = (text) => {
+    const raw = String(text || '').trim();
+    if (!raw) return '';
+    if (/^[A-Za-z]{2}$/.test(raw)) return raw.toUpperCase();
+    return countryNameToCode().get(normPlace(raw)) || '';
+};
+
+const uniqueZone = (set) => (set && set.size === 1 ? [...set][0] : undefined);
+
+/**
+ * Builds a synchronous place -> IANA timezone resolver from an airport iterable and an optional geocoding lookup.
+ * Rejects bare non-IANA placeholders like `'UTC'` from geocoding caches and only matches exact city names
+ * (never substring/word splitting) so street addresses like `"511 Lexington Ave"` do not false-match.
+ */
+export function createPlaceTzResolver({ airports = [], lookupGeocoded } = {}) {
+    const byIata = new Map();
+    const byCity = new Map();
+    const cMap = countryNameToCode();
+
+    const addToSetMap = (map, key, tz) => {
+        if (!key) return;
+        let s = map.get(key);
+        if (!s) { s = new Set(); map.set(key, s); }
+        s.add(tz);
+    };
+
+    for (const ap of airports || []) {
+        if (!ap) continue;
+        const iata = String(ap.iata || '').trim().toUpperCase();
+        const cc = String(ap.country_code || ap.countryCode || '').trim().toUpperCase();
+        const country = String(ap.country || '').trim();
+        const tz = cleanTz(ap.timezone || ap.tz) || singleCountryZone(cc);
+        if (iata && /^[A-Z]{3}$/.test(iata) && (tz || cc)) {
+            byIata.set(iata, { tz, countryCode: cc });
+        }
+        const city = normPlace(ap.city_name || ap.city || '');
+        if (!city || !tz) continue;
+        let entry = byCity.get(city);
+        if (!entry) {
+            entry = {
+                primaryTzs: new Set(),
+                allTzs: new Set(),
+                primaryByCountry: new Map(),
+                allByCountry: new Map(),
+            };
+            byCity.set(city, entry);
+        }
+        const isPrimary = PRIMARY_AIRPORT_KINDS.has(ap.kind);
+        entry.allTzs.add(tz);
+        if (isPrimary) entry.primaryTzs.add(tz);
+        const countryKeys = new Set();
+        if (cc) {
+            countryKeys.add(normPlace(cc));
+            const baseCc = cc.split('-')[0];
+            if (baseCc) countryKeys.add(normPlace(baseCc));
+        }
+        if (country) countryKeys.add(normPlace(country));
+        for (const ck of countryKeys) {
+            addToSetMap(entry.allByCountry, ck, tz);
+            if (isPrimary) addToSetMap(entry.primaryByCountry, ck, tz);
+        }
+    }
+
+    const resolveCity = (cityText, countryText) => {
+        const entry = byCity.get(normPlace(cityText));
+        if (!entry) return undefined;
+        if (countryText) {
+            const nc = normPlace(countryText);
+            const code = countryCodeFromText(countryText);
+            const keys = [nc, ...(code ? [normPlace(code)] : [])];
+            for (const k of keys) {
+                const pz = uniqueZone(entry.primaryByCountry.get(k));
+                if (pz) return pz;
+                const az = uniqueZone(entry.allByCountry.get(k));
+                if (az) return az;
+            }
+        }
+        return uniqueZone(entry.primaryTzs) || uniqueZone(entry.allTzs);
+    };
+
+    const resolveGeo = (q, fn) => {
+        if (!fn || !q) return undefined;
+        const z = fn(q);
+        return typeof z === 'string' && z.includes('/') ? cleanTz(z) : undefined;
+    };
+
+    return (place, coords, overrideLookup) => {
+        if (coords && typeof coords.tz === 'string' && coords.tz.includes('/')) {
+            const z = cleanTz(coords.tz);
+            if (z) return z;
+        }
+        const raw = String(place || '').trim();
+        if (!raw) return singleCountryZone(coords?.countryCode);
+        const geoFn = overrideLookup || lookupGeocoded;
+
+        const directGeo = resolveGeo(raw, geoFn);
+        if (directGeo) return directGeo;
+
+        const exactIata = /^[A-Za-z]{3}$/.test(raw) ? raw.toUpperCase() : null;
+        const parenIata = /\(([A-Za-z]{3})\)/.exec(raw)?.[1]?.toUpperCase() || null;
+        const code = exactIata || parenIata;
+        if (code) {
+            const ap = byIata.get(code);
+            if (ap?.tz) return ap.tz;
+            if (ap?.countryCode) {
+                const cz = singleCountryZone(ap.countryCode);
+                if (cz) return cz;
+            }
+        }
+
+        const parts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+            const lastTwoGeo = resolveGeo(parts.slice(-2).join(', '), geoFn);
+            if (lastTwoGeo) return lastTwoGeo;
+        }
+        const lastPart = parts[parts.length - 1];
+        const lastGeo = resolveGeo(lastPart, geoFn);
+        if (lastGeo) return lastGeo;
+        if (parts.length >= 2) {
+            const prevPart = parts[parts.length - 2];
+            const prevGeo = resolveGeo(prevPart, geoFn);
+            if (prevGeo) return prevGeo;
+            const cityCountryTz = resolveCity(prevPart, lastPart);
+            if (cityCountryTz) return cityCountryTz;
+            const lastCityTz = resolveCity(lastPart);
+            if (lastCityTz) return lastCityTz;
+        } else if (parts.length === 1) {
+            const cityTz = resolveCity(parts[0]);
+            if (cityTz) return cityTz;
+        }
+        const lastCc = /^[A-Za-z]{2}$/.test(lastPart) ? lastPart.toUpperCase() : (cMap.get(normPlace(lastPart)) || '');
+        if (lastCc) {
+            const cz = singleCountryZone(lastCc);
+            if (cz) return cz;
+        }
+        return singleCountryZone(coords?.countryCode);
+    };
+}
+
 /* ------------------------------------------------------------------ event assembly */
 
 const UID_DOMAIN = '@wandergrid.app';
 const HOUR = 3_600_000;
+const MAX_TZ_DRIFT = 15 * HOUR;
 
 const trigger = (minutes) => {
     if (minutes % 1440 === 0 && minutes >= 1440) return `-P${minutes / 1440}D`;
@@ -210,18 +444,64 @@ function vevent(uid, meta, { summary, start, end, location, description, url, st
     return lines.map(icsFold).join('\r\n');
 }
 
-/** A timed span from a start and an end that may sit in different zones: UTC when both are known, else floating. */
-function timedSpan(startDate, startTime, startTz, endDate, endTime, endTz, defaultLength = HOUR) {
+/** A timed span from a start and an end that may sit in different zones: UTC when known, else floating. */
+function timedSpan(startDate, startTime, startTz, endDate, endTime, endTz, defaultLength = HOUR, opts = {}) {
+    const {
+        sameZone = true,
+        durationMs = null,
+        explicitEndDate = false,
+        startUtcFallback = null,
+        endUtcFallback = null,
+        startClockUtc = null,
+        endClockUtc = null,
+    } = opts;
     const hasEnd = validDay(endDate) && parseTime(endTime);
-    const su = zonedToUtcMs(startDate, startTime, startTz);
-    const eu = hasEnd ? zonedToUtcMs(endDate, endTime, endTz || startTz) : null;
-    if (su !== null && (!hasEnd || eu !== null)) {
-        const e = hasEnd && eu > su ? eu : su + defaultLength;
-        return { start: { utc: su }, end: { utc: e } };
+    const sTz = cleanTz(startTz);
+    const eTz = cleanTz(endTz) || (sameZone ? sTz : undefined);
+    const fallbackLen = durationMs && durationMs > 0 ? durationMs : defaultLength;
+
+    let su = startClockUtc ?? (sTz ? zonedToUtcMs(startDate, startTime, sTz) : null);
+    if (su === null && startUtcFallback !== null && (!startTime || Math.abs(startUtcFallback - wallMs(startDate, startTime)) <= MAX_TZ_DRIFT)) {
+        su = startUtcFallback;
     }
-    const sw = wallMs(startDate, startTime);
-    const ew = hasEnd ? wallMs(endDate, endTime) : sw + defaultLength;
-    return { start: { wall: sw }, end: { wall: ew > sw ? ew : sw + defaultLength } };
+    let eu = hasEnd ? (endClockUtc ?? (eTz ? zonedToUtcMs(endDate, endTime, eTz) : null)) : null;
+    if (eu === null && endUtcFallback !== null && (!hasEnd || Math.abs(endUtcFallback - wallMs(endDate, endTime)) <= MAX_TZ_DRIFT)) {
+        eu = endUtcFallback;
+    }
+
+    const floating = () => {
+        const sw = wallMs(startDate, startTime);
+        if (hasEnd) {
+            let ew = wallMs(endDate, endTime);
+            if (ew <= sw && !explicitEndDate) ew = wallMs(addDays(startDate, 1), endTime);
+            return { start: { wall: sw }, end: { wall: ew > sw ? ew : sw + fallbackLen } };
+        }
+        return { start: { wall: sw }, end: { wall: sw + fallbackLen } };
+    };
+
+    if (su !== null && eu !== null) {
+        if (eu > su) return { start: { utc: su }, end: { utc: eu } };
+        if (!explicitEndDate && hasEnd && eTz) {
+            const euNext = zonedToUtcMs(addDays(startDate, 1), endTime, eTz);
+            if (euNext !== null && euNext > su) return { start: { utc: su }, end: { utc: euNext } };
+        }
+        if (durationMs && durationMs > 0) return { start: { utc: su }, end: { utc: su + durationMs } };
+        if (endDate === startDate && hasEnd && eTz) {
+            const euNext = zonedToUtcMs(addDays(startDate, 1), endTime, eTz);
+            if (euNext !== null && euNext > su && euNext - su <= 24 * HOUR) return { start: { utc: su }, end: { utc: euNext } };
+        }
+        return { start: { utc: su }, end: { utc: su + defaultLength } };
+    }
+    if (su !== null && eu === null) {
+        if (!hasEnd) return { start: { utc: su }, end: { utc: su + fallbackLen } };
+        if (durationMs && durationMs > 0) return { start: { utc: su }, end: { utc: su + durationMs } };
+        return floating();
+    }
+    if (su === null && eu !== null) {
+        if (durationMs && durationMs > 0) return { start: { utc: eu - durationMs }, end: { utc: eu } };
+        return floating();
+    }
+    return floating();
 }
 
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
@@ -235,6 +515,12 @@ const SYMBOL = { Flight: '✈', Train: '🚆', Bus: '🚌', 'Car Rental': '🚗'
 const iataOf = (v) => {
     const s = String(v || '').trim().toUpperCase();
     if (/^[A-Z]{3}$/.test(s)) return s;
+    const paren = /\(([A-Z]{3})\)/.exec(s);
+    if (paren) return paren[1];
+    const leadCode = /^([A-Z]{3})\s*[-–,:|/]/.exec(s);
+    if (leadCode) return leadCode[1];
+    const trailCode = /[-–,:|/]\s*([A-Z]{3})$/.exec(s);
+    if (trailCode) return trailCode[1];
     const m = /\b([A-Z]{3})\b/.exec(s);
     return m ? m[1] : '';
 };
@@ -255,30 +541,70 @@ const metaOf = (trip, ctx) => {
 };
 const statusOf = (trip) => (trip.status === 'Cancelled' ? 'CANCELLED' : trip.status === 'Planning' ? 'TENTATIVE' : 'CONFIRMED');
 
+const resolveTransportTz = (t, side, ctx) => {
+    const flight = (t.mode || 'Flight') === 'Flight';
+    const isDep = side === 'dep';
+    const place = isDep ? t.origin : t.destination;
+    const code = flight ? iataOf(place) : '';
+    const explicit = isDep ? (cleanTz(t.departureTimezone) || cleanTz(t.originTz)) : (cleanTz(t.arrivalTimezone) || cleanTz(t.destinationTz));
+    if (explicit) return explicit;
+    if (flight && code && ctx.airportTz) {
+        const az = cleanTz(ctx.airportTz(code));
+        if (az) return az;
+    }
+    if (ctx.placeTz) {
+        const lat = isDep ? t.originLat : t.destLat;
+        const lng = isDep ? t.originLng : t.destLng;
+        const coords = lat != null && lng != null ? { lat, lng } : undefined;
+        const pz = cleanTz(ctx.placeTz(place, coords));
+        if (pz) return pz;
+    }
+    return undefined;
+};
+
 /** One transport leg (flight, train, ...) as a timed event. */
 export function transportEvent(t, leg, options, ctx) {
-    if (!validDay(t.departureDate)) return null;
+    const depClock = parseClockOrIso(t.departureTime);
+    const arrClock = parseClockOrIso(t.arrivalTime);
+    const depDate = validDay(t.departureDate) ? t.departureDate : (depClock?.date && validDay(depClock.date) ? depClock.date : '');
+    if (!depDate) return null;
     const trip = leg && leg.id !== 'unassigned' ? leg : null; // flights logged on their own have no trip to link to
     const flight = (t.mode || 'Flight') === 'Flight';
     const fromCode = flight ? iataOf(t.origin) : '';
     const toCode = flight ? iataOf(t.destination) : '';
-    const depTz = t.originTz || (flight && ctx.airportTz ? ctx.airportTz(fromCode) : undefined);
-    const arrTz = t.destinationTz || (flight && ctx.airportTz ? ctx.airportTz(toCode) : undefined);
+    const depTz = resolveTransportTz(t, 'dep', ctx);
+    const arrTz = resolveTransportTz(t, 'arr', ctx);
+    const sameEndpoint = Boolean(t.origin && t.destination && String(t.origin).trim().toLowerCase() === String(t.destination).trim().toLowerCase());
     const route = `${placeLabel(t.origin, t.mode)} → ${placeLabel(t.destination, t.mode)}`;
     const summary = flight
         ? `${SYMBOL.Flight} ${[route, t.identifier].filter(Boolean).join(' · ')}`
         : `${SYMBOL[t.mode] || ''} ${[`${t.mode} ${route}`, t.identifier].filter(Boolean).join(' · ')}`.trim();
 
-    const dep = timeOf(t.departureTime);
-    const arrDate = validDay(t.arrivalDate) ? t.arrivalDate : t.departureDate;
-    const arr = timeOf(t.arrivalTime);
+    const dep = depClock?.time || '';
+    const explicitArrDate = validDay(t.arrivalDate) || Boolean(arrClock?.date && validDay(arrClock.date));
+    const arrDate = validDay(t.arrivalDate) ? t.arrivalDate : (arrClock?.date && validDay(arrClock.date) ? arrClock.date : depDate);
+    const arr = arrClock?.time || '';
+    const schedDepUtc = parseUtcIso(t.scheduledDepartureUtc);
+    const schedArrUtc = parseUtcIso(t.scheduledArrivalUtc);
+    const durationMs = typeof t.duration === 'number' && Number.isFinite(t.duration) && t.duration > 0 ? Math.round(t.duration) * 60_000 : null;
     let start, end;
-    if (!dep) {
-        start = { date: t.departureDate };
-        end = { date: arrDate >= t.departureDate ? arrDate : t.departureDate };
+    if (!dep && schedDepUtc === null && depClock?.utcMs == null) {
+        start = { date: depDate };
+        end = { date: arrDate >= depDate ? arrDate : depDate };
     } else {
-        ({ start, end } = timedSpan(t.departureDate, dep, depTz, arrDate, arr, arrTz));
+        ({ start, end } = timedSpan(depDate, dep, depTz, arrDate, arr, arrTz, HOUR, {
+            sameZone: sameEndpoint,
+            durationMs,
+            explicitEndDate: explicitArrDate,
+            startUtcFallback: schedDepUtc,
+            endUtcFallback: schedArrUtc,
+            startClockUtc: depClock?.utcMs ?? null,
+            endClockUtc: arrClock?.utcMs ?? null,
+        }));
     }
+    const depTzLabel = start.utc !== undefined && depTz ? shortTzLabel(start.utc, depTz) : '';
+    const arrTzForLabel = arrTz || (sameEndpoint ? depTz : undefined);
+    const arrTzLabel = end.utc !== undefined && arrTzForLabel ? shortTzLabel(end.utc, arrTzForLabel) : '';
 
     const airportName = (code, fallback) => (flight && code && ctx.airportName ? ctx.airportName(code) : '') || fallback || '';
     const where = (code, text) => { const n = airportName(code, ''); return n ? `${n}${code ? ` (${code})` : ''}` : String(text || '').trim(); };
@@ -302,8 +628,8 @@ export function transportEvent(t, leg, options, ctx) {
 
     const description = [
         [t.provider, t.identifier].filter(Boolean).join(' '),
-        dep ? `Departs ${dep}${t.departureDate ? ` on ${t.departureDate}` : ''} from ${where(fromCode, t.origin) || '—'}` : '',
-        arr ? `Arrives ${arr}${arrDate !== t.departureDate ? ` on ${arrDate}` : ''} at ${where(toCode, t.destination) || '—'}` : '',
+        dep ? `Departs ${dep}${depTzLabel ? ` (${depTzLabel})` : ''}${depDate ? ` on ${depDate}` : ''} from ${where(fromCode, t.origin) || '—'}` : '',
+        arr ? `Arrives ${arr}${arrTzLabel ? ` (${arrTzLabel})` : ''}${arrDate !== depDate ? ` on ${arrDate}` : ''} at ${where(toCode, t.destination) || '—'}` : '',
         liveNote,
         dTerm ? `Departure: ${dTerm}` : '',
         aTerm ? `Arrival: ${aTerm}` : '',
@@ -329,10 +655,76 @@ export function transportEvent(t, leg, options, ctx) {
     });
 }
 
+const locationTzOnDate = (trip, date, ctx) => {
+    if (!trip || !validDay(date) || !Array.isArray(trip.locations)) return undefined;
+    for (const loc of trip.locations) {
+        if (!loc || !validDay(loc.startDate) || !validDay(loc.endDate)) continue;
+        if (loc.startDate <= date && date <= loc.endDate) {
+            const tz = cleanTz(loc.coordinates?.tz) || cleanTz(ctx.placeTz?.(loc.name, loc.coordinates));
+            if (tz) return tz;
+        }
+    }
+    return undefined;
+};
+
+const flightTzOnDate = (trip, date, side, ctx) => {
+    if (!trip || !validDay(date) || !Array.isArray(trip.transports)) return undefined;
+    const isArr = side === 'arrival';
+    const matching = [];
+    for (const t of trip.transports) {
+        if (!t || (t.mode || 'Flight') !== 'Flight') continue;
+        const d = isArr
+            ? (validDay(t.arrivalDate) ? t.arrivalDate : t.departureDate)
+            : t.departureDate;
+        if (!validDay(d) || d !== date) continue;
+        const sortKey = isArr
+            ? (parseClockOrIso(t.arrivalTime)?.time || parseClockOrIso(t.departureTime)?.time || '')
+            : (parseClockOrIso(t.departureTime)?.time || '');
+        matching.push({ t, sortKey });
+    }
+    matching.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    const ordered = isArr ? [...matching].reverse() : matching;
+    for (const { t } of ordered) {
+        const tz = isArr
+            ? (cleanTz(t.arrivalTimezone) || cleanTz(t.destinationTz) || (ctx.airportTz ? cleanTz(ctx.airportTz(iataOf(t.destination))) : undefined))
+            : (cleanTz(t.departureTimezone) || cleanTz(t.originTz) || (ctx.airportTz ? cleanTz(ctx.airportTz(iataOf(t.origin))) : undefined));
+        if (tz) return tz;
+    }
+    return undefined;
+};
+
+const resolveStayTz = (a, trip, outDate, ctx) =>
+    cleanTz(a.coordinates?.tz)
+    || cleanTz(ctx.placeTz?.(a.address, a.coordinates))
+    || locationTzOnDate(trip, a.checkInDate, ctx)
+    || locationTzOnDate(trip, outDate, ctx)
+    || flightTzOnDate(trip, a.checkInDate, 'arrival', ctx)
+    || flightTzOnDate(trip, outDate, 'departure', ctx)
+    || cleanTz(trip?.coordinates?.tz)
+    || cleanTz(ctx.placeTz?.(trip?.location, trip?.coordinates));
+
+const resolveActivityTz = (a, trip, ctx) => {
+    const direct = cleanTz(a.coordinates?.tz)
+        || cleanTz(ctx.placeTz?.(a.location, a.coordinates))
+        || locationTzOnDate(trip, a.date, ctx);
+    if (direct) return direct;
+    if (Array.isArray(trip?.accommodations)) {
+        for (const stay of trip.accommodations) {
+            if (!stay || !validDay(stay.checkInDate)) continue;
+            const out = validDay(stay.checkOutDate) && stay.checkOutDate >= stay.checkInDate ? stay.checkOutDate : stay.checkInDate;
+            if (stay.checkInDate <= a.date && a.date <= out) {
+                const stz = resolveStayTz(stay, trip, out, ctx);
+                if (stz) return stz;
+            }
+        }
+    }
+    return cleanTz(trip?.coordinates?.tz) || cleanTz(ctx.placeTz?.(trip?.location, trip?.coordinates));
+};
+
 function stayEvents(a, trip, options, ctx) {
     if (!validDay(a.checkInDate)) return [];
     const out = validDay(a.checkOutDate) && a.checkOutDate >= a.checkInDate ? a.checkOutDate : a.checkInDate;
-    const tz = a.coordinates?.tz;
+    const tz = resolveStayTz(a, trip, out, ctx);
     const meta = metaOf(trip, ctx);
     const status = statusOf(trip);
     const url = tripUrl(trip, ctx);
@@ -371,8 +763,12 @@ function stayEvents(a, trip, options, ctx) {
 function activityEvent(a, trip, options, ctx) {
     if (!validDay(a.date)) return null;
     const time = timeOf(a.time);
-    const tz = a.coordinates?.tz;
-    const span = time ? timedSpan(a.date, time, tz, '', '', tz, HOUR) : { start: { date: a.date }, end: { date: a.date } };
+    const endTime = timeOf(a.endTime);
+    const durationMs = typeof a.duration === 'number' && Number.isFinite(a.duration) && a.duration > 0 ? Math.round(a.duration) * 60_000 : null;
+    const tz = resolveActivityTz(a, trip, ctx);
+    const span = time
+        ? timedSpan(a.date, time, tz, endTime ? a.date : '', endTime, tz, HOUR, { durationMs, explicitEndDate: false })
+        : { start: { date: a.date }, end: { date: a.date } };
     const description = [
         a.type && a.type !== 'Activity' ? `Type: ${a.type}` : '',
         a.description || '',

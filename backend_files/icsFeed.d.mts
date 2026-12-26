@@ -11,6 +11,7 @@ export interface FeedOptions {
     cost: boolean;
     reminders: boolean;
     private: 'full' | 'busy' | 'hide';
+    redactPrivate?: boolean;
     remindFlight: number;
     remindStay: number;
     remindActivity: number;
@@ -24,6 +25,7 @@ export interface FeedContext {
     viewer?: 'owner';
     airportTz?: (iata: string) => string | undefined;
     airportName?: (iata: string) => string;
+    placeTz?: (place: string, coords?: { lat?: number; lng?: number; tz?: string; countryCode?: string; country?: string } | null) => string | undefined;
     entitlementName?: (id?: string) => string | undefined;
     holidayWorkingDays?: number[];
     holidayWeekendRule?: 'none' | 'monday' | 'lieu';
@@ -45,6 +47,11 @@ export function icsEscape(value: unknown): string;
 export function icsFold(line: string): string;
 export function validDay(iso: unknown): iso is string;
 export function zonedToUtcMs(dateIso: string, time: string, tz?: string): number | null;
+export function singleCountryZone(countryCode?: string | null): string | undefined;
+export function createPlaceTzResolver(opts?: {
+    airports?: Iterable<{ iata?: string; city_name?: string; city?: string; country_code?: string; countryCode?: string; country?: string; timezone?: string; tz?: string; kind?: string }>;
+    lookupGeocoded?: (query: string) => string | undefined;
+}): (place: string, coords?: { lat?: number; lng?: number; tz?: string; countryCode?: string; country?: string } | null, overrideLookup?: (query: string) => string | undefined) => string | undefined;
 export function transportEvent(t: AnyRecord, trip: AnyRecord | null | undefined, options: FeedOptions, ctx: FeedContext): string | null;
 export function tripEvents(trip: AnyRecord, options: Partial<FeedOptions>, ctx: FeedContext): string[];
 export function leaveEntryEvent(entry: AnyRecord, ctx: FeedContext): string;

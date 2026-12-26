@@ -82,8 +82,8 @@ export const LegForm: React.FC<{
                         prefer={places.prefer}
                         format={format}
                         pillClassName={m.tint}
-                        onChange={text => patch({ origin: text, originLat: undefined, originLng: undefined, originGeoKey: undefined })}
-                        onPick={(text, c) => patch({ origin: text, originLat: c.lat, originLng: c.lng, originGeoKey: text })}
+                        onChange={text => patch({ origin: text, originLat: undefined, originLng: undefined, originGeoKey: undefined, departureTimezone: undefined, scheduledDepartureUtc: undefined })}
+                        onPick={(text, c) => patch({ origin: text, originLat: c.lat, originLng: c.lng, originGeoKey: text, departureTimezone: c.tz || undefined, scheduledDepartureUtc: undefined })}
                     />
                 )}</RpField>
                 <RpField label="To">{id => (
@@ -98,15 +98,15 @@ export const LegForm: React.FC<{
                         bias={bias ? { lat: bias.lat, lon: 'lng' in bias ? bias.lng : undefined } : undefined}
                         format={format}
                         pillClassName={m.tint}
-                        onChange={text => patch({ destination: text, destLat: undefined, destLng: undefined, destGeoKey: undefined })}
-                        onPick={(text, c) => patch({ destination: text, destLat: c.lat, destLng: c.lng, destGeoKey: text })}
+                        onChange={text => patch({ destination: text, destLat: undefined, destLng: undefined, destGeoKey: undefined, arrivalTimezone: undefined, scheduledArrivalUtc: undefined })}
+                        onPick={(text, c) => patch({ destination: text, destLat: c.lat, destLng: c.lng, destGeoKey: text, arrivalTimezone: c.tz || undefined, scheduledArrivalUtc: undefined })}
                     />
                 )}</RpField>
-                {noDate ? null : <RpField label="Departs">{id => <RpDatePicker label="Departs" id={id} value={leg.departureDate || ''} onChange={v => patch({ departureDate: v, arrivalDate: leg.arrivalDate && leg.arrivalDate >= v ? leg.arrivalDate : v })} clearable />}</RpField>}
-                <RpField label="Departure time">{id => <input id={id} type="time" value={leg.departureTime || ''} onChange={e => patch({ departureTime: e.target.value })} className={LEG_DATE} />}</RpField>
-                {noDate ? <RpField label="Arrival time">{id => <input id={id} type="time" value={leg.arrivalTime || ''} onChange={e => patch({ arrivalTime: e.target.value })} className={LEG_DATE} />}</RpField> : null}
-                <RpField label="Arrives">{id => <RpDatePicker label="Arrives" id={id} value={leg.arrivalDate || ''} min={leg.departureDate || undefined} onChange={v => patch({ arrivalDate: v })} clearable />}</RpField>
-                {noDate ? null : <RpField label="Arrival time">{id => <input id={id} type="time" value={leg.arrivalTime || ''} onChange={e => patch({ arrivalTime: e.target.value })} className={LEG_DATE} />}</RpField>}
+                {noDate ? null : <RpField label="Departs">{id => <RpDatePicker label="Departs" id={id} value={leg.departureDate || ''} onChange={v => patch({ departureDate: v, arrivalDate: leg.arrivalDate && leg.arrivalDate >= v ? leg.arrivalDate : v, scheduledDepartureUtc: undefined, ...(leg.arrivalDate && leg.arrivalDate >= v ? {} : { scheduledArrivalUtc: undefined }) })} clearable />}</RpField>}
+                <RpField label="Departure time">{id => <input id={id} type="time" value={leg.departureTime || ''} onChange={e => patch({ departureTime: e.target.value, scheduledDepartureUtc: undefined })} className={LEG_DATE} />}</RpField>
+                {noDate ? <RpField label="Arrival time">{id => <input id={id} type="time" value={leg.arrivalTime || ''} onChange={e => patch({ arrivalTime: e.target.value, scheduledArrivalUtc: undefined })} className={LEG_DATE} />}</RpField> : null}
+                <RpField label="Arrives">{id => <RpDatePicker label="Arrives" id={id} value={leg.arrivalDate || ''} min={leg.departureDate || undefined} onChange={v => patch({ arrivalDate: v, scheduledArrivalUtc: undefined })} clearable />}</RpField>
+                {noDate ? null : <RpField label="Arrival time">{id => <input id={id} type="time" value={leg.arrivalTime || ''} onChange={e => patch({ arrivalTime: e.target.value, scheduledArrivalUtc: undefined })} className={LEG_DATE} />}</RpField>}
             </div>
             <RpField label={isFlight ? 'Airline' : 'Operator'}>
                 {id => (

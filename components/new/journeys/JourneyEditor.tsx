@@ -163,11 +163,17 @@ export const JourneyEditor: React.FC<{
             }
             coords.push([b.lng, b.lat]);
             const { ensureZone } = await import('../../../services/timezone');
-            await Promise.all([ensureZone(leg.origin!.trim(), a.lat, a.lng), ensureZone(leg.destination!.trim(), b.lat, b.lng)]);
+            const [depTz, arrTz] = await Promise.all([ensureZone(leg.origin!.trim(), a.lat, a.lng), ensureZone(leg.destination!.trim(), b.lat, b.lng)]);
             const est = await estimateLeg(leg.mode, coords);
             if (est.km <= 0) throw new Error("Couldn't work out the distance between these places.");
             const minutes = est.minutes;
-            const patchBody: Partial<Transport> = { distance: est.km, duration: minutes, originLat: a.lat, originLng: a.lng, originGeoKey: leg.origin!.trim(), destLat: b.lat, destLng: b.lng, destGeoKey: leg.destination!.trim() };
+            const patchBody: Partial<Transport> = {
+                distance: est.km, duration: minutes,
+                originLat: a.lat, originLng: a.lng, originGeoKey: leg.origin!.trim(),
+                destLat: b.lat, destLng: b.lng, destGeoKey: leg.destination!.trim(),
+                ...(depTz ? { departureTimezone: depTz } : {}),
+                ...(arrTz ? { arrivalTimezone: arrTz } : {}),
+            };
             if (leg.departureDate && leg.departureTime && minutes > 0) {
                 // The arrival on the destination's clock: its own time zone when both places are known.
                 const zoned = localArrival(leg.origin!.trim(), leg.destination!.trim(), leg.departureDate, leg.departureTime, minutes);

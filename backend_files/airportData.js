@@ -161,18 +161,36 @@ function parseNames(text) {
 
 const round6 = (n) => Math.round(n * 1e6) / 1e6;
 
+const countryZoneCache = new Map();
+/** The sole IANA timezone of a single-zone country (e.g. BE -> Europe/Brussels, GB-ENG -> Europe/London). */
+function singleCountryZone(countryCode) {
+  const cc = String(countryCode || '').trim().toUpperCase().split('-')[0];
+  if (!/^[A-Z]{2}$/.test(cc)) return '';
+  if (countryZoneCache.has(cc)) return countryZoneCache.get(cc);
+  let result = '';
+  try {
+    const loc = new Intl.Locale(`und-${cc}`);
+    const zones = loc.getTimeZones?.() || loc.timeZones || [];
+    if (zones.length === 1 && typeof zones[0] === 'string' && zones[0].includes('/')) result = zones[0];
+  } catch {
+    result = '';
+  }
+  countryZoneCache.set(cc, result);
+  return result;
+}
+
 /**
  * Joins the three sources into table rows (COLUMNS order). Every names row is kept (the table has always held the
  * duplicate "Metropolitan Area" rows; server.js picks the real name per code). IATA codes that only OurAirports
  * knows are added with its name and municipality.
  */
 function buildAirportRows(names, ourAirports, timezones) {
-  const tzOf = (iata, icao) => (icao && timezones.byIcao.get(icao)) || timezones.byIata.get(iata) || '';
+  const tzOf = (iata, icao, countryCode) => (icao && timezones.byIcao.get(icao)) || timezones.byIata.get(iata) || singleCountryZone(countryCode) || '';
   const enrich = (iata) => {
     const oa = ourAirports.get(iata);
     if (!oa) return { icao: '', latitude: null, longitude: null, country_code: '', country: '', timezone: timezones.byIata.get(iata) || '', kind: '' };
     const { country_code, country } = countryOf(oa.isoCountry, oa.isoRegion);
-    return { icao: oa.icao, latitude: round6(oa.lat), longitude: round6(oa.lng), country_code, country, timezone: tzOf(iata, oa.icao), kind: oa.type };
+    return { icao: oa.icao, latitude: round6(oa.lat), longitude: round6(oa.lng), country_code, country, timezone: tzOf(iata, oa.icao, country_code), kind: oa.type };
   };
   const rows = [];
   const seen = new Set();

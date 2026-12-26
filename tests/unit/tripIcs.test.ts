@@ -66,3 +66,52 @@ describe('tripIcsName', () => {
         expect(tripIcsName({ ...trip, name: '' } as Trip)).toBe('trip.ics');
     });
 });
+
+describe('tripToIcs timezone and duration handling', () => {
+    it('uses departureTimezone/arrivalTimezone and duration fallback for LIS → BRU', () => {
+        const winterTrip = {
+            id: 't-winter', name: 'Winter', location: 'Lisbon', startDate: '2027-01-20', endDate: '2027-01-22', status: 'Upcoming',
+            participants: [],
+            transports: [
+                flight('tp6774', 'LIS', 'BRU', '2027-01-22', '13:40', '2027-01-22', '17:30', {
+                    departureTimezone: 'Europe/Lisbon',
+                    arrivalTimezone: 'Europe/Brussels',
+                }),
+                flight('tp-dur', 'LIS', 'BRU', '2027-01-22', '13:40', '2027-01-22', '', {
+                    duration: 170,
+                    departureTimezone: 'Europe/Lisbon',
+                    arrivalTimezone: 'Europe/Brussels',
+                }),
+            ],
+            accommodations: [],
+            activities: [],
+        } as unknown as Trip;
+        const ics = tripToIcs(winterTrip, new Date('2026-12-01T00:00:00Z')).replace(/\r\n /g, '');
+        const blocks = ics.split('BEGIN:VEVENT\r\n').slice(1);
+        const fl = blocks.find(b => b.includes('UID:tp6774@wandergrid.app')) || '';
+        const dur = blocks.find(b => b.includes('UID:tp-dur@wandergrid.app')) || '';
+        expect(fl).toContain('DTSTART:20270122T134000Z');
+        expect(fl).toContain('DTEND:20270122T163000Z');
+        expect(dur).toContain('DTSTART:20270122T134000Z');
+        expect(dur).toContain('DTEND:20270122T163000Z');
+    });
+
+    it('converts summer stays and activities to UTC using icsContext placeTz', () => {
+        const summerTrip = {
+            id: 't-summer', name: 'Paris Summer', location: 'Paris, France', startDate: '2027-07-10', endDate: '2027-07-12', status: 'Upcoming',
+            participants: [],
+            transports: [],
+            accommodations: [{
+                id: 's1', name: 'Hotel Marais', address: '12 Rue de Rivoli, Paris', type: 'Hotel',
+                checkInDate: '2027-07-10', checkInTime: '15:00', checkOutDate: '2027-07-12', checkOutTime: '11:00',
+            }],
+            activities: [{ id: 'ac1', date: '2027-07-11', time: '20:00', title: 'Dinner' }],
+        } as unknown as Trip;
+        const ics = tripToIcs(summerTrip, new Date('2026-12-01T00:00:00Z')).replace(/\r\n /g, '');
+        const blocks = ics.split('BEGIN:VEVENT\r\n').slice(1);
+        // Paris in July is CEST (UTC+2)
+        expect(blocks.find(b => b.includes('UID:s1-in@wandergrid.app'))).toContain('DTSTART:20270710T130000Z');
+        expect(blocks.find(b => b.includes('UID:s1-out@wandergrid.app'))).toContain('DTSTART:20270712T090000Z');
+        expect(blocks.find(b => b.includes('UID:ac1@wandergrid.app'))).toContain('DTSTART:20270711T180000Z');
+    });
+});

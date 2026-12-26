@@ -195,3 +195,60 @@ test('holiday subscriptions share observed dates and keep stable UIDs across ent
     assert.match(observed, /DTSTART;VALUE=DATE:20290102/);
     assert.match(observed, /DTEND;VALUE=DATE:20290103/);
 });
+
+test('feed handles departureTimezone/arrivalTimezone, duration fallback, stay city/flight timezone, and geocoding_cache trains', async () => {
+    srv.__test.memoryAirports.set('BRU', { iata: 'BRU', city_name: 'Brussels', airport_name: 'Brussels Airport', country_code: 'BE', timezone: 'Europe/Brussels', kind: 'large_airport' });
+    await srv.pool.query(
+        'INSERT INTO geocoding_cache (query, results) VALUES ($1, $2), ($3, $4)',
+        [
+            'st pancras', JSON.stringify([{ name: 'St Pancras', timezone: 'Europe/London' }]),
+            'gare du nord', JSON.stringify([{ name: 'Gare du Nord', timezone: 'Europe/Paris' }]),
+        ]
+    );
+    await addTrip({
+        id: 'tz-api',
+        name: 'Winter Loop',
+        location: 'Lisbon',
+        startDate: '2027-01-20',
+        endDate: '2027-01-22',
+        transports: [
+            {
+                id: 'tp6774', mode: 'Flight', provider: 'TAP', identifier: 'TP6774',
+                origin: 'LIS', destination: 'BRU',
+                departureDate: '2027-01-22', departureTime: '13:40',
+                arrivalDate: '2027-01-22', arrivalTime: '',
+                duration: 170,
+                departureTimezone: 'Europe/Lisbon', arrivalTimezone: 'Europe/Brussels',
+            },
+            {
+                id: 'es-cache', mode: 'Train', provider: 'Eurostar', identifier: 'ES9014',
+                origin: 'St Pancras', destination: 'Gare du Nord',
+                departureDate: '2027-01-21', departureTime: '09:31',
+                arrivalDate: '2027-01-21', arrivalTime: '12:47',
+            },
+        ],
+        accommodations: [
+            {
+                id: 'corinthia', name: 'Corinthia Lisbon', address: 'Av. Columbano 105',
+                type: 'Hotel', checkInDate: '2027-01-20', checkInTime: '15:00',
+                checkOutDate: '2027-01-22', checkOutTime: '11:00',
+            },
+        ],
+    });
+    const token = await tokenOf();
+    const text = (await srv.api('GET', `/api/calendar/${token}/feed.ics?trips=0&transport=1`, { raw: true })).text.replace(/\r\n /g, '');
+    const blocks = text.split('BEGIN:VEVENT\r\n').slice(1);
+    const find = (uid) => blocks.find(b => b.includes(`UID:${uid}@wandergrid.app`)) || '';
+
+    const fl = find('tp6774');
+    assert.match(fl, /DTSTART:20270122T134000Z/);
+    assert.match(fl, /DTEND:20270122T163000Z/);
+
+    const tr = find('es-cache');
+    assert.match(tr, /DTSTART:20270121T093100Z/);
+    assert.match(tr, /DTEND:20270121T114700Z/);
+
+    const out = find('corinthia-out');
+    assert.match(out, /DTSTART:20270122T110000Z/);
+    assert.match(out, /DTEND:20270122T120000Z/);
+});

@@ -654,8 +654,13 @@ const GLOBAL_DATASETS = {
         table: 'global_airports',
         columns: airportData.COLUMNS,
         download: () => airportData.downloadAirportRows({ timeoutMs: DATASET_FETCH_TIMEOUT_MS }),
-        // An install upgraded from the names-only table refreshes once so airports get coordinates
-        needsRefresh: async () => Number((await pool.query('SELECT COUNT(latitude) AS count FROM global_airports')).rows[0].count) === 0,
+        // An install upgraded from the names-only table (or missing timezones) refreshes once
+        needsRefresh: async () => {
+            const { rows: latRows } = await pool.query('SELECT COUNT(latitude) AS count FROM global_airports');
+            if (Number(latRows[0].count) === 0) return true;
+            const { rows: tzRows } = await pool.query("SELECT COUNT(*) AS count FROM global_airports WHERE timezone IS NOT NULL AND timezone <> ''");
+            return Number(tzRows[0].count) === 0;
+        },
         minRows: () => parseInt(process.env.DATASET_MIN_AIRPORTS || '5000', 10),
     },
     carriers: {
@@ -932,12 +937,50 @@ const FEED_CACHE_MS = 30_000;
 const FEED_CACHE_MAX = 200;
 const feedCache = new Map();
 const FEED_PLACEHOLDER_TIME = Date.UTC(2026, 0, 1);
+let cachedServerPlaceResolver = { stamp: null, size: -1, fn: null };
+
+const tzFromGeoResults = (results) => {
+    const arr = Array.isArray(results) ? results : (Array.isArray(results?.results) ? results.results : []);
+    for (const item of arr) {
+        const tz = item?.timezone || item?.tz;
+        if (typeof tz === 'string' && tz.includes('/')) return tz;
+    }
+    return undefined;
+};
+
+const collectPlaceKeys = (trips) => {
+    const keys = new Set();
+    const add = (raw) => {
+        if (typeof raw !== 'string') return;
+        const s = raw.trim().toLowerCase();
+        if (!s) return;
+        keys.add(s);
+        const parts = s.split(',').map(p => p.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+            keys.add(parts.slice(-2).join(', '));
+            keys.add(parts[parts.length - 1]);
+            keys.add(parts[parts.length - 2]);
+        }
+    };
+    for (const trip of Array.isArray(trips) ? trips : []) {
+        if (!trip || typeof trip !== 'object') continue;
+        add(trip.location);
+        for (const loc of Array.isArray(trip.locations) ? trip.locations : []) add(loc?.name);
+        for (const t of Array.isArray(trip.transports) ? trip.transports : []) {
+            if (!t) continue;
+            if ((t.mode || 'Flight') !== 'Flight') { add(t.origin); add(t.destination); }
+        }
+        for (const a of Array.isArray(trip.accommodations) ? trip.accommodations : []) add(a?.address);
+        for (const a of Array.isArray(trip.activities) ? trip.activities : []) add(a?.location);
+    }
+    return [...keys];
+};
 
 app.get('/api/calendar/:token/feed.ics', async (req, res) => {
     const { token } = req.params;
     if (!CALENDAR_TOKEN_PATTERN.test(token)) return res.status(404).send('Not found');
     try {
-        const { buildFeed, parseFeedOptions, feedOptionsToQuery } = await icsFeedModule;
+        const { buildFeed, parseFeedOptions, feedOptionsToQuery, createPlaceTzResolver, singleCountryZone } = await icsFeedModule;
         const options = parseFeedOptions(req.query);
         const proto = String(req.get('x-forwarded-proto') || req.protocol).split(',')[0].trim();
         const baseUrl = (process.env.PUBLIC_URL || `${proto}://${req.get('host') || 'localhost'}`).replace(/\/+$/, '');
@@ -979,10 +1022,57 @@ app.get('/api/calendar/:token/feed.ics', async (req, res) => {
             // DTSTAMP/LAST-MODIFIED come from the records (updatedAt), never from the clock, so an unchanged feed is byte-identical.
             const newest = [...trips, ...leave, ...holidayCalendars].reduce((m, t) => Math.max(m, Date.parse(t.updatedAt) || 0), 0);
             const generatedAt = newest || FEED_PLACEHOLDER_TIME;
+
+            // Batch-read cached geocoding results from PG for any trip places not already in RAM (no external HTTP calls).
+            const nowMs = Date.now();
+            const pgGeoTz = new Map();
+            const missingKeys = collectPlaceKeys(trips)
+                .filter(k => {
+                    const hit = memoryGeocoding.get(k);
+                    return !(hit && hit.expiresAt > nowMs);
+                })
+                .slice(0, 200);
+            if (missingKeys.length > 0) {
+                try {
+                    const placeholders = missingKeys.map((_, i) => `$${i + 1}`).join(', ');
+                    const { rows: geoRows } = await pool.query(
+                        `SELECT query, results FROM geocoding_cache WHERE query IN (${placeholders})`,
+                        missingKeys
+                    );
+                    for (const row of geoRows) {
+                        const tz = tzFromGeoResults(row.results);
+                        if (tz && row.query) pgGeoTz.set(String(row.query).toLowerCase(), tz);
+                    }
+                } catch { /* geocoding_cache is best-effort enrichment */ }
+            }
+
+            const airportStamp = memoryAirports.__stamp || 0;
+            if (!cachedServerPlaceResolver.fn || cachedServerPlaceResolver.stamp !== airportStamp || cachedServerPlaceResolver.size !== memoryAirports.size) {
+                cachedServerPlaceResolver = {
+                    stamp: airportStamp,
+                    size: memoryAirports.size,
+                    fn: createPlaceTzResolver({ airports: memoryAirports.values() }),
+                };
+            }
+            const lookupGeoTz = (q) => {
+                const k = String(q || '').trim().toLowerCase();
+                if (!k) return undefined;
+                const ram = memoryGeocoding.get(k);
+                if (ram && ram.expiresAt > nowMs) {
+                    const tz = tzFromGeoResults(ram.results);
+                    if (tz) return tz;
+                }
+                return pgGeoTz.get(k);
+            };
+
             const body = buildFeed(trips, options, {
                 now: generatedAt, baseUrl,
-                airportTz: (iata) => memoryAirports.get(String(iata || '').toUpperCase())?.timezone || undefined,
-                airportName: (iata) => memoryAirports.get(iata)?.airport_name || '',
+                airportTz: (iata) => {
+                    const ap = memoryAirports.get(String(iata || '').toUpperCase());
+                    return ap?.timezone || singleCountryZone(ap?.country_code);
+                },
+                airportName: (iata) => memoryAirports.get(String(iata || '').toUpperCase())?.airport_name || '',
+                placeTz: (place, coords) => cachedServerPlaceResolver.fn(place, coords, lookupGeoTz),
                 entitlementName: (id) => entitlements.get(id) || '',
                 holidayCalendars,
                 holidayWorkingDays,

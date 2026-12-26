@@ -73,8 +73,9 @@ test('the trip is an all-day span with an exclusive end, and stays split into ch
     assert.match(prop(ev[0], 'SUMMARY'), /New York · New York\\, USA/);
     const inn = ev.find((e) => prop(e, 'UID') === 'a1-in@wandergrid.app');
     const out = ev.find((e) => prop(e, 'UID') === 'a1-out@wandergrid.app');
-    assert.equal(prop(inn, 'DTSTART'), '20261101T150000');
-    assert.equal(prop(out, 'DTSTART'), '20261105T110000');
+    // Same-day AMS → JFK arrival puts Hotel Lex in America/New_York (EST, UTC-5 in November).
+    assert.equal(prop(inn, 'DTSTART'), '20261101T200000Z');
+    assert.equal(prop(out, 'DTSTART'), '20261105T160000Z');
     assert.match(inn, /SUMMARY:🛏 Check-in · Hotel Lex/);
     const span = events(buildFeed([trip()], { stay: 'span', trips: false, flights: false }, ctx));
     assert.equal(span.length, 1);
@@ -82,12 +83,23 @@ test('the trip is an all-day span with an exclusive end, and stays split into ch
     assert.equal(prop(span[0], 'DTEND;VALUE=DATE'), '20261106');
 });
 
+test('a stay with no timezone anywhere remains floating local time', async () => {
+    const { buildFeed } = await load();
+    const t = trip({ location: '', transports: [], accommodations: [{ id: 'a-float', name: 'Local Inn', address: '511 Lexington Ave', type: 'Hotel', checkInDate: '2026-11-01', checkInTime: '15:00', checkOutDate: '2026-11-05', checkOutTime: '11:00' }] });
+    const ev = events(buildFeed([t], { trips: false, flights: false, stays: true }, { now: NOW }));
+    const inn = ev.find((e) => prop(e, 'UID') === 'a-float-in@wandergrid.app');
+    const out = ev.find((e) => prop(e, 'UID') === 'a-float-out@wandergrid.app');
+    assert.equal(prop(inn, 'DTSTART'), '20261101T150000');
+    assert.equal(prop(out, 'DTSTART'), '20261105T110000');
+});
+
 test('activities: timed ones one hour long, untimed ones all day', async () => {
     const { buildFeed } = await load();
     const ev = events(buildFeed([trip()], { trips: false, flights: false, stays: false, activities: true }, ctx));
     assert.equal(ev.length, 2);
-    assert.equal(prop(ev[0], 'DTSTART'), '20261102T193000');
-    assert.equal(prop(ev[0], 'DTEND'), '20261102T203000');
+    // Covered by Hotel Lex (America/New_York via same-day JFK arrival), so 19:30 EST = 00:30Z next day.
+    assert.equal(prop(ev[0], 'DTSTART'), '20261103T003000Z');
+    assert.equal(prop(ev[0], 'DTEND'), '20261103T013000Z');
     assert.equal(prop(ev[0], 'LOCATION'), 'Broadway');
     assert.equal(prop(ev[1], 'DTSTART;VALUE=DATE'), '20261104');
 });
@@ -250,4 +262,204 @@ test('flight-level bookingStatus, live delay notes, and redactPrivate work clean
     assert.doesNotMatch(redacted, /Confirmation: ABC123/);
     assert.doesNotMatch(redacted, /Seat: 12A/);
     assert.doesNotMatch(redacted, /PH-BKA/);
+});
+
+test('LIS → BRU · TP6774 and same-day Corinthia Lisbon check-out use proper timezones and 2h 50m duration', async () => {
+    const { buildFeed } = await load();
+    const lisBruTrip = trip({
+        id: 'lis-bru',
+        name: 'Barcelona & Oran',
+        location: 'Lisbon',
+        startDate: '2027-01-20',
+        endDate: '2027-01-22',
+        transports: [{
+            id: 'tp6774', mode: 'Flight', provider: 'TAP', identifier: 'TP6774',
+            origin: 'LIS', destination: 'BRU',
+            departureDate: '2027-01-22', departureTime: '13:40',
+            arrivalDate: '2027-01-22', arrivalTime: '17:30',
+            departureTimezone: 'Europe/Lisbon', arrivalTimezone: 'Europe/Brussels',
+        }],
+        accommodations: [{
+            id: 'corinthia', name: 'Corinthia Lisbon', address: 'Av. Columbano Bordalo Pinheiro 105',
+            type: 'Hotel', checkInDate: '2027-01-20', checkInTime: '15:00',
+            checkOutDate: '2027-01-22', checkOutTime: '11:00',
+        }],
+        activities: [],
+    });
+    const ev = events(buildFeed([lisBruTrip], { trips: false }, { now: NOW }));
+    const fl = ev.find((e) => prop(e, 'UID') === 'tp6774@wandergrid.app');
+    const out = ev.find((e) => prop(e, 'UID') === 'corinthia-out@wandergrid.app');
+    assert.equal(prop(fl, 'DTSTART'), '20270122T134000Z');
+    assert.equal(prop(fl, 'DTEND'), '20270122T163000Z'); // 17:30 CET (UTC+1) = 16:30Z -> 2h 50m
+    assert.match(fl, /Departs 13:40 \(GMT\+0\)/);
+    assert.match(fl, /Arrives 17:30 \(GMT\+1\)/);
+    assert.equal(prop(out, 'DTSTART'), '20270122T110000Z');
+    assert.equal(prop(out, 'DTEND'), '20270122T120000Z');
+});
+
+test('departureTimezone/arrivalTimezone, scheduledUtc fallback, and stale-UTC rejection', async () => {
+    const { buildFeed } = await load();
+    const explicitTz = flight({
+        id: 'tzf', origin: 'XXX', destination: 'YYY',
+        departureDate: '2027-01-22', departureTime: '13:40',
+        arrivalDate: '2027-01-22', arrivalTime: '17:30',
+        departureTimezone: 'Europe/Lisbon', arrivalTimezone: 'Europe/Brussels',
+    });
+    const utcOnly = flight({
+        id: 'utcf', origin: 'XXX', destination: 'YYY',
+        departureDate: '2027-01-22', departureTime: '13:40',
+        arrivalDate: '2027-01-22', arrivalTime: '17:30',
+        scheduledDepartureUtc: '2027-01-22T13:40:00Z',
+        scheduledArrivalUtc: '2027-01-22T16:30:00Z',
+    });
+    const staleUtc = flight({
+        id: 'stale', origin: 'XXX', destination: 'YYY',
+        departureDate: '2027-01-22', departureTime: '13:40',
+        arrivalDate: '2027-01-22', arrivalTime: '17:30',
+        scheduledDepartureUtc: '2027-01-24T13:40:00Z', // >15h drift from local wall clock
+        scheduledArrivalUtc: '2027-01-24T16:30:00Z',
+    });
+    const ev = events(buildFeed([trip({ transports: [explicitTz, utcOnly, staleUtc] })], { trips: false, stays: false }, { now: NOW }));
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'tzf@wandergrid.app'), 'DTSTART'), '20270122T134000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'tzf@wandergrid.app'), 'DTEND'), '20270122T163000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'utcf@wandergrid.app'), 'DTSTART'), '20270122T134000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'utcf@wandergrid.app'), 'DTEND'), '20270122T163000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'stale@wandergrid.app'), 'DTSTART'), '20270122T134000');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'stale@wandergrid.app'), 'DTEND'), '20270122T173000');
+});
+
+test('duration fallback when arrivalTime or arrTz is missing; unknown arrTz without duration floats instead of inheriting startTz', async () => {
+    const { buildFeed } = await load();
+    const noArrTime = flight({
+        id: 'dur1', origin: 'LIS', destination: 'BRU',
+        departureDate: '2027-01-22', departureTime: '13:40',
+        arrivalDate: '2027-01-22', arrivalTime: '',
+        duration: 170,
+        departureTimezone: 'Europe/Lisbon',
+    });
+    const noArrTzWithDur = flight({
+        id: 'dur2', origin: 'LIS', destination: 'ZZZ',
+        departureDate: '2027-01-22', departureTime: '13:40',
+        arrivalDate: '2027-01-22', arrivalTime: '17:30',
+        duration: 170,
+        departureTimezone: 'Europe/Lisbon',
+    });
+    const noArrTzNoDur = flight({
+        id: 'flt1', origin: 'LIS', destination: 'ZZZ',
+        departureDate: '2027-01-22', departureTime: '13:40',
+        arrivalDate: '2027-01-22', arrivalTime: '17:30',
+        departureTimezone: 'Europe/Lisbon',
+    });
+    const ev = events(buildFeed([trip({ transports: [noArrTime, noArrTzWithDur, noArrTzNoDur] })], { trips: false, stays: false }, { now: NOW }));
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'dur1@wandergrid.app'), 'DTSTART'), '20270122T134000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'dur1@wandergrid.app'), 'DTEND'), '20270122T163000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'dur2@wandergrid.app'), 'DTSTART'), '20270122T134000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'dur2@wandergrid.app'), 'DTEND'), '20270122T163000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'flt1@wandergrid.app'), 'DTSTART'), '20270122T134000');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'flt1@wandergrid.app'), 'DTEND'), '20270122T173000');
+});
+
+test('overnight unbumped arrivalDate rolls to next day; westbound trans-Pacific keeps real duration; ISO timestamps parse', async () => {
+    const { buildFeed } = await load();
+    const overnightSameDay = flight({
+        id: 'ovn1', origin: 'JFK', destination: 'AMS',
+        departureDate: '2026-10-24', departureTime: '19:00',
+        arrivalDate: '2026-10-24', arrivalTime: '08:30',
+    });
+    const overnightMissingArrDate = flight({
+        id: 'ovn2', origin: 'JFK', destination: 'AMS',
+        departureDate: '2026-10-24', departureTime: '19:00',
+        arrivalDate: '', arrivalTime: '08:30',
+    });
+    const transPac = flight({
+        id: 'pac1', origin: 'SYD', destination: 'LAX',
+        departureDate: '2026-11-10', departureTime: '11:30',
+        arrivalDate: '2026-11-10', arrivalTime: '06:30',
+        departureTimezone: 'Australia/Sydney', arrivalTimezone: 'America/Los_Angeles',
+    });
+    const isoLeg = flight({
+        id: 'iso1', origin: 'BRU', destination: 'LHR',
+        departureDate: '2026-03-03', departureTime: '2026-03-03T06:05:00+01:00',
+        arrivalDate: '2026-03-03', arrivalTime: '2026-03-03T07:50:00+00:00',
+    });
+    const ev = events(buildFeed([trip({ transports: [overnightSameDay, overnightMissingArrDate, transPac, isoLeg] })], { trips: false, stays: false }, ctx));
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'ovn1@wandergrid.app'), 'DTSTART'), '20261024T230000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'ovn1@wandergrid.app'), 'DTEND'), '20261025T073000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'ovn2@wandergrid.app'), 'DTSTART'), '20261024T230000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'ovn2@wandergrid.app'), 'DTEND'), '20261025T073000Z');
+    // SYD 2026-11-10 11:30 AEDT (UTC+11) = 00:30Z; LAX 2026-11-10 06:30 PST (UTC-8) = 14:30Z (14h flight)
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'pac1@wandergrid.app'), 'DTSTART'), '20261110T003000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'pac1@wandergrid.app'), 'DTEND'), '20261110T143000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'iso1@wandergrid.app'), 'DTSTART'), '20260303T050500Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'iso1@wandergrid.app'), 'DTEND'), '20260303T075000Z');
+});
+
+test('iataOf prefers parenthesised codes over city words like Los Angeles (LAX) or New York (JFK)', async () => {
+    const { buildFeed } = await load();
+    const seen = [];
+    const lookup = (c) => {
+        seen.push(c);
+        return { LAX: 'America/Los_Angeles', JFK: 'America/New_York', LOS: 'Africa/Lagos' }[c];
+    };
+    const f = flight({
+        id: 'laxjfk', origin: 'Los Angeles (LAX)', destination: 'New York (JFK)',
+        departureDate: '2026-11-15', departureTime: '08:00',
+        arrivalDate: '2026-11-15', arrivalTime: '16:30',
+    });
+    const ev = events(buildFeed([trip({ transports: [f] })], { trips: false, stays: false }, { now: NOW, airportTz: lookup }));
+    assert.equal(prop(ev[0], 'DTSTART'), '20261115T160000Z'); // PST (UTC-8)
+    assert.equal(prop(ev[0], 'DTEND'), '20261115T213000Z');   // EST (UTC-5)
+    assert.ok(!seen.includes('LOS'), `should not parse LOS from Los Angeles, saw: ${seen.join(',')}`);
+    assert.ok(!seen.includes('NEW'), `should not parse NEW from New York, saw: ${seen.join(',')}`);
+});
+
+test('non-flight cross-timezone train uses placeTz and activity resolves timezone from stop, stay, or trip', async () => {
+    const { buildFeed, createPlaceTzResolver } = await load();
+    const resolver = createPlaceTzResolver({
+        airports: [
+            { iata: 'LHR', city_name: 'London', country_code: 'GB-ENG', country: 'England', timezone: 'Europe/London', kind: 'large_airport' },
+            { iata: 'CDG', city_name: 'Paris', country_code: 'FR', country: 'France', timezone: 'Europe/Paris', kind: 'large_airport' },
+            { iata: 'LIS', city_name: 'Lisbon', country_code: 'PT', country: 'Portugal', timezone: 'Europe/Lisbon', kind: 'large_airport' },
+        ],
+        lookupGeocoded: (q) => (q === 'Fake Place' ? 'UTC' : q === 'Cached City' ? 'Asia/Tokyo' : undefined),
+    });
+    assert.equal(resolver('Fake Place'), undefined, 'bare UTC placeholder must be rejected');
+    assert.equal(resolver('511 Lexington Ave'), undefined, 'street address must not false-match');
+    assert.equal(resolver('Broadway'), undefined);
+    assert.equal(resolver('Rua Augusta 1, Lisbon'), 'Europe/Lisbon');
+    assert.equal(resolver('Paris, France'), 'Europe/Paris');
+    assert.equal(resolver('Cached City'), 'Asia/Tokyo');
+
+    const t = trip({
+        id: 'euro',
+        location: 'Paris, France',
+        locations: [{ id: 'loc1', name: 'Lisbon, Portugal', startDate: '2026-11-01', endDate: '2026-11-02' }],
+        transports: [{
+            id: 'es1', mode: 'Train', provider: 'Eurostar', identifier: 'ES9014',
+            origin: 'London', destination: 'Paris',
+            departureDate: '2026-11-03', departureTime: '09:31',
+            arrivalDate: '2026-11-03', arrivalTime: '12:47',
+        }],
+        accommodations: [{
+            id: 'st-lis', name: 'Hotel Lis', address: 'Rua Augusta 1, Lisbon', type: 'Hotel',
+            checkInDate: '2026-11-04', checkInTime: '15:00', checkOutDate: '2026-11-05', checkOutTime: '11:00',
+        }],
+        activities: [
+            { id: 'act-loc', date: '2026-11-02', time: '18:00', title: 'Stop act' },
+            { id: 'act-stay', date: '2026-11-04', time: '19:00', title: 'Stay act' },
+            { id: 'act-trip', date: '2026-11-06', time: '10:00', title: 'Trip act', duration: 90 },
+            { id: 'act-coord', date: '2026-11-06', time: '12:00', endTime: '13:30', title: 'Coord act', coordinates: { tz: 'Asia/Tokyo' } },
+        ],
+    });
+    const ev = events(buildFeed([t], { trips: false, flights: false, transport: true, stays: false, activities: true }, { now: NOW, placeTz: resolver }));
+    const tr = ev.find((e) => prop(e, 'UID') === 'es1@wandergrid.app');
+    // London 09:31 GMT (UTC+0) = 09:31Z; Paris 12:47 CET (UTC+1) = 11:47Z (2h 16m real duration)
+    assert.equal(prop(tr, 'DTSTART'), '20261103T093100Z');
+    assert.equal(prop(tr, 'DTEND'), '20261103T114700Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'act-loc@wandergrid.app'), 'DTSTART'), '20261102T180000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'act-stay@wandergrid.app'), 'DTSTART'), '20261104T190000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'act-trip@wandergrid.app'), 'DTSTART'), '20261106T090000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'act-trip@wandergrid.app'), 'DTEND'), '20261106T103000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'act-coord@wandergrid.app'), 'DTSTART'), '20261106T030000Z');
+    assert.equal(prop(ev.find((e) => prop(e, 'UID') === 'act-coord@wandergrid.app'), 'DTEND'), '20261106T043000Z');
 });
