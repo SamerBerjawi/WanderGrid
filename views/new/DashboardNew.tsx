@@ -7,6 +7,9 @@ import { PrimaryButton } from '../../components/new/controls';
 import { SharedTravelSheet } from '../../components/new/dashboard/SharedTravelSheet';
 import { HiddenWidgets } from '../../components/new/dashboard/HiddenWidgets';
 import { YearReview } from '../../components/new/dashboard/YearReview';
+import { ContextHero } from '../../components/new/dashboard/ContextHero';
+import { ShareStudioSheet } from '../../components/new/ShareStudioSheet';
+import { resolveHomeHeroState } from '../../utils/homeHero';
 import { reviewYears } from '../../utils/yearReview';
 import { RpEmpty, useIsMobile } from '../../components/new/ui';
 import { MobileNavBar, MobileNavButton } from '../../components/new/mobile/MobileNavBar';
@@ -145,6 +148,7 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
     const [editing, setEditing] = useState(false);
     const [reviewOpen, setReviewOpen] = useState(false);
     const [sharedDatesOpen, setSharedDatesOpen] = useState(false);
+    const [shareTarget, setShareTarget] = useState<{ kind: 'overview' } | { kind: 'trip'; tripId: string } | null>(null);
     const openSharedDates = useCallback(() => setSharedDatesOpen(true), []);
 
     // The grid only knows the visible widgets; hidden ones keep their place and size at the end.
@@ -248,6 +252,19 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
 
     const t = data.totals;
     const orbits = t.km / ORBIT_KM;
+    const heroState = useMemo(() => resolveHomeHeroState({
+        isEmpty: data.isEmpty,
+        underWay,
+        flightNow: data.flightNow,
+        next: data.next,
+        totals: t,
+        countriesCount: data.countries.length,
+        citiesCount: data.cities.length,
+        worldShare: data.worldShare,
+    }), [data.isEmpty, underWay, data.flightNow, data.next, t, data.countries.length, data.cities.length, data.worldShare]);
+
+    const sharedTrip = shareTarget?.kind === 'trip' ? data.trips.find(tr => tr.id === shareTarget.tripId) : undefined;
+    const travelerName = data.users.find(u => u.id === userId)?.name;
 
     return (
         <div className="custom-scrollbar h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
@@ -324,18 +341,14 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
                     </div>
                 ) : null}
 
-                {underWay.length ? (
-                    <section aria-label="Trips under way" className="flex flex-col gap-2">
-                        {underWay.map(({ trip, day }) => (
-                            <div key={trip.id} className="flex flex-wrap items-center justify-between gap-3 rounded-rp-card bg-rp-green p-4 text-rp-paper rp-shadow-rest sm:px-6">
-                                <p className="min-w-0"><span className="block text-sm opacity-80">Day {day} of your trip</span><span className="text-lg font-medium">{trip.name}</span></p>
-                                <button type="button" onClick={() => openPage(PATHS.travel(trip.id))} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rp-paper px-5 text-sm font-medium text-rp-green outline-none focus-visible:ring-2 focus-visible:ring-rp-paper focus-visible:ring-offset-2 focus-visible:ring-offset-rp-green">
-                                    Open today<span className="sr-only"> for {trip.name}</span>
-                                </button>
-                            </div>
-                        ))}
-                    </section>
-                ) : null}
+                <ContextHero
+                    state={heroState}
+                    reviewEnabled={reviewEnabled}
+                    onOpenTrip={openTrip}
+                    onShareOverview={() => setShareTarget({ kind: 'overview' })}
+                    onShareTrip={tripId => setShareTarget({ kind: 'trip', tripId })}
+                    onOpenReview={() => setReviewOpen(true)}
+                />
 
                 <div className="grid grid-cols-3 items-start gap-3 px-1 lg:gap-6">
                     <Tile icon={Path} tone="green" value={t.km} unit="km" sub={`${t.flights} ${t.flights === 1 ? 'flight' : 'flights'}${orbits >= 0.1 ? ` · ${orbits.toFixed(1)}× round the Earth` : ''}`} />
@@ -371,6 +384,33 @@ export const DashboardNew: React.FC<DashboardNewProps> = ({ onTripClick, onMembe
             </div>
             {sharedDatesOpen && <SharedTravelSheet data={data} onClose={() => setSharedDatesOpen(false)} />}
             <YearReview open={reviewOpen} onClose={() => setReviewOpen(false)} trips={data.trips} legs={data.legs} today={data.today} users={data.users} types={data.types} />
+            <ShareStudioSheet
+                open={shareTarget !== null}
+                onClose={() => setShareTarget(null)}
+                kind={shareTarget?.kind === 'trip' ? 'trip' : 'overview'}
+                title={shareTarget?.kind === 'trip' && sharedTrip ? `Share ${sharedTrip.name}` : 'Share travel card'}
+                periodLabel={data.scope === 'everyone' ? 'Everyone' : 'All Time'}
+                travelerName={travelerName}
+                overview={{
+                    countries: data.countries.length,
+                    cities: data.cities.length,
+                    worldShare: data.worldShare,
+                    km: t.km,
+                    flights: t.flights,
+                    nights: t.nights,
+                    trips: t.trips,
+                }}
+                trip={sharedTrip ? {
+                    name: sharedTrip.name,
+                    location: sharedTrip.location || sharedTrip.locations?.[0]?.name,
+                    startDate: sharedTrip.startDate,
+                    endDate: sharedTrip.endDate,
+                    stopsCount: (sharedTrip.locations || []).length || (sharedTrip.location ? 1 : 0),
+                    flightsCount: (sharedTrip.transports || []).filter(tr => tr.mode === 'Flight').length,
+                    daysCount: Math.max(1, sharedTrip.startDate && sharedTrip.endDate ? Math.round((Date.parse(sharedTrip.endDate) - Date.parse(sharedTrip.startDate)) / 86400000) + 1 : 1),
+                    statusLabel: sharedTrip.status || 'Planned',
+                } : undefined}
+            />
         </div>
     );
 };

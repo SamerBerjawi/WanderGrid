@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Transport } from '../../../types';
-import { AirplaneLanding, AirplaneTilt, Broadcast, CheckCircle, Clock, XCircle, type Icon } from '../../ui/hugeicons';
+import { AirplaneLanding, AirplaneTilt, Broadcast, CheckCircle, Clock, Warning, XCircle, type Icon } from '../../ui/hugeicons';
 import { modeLook } from '../trips/transportModes';
 import { carrierLabel, formatMinutes, isIndependent, journeyStatus, placeCode, placeName, type JourneyRecord, type JourneyState, type JourneyStatus } from '../../../utils/journeysModel';
 import { getFlightDepartureUtcMs } from '../../../utils/flightTime';
@@ -35,12 +35,23 @@ export const StatusPill: React.FC<{ status: JourneyStatus; className?: string; m
     );
 };
 
-/** "+25 min" in rust when late, "−5 min" when early; nothing within five minutes. */
+/** "+25 min" in rust with warning icon when late, "−5 min" in green with check icon when early; nothing within five minutes. */
 export const DelayChip: React.FC<{ delay: number; className?: string }> = ({ delay, className }) => {
     if (Math.abs(delay) <= 5) return null;
+    const isLate = delay > 0;
+    const absDelay = Math.abs(delay);
+    const Glyph = isLate ? Warning : CheckCircle;
     return (
-        <span className={cn('rp-tabular inline-flex min-h-6 items-center whitespace-nowrap rounded-full px-2 text-2xs font-semibold', delay > 0 ? 'bg-rp-rust/15 text-rp-rust' : 'bg-rp-green/15 text-rp-green', className)}>
-            {delay > 0 ? '+' : '−'}{Math.abs(delay)} min
+        <span
+            aria-label={isLate ? `Delayed ${absDelay} minutes` : `Early ${absDelay} minutes`}
+            className={cn(
+                'rp-tabular inline-flex min-h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 text-2xs font-semibold',
+                isLate ? 'bg-rp-rust/15 text-rp-rust' : 'bg-rp-green/15 text-rp-green',
+                className,
+            )}
+        >
+            <Glyph size={11} aria-hidden />
+            {isLate ? '+' : '−'}{absDelay} min
         </span>
     );
 };

@@ -44,6 +44,8 @@ export const useAtlasData = () => {
         try { localStorage.setItem(STANDARD_STORAGE_KEY, next); } catch { /* ignore */ }
     }, []);
     const [allVisited, setVisited] = useState<VisitedItem[]>([]);
+    const allVisitedRef = useRef<VisitedItem[]>(allVisited);
+    allVisitedRef.current = allVisited;
     const [allTrips, setTrips] = useState<Trip[]>([]);
     const [allFlights, setFlights] = useState<any[]>([]);
     const [allRoadTrips, setRoadTrips] = useState<any[]>([]);
@@ -132,10 +134,9 @@ export const useAtlasData = () => {
         [trips, flights, roadTrips]
     );
 
-    const changed = useCallback(async () => {
-        await load();
-        window.dispatchEvent(new CustomEvent('wandergrid_db_updated'));
-    }, [load]);
+    const changed = useCallback(() => {
+        window.dispatchEvent(new CustomEvent('wandergrid_db_updated', { detail: { collections: ['visited'] } }));
+    }, []);
 
     const removeDuplicates = useCallback(async (item: VisitedItem) => {
         for (const id of duplicateIdsOf(item, visited)) await dataService.deleteVisited(id);
@@ -148,39 +149,78 @@ export const useAtlasData = () => {
         );
         const ownerScope = baseTakenByOther ? me?.id : undefined;
         const { record, existing } = countryRecordFor(draft, visited, editing, ownerScope);
-        if (existing) {
-            await dataService.updateVisited(record);
-            await removeDuplicates(existing);
-        } else {
-            await dataService.addVisited(record);
+        const snapshot = allVisitedRef.current;
+        const dupIds = existing ? new Set(duplicateIdsOf(existing, visited)) : new Set<string>();
+        setVisited(prev => {
+            const withoutDups = prev.filter(v => !dupIds.has(v.id) && v.id !== record.id);
+            return [...withoutDups, record];
+        });
+        try {
+            if (existing) {
+                await dataService.updateVisited(record);
+                await removeDuplicates(existing);
+            } else {
+                await dataService.addVisited(record);
+            }
+            changed();
+            return record;
+        } catch (e) {
+            setVisited(snapshot);
+            throw e;
         }
-        await changed();
-        return record;
     }, [visited, allVisited, me?.id, removeDuplicates, changed]);
 
     const saveCity = useCallback(async (draft: CityDraft, editing?: VisitedItem) => {
         const record = await cityRecordFor(draft, editing);
-        if (editing) {
-            await dataService.updateVisited(record);
-            await removeDuplicates(editing);
-        } else {
-            await dataService.addVisited(record);
+        const snapshot = allVisitedRef.current;
+        const dupIds = editing ? new Set(duplicateIdsOf(editing, visited)) : new Set<string>();
+        setVisited(prev => {
+            const withoutDups = prev.filter(v => !dupIds.has(v.id) && v.id !== record.id);
+            return [...withoutDups, record];
+        });
+        try {
+            if (editing) {
+                await dataService.updateVisited(record);
+                await removeDuplicates(editing);
+            } else {
+                await dataService.addVisited(record);
+            }
+            changed();
+            return record;
+        } catch (e) {
+            setVisited(snapshot);
+            throw e;
         }
-        await changed();
-        return record;
-    }, [removeDuplicates, changed]);
+    }, [visited, removeDuplicates, changed]);
 
     const promote = useCallback(async (item: VisitedItem) => {
-        await dataService.updateVisited(promoteToVisited(item, isLayoverCountry(item) && !isWishlistCountry(item)));
-        await removeDuplicates(item);
-        await changed();
-    }, [removeDuplicates, changed]);
+        const nextRecord = promoteToVisited(item, isLayoverCountry(item) && !isWishlistCountry(item));
+        const snapshot = allVisitedRef.current;
+        const dupIds = new Set(duplicateIdsOf(item, visited));
+        setVisited(prev => [...prev.filter(v => !dupIds.has(v.id) && v.id !== nextRecord.id), nextRecord]);
+        try {
+            await dataService.updateVisited(nextRecord);
+            await removeDuplicates(item);
+            changed();
+        } catch (e) {
+            setVisited(snapshot);
+            throw e;
+        }
+    }, [visited, removeDuplicates, changed]);
 
     const remove = useCallback(async (item: VisitedItem) => {
-        await dataService.deleteVisited(item.id);
-        await removeDuplicates(item);
-        await changed();
-    }, [removeDuplicates, changed]);
+        const snapshot = allVisitedRef.current;
+        const dupIds = new Set(duplicateIdsOf(item, visited));
+        setVisited(prev => prev.filter(v => v.id !== item.id && !dupIds.has(v.id)));
+        try {
+            await dataService.deleteVisited(item.id);
+            await removeDuplicates(item);
+            changed();
+        } catch (e) {
+            setVisited(snapshot);
+            throw e;
+        }
+    }, [visited, removeDuplicates, changed]);
 
     // Merge: the plan is cut into steps of whole groups once, each step is one atomic request, and the page reloads
     // once at the end. `frozen` keeps the plan the run started with, whatever the stored records do meanwhile.

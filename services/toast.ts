@@ -2,6 +2,7 @@
 // The list lives here (not in the component), so a toast survives the host being remounted when the
 // app swaps between the New shell, an old page and the sign-in screen.
 import type { Icon } from '../components/ui/hugeicons';
+import { haptic } from './nativeBridge';
 
 export type ToastKind = 'error' | 'success' | 'info';
 
@@ -75,6 +76,8 @@ const push = (kind: ToastKind, message: string, opts: ToastOptions = {}, onUndo?
     ...(sticky ? transient : [...transient.slice(-(MAX_TRANSIENT_TOASTS - 1)), t]),
   ]);
   newListeners.forEach((l) => l(t));
+  if (kind === 'success') haptic('success');
+  else if (kind === 'error') haptic('error');
   return id;
 };
 

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import type { SportActivitySummary } from '../../types';
 import { useActivities, useActivityTracks } from '../../hooks/useActivities';
+import { useProgressiveWindow } from '../../hooks/useProgressiveWindow';
 import { byMonth, routeThumbPath, searchActivities, trainingSeries, type TrainingMetric } from '../../utils/activityPage';
 import { averageSpeed, formatSpeed, speedStyle, timeOfDay } from '../../utils/activityDetail';
 import { MetricCard } from '../../components/kokonutui/metric-card';
@@ -121,6 +122,13 @@ export const ActivitiesNew: React.FC = () => {
     const rideE = useMemo(() => eddington(filterActivities(all, { year, group: 'ride' })), [all, year]);
     const chartYear = year ?? years[0];
     const listed = useMemo(() => searchActivities(shown, query), [shown, query]);
+    const expandAll = showAll || Boolean(query);
+    const activityWindow = useProgressiveWindow(listed, {
+        initial: 40,
+        chunk: 40,
+        resetKey: `${query}|${year ?? ''}|${group ?? ''}|${showAll}`,
+        enabled: expandAll,
+    });
     const latest = shown[0];
     const openSummary = open ? all.find(a => a.id === open.id) ?? null : null;
 
@@ -190,17 +198,43 @@ export const ActivitiesNew: React.FC = () => {
             <div className="h-full overflow-y-auto px-3 pt-0 pb-32 sm:px-6 md:pt-2 md:pb-16">
                 <div className="mx-auto flex w-full max-w-[1180px] flex-col gap-6">
                     {header}
-                    <div className={CARD}>
-                        {error ? (
+                    {error ? (
+                        <div className={CARD}>
                             <RpEmpty title="Couldn't load your activities" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => void reload()}>Try again</button>}>{error}</RpEmpty>
-                        ) : activities === null ? (
-                            <p role="status" className="px-2 py-8 text-center text-sm text-rp-muted">Loading activities</p>
-                        ) : (
+                        </div>
+                    ) : activities === null ? (
+                        <div role="status" aria-busy="true" aria-label="Loading activities" className="flex flex-col gap-5">
+                            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                                {[0, 1, 2, 3].map((i) => (
+                                    <div key={i} className={cn(CARD, 'h-24 flex flex-col justify-center gap-2')}>
+                                        <div className="h-6 w-20 animate-pulse rounded-full bg-rp-line/70 motion-reduce:animate-none" />
+                                        <div className="h-3 w-24 animate-pulse rounded-full bg-rp-line/70 motion-reduce:animate-none" />
+                                    </div>
+                                ))}
+                            </div>
+                            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                                <div className={cn(CARD, 'h-56 animate-pulse motion-reduce:animate-none')} />
+                                <div className={cn(CARD, 'h-56 animate-pulse motion-reduce:animate-none')} />
+                            </div>
+                            <div className={cn(CARD, 'flex flex-col gap-3')}>
+                                {[0, 1, 2, 3].map((k) => (
+                                    <div key={k} className="flex items-center gap-3 py-1">
+                                        <div className="size-11 shrink-0 animate-pulse rounded-rp-inset bg-rp-line/70 motion-reduce:animate-none" />
+                                        <div className="flex flex-1 flex-col gap-2">
+                                            <div className="h-4 w-48 max-w-full animate-pulse rounded-full bg-rp-line/70 motion-reduce:animate-none" />
+                                            <div className="h-3 w-32 animate-pulse rounded-full bg-rp-line/70 motion-reduce:animate-none" />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className={CARD}>
                             <RpEmpty title="No activities yet" action={<button type="button" className={cn(PILL, 'bg-rp-ink text-rp-on-ink')} onClick={() => setImporting(true)}><UploadSimple size={16} aria-hidden /> Import activities</button>}>
                                 Bring in your Strava or Apple Health export or FIT, GPX and TCX files, or connect Strava to sync them automatically. Only you see them unless you share one.
                             </RpEmpty>
-                        )}
-                    </div>
+                        </div>
+                    )}
                     <PlannedHikes tracks={tracks} openPlanner={planHike} />
                 </div>
                 {sheet}
@@ -345,7 +379,7 @@ export const ActivitiesNew: React.FC = () => {
                         <RpEmpty title="Nothing here">{query ? 'No activity matches that search.' : 'Try another sport or year.'}</RpEmpty>
                     ) : (
                         <div id="hbr-items" className="mt-2 flex flex-col gap-4">
-                            {byMonth(showAll || query ? listed : listed.slice(0, LIST_CAP)).map(({ month, items }) => {
+                            {byMonth(expandAll ? activityWindow.visible : listed.slice(0, LIST_CAP)).map(({ month, items }) => {
                                 const t = totalsOf(listed.filter(a => a.startTime.startsWith(month)));
                                 return (
                                     <section key={month} aria-label={formatDate(`${month}-01`, 'month-year')}>
@@ -359,6 +393,9 @@ export const ActivitiesNew: React.FC = () => {
                                     </section>
                                 );
                             })}
+                            {expandAll && activityWindow.hasMore ? (
+                                <div ref={activityWindow.sentinelRef} aria-hidden className="h-1" />
+                            ) : null}
                         </div>
                     )}
                     {listed.length > LIST_CAP && !query ? (
@@ -407,7 +444,7 @@ const RouteThumb: React.FC<{ sport: string; mapTrack?: string; size?: number; cl
         <span className={cn('flex shrink-0 items-center justify-center rounded-rp-inset', GROUP_TINT[sportGroup(sport)], className)} style={{ width: size, height: size }} aria-hidden>
             {d ? (
                 <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="block">
-                    <path d={d} fill="none" stroke="currentColor" strokeWidth={Math.max(1.5, size / 26)} strokeLinejoin="round" strokeLinecap="round" />
+                    <path d={d} pathLength={1} className="rp-route-draw" fill="none" stroke="currentColor" strokeWidth={Math.max(1.5, size / 26)} strokeLinejoin="round" strokeLinecap="round" />
                 </svg>
             ) : <IconC size={Math.round(size * 0.45)} />}
         </span>

@@ -60,8 +60,9 @@ export interface ResolvedAircraftVisual extends AircraftAssetManifestEntry {
 }
 
 export const BUNDLED_AIRCRAFT_RENDERS = new Set<AircraftRenderKey>([
-    'a220', 'a319', 'a320', 'a321', 'a330', 'a340',
+    'a220', 'a319', 'a320', 'a321', 'a330', 'a340', 'a350', 'a380',
     'b737', 'b747', 'b757', 'b767', 'b777', 'b787',
+    'ejet', 'crj', 'atr', 'dash8',
 ]);
 
 const AIRCRAFT_RENDER_RULES: Array<{ key: AircraftRenderKey; label: string; pattern: RegExp }> = [

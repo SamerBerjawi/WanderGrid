@@ -10,6 +10,7 @@ import { convertLegacyUser, policiesFromTypes } from '../utils/leaveSettings';
 import { tripKind } from '../utils/tripKind';
 import { isProposed } from '../utils/tripPlan';
 import { toast } from './toast';
+import { IDB_COLLECTION_KEYS, isIdbAvailable, isIdbKey, idbGetAll, idbPutBatch, idbClear, resetIdbConnection } from './idbStore';
 // Geocoding (~100 KB with its place-search tables) is only needed when trips are saved; load it on first
 // use so it isn't part of the app's startup bundle (PERF-001).
 const getCoordinates = async (query: string, bias?: { lat: number; lon: number }) => (await import('./geocoding')).getCoordinates(query, bias);
@@ -106,17 +107,114 @@ export const safeStorage = {
 const memoryCache: Record<string, any> = {};
 const pendingWrites: Map<string, any> = new Map();
 let writeDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+let hydrationPromise: Promise<void> | null = null;
+
+/**
+ * Hydrates in-memory collection cache from IndexedDB and migrates any legacy localStorage
+ * collections into IndexedDB once, reclaiming localStorage quota. No-op when IndexedDB is unavailable.
+ */
+export function hydrateLocalStore(): Promise<void> {
+  if (!isIdbAvailable()) return Promise.resolve();
+  if (!hydrationPromise) {
+    hydrationPromise = (async () => {
+      try {
+        const idbEntries = await idbGetAll();
+        for (const [k, v] of Object.entries(idbEntries)) {
+          if (!pendingWrites.has(k) && v !== null && v !== undefined) {
+            memoryCache[k] = v;
+          }
+        }
+        const toMigrate: Array<[string, unknown]> = [];
+        for (const k of IDB_COLLECTION_KEYS) {
+          if (Object.prototype.hasOwnProperty.call(idbEntries, k)) continue;
+          const raw = safeStorage.getItem(k);
+          if (!raw) continue;
+          try {
+            const parsed = JSON.parse(raw);
+            if (parsed !== null && parsed !== undefined) {
+              if (!pendingWrites.has(k) && !(k in memoryCache)) {
+                memoryCache[k] = parsed;
+              }
+              toMigrate.push([k, parsed]);
+            }
+          } catch (e) {
+            console.warn(`[STORAGE] Failed to migrate legacy ${k}:`, e);
+          }
+        }
+        if (toMigrate.length > 0) {
+          const ok = await idbPutBatch(toMigrate);
+          if (ok) {
+            for (const [k] of toMigrate) {
+              safeStorage.removeItem(k);
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('[STORAGE] IndexedDB hydration failed, falling back to localStorage:', e);
+      }
+    })();
+  }
+  return hydrationPromise;
+}
+
+function drainPendingWrites(): { idbEntries: Array<[string, unknown]>; lsEntries: Array<[string, unknown]> } {
+  const idbEntries: Array<[string, unknown]> = [];
+  const lsEntries: Array<[string, unknown]> = [];
+  const useIdb = isIdbAvailable();
+  pendingWrites.forEach((value, storageKey) => {
+    if (useIdb && isIdbKey(storageKey)) {
+      idbEntries.push([storageKey, value]);
+    } else {
+      lsEntries.push([storageKey, value]);
+    }
+  });
+  pendingWrites.clear();
+  return { idbEntries, lsEntries };
+}
 
 export function flushPendingStorageWrites() {
   if (pendingWrites.size === 0) return;
-  pendingWrites.forEach((value, storageKey) => {
+  const { idbEntries, lsEntries } = drainPendingWrites();
+  for (const [storageKey, value] of lsEntries) {
     try {
       safeStorage.setItem(storageKey, JSON.stringify(value));
     } catch (e) {
       console.warn(`[STORAGE] Cache flush failure for ${storageKey}:`, e);
     }
-  });
-  pendingWrites.clear();
+  }
+  if (idbEntries.length > 0) {
+    void idbPutBatch(idbEntries).then(ok => {
+      if (!ok) {
+        for (const [storageKey, value] of idbEntries) {
+          try { safeStorage.setItem(storageKey, JSON.stringify(value)); } catch {}
+        }
+      }
+    });
+  }
+}
+
+export async function flushPendingStorageWritesAsync(): Promise<boolean> {
+  if (pendingWrites.size === 0) return true;
+  const { idbEntries, lsEntries } = drainPendingWrites();
+  let allOk = true;
+  for (const [storageKey, value] of lsEntries) {
+    try {
+      if (!safeStorage.setItem(storageKey, JSON.stringify(value))) allOk = false;
+    } catch (e) {
+      console.warn(`[STORAGE] Cache flush failure for ${storageKey}:`, e);
+      allOk = false;
+    }
+  }
+  if (idbEntries.length > 0) {
+    const idbOk = await idbPutBatch(idbEntries);
+    if (!idbOk) {
+      allOk = false;
+      for (const [storageKey, value] of idbEntries) {
+        try { safeStorage.setItem(storageKey, JSON.stringify(value)); } catch {}
+      }
+    }
+  }
+  return allOk;
 }
 
 export function clearMemoryCache() {
@@ -126,6 +224,8 @@ export function clearMemoryCache() {
   }
   pendingWrites.clear();
   Object.keys(memoryCache).forEach(k => delete memoryCache[k]);
+  hydrationPromise = null;
+  resetIdbConnection();
 }
 
 if (typeof window !== 'undefined') {
@@ -192,11 +292,17 @@ const ADOPTION_JOURNAL = 'wandergrid_pending_flight_adoption';
 type LocalFlightRecord = { id: string; version?: number };
 
 function localRecords<T>(key: string): T[] {
-  return pendingWrites.get(key) ?? JSON.parse(localStorage.getItem(key) || '[]');
+  return pendingWrites.get(key) ?? memoryCache[key] ?? JSON.parse(localStorage.getItem(key) || '[]');
 }
 
 function persistRecords(key: string, records: unknown[], action = 'the flight move') {
-  if (!safeStorage.setItem(key, JSON.stringify(records))) throw new Error(`Unable to save ${action} on this device. Free some space and retry.`);
+  if (!isIdbAvailable()) {
+    if (!safeStorage.setItem(key, JSON.stringify(records))) throw new Error(`Unable to save ${action} on this device. Free some space and retry.`);
+  } else {
+    void idbPutBatch([[key, records]]).then(ok => {
+      if (!ok) safeStorage.setItem(key, JSON.stringify(records));
+    });
+  }
   memoryCache[key] = records;
   pendingWrites.delete(key);
 }
@@ -789,6 +895,7 @@ class DataService {
   }
 
   private async localFetch<T>(endpoint: string, options?: RequestInit): Promise<T> {
+      await hydrateLocalStore();
       const method = options?.method || 'GET';
       const body = options?.body ? JSON.parse(options.body as string) : null;
       const key = (k: string) => `wandergrid_${k}`;
@@ -1013,7 +1120,7 @@ class DataService {
                   if (!sessionUserInserted && activeUserRecord && !isDemoUser) {
                       newList.push(activeUserRecord);
                   }
-                  setCachedStorage(keyName, newList, true);
+                  setCachedStorage(keyName, newList, false);
 
                   const primaryUser = newList.find((u: any) => (u.role || '').toLowerCase() === 'admin') || newList[0];
                   if (primaryUser) {
@@ -1035,7 +1142,7 @@ class DataService {
                       mergedMap.set(activeUserRecord.id, activeUserRecord);
                   }
                   const nextUsers = Array.from(mergedMap.values());
-                  setCachedStorage(keyName, nextUsers, true);
+                  setCachedStorage(keyName, nextUsers, false);
 
                   if (isDemoUser && data.users.length > 0) {
                       const primaryUser = data.users.find((u: any) => (u.role || '').toLowerCase() === 'admin') || data.users[0];
@@ -1071,14 +1178,14 @@ class DataService {
                       existingTrips.forEach((t: any) => { if (isTripAir(t) && !isTripRoad(t)) tripsToKeep.set(t.id, t); });
                   }
                   incomingTrips.forEach((t: any) => tripsToKeep.set(t.id, t));
-                  setCachedStorage(keyName, Array.from(tripsToKeep.values()), true);
+                  setCachedStorage(keyName, Array.from(tripsToKeep.values()), false);
               } else {
                   const mergedMap = new Map(existingTripsMap);
                   for (const t of incomingTrips) {
                       const existing = existingTripsMap.get(t.id);
                       mergedMap.set(t.id, existing ? { ...existing, ...t } : t);
                   }
-                  setCachedStorage(keyName, Array.from(mergedMap.values()), true);
+                  setCachedStorage(keyName, Array.from(mergedMap.values()), false);
               }
           }
 
@@ -1104,14 +1211,14 @@ class DataService {
                       existingFlights.forEach((f: any) => { if (f.mode && f.mode !== 'Flight') flightsToKeep.set(f.id, f); });
                   }
                   incomingFlights.forEach((f: any) => flightsToKeep.set(f.id, f));
-                  setCachedStorage(keyName, Array.from(flightsToKeep.values()), true);
+                  setCachedStorage(keyName, Array.from(flightsToKeep.values()), false);
               } else {
                   const mergedMap = new Map(existingFlightsMap);
                   for (const f of incomingFlights) {
                       const existing = existingFlightsMap.get(f.id);
                       mergedMap.set(f.id, existing ? { ...existing, ...f } : f);
                   }
-                  setCachedStorage(keyName, Array.from(mergedMap.values()), true);
+                  setCachedStorage(keyName, Array.from(mergedMap.values()), false);
               }
           }
 
@@ -1119,12 +1226,12 @@ class DataService {
           if (selected.visited !== false && data.visited && Array.isArray(data.visited)) {
               const keyName = key('visited');
               if (mode === 'replace') {
-                  setCachedStorage(keyName, data.visited, true);
+                  setCachedStorage(keyName, data.visited, false);
               } else {
                   const existingVisited = getCachedStorage<any[]>(keyName, []);
                   const map = new Map(existingVisited.map((v: any) => [v.id, v]));
                   data.visited.forEach((v: any) => map.set(v.id, v));
-                  setCachedStorage(keyName, Array.from(map.values()), true);
+                  setCachedStorage(keyName, Array.from(map.values()), false);
               }
           }
 
@@ -1134,12 +1241,12 @@ class DataService {
                   if (data[col] && Array.isArray(data[col])) {
                       const keyName = key(col);
                       if (mode === 'replace') {
-                          setCachedStorage(keyName, data[col], true);
+                          setCachedStorage(keyName, data[col], false);
                       } else {
                           const existing = getCachedStorage<any[]>(keyName, []);
                           const map = new Map(existing.map((e: any) => [e.id, e]));
                           data[col].forEach((e: any) => map.set(e.id, e));
-                          setCachedStorage(keyName, Array.from(map.values()), true);
+                          setCachedStorage(keyName, Array.from(map.values()), false);
                       }
                   }
               });
@@ -1160,10 +1267,11 @@ class DataService {
               // Keys of removed integrations in old backups are ignored.
               delete mergedSettings.googleGeminiApiKey;
               delete mergedSettings.cartoApiKey;
-              setCachedStorage(key('settings'), mergedSettings, true);
+              setCachedStorage(key('settings'), mergedSettings, false);
           }
 
-          // 7. Activities (Hike, Bike, Run) — persisted last so large activity logs never crowd out core data in localStorage
+          // 7. Activities (Hike, Bike, Run) — persisted last so large activity logs never crowd out core data in localStorage fallback
+          let restoredActivitiesCount = 0;
           if (selected.activities !== false && Array.isArray(data.activities)) {
               const keyName = key('activities');
               let nextActivities: any[];
@@ -1175,29 +1283,37 @@ class DataService {
                   data.activities.forEach((a: any) => map.set(a.id, a));
                   nextActivities = Array.from(map.values());
               }
-              setCachedStorage(keyName, nextActivities, true);
-              if (nextActivities.length > 0) {
-                  const raw = safeStorage.getItem(keyName);
-                  let persistedCount = -1;
-                  try { persistedCount = raw ? (JSON.parse(raw) as any[]).length : -1; } catch {}
-                  if (persistedCount !== nextActivities.length) {
-                      toast.info('Core data restored, but activities exceeded browser storage quota and were not saved locally.', { duration: 8000 });
-                  }
-              }
+              restoredActivitiesCount = nextActivities.length;
+              setCachedStorage(keyName, nextActivities, false);
           }
 
           // A backup made before leave had its own records carries leave on trips: move it into place.
           this.convertLocalLeave(true);
 
-          // Verify primary collections actually persisted — otherwise they vanish on reload
-          for (const col of ['trips', 'flights', 'users']) {
-              const expected = memoryCache[key(col)];
-              if (Array.isArray(expected) && expected.length > 0) {
-                  const raw = safeStorage.getItem(key(col));
+          const flushedOk = await flushPendingStorageWritesAsync();
+          const storedInIdb = isIdbAvailable() && flushedOk;
+
+          // Only run localStorage quota checks when IndexedDB was unavailable or fell back to localStorage.
+          if (!storedInIdb) {
+              if (restoredActivitiesCount > 0) {
+                  const raw = safeStorage.getItem(key('activities'));
                   let persistedCount = -1;
-                  try { persistedCount = raw ? (JSON.parse(raw) as any[]).length : -1; } catch (e) {}
-                  if (persistedCount !== expected.length) {
-                      throw new Error(`Browser storage is full: restored ${col} could not be saved. Clear site data for localhost and retry.`);
+                  try { persistedCount = raw ? (JSON.parse(raw) as any[]).length : -1; } catch {}
+                  if (persistedCount !== restoredActivitiesCount) {
+                      toast.info('Core data restored, but activities exceeded browser storage quota and were not saved locally.', { duration: 8000 });
+                  }
+              }
+
+              // Verify primary collections actually persisted — otherwise they vanish on reload
+              for (const col of ['trips', 'flights', 'users']) {
+                  const expected = memoryCache[key(col)];
+                  if (Array.isArray(expected) && expected.length > 0) {
+                      const raw = safeStorage.getItem(key(col));
+                      let persistedCount = -1;
+                      try { persistedCount = raw ? (JSON.parse(raw) as any[]).length : -1; } catch (e) {}
+                      if (persistedCount !== expected.length) {
+                          throw new Error(`Browser storage is full: restored ${col} could not be saved. Clear site data for localhost and retry.`);
+                      }
                   }
               }
           }
@@ -2165,13 +2281,16 @@ class DataService {
       
       // Clear localStorage keys
       const key = (k: string) => `wandergrid_${k}`;
-      const collections = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'leave', 'activities', 'leave_converted_v1', 'settings', 'session_user', 'dashboard_cache_v1'];
+      const collections = ['users', 'trips', 'events', 'entitlements', 'configs', 'flights', 'leave', 'activities', 'leave_converted_v1', 'settings', 'session_user', 'dashboard_cache_v1', 'geo_cache_v2'];
       collections.forEach(c => {
           localStorage.removeItem(key(c));
       });
       localStorage.removeItem('flightFormDraft');
       localStorage.removeItem('wandergrid_users');
-      
+
+      // Clear IndexedDB collections alongside memory cache
+      await idbClear();
+
       // Clear in-memory document cache and pending writes immediately
       clearMemoryCache();
       try {
@@ -2192,8 +2311,8 @@ class DataService {
       let geoCache: any[] = [];
       if (selected.visited !== false) {
           try {
-              const storedGeo = localStorage.getItem(GEO_CACHE_KEY);
-              if (storedGeo) geoCache = JSON.parse(storedGeo);
+              if (!this._useApi) await hydrateLocalStore();
+              geoCache = getCachedStorage<any[]>(GEO_CACHE_KEY, []);
           } catch (e) {}
       }
 
@@ -2293,7 +2412,10 @@ class DataService {
           const selectedCats = payload.restoreOptions.selectedCategories;
           if (selectedCats.visited !== false && state.caches?.geo && Array.isArray(state.caches.geo)) {
               // Non-fatal: a quota failure on the geo cache must not abort an otherwise successful restore
-              safeStorage.setItem(GEO_CACHE_KEY, JSON.stringify(state.caches.geo));
+              setCachedStorage(GEO_CACHE_KEY, state.caches.geo, true);
+              if (isIdbAvailable()) {
+                  await flushPendingStorageWritesAsync();
+              }
           }
 
           // Clear dashboard cached stats on import to avoid stale states

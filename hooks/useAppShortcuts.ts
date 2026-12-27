@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 export type AppShortcutAction =
+  | { type: 'quick-jump' }
   | { type: 'tab'; index: number }
   | { type: 'settings' }
   | { type: 'back' }
@@ -15,6 +16,9 @@ const isEditableTarget = (target: EventTarget | null): boolean => {
 /** Pure matcher for macOS/iPadOS hardware keyboard shortcuts (Cmd on Apple, Ctrl elsewhere). */
 export function matchAppShortcut(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'target'>): AppShortcutAction | null {
   if (e.altKey || !(e.metaKey || e.ctrlKey)) return null;
+  if (!e.shiftKey && e.key.toLowerCase() === 'k') {
+    return { type: 'quick-jump' };
+  }
   if (isEditableTarget(e.target)) return null;
 
   if (!e.shiftKey && e.key >= '1' && e.key <= '9') {
@@ -33,12 +37,16 @@ export function matchAppShortcut(e: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctr
 }
 
 /** Binds macOS/iPadOS Cmd shortcuts for main tabs, Settings, and browser history navigation. */
-export function useAppShortcuts(navPaths: string[], onNavigate: (path: string) => void): void {
+export function useAppShortcuts(navPaths: string[], onNavigate: (path: string) => void, onQuickJump?: () => void): void {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const action = matchAppShortcut(e);
       if (!action) return;
-      if (action.type === 'tab') {
+      if (action.type === 'quick-jump') {
+        if (!onQuickJump) return;
+        e.preventDefault();
+        onQuickJump();
+      } else if (action.type === 'tab') {
         const path = navPaths[action.index];
         if (!path) return;
         e.preventDefault();
@@ -56,5 +64,5 @@ export function useAppShortcuts(navPaths: string[], onNavigate: (path: string) =
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [navPaths, onNavigate]);
+  }, [navPaths, onNavigate, onQuickJump]);
 }

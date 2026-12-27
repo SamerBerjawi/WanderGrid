@@ -1,4 +1,5 @@
 import { ShareLinkSheet } from '../../components/new/trip/ShareLinkSheet';
+import { ShareStudioSheet } from '../../components/new/ShareStudioSheet';
 import React, { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import type { PackingItem, Trip, User } from '../../types';
 import { useTripsData, type TripDraft } from '../../hooks/useTripsData';
@@ -48,7 +49,7 @@ import { WeatherChip } from '../../components/new/WeatherChip';
 import { ExpensesPanel } from '../../components/new/trip/ExpensesPanel';
 import { BookingsPanel, CostsPanel, GearPanel, ItineraryPanel, NotesPanel, type EditStep } from '../../components/new/trip/TripPanels';
 import { TripVisitPrompts } from '../../components/new/places/TripVisitPrompts';
-import { Airplane, ArrowLeft, ArrowRight, Backpack, BookOpen, Compass, Bed, Calendar, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
+import { Airplane, ArrowLeft, ArrowRight, Backpack, BookOpen, Compass, Bed, Calendar, CalendarBlank, CalendarCheck, DownloadSimple, Envelope, Export, FileText, IdentificationCard, Kanban, LinkSquare, MapTrifold, Moon, Path, MapPin, PencilSimple, Receipt, Suitcase, Ticket, UploadSimple, Warning, type Icon } from '../../components/ui/hugeicons';
 import { TripJournal } from '../../components/new/trip/TripJournal';
 import { journalAvailable } from '../../services/journal';
 import { AttachmentList } from '../../components/new/AttachmentList';
@@ -98,6 +99,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     const [planImport, setPlanImport] = useState<'closed' | 'open' | 'mounted'>('closed');
     const [aiGuide, setAiGuide] = useState(false);
     const [exporting, setExporting] = useState(false);
+    const [sharePosterOpen, setSharePosterOpen] = useState(false);
     const [shifting, setShifting] = useState<ShiftPreset | null>(null);
     const offline = useOfflinePacks(memberId);
     const planner = useLeavePlanner(data.trips, data.users, data.entitlements);
@@ -211,6 +213,7 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
     const menu = tripMenuItems(trip, bucket, actions).filter(i => i.id !== 'open');
     const shareAt = menu.findIndex(i => i.id === 'calendar');
     menu.splice(shareAt + 1, 0, { id: 'share', label: 'Share link', icon: LinkSquare, onSelect: () => setSharing(true) });
+    menu.splice(shareAt + 1, 0, { id: 'share-poster', label: 'Share poster', icon: Export, onSelect: () => setSharePosterOpen(true) });
     menu.splice(shareAt + 1, 0, { id: 'export-json', label: 'Export as JSON', icon: DownloadSimple, onSelect: () => setExporting(true) });
     menu.splice(shareAt + 1, 0, { id: 'import-plan', label: 'Import itinerary', icon: UploadSimple, onSelect: () => setPlanImport('open') });
     menu.splice(shareAt + 1, 0, { id: 'import', label: 'Import a booking', icon: Envelope, onSelect: () => setImporting(true) });
@@ -656,6 +659,24 @@ export const TripNew: React.FC<TripNewProps> = ({ memberId, tripId, onBack, onOp
             ) : null}
             {exporting ? <Suspense fallback={null}><TripExportSheet trip={trip} onClose={() => setExporting(false)} /></Suspense> : null}
             <ShareLinkSheet open={sharing} tripId={trip.id} tripName={trip.name} onClose={() => setSharing(false)} />
+            <ShareStudioSheet
+                open={sharePosterOpen}
+                onClose={() => setSharePosterOpen(false)}
+                kind="trip"
+                title={`Share ${trip.name}`}
+                periodLabel={trip.startDate ? trip.startDate.slice(0, 4) : 'Trip'}
+                travelerName={data.users.find(u => u.id === memberId)?.name}
+                trip={{
+                    name: trip.name,
+                    location: trip.location || cities[0],
+                    startDate: trip.startDate,
+                    endDate: trip.endDate,
+                    stopsCount: cities.length || (trip.location ? 1 : 0),
+                    flightsCount: (trip.transports || []).filter(tr => tr.mode === 'Flight').length,
+                    daysCount: tripDays(trip),
+                    statusLabel: BUCKET_LABEL[bucket],
+                }}
+            />
             {undo.host}
         </div>
     );

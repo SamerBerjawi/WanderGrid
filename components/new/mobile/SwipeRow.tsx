@@ -3,6 +3,7 @@ import { useReducedMotion } from 'motion/react';
 import type { Icon } from '../../ui/hugeicons';
 import { useIsMobile } from '../ui';
 import { cn } from '../../../utils/cn';
+import { haptic } from '../../../services/nativeBridge';
 
 /**
  * Native iOS-style swipe-to-reveal trailing row actions, active strictly on phones (`<768px`).
@@ -99,6 +100,7 @@ export const SwipeRow: React.FC<{
         }
         setDragging(false);
         if (offset < -trayWidth * 0.4) {
+            if (!open) haptic('light');
             setOpen(true);
             setOffset(-trayWidth);
         } else {
@@ -132,6 +134,7 @@ export const SwipeRow: React.FC<{
                         type="button"
                         tabIndex={open ? 0 : -1}
                         onClick={() => {
+                            haptic(action.tone === 'danger' ? 'medium' : 'light');
                             close();
                             action.onSelect();
                         }}

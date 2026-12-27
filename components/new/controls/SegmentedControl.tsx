@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import type { Icon } from '../../ui/hugeicons';
 import { cn } from '../../../utils/cn';
+import { haptic } from '../../../services/nativeBridge';
 
 export interface SegmentedOption<T extends string> {
     value: T;
@@ -45,6 +46,7 @@ export function SegmentedControl<T extends string>({
             : e.key === 'End' ? last
             : (idx + (e.key === 'ArrowRight' ? 1 : -1) + options.length) % options.length;
         onChange(options[next].value);
+        if (options[next].value !== value) haptic('selection');
         refs.current[next]?.focus();
     };
 
@@ -70,7 +72,10 @@ export function SegmentedControl<T extends string>({
                         role="tab"
                         aria-selected={selected}
                         tabIndex={selected ? 0 : -1}
-                        onClick={() => onChange(opt.value)}
+                        onClick={() => {
+                            if (opt.value !== value) haptic('selection');
+                            onChange(opt.value);
+                        }}
                         onKeyDown={e => onKeyDown(e, idx)}
                         className={cn(
                             'inline-flex items-center justify-center gap-1.5 rounded-full font-medium whitespace-nowrap outline-none transition-all duration-150',

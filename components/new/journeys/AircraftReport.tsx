@@ -56,7 +56,8 @@ export const AircraftVisual: React.FC<{
         return (
             <span
                 className={cn(
-                    'flex h-7 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md bg-rp-inset',
+                    'relative flex aspect-[16/9] h-7 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md',
+                    showRender ? 'av-studio-thumb' : 'bg-rp-inset/60',
                     className,
                 )}
             >
@@ -66,7 +67,7 @@ export const AircraftVisual: React.FC<{
                         alt={vis.renderLabel}
                         loading="lazy"
                         onError={() => setFailed(true)}
-                        className="h-full w-full object-cover"
+                        className="av-studio-img h-full w-full object-cover"
                     />
                 ) : (
                     <AircraftProfileSvg model={model} className="h-5 w-9" />
@@ -75,25 +76,30 @@ export const AircraftVisual: React.FC<{
         );
     }
 
+    if (!showRender) {
+        return (
+            <div
+                className={cn(
+                    'relative flex min-h-20 w-full items-center justify-center overflow-hidden rounded-rp-tile border border-rp-line/60 bg-rp-inset/50 p-3',
+                    className,
+                )}
+            >
+                <AircraftProfileSvg model={model} className="max-h-20" />
+            </div>
+        );
+    }
+
     return (
-        <div
-            className={cn(
-                'flex items-center justify-center overflow-hidden rounded-rp-tile border border-rp-line/60 bg-rp-inset/70',
-                showRender ? 'aspect-[16/9] max-h-36 w-full' : 'min-h-20 p-3',
-                className,
-            )}
-        >
-            {showRender ? (
+        <div className={cn('flex w-full items-center justify-center', className)}>
+            <div className="aspect-[16/9] w-full max-w-[360px] overflow-hidden">
                 <img
                     src={vis.renderUrl!}
                     alt={`${vis.renderLabel} studio render`}
                     loading="lazy"
                     onError={() => setFailed(true)}
-                    className="h-full w-full object-contain"
+                    className="av-studio-img h-full w-full object-cover"
                 />
-            ) : (
-                <AircraftProfileSvg model={model} className="max-h-20" />
-            )}
+            </div>
         </div>
     );
 };
@@ -366,7 +372,7 @@ export const AircraftReport: React.FC<{
                     </div>
 
                     {topModel ? (
-                        <div className="grid items-center gap-4 rounded-rp-card border border-rp-line bg-rp-surface/80 p-4 sm:grid-cols-[1.2fr_1fr]">
+                        <div className="av-most-flown-card grid items-center gap-4 overflow-hidden rounded-rp-card border border-rp-line p-5 sm:grid-cols-[1.15fr_1fr] sm:px-6">
                             <div>
                                 <span className="text-2xs font-bold uppercase tracking-wider text-rp-muted">Most Flown Type</span>
                                 <h2 className="mt-0.5 text-2xl font-bold text-rp-ink">{topModel.model}</h2>

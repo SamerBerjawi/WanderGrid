@@ -9,22 +9,33 @@ import { resolveRoute, navPathFor, PATHS, type Route } from './utils/routes';
 import { useModules } from './hooks/useModules';
 import { MODULES, hiddenNavPaths, moduleOfPage } from './utils/modules';
 import { dataService } from './services/mockDb';
+import { TabKeepAlive } from './components/new/TabKeepAlive';
+import { scheduleIdlePrewarm } from './utils/routePrewarm';
+
+const KEEP_ALIVE_TABS = new Set(['dashboard', 'trips', 'flights', 'calendar', 'atlas', 'activities', 'roadtrips']);
 
 // Lazy load views to split the bundle and improve performance
 // Pages (UI_UX_DESIGN_REFERENCE.md §5.0), inside ShellNew. Signed-out visitors always need the sign-in
 // screen: start fetching it immediately instead of after the app shell has rendered (removes one round trip
 // from the login page's LCP).
+const loadMap = () => import('./views/new/MapNew');
+const loadAtlas = () => import('./views/new/AtlasNew');
+const loadTrips = () => import('./views/new/TripsNew');
+const loadDashboard = () => import('./views/new/DashboardNew');
+const loadFlights = () => import('./views/new/FlightsNew');
+const loadCalendar = () => import('./views/new/CalendarNew');
+
 const ShellNew = lazy(() => import('./components/new/ShellNew').then(m => ({ default: m.ShellNew })));
-const MapNew = lazy(() => import('./views/new/MapNew').then(m => ({ default: m.MapNew })));
+const MapNew = lazy(() => loadMap().then(m => ({ default: m.MapNew })));
 const StudioNew = lazy(() => import('./views/new/StudioNew').then(m => ({ default: m.StudioNew })));
 const ActivitiesNew = lazy(() => import('./views/new/ActivitiesNew').then(m => ({ default: m.ActivitiesNew })));
-const AtlasNew = lazy(() => import('./views/new/AtlasNew').then(m => ({ default: m.AtlasNew })));
-const TripsNew = lazy(() => import('./views/new/TripsNew').then(m => ({ default: m.TripsNew })));
+const AtlasNew = lazy(() => loadAtlas().then(m => ({ default: m.AtlasNew })));
+const TripsNew = lazy(() => loadTrips().then(m => ({ default: m.TripsNew })));
 const TripNew = lazy(() => import('./views/new/TripNew').then(m => ({ default: m.TripNew })));
-const DashboardNew = lazy(() => import('./views/new/DashboardNew').then(m => ({ default: m.DashboardNew })));
-const FlightsNew = lazy(() => import('./views/new/FlightsNew').then(m => ({ default: m.FlightsNew })));
+const DashboardNew = lazy(() => loadDashboard().then(m => ({ default: m.DashboardNew })));
+const FlightsNew = lazy(() => loadFlights().then(m => ({ default: m.FlightsNew })));
 const RoadTripsNew = lazy(() => import('./views/new/RoadTripsNew').then(m => ({ default: m.RoadTripsNew })));
-const CalendarNew = lazy(() => import('./views/new/CalendarNew').then(m => ({ default: m.CalendarNew })));
+const CalendarNew = lazy(() => loadCalendar().then(m => ({ default: m.CalendarNew })));
 const MemberNew = lazy(() => import('./views/new/MemberNew').then(m => ({ default: m.MemberNew })));
 const SettingsNew = lazy(() => import('./views/new/SettingsNew').then(m => ({ default: m.SettingsNew })));
 const loadAuth = () => import('./views/new/AuthNew');
@@ -89,6 +100,21 @@ export default function App() {
       (window.navigator as { standalone?: boolean }).standalone === true;
     if (isStandalone) askPersistence();
   }, []);
+
+  // Pre-warm sibling primary tab chunks during idle time once signed in (Stage 7)
+  useEffect(() => {
+    if (!currentUser) return;
+    const hidden = new Set(hiddenNavPaths(modules.disabled, modules.hidden));
+    const candidates = [
+      { key: 'dashboard', path: '/dashboard', load: loadDashboard },
+      { key: 'trips', path: '/trips', load: loadTrips },
+      { key: 'flights', path: '/flights', load: loadFlights },
+      { key: 'calendar', path: '/calendar', load: loadCalendar },
+      { key: 'atlas', path: '/atlas', load: loadAtlas },
+      { key: 'map', path: '/map', load: loadMap },
+    ].filter(item => item.key !== route.page && !hidden.has(item.path));
+    return scheduleIdlePrewarm(candidates.map(({ key, load }) => ({ key, load })));
+  }, [currentUser, modules, route.page]);
 
   useEffect(() => {
       const handlePopState = () => setRoute(readRoute());
@@ -331,48 +357,61 @@ export default function App() {
             hideBrandOnMobile={page === 'map'}
             hiddenPaths={hiddenNavPaths(modules.disabled, modules.hidden)}
           >
-            <AppErrorBoundary routeKey={`new-${page}-${route.id ?? ''}`} onResetToDashboard={() => navigateTo(PATHS.home)}>
-              <Suspense fallback={<ViewLoader view={page} />}>
-                {pageOff ? (
-                  <ModuleOffNew
-                    label={pageOff.label}
-                    isAdmin={currentUser.role === 'Admin'}
-                    onHome={() => navigateTo(PATHS.home)}
-                    onSettings={() => {
-                      try { localStorage.setItem('wandergrid_settings_new_tab', 'features'); } catch { /* storage unavailable: Settings opens on its first section */ }
-                      navigateTo(PATHS.settings);
-                    }}
-                  />
-                ) : null}
-                {page === 'map' && !pageOff ? <MapNew onTripClick={openTripNew} onOpenAtlas={() => navigateTo(PATHS.atlas)} onOpenActivities={off('activities') ? undefined : () => navigateTo(PATHS.activities)} onOpenStudio={openStudio} onThemeChange={t => handleThemeChange(t)} /> : null}
-                {page === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
-                {page === 'activities' && !pageOff ? <ActivitiesNew /> : null}
-                {page === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={openStudio ? () => openStudio() : undefined} /> : null}
-                {page === 'studio' && !pageOff ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
-                {page === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
-                {page === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
-                {page === 'roadtrips' ? <RoadTripsNew onTripClick={openTripNew} /> : null}
-                {page === 'settings' ? <SettingsNew theme={theme} isDark={isDarkMode} onThemeChange={t => handleThemeChange(t)} onOpenMember={openMemberNew} onNavigate={navigateTo} /> : null}
-                {page === 'calendar' ? <CalendarNew onTripClick={openTripNew} onMemberClick={openMemberNew} onNavigate={navigateTo} /> : null}
-                {page === 'member' && route.id ? (
-                  <MemberNew
-                    key={route.id}
-                    memberId={route.id}
-                    onBack={() => (window.history.length > 1 ? window.history.back() : navigateTo(PATHS.trips))}
-                    onOpenTrip={openTripNew}
-                    onLogout={() => handleLogout()}
-                    onOpenLeaveSettings={() => {
-                      try { localStorage.setItem('wandergrid_settings_new_tab', 'leave'); } catch { /* storage unavailable: Settings opens on its first section */ }
-                      navigateTo(PATHS.settings);
-                    }}
-                  />
-                ) : null}
-                {page === 'trip' && route.id ? (
-                  <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={off('studio') ? undefined : draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
-                ) : null}
-                {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
-              </Suspense>
-            </AppErrorBoundary>
+            <TabKeepAlive
+              activeKey={!pageOff && KEEP_ALIVE_TABS.has(page) ? page : null}
+              userKey={currentUser.id}
+              disabledKeys={new Set(modules.disabled)}
+              renderTab={tabKey => (
+                <AppErrorBoundary routeKey={`new-${tabKey}`} onResetToDashboard={() => navigateTo(PATHS.home)}>
+                  <Suspense fallback={<ViewLoader view={tabKey} />}>
+                    {tabKey === 'atlas' ? <AtlasNew onTripClick={openTripNew} /> : null}
+                    {tabKey === 'activities' ? <ActivitiesNew /> : null}
+                    {tabKey === 'trips' ? <TripsNew memberId={currentUser.id} onTripClick={openTripNew} onOpenStudio={openStudio ? () => openStudio() : undefined} /> : null}
+                    {tabKey === 'dashboard' ? <DashboardNew onTripClick={openTripNew} onMemberClick={openMemberNew} /> : null}
+                    {tabKey === 'flights' ? <FlightsNew onTripClick={openTripNew} /> : null}
+                    {tabKey === 'roadtrips' ? <RoadTripsNew onTripClick={openTripNew} /> : null}
+                    {tabKey === 'calendar' ? <CalendarNew onTripClick={openTripNew} onMemberClick={openMemberNew} onNavigate={navigateTo} /> : null}
+                  </Suspense>
+                </AppErrorBoundary>
+              )}
+            />
+            {!KEEP_ALIVE_TABS.has(page) || pageOff ? (
+              <AppErrorBoundary routeKey={`new-${page}-${route.id ?? ''}`} onResetToDashboard={() => navigateTo(PATHS.home)}>
+                <Suspense fallback={<ViewLoader view={page} />}>
+                  {pageOff ? (
+                    <ModuleOffNew
+                      label={pageOff.label}
+                      isAdmin={currentUser.role === 'Admin'}
+                      onHome={() => navigateTo(PATHS.home)}
+                      onSettings={() => {
+                        try { localStorage.setItem('wandergrid_settings_new_tab', 'features'); } catch { /* storage unavailable: Settings opens on its first section */ }
+                        navigateTo(PATHS.settings);
+                      }}
+                    />
+                  ) : null}
+                  {page === 'map' && !pageOff ? <MapNew onTripClick={openTripNew} onOpenAtlas={() => navigateTo(PATHS.atlas)} onOpenActivities={off('activities') ? undefined : () => navigateTo(PATHS.activities)} onOpenStudio={openStudio} onThemeChange={t => handleThemeChange(t)} /> : null}
+                  {page === 'studio' && !pageOff ? <StudioNew key={route.id ?? ''} draftId={route.id} onOpenTrip={openTripNew} /> : null}
+                  {page === 'settings' ? <SettingsNew theme={theme} isDark={isDarkMode} onThemeChange={t => handleThemeChange(t)} onOpenMember={openMemberNew} onNavigate={navigateTo} /> : null}
+                  {page === 'member' && route.id ? (
+                    <MemberNew
+                      key={route.id}
+                      memberId={route.id}
+                      onBack={() => (window.history.length > 1 ? window.history.back() : navigateTo(PATHS.trips))}
+                      onOpenTrip={openTripNew}
+                      onLogout={() => handleLogout()}
+                      onOpenLeaveSettings={() => {
+                        try { localStorage.setItem('wandergrid_settings_new_tab', 'leave'); } catch { /* storage unavailable: Settings opens on its first section */ }
+                        navigateTo(PATHS.settings);
+                      }}
+                    />
+                  ) : null}
+                  {page === 'trip' && route.id ? (
+                    <TripNew memberId={currentUser.id} key={route.id} tripId={route.id} onOpenMember={openMemberNew} onBack={() => navigateTo(PATHS.trips)} onOpenStudio={off('studio') ? undefined : draftId => navigateTo(`${PATHS.studioDraft(draftId)}?view=plan`)} />
+                  ) : null}
+                  {page === 'notfound' ? <NotFoundNew onHome={() => navigateTo(PATHS.home)} /> : null}
+                </Suspense>
+              </AppErrorBoundary>
+            ) : null}
           </ShellNew>
           <PWAInstallBanner />
           <Toaster />

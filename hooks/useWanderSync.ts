@@ -10,6 +10,7 @@ export interface WanderSyncResult<T> {
     loading: boolean;
     error: Error | null;
     refetch: (force?: boolean) => Promise<T>;
+    optimisticUpdate: <R = void>(updater: (prev: T) => T, commit: () => Promise<R>) => Promise<R>;
 }
 
 export interface WanderSyncOptions {
@@ -54,7 +55,9 @@ export function useWanderSync<T>(
         }
         return null;
     });
-    
+    const dataRef = useRef<T | null>(data);
+    dataRef.current = data;
+
     const [loading, setLoading] = useState<boolean>(() => !data && isEnabled);
     const [error, setError] = useState<Error | null>(null);
 
@@ -63,13 +66,14 @@ export function useWanderSync<T>(
 
     const executeFetch = useCallback(async (force = false): Promise<T> => {
         if (!isEnabled) {
-            return (data as T) ?? null as unknown as T;
+            return (dataRef.current as T) ?? null as unknown as T;
         }
 
         // Return valid cached entry immediately if not forced
         if (!force) {
             const cached = globalQueryCache.get(queryKey);
             if (cached && cached.expiry > Date.now()) {
+                dataRef.current = cached.data;
                 setData(cached.data);
                 setLoading(false);
                 return cached.data;
@@ -91,10 +95,11 @@ export function useWanderSync<T>(
             pending = started;
         }
 
-        setLoading(true);
+        if (dataRef.current === null) setLoading(true);
         try {
             const result = await pending;
             if (requestId === activeRequestIdRef.current) {
+                dataRef.current = result;
                 setData(result);
                 setError(null);
             }
@@ -152,7 +157,27 @@ export function useWanderSync<T>(
 
     const refetch = useCallback((force = true) => executeFetch(force), [executeFetch]);
 
-    return { data, loading, error, refetch };
+    const optimisticUpdate = useCallback(async <R = void>(updater: (prev: T) => T, commit: () => Promise<R>): Promise<R> => {
+        const prev = dataRef.current;
+        if (prev !== null) {
+            const next = updater(prev);
+            globalQueryCache.set(queryKey, { data: next, expiry: Date.now() + ttl });
+            dataRef.current = next;
+            setData(next);
+        }
+        try {
+            return await commit();
+        } catch (err) {
+            if (prev !== null) {
+                globalQueryCache.set(queryKey, { data: prev, expiry: Date.now() + ttl });
+                dataRef.current = prev;
+                setData(prev);
+            }
+            throw err;
+        }
+    }, [queryKey, ttl]);
+
+    return { data, loading, error, refetch, optimisticUpdate };
 }
 
 /**

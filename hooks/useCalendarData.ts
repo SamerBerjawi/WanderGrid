@@ -20,7 +20,7 @@ async function calendarSnapshot() {
 
 export const useCalendarData = () => {
     const session = readSessionUser();
-    const { data, loading, error, refetch } = useWanderSync(
+    const { data, loading, error, refetch, optimisticUpdate } = useWanderSync(
         `calendar:${session?.id ?? ''}`, calendarSnapshot, [], { collections: COLLECTIONS },
     );
     const users = data?.users ?? [];
@@ -37,12 +37,27 @@ export const useCalendarData = () => {
         }
     }, [refetch]);
 
-    const saveLeave = (entry: LeaveEntry): Promise<LeaveEntry> =>
-        entry.version != null || leave.some(e => e.id === entry.id) ? dataService.updateLeave(entry) : dataService.addLeave(entry);
+    const saveLeave = (entry: LeaveEntry): Promise<LeaveEntry> => {
+        const isUpdate = entry.version != null || leave.some(e => e.id === entry.id);
+        return optimisticUpdate(
+            prev => ({
+                ...prev,
+                leave: isUpdate
+                    ? prev.leave.map(e => (e.id === entry.id ? entry : e))
+                    : [...prev.leave.filter(e => e.id !== entry.id), entry],
+            }),
+            () => (isUpdate ? dataService.updateLeave(entry) : dataService.addLeave(entry)),
+        );
+    };
 
     const deleteLeave = async ({ id, version }: LeaveEntry): Promise<void> => {
-        if (version && version > 0) await dataService.applyBatch({ deleteLeave: [{ id, version }] });
-        else await dataService.deleteLeave(id);
+        await optimisticUpdate(
+            prev => ({ ...prev, leave: prev.leave.filter(e => e.id !== id) }),
+            async () => {
+                if (version && version > 0) await dataService.applyBatch({ deleteLeave: [{ id, version }] });
+                else await dataService.deleteLeave(id);
+            },
+        );
     };
 
     /** Switches a public holiday on or off as a day off in its saved calendar. */
@@ -52,18 +67,27 @@ export const useCalendarData = () => {
             holidays: config.holidays.map(h => (h.id === holidayId ? { ...h, isIncluded: included } : h)),
             updatedAt: new Date().toISOString(),
         };
-        await dataService.saveConfig(next);
+        await optimisticUpdate(
+            prev => ({ ...prev, configs: prev.configs.map(c => (c.id === config.id ? next : c)) }),
+            () => dataService.saveConfig(next),
+        );
     };
 
     /** Adds a one-day event (admins). */
     const addEvent = async (event: CalendarEvent): Promise<CalendarEvent> => {
-        await dataService.addCustomEvent(event);
+        await optimisticUpdate(
+            prev => ({ ...prev, events: [...prev.events.filter(e => e.id !== event.id), event] }),
+            () => dataService.addCustomEvent(event),
+        );
         return event;
     };
 
     /** Removes an event (admins). */
     const deleteEvent = async (id: string): Promise<void> => {
-        await dataService.deleteCustomEvent(id);
+        await optimisticUpdate(
+            prev => ({ ...prev, events: prev.events.filter(e => e.id !== id) }),
+            () => dataService.deleteCustomEvent(id),
+        );
     };
 
     /** Saves a country calendar fetched from the holiday service (or refreshes one already saved: your day-off switches are kept). */
@@ -72,13 +96,24 @@ export const useCalendarData = () => {
         const merged: SavedConfig = existing
             ? { ...config, holidays: config.holidays.map(h => { const old = existing.holidays.find(o => o.date === h.date && o.name === h.name); return old ? { ...h, isIncluded: old.isIncluded } : h; }) }
             : config;
-        await dataService.saveConfig(merged);
+        await optimisticUpdate(
+            prev => ({
+                ...prev,
+                configs: prev.configs.some(c => c.id === merged.id)
+                    ? prev.configs.map(c => (c.id === merged.id ? merged : c))
+                    : [...prev.configs, merged],
+            }),
+            () => dataService.saveConfig(merged),
+        );
         return merged;
     };
 
     /** Deletes a saved country calendar (admins only; members following it simply stop seeing it). */
     const removeCalendar = async (config: SavedConfig): Promise<void> => {
-        await dataService.deleteConfig(config.id);
+        await optimisticUpdate(
+            prev => ({ ...prev, configs: prev.configs.filter(c => c.id !== config.id) }),
+            () => dataService.deleteConfig(config.id),
+        );
     };
 
     /** Follows or stops following a holiday calendar (a country or a region, every year) for a member. */
@@ -86,13 +121,23 @@ export const useCalendarData = () => {
         const keys = followedKeys(member);
         const next = follow ? Array.from(new Set([...keys, key.toUpperCase()])) : keys.filter(k => k !== key.toUpperCase());
         const updated = { ...member, holidayCalendars: next };
-        await dataService.updateUser(updated);
-        await reload();
+        await optimisticUpdate(
+            prev => ({ ...prev, users: prev.users.map(u => (u.id === updated.id ? updated : u)) }),
+            () => dataService.updateUser(updated),
+        );
     };
 
     /** Saves a holiday calendar as it is (a day added or removed by hand). */
     const saveCalendar = async (config: SavedConfig): Promise<void> => {
-        await dataService.saveConfig(config);
+        await optimisticUpdate(
+            prev => ({
+                ...prev,
+                configs: prev.configs.some(c => c.id === config.id)
+                    ? prev.configs.map(c => (c.id === config.id ? config : c))
+                    : [...prev.configs, config],
+            }),
+            () => dataService.saveConfig(config),
+        );
     };
 
     return {

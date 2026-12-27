@@ -287,9 +287,17 @@ export const useTripsData = () => {
             accommodations: (draft.stays || []).map(a => toStay(a, destination, start, end)),
             activities: (draft.activities || []).map(a => toActivity(a, start)),
         };
-        const saved = await saveDraftTrip(withIntent(payload), draft, true);
+        const optimisticTrip = withIntent(payload);
+        setTrips(prev => [...prev.filter(t => t.id !== optimisticTrip.id), optimisticTrip]);
+        let saved: Trip;
+        try {
+            saved = await guarded(() => saveDraftTrip(optimisticTrip, draft, true));
+        } catch (e) {
+            setTrips(prev => prev.filter(t => t.id !== optimisticTrip.id));
+            throw e;
+        }
+        replace(saved);
         await syncLeave(saved, undefined, draft);
-        setTrips(prev => [...prev.filter(t => t.id !== saved.id), saved]);
         syncStops(saved);
         return saved;
     }, []);
@@ -362,8 +370,15 @@ export const useTripsData = () => {
             // Trip Studio draft again) still updates the original only, and the copy shows no "Open in Trip Studio".
             ...(trip.plan?.source?.externalId ? { plan: { ...trip.plan, source: { ...trip.plan.source, externalId: undefined } } } : {}),
         };
-        const saved = await dataService.addTrip(copy);
-        setTrips(prev => [...prev, saved]);
+        setTrips(prev => [...prev, copy]);
+        let saved: Trip;
+        try {
+            saved = await guarded(() => dataService.addTrip(copy));
+        } catch (e) {
+            setTrips(prev => prev.filter(t => t.id !== copy.id));
+            throw e;
+        }
+        replace(saved);
         return saved;
     }, []);
 

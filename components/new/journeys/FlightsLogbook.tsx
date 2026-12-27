@@ -10,6 +10,7 @@ import type { FlightFilterState } from '../../../utils/flightFilters';
 import { buildAircraftCatalog, buildAirlinePassport, buildAirportPassport } from '../../../utils/flightLogbook';
 import { openPage } from '../../../utils/appNavigation';
 import { cn } from '../../../utils/cn';
+import { useProgressiveWindow } from '../../../hooks/useProgressiveWindow';
 
 /**
  * Aviation Logbook subview (`LOG-01`, `LOG-02`, `LOG-03`):
@@ -82,6 +83,31 @@ export const FlightsLogbook: React.FC<{
             ap.countryCode.toLowerCase().includes(qLower)
         );
     }, [airportPassport, qLower]);
+
+    const airframesWindow = useProgressiveWindow(filteredAirframes, {
+        initial: 36,
+        chunk: 36,
+        resetKey: `af|${qLower}|${tab}|${aircraftMode}`,
+        enabled: tab === 'aircraft' && aircraftMode === 'airframes',
+    });
+    const airlinesWindow = useProgressiveWindow(filteredAirlines, {
+        initial: 36,
+        chunk: 36,
+        resetKey: `al|${qLower}|${tab}`,
+        enabled: tab === 'airlines',
+    });
+    const airportsWindow = useProgressiveWindow(filteredAirports, {
+        initial: 36,
+        chunk: 36,
+        resetKey: `ap|${qLower}|${tab}`,
+        enabled: tab === 'airports',
+    });
+    const diaryWindow = useProgressiveWindow(favoritesAndDiary, {
+        initial: 36,
+        chunk: 36,
+        resetKey: `dy|${tab}`,
+        enabled: tab === 'diary',
+    });
 
     const loadAirportMetar = async (code: string) => {
         setMetarByCode(prev => ({ ...prev, [code]: 'Checking METAR…' }));
@@ -237,8 +263,9 @@ export const FlightsLogbook: React.FC<{
                     ) : filteredAirframes.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">No tail registrations recorded yet. Historical tail numbers are only shown when observed or entered — never guessed from current fleets.</p>
                     ) : (
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                            {filteredAirframes.map(af => (
+                        <>
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                {airframesWindow.visible.map(af => (
                                 <button
                                     key={af.registration}
                                     type="button"
@@ -266,8 +293,10 @@ export const FlightsLogbook: React.FC<{
                                         {af.icao24 ? ` · ICAO24 ${af.icao24}` : ''}
                                     </span>
                                 </button>
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                            {airframesWindow.hasMore ? <div ref={airframesWindow.sentinelRef} aria-hidden className="h-1" /> : null}
+                        </>
                     )}
                 </section>
             ) : null}
@@ -278,8 +307,9 @@ export const FlightsLogbook: React.FC<{
                     {filteredAirlines.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">No matching airlines found.</p>
                     ) : (
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                            {filteredAirlines.map(al => (
+                        <>
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                {airlinesWindow.visible.map(al => (
                                 <button
                                     key={al.key}
                                     type="button"
@@ -324,8 +354,10 @@ export const FlightsLogbook: React.FC<{
                                         {al.firstFlightDate ? <span className="rp-tabular">{formatDate(al.firstFlightDate, 'short-with-year')}</span> : null}
                                     </div>
                                 </button>
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                            {airlinesWindow.hasMore ? <div ref={airlinesWindow.sentinelRef} aria-hidden className="h-1" /> : null}
+                        </>
                     )}
                 </section>
             ) : null}
@@ -336,8 +368,9 @@ export const FlightsLogbook: React.FC<{
                     {filteredAirports.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">No matching airports found.</p>
                     ) : (
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                            {filteredAirports.map(ap => (
+                        <>
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                {airportsWindow.visible.map(ap => (
                                 <div key={ap.code} className="flex flex-col justify-between gap-2 rounded-rp-tile bg-rp-inset/60 p-4">
                                     <div className="flex items-start justify-between gap-2">
                                         <button type="button" onClick={() => onFilterLog({ airport: ap.code })} className="min-w-0 text-left outline-none hover:underline">
@@ -391,8 +424,10 @@ export const FlightsLogbook: React.FC<{
                                         </span>
                                     </div>
                                 </div>
-                            ))}
-                        </div>
+                                ))}
+                            </div>
+                            {airportsWindow.hasMore ? <div ref={airportsWindow.sentinelRef} aria-hidden className="h-1" /> : null}
+                        </>
                     )}
                 </section>
             ) : null}
@@ -411,8 +446,9 @@ export const FlightsLogbook: React.FC<{
                     {favoritesAndDiary.length === 0 ? (
                         <p className="py-4 text-sm text-rp-muted">Star a flight, add tags, rate the airline/aircraft, or save diary notes inside any flight's detail sheet.</p>
                     ) : (
-                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                            {favoritesAndDiary.map(rec => {
+                        <>
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                {diaryWindow.visible.map(rec => {
                                 const f = rec.flight;
                                 return (
                                     <button
@@ -453,8 +489,10 @@ export const FlightsLogbook: React.FC<{
                                         ) : null}
                                     </button>
                                 );
-                            })}
-                        </div>
+                                })}
+                            </div>
+                            {diaryWindow.hasMore ? <div ref={diaryWindow.sentinelRef} aria-hidden className="h-1" /> : null}
+                        </>
                     )}
                 </section>
             ) : null}

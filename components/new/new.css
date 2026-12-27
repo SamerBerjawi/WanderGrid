@@ -188,6 +188,36 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+  .rp-route-draw {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+/* Stage 5: Smooth SVG route draw-in for route thumbnails and previews */
+@keyframes rp-route-draw-in {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0.35;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+.rp-route-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: rp-route-draw-in 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Stage 6: Defensive overflow guards for Dynamic Type / 200% text scaling */
+.rp-root {
+  overflow-x: clip;
+}
+.rp-root .rounded-rp-card,
+.rp-root .rounded-rp-tile {
+  overflow-wrap: anywhere;
 }
 
 /* Moves: the icon colour on the activity card's coloured figure dots (UI decision 348). */
@@ -270,6 +300,65 @@
   border: 1px solid rgb(255 255 255 / 0.14);
   letter-spacing: 0.12em;
   font-variant-numeric: tabular-nums;
+}
+
+/* Most Flown Type card: grey-to-white gradient behind the aircraft (vertical on mobile, horizontal on desktop) */
+.av-most-flown-card {
+  background: linear-gradient(
+    180deg,
+    rgb(218 223 230) 0%,
+    rgb(226 230 236) 30%,
+    rgb(240 243 246) 44%,
+    #ffffff 54%,
+    #ffffff 100%
+  );
+}
+@media (min-width: 640px) {
+  .av-most-flown-card {
+    background: linear-gradient(
+      90deg,
+      rgb(218 223 230) 0%,
+      rgb(226 230 236) 36%,
+      rgb(240 243 246) 49%,
+      #ffffff 58%,
+      #ffffff 100%
+    );
+  }
+}
+:root.dark .av-most-flown-card {
+  background: linear-gradient(
+    180deg,
+    rgb(30 34 38) 0%,
+    rgb(42 47 52) 30%,
+    rgb(104 110 116) 38%,
+    rgb(186 191 196) 45%,
+    rgb(236 238 240) 50%,
+    #ffffff 54%,
+    #ffffff 100%
+  );
+}
+@media (min-width: 640px) {
+  :root.dark .av-most-flown-card {
+    background: linear-gradient(
+      90deg,
+      rgb(30 34 38) 0%,
+      rgb(42 47 52) 36%,
+      rgb(92 98 104) 44%,
+      rgb(176 181 186) 50%,
+      rgb(234 237 239) 55%,
+      #ffffff 58%,
+      #ffffff 100%
+    );
+  }
+}
+
+/* Lift JPEG off-white studio backdrop to pure white so multiply makes it transparent over the card gradient */
+.av-studio-img {
+  mix-blend-mode: multiply;
+  filter: brightness(1.045) contrast(1.04);
+}
+.av-studio-thumb {
+  background-color: #ffffff;
 }
 
 /* MapLibre attribution: theme to match Rapport light/dark tokens and clear mobile bottom nav bar */
@@ -373,6 +462,11 @@
   .rp-root .rp-mob-pressable:active {
     transform: scale(0.985);
     opacity: 0.88;
+  }
+
+  /* Left-edge elevation shadow while interactively swiping back on pushed views */
+  .rp-root .rp-swipe-back-active {
+    box-shadow: -12px 0 32px rgb(0 0 0 / 0.18);
   }
 }
 

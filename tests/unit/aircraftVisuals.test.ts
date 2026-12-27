@@ -23,17 +23,14 @@ describe('aircraftVisuals studio render mapping', () => {
         ['De Havilland Dash 8 Q400', 'dash8', 'turboprop'],
     ];
 
-    it('maps all 18 models to renderKey/family and gates renderUrl to bundled JPEGs only', () => {
+    it('maps all 18 models to renderKey/family and resolves all 18 bundled studio JPEGs', () => {
         for (const [model, expectedKey, expectedFamily] of cases) {
             const vis = resolveAircraftVisual(model);
             expect(vis.renderKey, model).toBe(expectedKey);
             expect(vis.family, model).toBe(expectedFamily);
             expect(vis.isFallbackSilhouette, model).toBe(false);
-            if (BUNDLED_AIRCRAFT_RENDERS.has(expectedKey as any)) {
-                expect(vis.renderUrl, model).toBe(`/assets/aircraft/${expectedKey}.jpg`);
-            } else {
-                expect(vis.renderUrl, model).toBeNull();
-            }
+            expect(BUNDLED_AIRCRAFT_RENDERS.has(expectedKey as any), model).toBe(true);
+            expect(vis.renderUrl, model).toBe(`/assets/aircraft/${expectedKey}.jpg`);
         }
     });
 

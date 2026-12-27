@@ -3,16 +3,20 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/
 import { MorphicNavbar } from '../kokonutui/split-nav';
 import SwitchButton from '../kokonutui/switch-button';
 import {
-    Airplane, CalendarBlank, CaretRight, Compass, DotsThreeOutline, Gear, Globe, House, MapTrifold, Moon, SignOut, Suitcase, Sun, Train, UserCircle, type Icon,
+    Airplane, CalendarBlank, CaretRight, Compass, DotsThreeOutline, Gear, Globe, House, MagnifyingGlass, MapTrifold, Moon, SignOut, Suitcase, Sun, Train, UserCircle, type Icon,
     RunningShoes,
 } from '../ui/hugeicons';
 import type { User } from '../../types';
 import { RpSheet, RpToggle } from './ui';
+import { QuickJumpSheet } from './QuickJumpSheet';
+import { ScreenReaderAnnouncer } from './ScreenReaderAnnouncer';
 import { cn } from '../../utils/cn';
 import { PATHS, resolveRoute } from '../../utils/routes';
 import { mobileTabs } from '../../utils/modules';
 import { useAppShortcuts } from '../../hooks/useAppShortcuts';
 import { useAppBadge } from '../../hooks/useAppBadge';
+import { announce } from '../../services/announcer';
+import { haptic, registerNativeAppListeners, syncNativeStatusBar } from '../../services/nativeBridge';
 import './new.css';
 import { CarrierLogoProvider } from './CarrierLogos';
 
@@ -137,17 +141,39 @@ const AccountButton: React.FC<{ user: User | null; onNavigate: (p: string) => vo
 export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, user, isDark, onThemeChange, onLogout, localMode, fullBleed, hideBrandOnMobile, hiddenPaths = [], children }) => {
     const reduce = useReducedMotion();
     const [sheet, setSheet] = useState<'more' | null>(null);
+    const [quickJumpOpen, setQuickJumpOpen] = useState(false);
     const nav = SHELL_NAV.filter(i => !hiddenPaths.includes(i.path));
     const MOBILE_TABS = mobileTabs(nav.map(i => i.path));
     const moreActive = !MOBILE_TABS.includes(currentPath);
     const navItems = Object.fromEntries(nav.map(i => [i.path, { name: i.label, shortName: i.shortLabel, icon: i.icon }]));
-    const go = (path: string) => { setSheet(null); onNavigate(path); };
-    useAppShortcuts(nav.map(i => i.path), go);
+    const go = (path: string) => {
+        setSheet(null);
+        setQuickJumpOpen(false);
+        if (path === currentPath) {
+            window.dispatchEvent(new CustomEvent('wandergrid:tab-reselect', { detail: { path } }));
+        } else {
+            const label = nav.find(i => i.path === path)?.label;
+            if (label) announce(`Navigated to ${label}`);
+        }
+        onNavigate(path);
+    };
+    const handleThemeChange = (next: 'light' | 'dark') => {
+        announce(`Switched to ${next} mode`);
+        onThemeChange(next);
+    };
+    const goRef = useRef(go);
+    goRef.current = go;
+    useAppShortcuts(nav.map(i => i.path), go, () => { setSheet(null); setQuickJumpOpen(o => !o); });
     useAppBadge(!localMode);
+    useEffect(() => { syncNativeStatusBar(isDark); }, [isDark]);
+    useEffect(() => registerNativeAppListeners((path) => goRef.current(path)), []);
 
     return (
         <MotionConfig reducedMotion="user">
-        <div className="rp-root rp-canvas-glow fixed inset-0 flex h-full w-full flex-col overflow-hidden bg-rp-canvas font-rp text-rp-ink antialiased">
+        <div
+            {...({ 'vaul-drawer-wrapper': '' } as Record<string, string>)}
+            className="rp-root rp-canvas-glow fixed inset-0 flex h-full w-full flex-col overflow-hidden bg-rp-canvas font-rp text-rp-ink antialiased"
+        >
             {/* Header: hidden on phones (<768px) where native navigation takes over; floats over full-bleed pages on tablet/desktop */}
             <header
                 className={cn(
@@ -179,11 +205,20 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                             Local mode
                         </span>
                     ) : null}
+                    <button
+                        type="button"
+                        onClick={() => { haptic('selection'); setQuickJumpOpen(true); }}
+                        aria-label="Quick jump (⌘K)"
+                        className="inline-flex h-11 items-center gap-2 rounded-full bg-rp-surface px-3.5 text-sm text-rp-muted rp-shadow-soft outline-none transition-colors hover:bg-rp-inset hover:text-rp-ink focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    >
+                        <MagnifyingGlass size={16} aria-hidden />
+                        <span className="hidden rounded-full bg-rp-inset px-1.5 py-0.5 text-2xs font-semibold text-rp-muted xl:inline">⌘K</span>
+                    </button>
                     <SwitchButton
                         showLabel={false}
                         className="rp-shadow-soft"
                         theme={isDark ? 'dark' : 'light'}
-                        onThemeChange={onThemeChange}
+                        onThemeChange={next => { haptic('light'); handleThemeChange(next); }}
                     />
                     <AccountButton user={user} onNavigate={go} onLogout={onLogout} />
                 </div>
@@ -198,12 +233,12 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                 className="absolute inset-x-0 bottom-0 z-sticky border-t border-rp-line/70 bg-rp-surface/85 backdrop-blur-2xl pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] pb-[env(safe-area-inset-bottom,0px)] md:hidden"
             >
                 <div className="mx-auto flex h-[54px] max-w-lg items-stretch justify-around px-1">
-                    {MOBILE_TABS.map(path => <TabButton key={path} path={path} active={currentPath === path} reduce={Boolean(reduce)} onClick={() => go(path)} />)}
+                    {MOBILE_TABS.map(path => <TabButton key={path} path={path} active={currentPath === path} reduce={Boolean(reduce)} onClick={() => { haptic('selection'); go(path); }} />)}
                     <button
                         type="button"
                         aria-label="More"
                         aria-expanded={sheet === 'more'}
-                        onClick={() => setSheet('more')}
+                        onClick={() => { haptic('selection'); setSheet('more'); }}
                         className="flex min-h-[49px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 outline-none transition-transform duration-100 active:scale-[0.94] focus-visible:ring-2 focus-visible:ring-rp-muted"
                     >
                         <span className={cn('relative flex h-7 w-12 items-center justify-center rounded-full transition-colors duration-150', moreActive ? 'text-rp-ink' : 'text-rp-muted')}>
@@ -217,13 +252,23 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                             ) : null}
                             <span className="relative z-raised"><DotsThreeOutline size={20} /></span>
                         </span>
-                        <span className={cn('text-[11px] leading-none tracking-[-0.01em]', moreActive ? 'font-semibold text-rp-ink' : 'font-medium text-rp-muted')}>More</span>
+                        <span className={cn('text-[0.6875rem] leading-none tracking-[-0.01em]', moreActive ? 'font-semibold text-rp-ink' : 'font-medium text-rp-muted')}>More</span>
                     </button>
                 </div>
             </nav>
 
             <RpSheet modal open={sheet === 'more'} onClose={() => setSheet(null)} title="More">
                 <div className="flex flex-col gap-4 pb-2">
+                    <button
+                        type="button"
+                        onClick={() => { haptic('selection'); setSheet(null); setQuickJumpOpen(true); }}
+                        aria-label="Quick jump"
+                        className="flex min-h-[52px] w-full items-center gap-3 rounded-rp-tile bg-rp-inset/80 px-4 text-left text-[15px] text-rp-muted outline-none transition-colors hover:bg-rp-inset hover:text-rp-ink active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-rp-muted"
+                    >
+                        <MagnifyingGlass size={18} className="shrink-0 text-rp-muted" aria-hidden />
+                        <span className="flex-1 truncate">Search trips, flights, countries…</span>
+                        <CaretRight size={16} className="shrink-0 text-rp-muted" aria-hidden />
+                    </button>
                     {user ? (
                         <button
                             type="button"
@@ -296,7 +341,7 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                                 label="Dark mode"
                                 icon={isDark ? Moon : Sun}
                                 checked={isDark}
-                                onChange={next => onThemeChange(next ? 'dark' : 'light')}
+                                onChange={next => handleThemeChange(next ? 'dark' : 'light')}
                             />
                         </div>
                         <button
@@ -322,6 +367,16 @@ export const ShellNew: React.FC<ShellNewProps> = ({ currentPath, onNavigate, use
                     </div>
                 </div>
             </RpSheet>
+
+            <QuickJumpSheet
+                open={quickJumpOpen}
+                onClose={() => setQuickJumpOpen(false)}
+                onNavigate={go}
+                hiddenPaths={hiddenPaths}
+                isDark={isDark}
+                onThemeChange={handleThemeChange}
+            />
+            <ScreenReaderAnnouncer />
         </div>
         </MotionConfig>
     );
@@ -347,7 +402,7 @@ const TabButton: React.FC<{ path: string; active: boolean; reduce: boolean; onCl
                 ) : null}
                 <span className="relative z-raised"><item.icon size={20} /></span>
             </span>
-            <span className={cn('text-[11px] leading-none tracking-[-0.01em]', active ? 'font-semibold text-rp-ink' : 'font-medium text-rp-muted')}>{item.label}</span>
+            <span className={cn('text-[0.6875rem] leading-none tracking-[-0.01em]', active ? 'font-semibold text-rp-ink' : 'font-medium text-rp-muted')}>{item.label}</span>
         </button>
     );
 };

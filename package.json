@@ -1,7 +1,7 @@
 {
   "name": "wandergrid-v0.2",
   "private": true,
-  "version": "1.2-261226.2",
+  "version": "1.2-261227.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
